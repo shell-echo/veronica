@@ -19,11 +19,12 @@ import json
 import math
 import os
 import re
+import secrets
 import socket
 import struct
 import threading
 import time
-from typing import Any, Callable, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 from urllib import parse as urlparse
 
 from veronica.adapters.postgres_runtime import (
@@ -620,6 +621,31 @@ class PostgresAgentStoreBundle:
                     END IF;
                 END $$;
                 """
+            )
+            await self._conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS bp01_agent_session_cleanup_outbox (
+                    outbox_id TEXT PRIMARY KEY,
+                    tenant_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    tombstone_digest TEXT NOT NULL,
+                    deletion_version BIGINT NOT NULL,
+                    required_scopes_json JSONB NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    next_retry_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+                    claim_owner TEXT NOT NULL DEFAULT '',
+                    claim_epoch BIGINT NOT NULL DEFAULT 0,
+                    claim_expires_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+                    last_error TEXT NOT NULL DEFAULT '',
+                    created_at DOUBLE PRECISION NOT NULL,
+                    updated_at DOUBLE PRECISION NOT NULL,
+                    UNIQUE (tenant_id, session_id)
+                )
+                """
+            )
+            await self._conn.execute(
+                'CREATE INDEX IF NOT EXISTS idx_bp01_session_cleanup_outbox_due ON bp01_agent_session_cleanup_outbox (status, next_retry_at, claim_expires_at)'
             )
             await self._conn.execute(
                 """
@@ -3358,6 +3384,24 @@ class PostgresAgentStoreBundle:
                     last_version,
                     entry_cnt,
                 )
+                now_outbox = time.time()
+                await conn.execute(
+                    """
+                    INSERT INTO bp01_agent_session_cleanup_outbox (
+                        outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                        required_scopes_json, status, attempts, next_retry_at,
+                        claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                    ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, 'pending', 0, $7, '', 0, 0, '', $7, $7)
+                    ON CONFLICT (tenant_id, session_id) DO NOTHING
+                    """,
+                    f'sco_{secrets.token_hex(10)}',
+                    self._tenant_id,
+                    session_id,
+                    tombstone,
+                    last_version,
+                    '["sandbox","computer","preview","delivery","uploads","tool_results","context","projects"]',
+                    now_outbox,
+                )
                 return {
                     'session_id': session_id,
                     'tenant_id': rm['tenant_id'],
@@ -3375,6 +3419,228 @@ class PostgresAgentStoreBundle:
                     'erasure_proof_version': 2,
                     'erasure_guarantee': 'postgresql-logical-delete-tombstone',
                 }
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def has_active_turn_lease(self, session_id: str, *, now: Optional[float] = None) -> bool:
+        ts = time.time() if now is None else float(now)
+
+        async def _op(conn: Any) -> bool:
+            row = await conn.fetchrow(
+                "SELECT active_turn_exec_id, active_turn_lease_until FROM bp01_agent_sessions WHERE tenant_id = $1 AND session_id = $2 AND state = 'active'",
+                self._tenant_id,
+                session_id,
+            )
+            if row is not None:
+                rm = dict(row)
+                if bool(str(rm.get('active_turn_exec_id') or '').strip()) and float(rm.get('active_turn_lease_until') or 0.0) > ts:
+                    return True
+            intent = await conn.fetchrow(
+                "SELECT 1 FROM bp01_agent_run_intents WHERE tenant_id = $1 AND session_id = $2 AND state = 'running' LIMIT 1",
+                self._tenant_id,
+                session_id,
+            )
+            return intent is not None
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def list_cleanup_outbox(self, *, status: Optional[str] = None, cross_tenant: bool = False) -> List[Dict[str, Any]]:
+        async def _op(conn: Any) -> List[Dict[str, Any]]:
+            if cross_tenant and status is not None:
+                rows = await conn.fetch(
+                    'SELECT * FROM bp01_agent_session_cleanup_outbox WHERE status = $1 ORDER BY created_at ASC',
+                    status,
+                )
+            elif cross_tenant:
+                rows = await conn.fetch('SELECT * FROM bp01_agent_session_cleanup_outbox ORDER BY created_at ASC')
+            elif status is not None:
+                rows = await conn.fetch(
+                    'SELECT * FROM bp01_agent_session_cleanup_outbox WHERE tenant_id = $1 AND status = $2 ORDER BY created_at ASC',
+                    self._tenant_id, status,
+                )
+            else:
+                rows = await conn.fetch(
+                    'SELECT * FROM bp01_agent_session_cleanup_outbox WHERE tenant_id = $1 ORDER BY created_at ASC',
+                    self._tenant_id,
+                )
+            out: List[Dict[str, Any]] = []
+            for r in rows:
+                d = dict(r)
+                raw = d.pop('required_scopes_json', '[]')
+                d['required_scopes'] = json.loads(raw) if isinstance(raw, str) else list(raw)
+                out.append(d)
+            return out
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def claim_due_cleanup_outbox(
+        self,
+        *,
+        owner: str,
+        now: Optional[float] = None,
+        lease_seconds: float = 60.0,
+        limit: int = 16,
+        cross_tenant: bool = False,
+    ) -> List[Dict[str, Any]]:
+        ts = time.time() if now is None else float(now)
+        exp = ts + max(5.0, float(lease_seconds))
+        lim = max(1, min(int(limit), 64))
+        clean_owner = str(owner or 'worker')[:128]
+
+        async def _op(conn: Any) -> List[Dict[str, Any]]:
+            async with conn.transaction():
+                if cross_tenant:
+                    rows = await conn.fetch(
+                        """
+                        SELECT outbox_id, claim_epoch FROM bp01_agent_session_cleanup_outbox
+                        WHERE (status = 'pending' AND next_retry_at <= $1)
+                           OR (status = 'retrying' AND claim_expires_at <= $1)
+                        ORDER BY created_at ASC
+                        LIMIT $2
+                        FOR UPDATE SKIP LOCKED
+                        """,
+                        ts, lim,
+                    )
+                else:
+                    rows = await conn.fetch(
+                        """
+                        SELECT outbox_id, claim_epoch FROM bp01_agent_session_cleanup_outbox
+                        WHERE tenant_id = $1
+                          AND ((status = 'pending' AND next_retry_at <= $2)
+                            OR (status = 'retrying' AND claim_expires_at <= $2))
+                        ORDER BY created_at ASC
+                        LIMIT $3
+                        FOR UPDATE SKIP LOCKED
+                        """,
+                        self._tenant_id, ts, lim,
+                    )
+                claimed: List[Dict[str, Any]] = []
+                for r in rows:
+                    oid = str(r['outbox_id'])
+                    prev_ep = int(r['claim_epoch'] or 0)
+                    next_ep = prev_ep + 1
+                    full = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_session_cleanup_outbox
+                        SET status = 'retrying', claim_owner = $1, claim_epoch = $2,
+                            claim_expires_at = $3, updated_at = $4
+                        WHERE outbox_id = $5 AND claim_epoch = $6
+                        RETURNING *
+                        """,
+                        clean_owner, next_ep, exp, ts, oid, prev_ep,
+                    )
+                    if full is not None:
+                        d = dict(full)
+                        raw = d.pop('required_scopes_json', '[]')
+                        d['required_scopes'] = json.loads(raw) if isinstance(raw, str) else list(raw)
+                        claimed.append(d)
+                return claimed
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def claim_session_cleanup_outbox(
+        self,
+        *,
+        session_id: str,
+        owner: str,
+        now: Optional[float] = None,
+        lease_seconds: float = 60.0,
+        tenant_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        ts = time.time() if now is None else float(now)
+        exp = ts + max(5.0, float(lease_seconds))
+        clean_owner = str(owner or 'sync')[:128]
+        eff_tid = tenant_id or self._tenant_id
+
+        async def _op(conn: Any) -> Optional[Dict[str, Any]]:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """
+                    SELECT outbox_id, claim_epoch FROM bp01_agent_session_cleanup_outbox
+                    WHERE tenant_id = $1 AND session_id = $2
+                      AND (status = 'pending' OR (status = 'retrying' AND claim_expires_at <= $3))
+                    LIMIT 1
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    eff_tid, session_id, ts,
+                )
+                if row is None:
+                    return None
+                oid = str(row['outbox_id'])
+                prev_ep = int(row['claim_epoch'] or 0)
+                next_ep = prev_ep + 1
+                full = await conn.fetchrow(
+                    """
+                    UPDATE bp01_agent_session_cleanup_outbox
+                    SET status = 'retrying', claim_owner = $1, claim_epoch = $2,
+                        claim_expires_at = $3, updated_at = $4
+                    WHERE outbox_id = $5 AND claim_epoch = $6
+                    RETURNING *
+                    """,
+                    clean_owner, next_ep, exp, ts, oid, prev_ep,
+                )
+                if full is None:
+                    return None
+                d = dict(full)
+                raw = d.pop('required_scopes_json', '[]')
+                d['required_scopes'] = json.loads(raw) if isinstance(raw, str) else list(raw)
+                return d
+
+        return self._run_db_op(_op, idempotent_read=False)
+
+    def has_session_cleanup_outbox(self, session_id: str, *, tenant_id: Optional[str] = None) -> bool:
+        eff_tid = tenant_id or self._tenant_id
+
+        async def _op(conn: Any) -> bool:
+            row = await conn.fetchrow(
+                'SELECT 1 FROM bp01_agent_session_cleanup_outbox WHERE tenant_id = $1 AND session_id = $2 LIMIT 1',
+                eff_tid, session_id,
+            )
+            return row is not None
+
+        return self._run_db_op(_op, idempotent_read=True)
+
+    def update_cleanup_outbox(
+        self,
+        *,
+        session_id: str,
+        status: str,
+        last_error: str = '',
+        next_retry_at: Optional[float] = None,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+        now: Optional[float] = None,
+        tenant_id: Optional[str] = None,
+    ) -> bool:
+        ts = time.time() if now is None else float(now)
+        eff_retry = ts if next_retry_at is None else float(next_retry_at)
+        eff_tid = tenant_id or self._tenant_id
+
+        async def _op(conn: Any) -> bool:
+            async with conn.transaction():
+                if claim_owner is not None and claim_epoch is not None:
+                    row = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_session_cleanup_outbox
+                        SET status = $1, last_error = $2, attempts = attempts + 1,
+                            next_retry_at = $3, claim_owner = '', claim_expires_at = 0, updated_at = $4
+                        WHERE tenant_id = $5 AND session_id = $6 AND claim_owner = $7 AND claim_epoch = $8
+                        RETURNING outbox_id
+                        """,
+                        status, str(last_error or '')[:256], eff_retry, ts, eff_tid, session_id, claim_owner, int(claim_epoch),
+                    )
+                else:
+                    row = await conn.fetchrow(
+                        """
+                        UPDATE bp01_agent_session_cleanup_outbox
+                        SET status = $1, last_error = $2, attempts = attempts + 1,
+                            next_retry_at = $3, claim_owner = '', claim_expires_at = 0, updated_at = $4
+                        WHERE tenant_id = $5 AND session_id = $6
+                        RETURNING outbox_id
+                        """,
+                        status, str(last_error or '')[:256], eff_retry, ts, eff_tid, session_id,
+                    )
+                return row is not None
 
         return self._run_db_op(_op, idempotent_read=False)
 

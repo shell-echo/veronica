@@ -8,11 +8,13 @@ import shlex
 import json
 from pathlib import Path
 import time
+from typing import Optional
 from uuid import uuid4
 
 from capability_governance_r36 import definitions as bd, governance_stores as cap
 from data_handling_r36 import common as dc
 from safety_guards_r36 import safety_stores as safety
+from veronica import external_skills
 from veronica.trust_runtime import LocalHmacTrustRuntime, make_ref as ref
 
 ROOT = Path(__file__).resolve().parents[2] / 'extensions' / 'skills'
@@ -31,14 +33,27 @@ def catalog(root=ROOT):
     return json.loads(raw)
 
 
-def discover(tools, allowed=None):
+def discover(tools, allowed=None, *, include_external=False, external_allowed=None,
+             extra_dir=None, extra_digest=None):
     try:
         listing = catalog()
     except OSError:
-        return []
-    return [dict(name=name, **{k: spec[k] for k in ('version', 'description', 'requires')})
-            for name, spec in listing.items() if set(spec['requires']) <= tools
-            and (allowed is None or name in allowed)]
+        listing = {}
+    items = [dict(name=name, **{k: spec[k] for k in ('version', 'description', 'requires')})
+             for name, spec in listing.items() if set(spec['requires']) <= tools
+             and (allowed is None or name in allowed)]
+    if include_external:
+        # External skills are NEVER implicitly allowed: caller must provide explicit allowlist.
+        if external_allowed is not None:
+            ext_items = external_skills.discover_external_skills(
+                tools,
+                builtin_names=listing.keys(),
+                allowed=external_allowed,
+                extra_dir=extra_dir,
+                expected_digest=extra_digest,
+            )
+            items.extend(ext_items)
+    return items
 
 
 @dataclass(frozen=True)
@@ -49,9 +64,45 @@ class SkillPackageRevision:
     manifest: dict
     guide: str
     template: str
+    catalog_source: str = 'builtin'
+    catalog_digest: str = CATALOG_DIGEST
+    catalog_root: Optional[str] = None
 
 
-def package(name, version, root=ROOT):
+def package(name, version, root=ROOT, *, extra_dir=None, extra_digest=None):
+    if external_skills.is_external_skill_name(name):
+        builtin_names = ()
+        try:
+            builtin_names = tuple(catalog(root).keys())
+        except OSError:
+            builtin_names = ()
+        (
+            ext_name,
+            ext_ver,
+            ext_rev,
+            ext_manifest,
+            ext_guide,
+            ext_template,
+            ext_cat_digest,
+            ext_cat_root,
+        ) = external_skills.load_external_package_snapshot(
+            name,
+            version,
+            builtin_names=builtin_names,
+            extra_dir=extra_dir,
+            expected_digest=extra_digest,
+        )
+        return SkillPackageRevision(
+            ext_name,
+            ext_ver,
+            ext_rev,
+            ext_manifest,
+            ext_guide,
+            ext_template,
+            catalog_source='external',
+            catalog_digest=ext_cat_digest,
+            catalog_root=str(ext_cat_root),
+        )
     spec = catalog(root).get(name)
     if not spec or spec['version'] != version:
         raise ValueError('unknown-skill-revision')
@@ -85,8 +136,23 @@ def authorize_revision(directory, owner, model, revision, *, revoke=False):
     sa = ref(safety.SKILL_SAFETY_OWNER, 'packaged-skill-safety')
     issuer = ref(dc.BP03_AUTH_OWNER, 'session-authorization')
     trust = LocalHmacTrustRuntime()
-    evidence = digest(json.dumps([CATALOG_DIGEST, revision.revision, owner, model,
-                                  'declarative_only', ['read-guidance']]).encode())
+    if revision.catalog_source == 'external':
+        if not revision.catalog_digest or revision.catalog_digest == CATALOG_DIGEST:
+            raise PermissionError('external-skill-catalog-digest-invalid')
+        evidence = digest(json.dumps([
+            revision.catalog_source,
+            revision.catalog_digest,
+            revision.name,
+            revision.version,
+            revision.revision,
+            owner,
+            model,
+            'declarative_only',
+            ['read-guidance'],
+        ]).encode())
+    else:
+        evidence = digest(json.dumps([CATALOG_DIGEST, revision.revision, owner, model,
+                                      'declarative_only', ['read-guidance']]).encode())
     path = directory / 'skills' / evidence
     try:
         path.mkdir(mode=0o700, parents=True)
@@ -289,4 +355,32 @@ def validate_set(revision, files, execute):
             status, text = convert(parts['document.pdf'], '.pdf')
             if status != 'success' or any(h.encode() not in text for h in revision.manifest['headings']):
                 raise ValueError('unverified-pdf-sections')
+    elif revision.catalog_source == 'external':
+        # Re-verify external catalog integrity & revocation at publication time (CAP-08)
+        builtin_names = ()
+        try:
+            builtin_names = tuple(catalog().keys())
+        except OSError:
+            builtin_names = ()
+        external_skills.assert_external_revision_not_revoked(
+            name=revision.name,
+            version=revision.version,
+            revision=revision.revision,
+            expected_catalog_digest=revision.catalog_digest,
+            builtin_names=builtin_names,
+            extra_dir=revision.catalog_root,
+        )
+        # Strict closed output set: reject ANY extra file not declared in outputs/optional_outputs
+        declared_outputs = set()
+        for choice in revision.manifest['outputs']:
+            declared_outputs.update(choice.split('|'))
+        for opt in revision.manifest.get('optional_outputs', ()):
+            declared_outputs.add(opt)
+        unexpected = set(names.keys()) - declared_outputs
+        if unexpected:
+            raise ValueError('unexpected-skill-output')
+        for out_name, out_bytes in parts.items():
+            _, out_repr = describe(out_name, out_bytes)
+            if inspect_content(out_bytes, out_repr, subject=revision.revision).outcome != 'passed':
+                raise ValueError('unsafe-skill-output')
     return bound

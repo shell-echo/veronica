@@ -78,6 +78,28 @@ from veronica.project_http_router import (
     is_project_route,
     project_max_body_bytes,
 )
+from veronica.session_actions import (
+    SessionActionConflictError,
+    SessionActionErasedError,
+    SessionActionNotFoundError,
+    SessionActionPreconditionFailedError,
+)
+from veronica.session_action_http_router import (
+    dispatch_session_action_http_request,
+    is_session_action_route,
+    session_action_extra_signed_headers,
+    session_action_max_body_bytes,
+)
+from veronica.handoff_http_router import (
+    dispatch_artifact_bundle_http_request,
+    dispatch_public_handoff_http_request,
+    dispatch_tenant_handoff_http_request,
+    handoff_extra_signed_headers,
+    handoff_max_body_bytes,
+    is_artifact_bundle_route,
+    is_public_handoff_route,
+    is_tenant_handoff_route,
+)
 from veronica.tenant_http_router import DEFAULT_TENANT_HTTP_ROUTER
 from veronica.tenant_runtime import (
     AGENT_POSTGRES_DSN_ENV_VAR,
@@ -345,7 +367,9 @@ class MultiTenantAsgiAdapter:
     ) -> Optional[VerifiedSigV2Context]:
         base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
         preview_extra = preview_extra_signed_headers(req.path, headers)
-        extra = tuple(dict.fromkeys(base_extra + preview_extra))
+        sa_extra = session_action_extra_signed_headers(req.path, headers)
+        hnd_extra = handoff_extra_signed_headers(req.path, headers)
+        extra = tuple(dict.fromkeys(base_extra + preview_extra + sa_extra + hnd_extra))
         normalize_unique_headers(req.headers, extra_single_names=extra, err_cls=SignatureVerificationError)
         if self._signature_verifier is None:
             if require_verifier:
@@ -430,6 +454,14 @@ class MultiTenantAsgiAdapter:
             return HttpAdapterResponse.json_response(403, {'error': str(exc)})
         if isinstance(exc, (WorkOrderNotFoundError, ControlPlaneNotFoundError, FileNotFoundError)):
             return HttpAdapterResponse.json_response(404, {'error': str(exc)})
+        if isinstance(exc, SessionActionErasedError):
+            return HttpAdapterResponse.json_response(410, {'error': exc.code, **exc.detail})
+        if isinstance(exc, SessionActionPreconditionFailedError):
+            return HttpAdapterResponse.json_response(412, {'error': exc.code, **exc.detail})
+        if isinstance(exc, SessionActionConflictError):
+            return HttpAdapterResponse.json_response(409, {'error': exc.code, **exc.detail})
+        if isinstance(exc, SessionActionNotFoundError):
+            return HttpAdapterResponse.json_response(404, {'error': exc.code, **exc.detail})
         if isinstance(exc, ControlPlaneConflictError):
             return HttpAdapterResponse.json_response(409, {'error': str(exc)})
         if isinstance(exc, SandboxOperationFrozenError):
@@ -564,6 +596,96 @@ class MultiTenantAsgiAdapter:
                     status_code=res.status_code,
                     headers=res.headers,
                     body=b'' if method == 'HEAD' else res.body,
+                )
+        if is_public_handoff_route(parts):
+            headers = req.header_map()
+            try:
+                verified_sig_v2 = self._verify_signature(
+                    req, headers, req.body, bind_caller_headers=False, force_v2=True, require_verifier=True
+                )
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            h_res = dispatch_public_handoff_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                headers=headers,
+                raw_body=req.body,
+                verified_sig_v2=verified_sig_v2,
+            )
+            if h_res is not None:
+                return HttpAdapterResponse(
+                    status_code=h_res.status_code,
+                    headers=h_res.headers,
+                    body=b'' if method == 'HEAD' else h_res.body,
+                )
+        if is_artifact_bundle_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(req, headers, req.body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers(headers)
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            b_res = dispatch_artifact_bundle_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                raw_body=req.body,
+                caller_tenant=c_tenant,
+                caller_principal=c_principal,
+            )
+            if b_res is not None:
+                return HttpAdapterResponse(
+                    status_code=b_res.status_code,
+                    headers=b_res.headers,
+                    body=b'' if method == 'HEAD' else b_res.body,
+                )
+        if is_tenant_handoff_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(req, headers, req.body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers(headers)
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            t_res = dispatch_tenant_handoff_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                raw_body=req.body,
+                caller_tenant=c_tenant,
+                caller_principal=c_principal,
+            )
+            if t_res is not None:
+                return HttpAdapterResponse(
+                    status_code=t_res.status_code,
+                    headers=t_res.headers,
+                    body=b'' if method == 'HEAD' else t_res.body,
+                )
+        if is_session_action_route(parts):
+            headers = req.header_map()
+            try:
+                self._verify_signature(req, headers, req.body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers(headers)
+            except Exception as exc:
+                err_resp = self._exception_to_error_response(exc)
+                return HttpAdapterResponse.empty_response(err_resp.status_code) if method == 'HEAD' else err_resp
+            s_res = dispatch_session_action_http_request(
+                self._runtime,
+                method=method,
+                path=req.path,
+                headers=headers,
+                raw_body=req.body,
+                caller_tenant=c_tenant,
+                caller_principal=c_principal,
+            )
+            if s_res is not None:
+                return HttpAdapterResponse(
+                    status_code=s_res.status_code,
+                    headers=s_res.headers,
+                    body=b'' if method == 'HEAD' else s_res.body,
                 )
         if is_project_route(parts):
             headers = req.header_map()
@@ -1976,10 +2098,18 @@ class MultiTenantAsgiAdapter:
         try:
             body = await self._read_asgi_body(
                 receive,
-                max_bytes=project_max_body_bytes(
+                max_bytes=handoff_max_body_bytes(
                     method,
                     raw_path,
-                    preview_max_body_bytes(method, raw_path, self._max_body_bytes),
+                    session_action_max_body_bytes(
+                        method,
+                        raw_path,
+                        project_max_body_bytes(
+                            method,
+                            raw_path,
+                            preview_max_body_bytes(method, raw_path, self._max_body_bytes),
+                        ),
+                    ),
                 ),
             ) if method in ('POST', 'PUT', 'PATCH', 'DELETE') else b''
         except _ClientDisconnectedError:

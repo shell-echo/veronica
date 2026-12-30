@@ -59,11 +59,16 @@ export async function veronicaTenantRequest<T = unknown>(
   method: string,
   subPathWithQuery: string,
   body?: unknown,
-  options?: { signal?: AbortSignal; extraHeaders?: Record<string, string> },
+  options?: { signal?: AbortSignal; extraHeaders?: Record<string, string>; rawBodyText?: string },
 ): Promise<VeronicaUpstreamResult<T>> {
   const normalizedSub = subPathWithQuery.startsWith('/') ? subPathWithQuery : `/${subPathWithQuery}`;
   const upstreamPath = `/v1/tenants/${encodeURIComponent(identity.tenantId)}${normalizedSub}`;
-  const rawBody = body !== undefined && body !== null ? JSON.stringify(body) : '';
+  const rawBody =
+    options?.rawBodyText !== undefined
+      ? options.rawBodyText
+      : body !== undefined && body !== null
+        ? JSON.stringify(body)
+        : '';
   const bodyBuf = Buffer.from(rawBody, 'utf8');
 
   const safeExtra: Record<string, string> = {};
@@ -417,6 +422,140 @@ export async function veronicaPublicShareStreamRequest(
     'Accept-Encoding': 'identity',
   };
 
+  return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method,
+    headers,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+}
+
+/**
+ * Sig v2 binary POST proxy (used for governed multi-artifact ZIP downloads).
+ */
+export async function veronicaTenantBinaryPostRequest(
+  identity: BoundTenantIdentity,
+  subPathWithQuery: string,
+  body: unknown,
+  options?: { signal?: AbortSignal; accept?: string; extraHeaders?: Record<string, string>; rawBodyText?: string },
+): Promise<Response> {
+  const normalizedSub = subPathWithQuery.startsWith('/') ? subPathWithQuery : `/${subPathWithQuery}`;
+  const upstreamPath = `/v1/tenants/${encodeURIComponent(identity.tenantId)}${normalizedSub}`;
+  const rawBody =
+    options?.rawBodyText !== undefined
+      ? options.rawBodyText
+      : body !== undefined && body !== null
+        ? JSON.stringify(body)
+        : '{}';
+  const bodyBuf = Buffer.from(rawBody, 'utf8');
+
+  const safeExtra: Record<string, string> = {};
+  for (const [k, v] of Object.entries(options?.extraHeaders ?? {})) {
+    const lk = k.trim().toLowerCase();
+    if (lk === 'x-veronica-tenant-id' || lk === 'x-veronica-principal-id') continue;
+    safeExtra[k] = String(v).trim();
+  }
+  const boundHeaders: Record<string, string> = {
+    ...safeExtra,
+    'X-Veronica-Tenant-Id': identity.tenantId,
+    'X-Veronica-Principal-Id': identity.principalId,
+    'Content-Type': 'application/json; charset=utf-8',
+  };
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method: 'POST',
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    'Content-Type': 'application/json; charset=utf-8',
+    Accept: options?.accept || 'application/zip, application/json',
+    'Accept-Encoding': 'identity',
+  };
+  return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method: 'POST',
+    headers,
+    body: rawBody,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+}
+
+/**
+ * Signed Sig v2 request for isolated `/v1/public/handoff/...` JSON endpoints (`auth_tier = 'public_handoff'`).
+ */
+export async function veronicaPublicHandoffRequest<T = unknown>(
+  method: 'GET' | 'POST',
+  token: string,
+  subPath: '' | '/prepare' = '',
+  options?: { signal?: AbortSignal },
+): Promise<VeronicaUpstreamResult<T>> {
+  const upstreamPath = `/v1/public/handoff/${encodeURIComponent(token)}${subPath}`;
+  const rawBody = method === 'POST' ? '{}' : '';
+  const bodyBuf = Buffer.from(rawBody, 'utf8');
+  const boundHeaders: Record<string, string> = {
+    'X-Veronica-Handoff-Access': 'public',
+  };
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: 'application/json',
+  };
+  if (rawBody) {
+    headers['Content-Type'] = 'application/json; charset=utf-8';
+  }
+  const res = await fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
+    method,
+    headers,
+    body: rawBody || undefined,
+    cache: 'no-store',
+    redirect: 'error',
+    signal: options?.signal,
+  });
+  return {
+    status: res.status,
+    ok: res.ok,
+    data: (await parseJsonSafe(res)) as T,
+    headers: res.headers,
+  };
+}
+
+/**
+ * Signed Sig v2 media stream proxy for `/v1/public/handoff/media/<cap>/<filename>`.
+ */
+export async function veronicaPublicHandoffMediaStream(
+  method: 'GET' | 'HEAD',
+  cap: string,
+  filename: string,
+  options?: { signal?: AbortSignal; range?: string | null },
+): Promise<Response> {
+  const upstreamPath = `/v1/public/handoff/media/${encodeURIComponent(cap)}/${encodeURIComponent(filename)}`;
+  const bodyBuf = Buffer.alloc(0);
+  const boundHeaders: Record<string, string> = {
+    'X-Veronica-Handoff-Access': 'public',
+  };
+  if (options?.range) {
+    boundHeaders.Range = options.range.trim();
+  }
+  const signedHeaders = signVeronicaV2Headers(getSigner(), {
+    method,
+    path: upstreamPath,
+    body: bodyBuf,
+    boundHeaders,
+  });
+  const headers: Record<string, string> = {
+    ...signedHeaders,
+    Accept: 'image/png, image/jpeg, application/json',
+    'Accept-Encoding': 'identity',
+  };
   return fetch(`${getVeronicaBaseUrl()}${upstreamPath}`, {
     method,
     headers,

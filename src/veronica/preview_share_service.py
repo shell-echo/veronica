@@ -114,12 +114,16 @@ class PreviewShareService(PreviewShareAuditMixin):
         transcript_resolver: Optional[Callable[..., Sequence[Mapping[str, Any]]]] = None,
         tenant_active_checker: Optional[Callable[[str], bool]] = None,
         audit_salt: Optional[bytes] = None,
+        outbound_quota_lock: Optional[threading.RLock] = None,
+        extra_active_share_counter: Optional[Callable[[str], int]] = None,
     ) -> None:
         self._preview = preview_service
         self._transcript_resolver = transcript_resolver
         self._tenant_active_checker = tenant_active_checker
         # P2-01: Share PreviewService's RLock because both services share the same SQLite/PG handle
         self._lock = preview_service._lock
+        self._outbound_quota_lock = outbound_quota_lock if outbound_quota_lock is not None else threading.RLock()
+        self._extra_active_share_counter = extra_active_share_counter
         self._db = preview_service._db
         self._is_pg = preview_service._pg_conn is not None
         self._visitor_passcode_lock = threading.Lock()
@@ -305,7 +309,7 @@ class PreviewShareService(PreviewShareAuditMixin):
         # Crash-safe reservation: persist `state='creating'` row and enforce tenant quota atomically
         # BEFORE minting any `share:<share_id>` key or encrypted snapshot chunks so even a mid-create
         # process crash remains discoverable by `cascade_revoke_for_session`.
-        with self._lock:
+        with self._outbound_quota_lock, self._lock:
             self._db.execute('BEGIN IMMEDIATE')
             try:
                 acquire_preview_advisory_locks(
@@ -319,7 +323,12 @@ class PreviewShareService(PreviewShareAuditMixin):
                         (tenant_id, now),
                     ).fetchone()[0]
                 )
-                if active_cnt >= policy.max_active_shares_per_tenant:
+                extra_active = (
+                    int(self._extra_active_share_counter(tenant_id))
+                    if self._extra_active_share_counter is not None
+                    else 0
+                )
+                if (active_cnt + extra_active) >= policy.max_active_shares_per_tenant:
                     self._db.rollback()
                     raise PreviewForbiddenError('share-active-quota-exceeded')
                 self._db.execute(
@@ -1184,6 +1193,16 @@ class PreviewShareService(PreviewShareAuditMixin):
             'revoked_at': float(row['revoked_at']) if row['revoked_at'] is not None else None,
             'revoked_reason': str(row['revoked_reason'] or ''),
         }
+
+    def count_active_shares(self, *, tenant_id: str) -> int:
+        """Count tenant-wide active or creating preview shares for shared outbound quota enforcement."""
+        now = time.time()
+        with self._lock:
+            row = self._db.execute(
+                "SELECT COUNT(*) FROM preview_share_grants WHERE tenant_id = ? AND state IN ('active', 'creating') AND expires_at > ?",
+                (tenant_id, now),
+            ).fetchone()
+            return int(row[0]) if row is not None else 0
 
     def list_shares(
         self,

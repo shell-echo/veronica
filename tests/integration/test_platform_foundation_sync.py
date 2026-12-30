@@ -103,7 +103,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
             for ent_field in entry.entitlement_refs:
                 self.assertIn(ent_field, entitlement_fields, msg=f'{entry.cap_id} unknown entitlement field: {ent_field}')
 
-        expected_ids = {f'CAP-{i:02d}' for i in range(1, 14)}
+        expected_ids = {f'CAP-{i:02d}' for i in range(1, 15)}
         self.assertEqual(seen_ids, expected_ids)
 
     def test_foundation_doc_matches_ledger_and_links_resolve(self) -> None:
@@ -166,7 +166,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
         for doc_path in human_docs:
             text = doc_path.read_text(encoding='utf-8')
             rel = doc_path.relative_to(REPO_ROOT)
-            self.assertIsNone(_HEX64_RE.search(text), msg=f'Raw 64-hex hash found in {rel}')
+            self.assertIsNone(_HEX40_OR_64_RE.search(text), msg=f'Raw 40/64-hex hash found in {rel}')
             self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
             self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
 
@@ -199,11 +199,19 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx',
             'apps/web/lib/workspace/structuredStream.ts',
             'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/studioPluginHost.ts',
+            'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/PresentationStageChrome.tsx',
+            'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+            'src/veronica/session_actions.py',
+            'src/veronica/artifact_bundle.py',
+            'src/veronica/media_handoff.py',
+            'src/veronica/external_skills.py',
         ):
             src = (REPO_ROOT / neutral_rel).read_text(encoding='utf-8')
             self.assertIsNone(
                 re.search(
-                    r'\bwechat\b|DEFAULT_WECHAT_|requireClickWithTouchstart|spec-1\.7',
+                    r'\bwechat\b|\bxiaohongshu\b|\bredbook\b|DEFAULT_WECHAT_|requireClickWithTouchstart|spec-1\.7',
                     src,
                     re.IGNORECASE,
                 ),

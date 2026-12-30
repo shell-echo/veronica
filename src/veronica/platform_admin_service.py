@@ -902,12 +902,74 @@ class PlatformAdminServiceMixin:
                     reason=reason,
                     allow_tenant_admin_override=True,
                 )
-            sandbox_teardown = self._teardown_session_sandbox_best_effort(t_id, session_id)
-            cleanup_error = None
-            try:
-                self._delete_session_context_checkpoint(t_id, session_id)
-            except OSError as exc:
-                cleanup_error = exc
+            sync_ob_owner = f'platform-erase-{os.getpid()}-{secrets.token_hex(4)}'
+            if hasattr(self, '_acquire_session_cleanup_outbox_for_sync'):
+                claim_status, claimed_ob = self._acquire_session_cleanup_outbox_for_sync(
+                    t_id, actor, session_id, owner=sync_ob_owner
+                )
+            else:
+                try:
+                    claimed_ob = self._claim_session_cleanup_outbox(t_id, actor, session_id, owner=sync_ob_owner)
+                    if claimed_ob is not None:
+                        claim_status = 'claimed'
+                    elif hasattr(self, '_has_session_cleanup_outbox'):
+                        has_ob = self._has_session_cleanup_outbox(t_id, actor, session_id)
+                        claim_status = 'claimed_by_other' if has_ob is True else ('no_outbox' if has_ob is False else 'store_error')
+                    else:
+                        claim_status = 'store_error'
+                except Exception:
+                    claim_status, claimed_ob = 'store_error', None
+            ob_owner = str(claimed_ob['claim_owner']) if claimed_ob is not None else None
+            ob_epoch = int(claimed_ob['claim_epoch']) if claimed_ob is not None else None
+            wave2_erasure = (
+                self._erase_wave2_session_state(t_id, session_id, reason=reason)
+                if hasattr(self, '_erase_wave2_session_state')
+                else {'barriers_written': True, 'physical_cleanup_complete': True}
+            )
+            wave2_done = bool(
+                isinstance(wave2_erasure, Mapping)
+                and wave2_erasure.get('barriers_written')
+                and wave2_erasure.get('physical_cleanup_complete')
+            )
+            if claim_status in ('claimed_by_other', 'store_error'):
+                sandbox_teardown = (
+                    'cleanup_claimed_by_other_owner'
+                    if claim_status == 'claimed_by_other'
+                    else 'cleanup_deferred_outbox_unavailable'
+                )
+                handoff_id = ''
+                tool_result_erasure = 'deferred'
+                cleanup_error = None
+            else:
+                sandbox_teardown, handoff_id = self._teardown_session_sandbox_with_handoff(t_id, session_id)
+                tool_result_erasure = self._erase_session_tool_results(t_id, session_id) if hasattr(self, '_erase_session_tool_results') else 'erased'
+                cleanup_error = None
+                try:
+                    self._delete_session_context_checkpoint(t_id, session_id)
+                except OSError as exc:
+                    cleanup_error = exc
+            sandbox_done = (
+                sandbox_teardown in ('destroyed', 'not_found', 'not_configured')
+                or (sandbox_teardown == 'deferred_erasure_job' and bool(handoff_id))
+            )
+            if claimed_ob is not None:
+                if sandbox_done and tool_result_erasure == 'erased' and cleanup_error is None and wave2_done:
+                    self._mark_session_cleanup_outbox_completed(
+                        t_id, actor, session_id, claim_owner=ob_owner, claim_epoch=ob_epoch
+                    )
+                else:
+                    self._mark_session_cleanup_outbox_pending(
+                        t_id,
+                        actor,
+                        session_id,
+                        last_error=(
+                            f'sandbox={sandbox_teardown};tools={tool_result_erasure};'
+                            f'ckpt={type(cleanup_error).__name__ if cleanup_error else "ok"};'
+                            f'wave2={"ok" if wave2_done else "incomplete"}'
+                        ),
+                        claim_owner=ob_owner,
+                        claim_epoch=ob_epoch,
+                    )
             cp = self._get_control_plane_store(create=True)
             assert cp is not None
             audit_ev = cp.append_audit_event(
@@ -921,11 +983,21 @@ class PlatformAdminServiceMixin:
                     'tombstone_digest': res.get('tombstone_digest'),
                     'context_cleanup': 'failed' if cleanup_error else 'completed',
                     'sandbox_teardown': sandbox_teardown,
+                    'wave2_cleanup': 'completed' if wave2_done else 'incomplete',
                 },
             )
             if cleanup_error:
                 raise OSError('session-erased-context-cleanup-failed') from cleanup_error
-        return {**res, 'sandbox_teardown': sandbox_teardown, 'audit_event_id': audit_ev['event_id'], 'maturity': _honest_maturity()}
+        out = {
+            **res,
+            'sandbox_teardown': sandbox_teardown,
+            'wave2_erasure': wave2_erasure,
+            'audit_event_id': audit_ev['event_id'],
+            'maturity': _honest_maturity(),
+        }
+        if not wave2_done:
+            out['erasure_cleanup_incomplete'] = True
+        return out
 
     def _decorate_provider_record(
         self,

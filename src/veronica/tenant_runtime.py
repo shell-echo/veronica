@@ -98,6 +98,7 @@ from veronica.sandbox_contract import (
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
+from veronica.sandbox_maintenance import SandboxMaintenanceCoordinator
 from veronica.sandbox_interaction import (
     SandboxInteractionPolicy,
     TENANT_DEFAULT_SCOPE_KEY,
@@ -189,6 +190,32 @@ from veronica.project_http_router import (
     is_project_route,
     project_max_body_bytes,
 )
+from veronica.adapters.session_action_store import SessionActionStorePort
+from veronica.adapters.media_handoff_store import MediaHandoffStorePort
+from veronica.session_actions import (
+    SessionActionConflictError,
+    SessionActionErasedError,
+    SessionActionNotFoundError,
+    SessionActionPreconditionFailedError,
+)
+from veronica.session_action_http_router import (
+    dispatch_session_action_http_request,
+    is_session_action_route,
+    session_action_extra_signed_headers,
+    session_action_max_body_bytes,
+)
+from veronica.handoff_http_router import (
+    dispatch_artifact_bundle_http_request,
+    dispatch_public_handoff_http_request,
+    dispatch_tenant_handoff_http_request,
+    handoff_extra_signed_headers,
+    handoff_max_body_bytes,
+    is_artifact_bundle_route,
+    is_public_handoff_route,
+    is_tenant_handoff_route,
+)
+from veronica.wave2_runtime_mixin import Wave2RuntimeMixin
+from veronica import external_skills
 from veronica.adapters.context_store import ContextStore
 from veronica.context_insights import Trace, branch_view, merge_state
 from veronica.context_compaction import (
@@ -207,6 +234,7 @@ from veronica.artifact_acceptance import AcceptanceRules
 from veronica.adapters.sandbox_file_ops import execute_file_op
 from veronica.adapters.sandbox_tools import (
     build_autonomous_tool_dispatcher,
+    builtin_neutral_sandbox_tool_definitions,
     builtin_planner_tool_definitions,
     builtin_sandbox_tool_definitions,
 )
@@ -359,6 +387,7 @@ class MultiTenantPlatformRuntime(
     SandboxServiceMixin,
     ComputerServiceMixin,
     PlatformAdminServiceMixin,
+    Wave2RuntimeMixin,
 ):
     """Backward-compatible Multi-Tenant Platform Runtime Façade."""
 
@@ -407,6 +436,9 @@ class MultiTenantPlatformRuntime(
         delivery_batch_limit: int = 16,
         delivery_rules: AcceptanceRules = AcceptanceRules(),
         delivery_task_rules: Optional[Dict[Tuple[str, str, str], AcceptanceRules]] = None,
+        sandbox_maintenance_interval_seconds: Optional[float] = None,
+        sandbox_idle_hibernate_seconds: Optional[float] = None,
+        trusted_slot_profiles: Optional[Mapping[str, Sequence[str]]] = None,
         telemetry_pipeline: Optional[Any] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
@@ -443,8 +475,32 @@ class MultiTenantPlatformRuntime(
         self._sandbox_bound_sessions: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self._sandbox_session_network_policies: Dict[Tuple[str, str], str] = {}
         self._sandbox_env_cache_lock = threading.Lock()
-        self._sandbox_env_cache: OrderedDict[str, Tuple[float, Dict[str, Any]]] = OrderedDict()
-        self._sandbox_env_cache_gen: Dict[str, int] = {}
+        self._sandbox_env_cache: OrderedDict[str, Tuple[float, Dict[str, Any], Tuple[int, int]]] = OrderedDict()
+        self._sandbox_env_cache_gen: OrderedDict[str, int] = OrderedDict()
+        self._sandbox_cap_cache_lock = threading.Lock()
+        self._sandbox_cap_cache: OrderedDict[Tuple[Any, ...], Tuple[float, List[Dict[str, Any]], set[str]]] = OrderedDict()
+        self._sandbox_cap_cache_inflight: Dict[Tuple[Any, ...], threading.Event] = {}
+        self._default_trusted_slot_profiles: Dict[str, Tuple[str, ...]] = {
+            str(k).strip(): tuple(str(p) for p in v)
+            for k, v in (trusted_slot_profiles or {}).items()
+            if isinstance(k, str) and k.strip()
+        }
+        if sandbox_idle_hibernate_seconds is not None:
+            self._sandbox_idle_hibernate_seconds = max(0.0, float(sandbox_idle_hibernate_seconds))
+        else:
+            raw_idle_hib = os.environ.get('VERONICA_SANDBOX_IDLE_HIBERNATE_SECONDS', '').strip()
+            try:
+                self._sandbox_idle_hibernate_seconds = max(0.0, float(raw_idle_hib)) if raw_idle_hib else 0.0
+            except ValueError:
+                self._sandbox_idle_hibernate_seconds = 0.0
+        if sandbox_maintenance_interval_seconds is not None:
+            self._sandbox_maintenance_interval_seconds = max(0.0, float(sandbox_maintenance_interval_seconds))
+        else:
+            raw_maint_iv = os.environ.get('VERONICA_SANDBOX_MAINTENANCE_INTERVAL_SECONDS', '').strip()
+            try:
+                self._sandbox_maintenance_interval_seconds = max(0.0, float(raw_maint_iv)) if raw_maint_iv else 0.0
+            except ValueError:
+                self._sandbox_maintenance_interval_seconds = 0.0
         self._sandbox_state_lock = threading.Lock()
         self._sandbox_state_db_path = self.data_dir / 'sandbox_state.sqlite'
         if sandbox_state_store is not None:
@@ -547,10 +603,15 @@ class MultiTenantPlatformRuntime(
         )
         self._tool_results = ToolResultStore(self.data_dir)
         self._preview_service_lock = threading.RLock()
+        self._outbound_share_quota_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
         self._preview_share_service: Optional[PreviewShareService] = None
         self._project_store_lock = threading.RLock()
         self._project_store: Optional[ProjectStorePort] = None
+        self._session_action_store_lock = threading.RLock()
+        self._session_action_store: Optional[SessionActionStorePort] = None
+        self._media_handoff_store_lock = threading.RLock()
+        self._media_handoff_store: Optional[MediaHandoffStorePort] = None
         self._delivery_store_lock = threading.RLock()
         self._delivery_store: Optional[PostgresDeliveryStore] = None
 
@@ -694,7 +755,13 @@ class MultiTenantPlatformRuntime(
         self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
         self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
+        self._sandbox_maintenance = SandboxMaintenanceCoordinator(self)
         self._discover_existing()
+        if self._sandbox_maintenance_interval_seconds > 0.0:
+            self._sandbox_maintenance.start_background_worker(
+                interval_seconds=self._sandbox_maintenance_interval_seconds,
+                idle_hibernate_seconds=self._sandbox_idle_hibernate_seconds,
+            )
 
     def _resolve_model_provider_for_tenant(self, tenant_id: str, model: str) -> Optional[dict]:
         cp = self._get_control_plane_store(create=False)
@@ -2047,9 +2114,12 @@ class MultiTenantPlatformRuntime(
                     if owned is not None:
                         owned.pop(str(sg.get('grant_id') or ''), None)
 
+        compensation_enqueue_errors: List[str] = []
+
         def _record_comp(sid: str, target_kind: str, target_id: str, err_msg: str) -> None:
             nonlocal compensations
             compensations += 1
+            persisted_any = False
             if sbx_store is not None and hasattr(sbx_store, 'record_grant_compensation'):
                 try:
                     sbx_store.record_grant_compensation(
@@ -2060,18 +2130,29 @@ class MultiTenantPlatformRuntime(
                         target_id=target_id,
                         last_error=err_msg,
                     )
-                except Exception:
-                    pass
+                    persisted_any = True
+                except Exception as c_exc:
+                    compensation_enqueue_errors.append(f'sbx_comp:{target_kind}:{target_id}:{type(c_exc).__name__}')
             if comp_store is not None:
                 try:
                     comp_store.record_erasure_job(
                         session_id=sid,
                         workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
-                        pending_refs=[{'kind': target_kind, 'id': target_id, 'agent_grant_id': gid}],
+                        pending_refs=[{
+                            'kind': target_kind,
+                            'id': target_id,
+                            'agent_grant_id': gid,
+                            'state': 'dispatched_unknown',
+                            'dispatch_attempt_id': f'grant-cascade-{secrets.token_hex(6)}',
+                            'error': err_msg[:120],
+                        }],
                         last_error=f'grant-cascade-{reason}:{err_msg[:120]}',
                     )
-                except Exception:
-                    pass
+                    persisted_any = True
+                except Exception as c_exc:
+                    compensation_enqueue_errors.append(f'erasure_job:{target_kind}:{target_id}:{type(c_exc).__name__}')
+            if not persisted_any:
+                raise RuntimeError(f'sandbox-grant-compensation-persist-failed:{target_kind}:{target_id}')
 
         # 3. Attempt remote Sandbox release for every revoked resource; persist compensation on ANY failure!
         if self._sandbox_provider.is_configured():
@@ -3351,6 +3432,123 @@ class MultiTenantPlatformRuntime(
             out['app_id'] = bound_app
         return out
 
+    def _has_session_cleanup_outbox(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> Optional[bool]:
+        """Return True if outbox exists, False if affirmatively absent, None if store/method unavailable or errored (fail-closed)."""
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is None or not hasattr(store, 'has_session_cleanup_outbox'):
+                    return None
+                if self._agent_postgres_dsn is not None:
+                    return bool(store.has_session_cleanup_outbox(session_id, tenant_id=tenant_id))
+                return bool(store.has_session_cleanup_outbox(session_id))
+        except Exception:
+            return None
+
+    def _claim_session_cleanup_outbox(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        owner: str,
+    ) -> Optional[Dict[str, Any]]:
+        with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+            store = getattr(runner, '_store', None)
+            if store is None or not hasattr(store, 'claim_session_cleanup_outbox'):
+                raise RuntimeError('session-cleanup-outbox-store-unavailable')
+            kw: Dict[str, Any] = dict(
+                session_id=session_id,
+                owner=owner,
+                now=time.time(),
+                lease_seconds=60.0,
+            )
+            if self._agent_postgres_dsn is not None:
+                kw['tenant_id'] = tenant_id
+            return store.claim_session_cleanup_outbox(**kw)
+
+    def _acquire_session_cleanup_outbox_for_sync(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        owner: str,
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """Fail-closed 4-state sync cleanup gate: 'claimed' | 'no_outbox' | 'claimed_by_other' | 'store_error'."""
+        try:
+            claimed = self._claim_session_cleanup_outbox(tenant_id, principal_id, session_id, owner=owner)
+        except Exception:
+            return 'store_error', None
+        if claimed is not None:
+            return 'claimed', claimed
+        has_ob = self._has_session_cleanup_outbox(tenant_id, principal_id, session_id)
+        if has_ob is True:
+            return 'claimed_by_other', None
+        if has_ob is False:
+            return 'no_outbox', None
+        return 'store_error', None
+
+    def _mark_session_cleanup_outbox_completed(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+    ) -> None:
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is not None and hasattr(store, 'update_cleanup_outbox'):
+                    kw: Dict[str, Any] = dict(
+                        session_id=session_id,
+                        status='completed',
+                        now=time.time(),
+                        claim_owner=claim_owner,
+                        claim_epoch=claim_epoch,
+                    )
+                    if self._agent_postgres_dsn is not None:
+                        kw['tenant_id'] = tenant_id
+                    store.update_cleanup_outbox(**kw)
+        except Exception:
+            pass
+
+    def _mark_session_cleanup_outbox_pending(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        last_error: str,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+    ) -> None:
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is not None and hasattr(store, 'update_cleanup_outbox'):
+                    kw: Dict[str, Any] = dict(
+                        session_id=session_id,
+                        status='pending',
+                        last_error=last_error[:256],
+                        next_retry_at=time.time() + 15.0,
+                        now=time.time(),
+                        claim_owner=claim_owner,
+                        claim_epoch=claim_epoch,
+                    )
+                    if self._agent_postgres_dsn is not None:
+                        kw['tenant_id'] = tenant_id
+                    store.update_cleanup_outbox(**kw)
+        except Exception:
+            pass
+
     def delete_agent_session(
         self,
         caller_tenant_id: str,
@@ -3386,9 +3584,82 @@ class MultiTenantPlatformRuntime(
                 reason=reason,
                 allow_tenant_admin_override=admin_override,
             )
-        sandbox_teardown = self._teardown_session_sandbox_best_effort(t_tenant, session_id)
-        self._delete_session_context_checkpoint(t_tenant, session_id)
-        return {**res, 'sandbox_teardown': sandbox_teardown, 'maturity': _honest_maturity()}
+        wave2_erasure = self._erase_wave2_session_state(t_tenant, session_id, reason=reason)
+        wave2_cleanup_incomplete = not (
+            wave2_erasure.get('barriers_written') and wave2_erasure.get('physical_cleanup_complete')
+        )
+        if wave2_cleanup_incomplete:
+            import logging
+            logging.getLogger('veronica.erasure').error(
+                'wave2 session erasure incomplete tenant=%s session=%s detail=%s',
+                t_tenant,
+                session_id,
+                wave2_erasure,
+            )
+        # Claim shared outbox owner/epoch BEFORE teardown; if another owner holds the claim
+        # OR if the outbox store query errors (fail-closed!), NEVER run concurrent sync teardown!
+        sync_outbox_owner = f'sync-delete-{os.getpid()}-{secrets.token_hex(4)}'
+        claim_status, claimed_ob = self._acquire_session_cleanup_outbox_for_sync(
+            t_tenant, c_principal, session_id, owner=sync_outbox_owner
+        )
+        ob_owner = str(claimed_ob['claim_owner']) if claimed_ob is not None else None
+        ob_epoch = int(claimed_ob['claim_epoch']) if claimed_ob is not None else None
+        if claim_status in ('claimed_by_other', 'store_error'):
+            sandbox_teardown = (
+                'cleanup_claimed_by_other_owner'
+                if claim_status == 'claimed_by_other'
+                else 'cleanup_deferred_outbox_unavailable'
+            )
+            handoff_id = ''
+            ckpt_ok = True
+            ckpt_err = ''
+        else:
+            try:
+                sandbox_teardown, handoff_id = self._teardown_session_sandbox_with_handoff(t_tenant, session_id)
+            except Exception as exc:
+                sandbox_teardown, handoff_id = f'sandbox_teardown_failed:{type(exc).__name__}', ''
+            ckpt_ok = True
+            ckpt_err = ''
+            try:
+                self._delete_session_context_checkpoint(t_tenant, session_id)
+            except Exception as ck_exc:
+                ckpt_ok = False
+                ckpt_err = f'context_checkpoint_failed:{type(ck_exc).__name__}'
+        sandbox_done = (
+            sandbox_teardown in ('destroyed', 'not_found', 'not_configured')
+            or (sandbox_teardown == 'deferred_erasure_job' and bool(handoff_id))
+        )
+        if sandbox_done and ckpt_ok and not wave2_cleanup_incomplete:
+            if claimed_ob is not None:
+                self._mark_session_cleanup_outbox_completed(
+                    t_tenant, c_principal, session_id, claim_owner=ob_owner, claim_epoch=ob_epoch
+                )
+        elif claimed_ob is not None:
+            err_parts = [
+                p for p in (
+                    '' if sandbox_done else f'sandbox_teardown:{sandbox_teardown}',
+                    ckpt_err,
+                    'wave2_erasure_incomplete' if wave2_cleanup_incomplete else '',
+                )
+                if p
+            ]
+            self._mark_session_cleanup_outbox_pending(
+                t_tenant,
+                c_principal,
+                session_id,
+                last_error=';'.join(err_parts) or 'cleanup_incomplete',
+                claim_owner=ob_owner,
+                claim_epoch=ob_epoch,
+            )
+        out = {
+            **res,
+            'sandbox_teardown': sandbox_teardown,
+            'wave2_erasure': wave2_erasure,
+            'maturity': _honest_maturity(),
+        }
+        if wave2_cleanup_incomplete:
+            out['erasure_cleanup_incomplete'] = True
+        return out
 
     def _resolve_session_turn_message_and_skill(
         self,
@@ -4011,10 +4282,25 @@ class MultiTenantPlatformRuntime(
             *(td.name for td in builtin_sandbox_tool_definitions(self._delivery_limit)),
             *(td.name for td in builtin_planner_tool_definitions()),
         }
+        raw_allowed_tools = payload.get('allowed_tools')
+        if raw_allowed_tools is not None:
+            if not isinstance(raw_allowed_tools, list) or not all(isinstance(t, str) for t in raw_allowed_tools):
+                raise ValueError('agent-invalid-allowed-tools')
+            allowed_tools: Optional[List[str]] = sorted({t.strip() for t in raw_allowed_tools if t.strip()})
+            explicit_allow_set: Optional[set[str]] = set(allowed_tools)
+        else:
+            allowed_tools = None
+            explicit_allow_set = None
+
         raw_tools = payload.get('tools')
         if raw_tools is not None:
             if not isinstance(raw_tools, list):
                 raise ValueError('agent-tool-loop-invalid-tools')
+            for t_item in raw_tools:
+                if isinstance(t_item, dict):
+                    raw_tname = t_item.get('name')
+                    if isinstance(raw_tname, str) and raw_tname.strip() in reserved_builtin_names:
+                        raise ValueError('reserved-delivery-tool')
             active_modules_by_dir = (
                 self._active_entitled_module_descriptors(
                     caller_tenant_id,
@@ -4029,6 +4315,8 @@ class MultiTenantPlatformRuntime(
                 td = self._build_governed_tool_definition(t_item, active_modules_by_dir)
                 if td.name in reserved_builtin_names:
                     raise ValueError('reserved-delivery-tool')
+                if explicit_allow_set is not None and td.name not in explicit_allow_set:
+                    continue
                 if td.name not in seen_names:
                     seen_names.add(td.name)
                     tool_defs.append(td)
@@ -4040,38 +4328,96 @@ class MultiTenantPlatformRuntime(
         if type(enable_planner) is not bool:
             raise ValueError('agent-invalid-enable-planner')
 
-        allowed_tools = payload.get('allowed_tools')
-        explicit_allow_set = (
-            {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
-            if isinstance(allowed_tools, list)
-            else None
-        )
-
         t_tenant_for_policy = _validate_identifier(target_tenant_id, 'tenant_id')
         sid_for_policy = _validate_identifier(session_id, 'session_id')
         eff_policy = self._resolve_effective_capability_policy(t_tenant_for_policy, session_id=sid_for_policy)
 
+        neutral_conn: Optional[Dict[str, Any]] = None
+        neutral_admitted = False
+        neutral_resolution_failed = False
+        if enable_sandbox and (not eff_policy.enforced or eff_policy.sandbox_enabled):
+            raw_default_conn = getattr(eff_policy, 'default_sandbox_connection_id', None)
+            req_conn_id = raw_default_conn.strip() if isinstance(raw_default_conn, str) and raw_default_conn.strip() else None
+            try:
+                neutral_conn = self._resolve_session_neutral_connection(
+                    t_tenant_for_policy,
+                    sid_for_policy,
+                    requested_connection_id=req_conn_id,
+                    for_execution=True,
+                )
+                neutral_admitted = neutral_conn is not None
+            except Exception:
+                # Fail closed — NEVER fall back to legacy `_sandbox_provider` when neutral resolution fails!
+                neutral_conn = None
+                neutral_admitted = False
+                neutral_resolution_failed = True
+
         eff_sandbox_enabled = (
             enable_sandbox
-            and self._sandbox_provider.is_configured()
+            and not neutral_resolution_failed
+            and (self._sandbox_provider.is_configured() or neutral_admitted)
             and (not eff_policy.enforced or eff_policy.sandbox_enabled)
         )
         if eff_sandbox_enabled:
-            for td in builtin_sandbox_tool_definitions(self._delivery_limit):
-                if eff_policy.enforced:
-                    if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
+            if neutral_conn is not None:
+                approved_set = set(neutral_conn.get('approved_profiles') or ())
+                neutral_dyn_ready = self._neutral_extension_ready(
+                    t_tenant_for_policy,
+                    neutral_conn,
+                    capability_flag='dynamic_capabilities_supported',
+                    ctk_evidence_flag='attach_capability_fencing_proven',
+                )
+                exec_ref = resolve_capability_ref('exec').canonical_ref
+                allow_neutral_exec = (
+                    exec_ref in approved_set
+                    and (not eff_policy.enforced or eff_policy.allows_sandbox_profile('exec'))
+                )
+                # Minimal Neutral tool schemas carry ZERO legacy `coding`/`office`/`full`/`/mnt/user-data` prose!
+                for td in builtin_neutral_sandbox_tool_definitions(
+                    supports_exec=allow_neutral_exec,
+                    supports_capability_attach=neutral_dyn_ready,
+                    supports_catalog=neutral_dyn_ready,
+                ):
+                    if explicit_allow_set is not None and td.name not in explicit_allow_set:
                         continue
-                    if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
+                    if td.name not in seen_names:
+                        seen_names.add(td.name)
+                        tool_defs.append(td)
+            else:
+                browser_slot_ready = True
+                try:
+                    entitled_sb_caps = self._list_entitled_sandbox_capabilities(
+                        t_tenant_for_policy, session_id=sid_for_policy
+                    )
+                    cached_raw, _ = self._list_cached_provider_capabilities(tenant_id=t_tenant_for_policy)
+                    if cached_raw:
+                        browser_slot_ready = any(
+                            c.get('id') in ('full', 'browser') for c in entitled_sb_caps
+                        )
+                except Exception:
+                    browser_slot_ready = True
+                for td in builtin_sandbox_tool_definitions(self._delivery_limit):
+                    if eff_policy.enforced:
+                        if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
+                            continue
+                        if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
+                            continue
+                        if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                            continue
+                        if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
+                            continue
+                    # Slim ~1.3K schema tokens when managed `full` browser slot is absent unless explicitly requested.
+                    if (
+                        td.name.startswith('sandbox_browser_')
+                        and not browser_slot_ready
+                        and (explicit_allow_set is None or td.name not in explicit_allow_set)
+                    ):
                         continue
-                    if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                    if explicit_allow_set is not None and td.name not in explicit_allow_set:
                         continue
-                    if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
-                        continue
-                if explicit_allow_set is not None and td.name not in explicit_allow_set:
-                    continue
-                if td.name not in seen_names:
-                    seen_names.add(td.name)
-                    tool_defs.append(td)
+                    if td.name not in seen_names:
+                        seen_names.add(td.name)
+                        tool_defs.append(td)
 
         if enable_planner:
             for td in builtin_planner_tool_definitions():
@@ -4200,7 +4546,7 @@ class MultiTenantPlatformRuntime(
                 )
                 seen_names.add('ask_clarification')
         def research_policy():
-            if not eff_sandbox_enabled or not research or not research[0]:
+            if not eff_sandbox_enabled or neutral_conn is not None or not research or not research[0]:
                 return None
             self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                                               is_write=True, require_active_grant=True)
@@ -4237,7 +4583,28 @@ class MultiTenantPlatformRuntime(
             rules = self._delivery_task_rules.get((t_tenant, sid, work_order), self._delivery_rules)
             delivery.bind_task(work_order, rules)
             permitted = self._skill_policy.get(t_tenant, {}) if self._skill_policy is not None else None
-            available = skills.discover(seen_names, permitted)
+            ext_cfg = external_skills.resolve_external_catalog_config()
+            ext_allowed = None
+            if ext_cfg is not None:
+                if eff_policy.enforced and eff_policy.allowed_skill_packages is not None:
+                    ext_set = {
+                        s for s in eff_policy.allowed_skill_packages
+                        if external_skills.is_external_skill_name(s)
+                    }
+                    if permitted is not None:
+                        ext_set &= set(permitted.keys())
+                    ext_allowed = ext_set
+                elif not eff_policy.enforced and permitted is not None:
+                    ext_allowed = {
+                        s for s in permitted.keys()
+                        if external_skills.is_external_skill_name(s)
+                    }
+            available = skills.discover(
+                seen_names,
+                permitted,
+                include_external=(ext_cfg is not None and bool(ext_allowed)),
+                external_allowed=ext_allowed,
+            )
             if eff_policy.enforced:
                 available = [s for s in available if eff_policy.allows_skill_package(s['name'])]
             if available and (explicit_allow_set is None or 'activate_skill' in explicit_allow_set):
@@ -4254,6 +4621,9 @@ class MultiTenantPlatformRuntime(
                 live_eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
                 if live_eff.enforced and not live_eff.allows_skill_package(name):
                     raise PermissionError('capability-entitlement-denied:skill')
+                if external_skills.is_external_skill_name(name):
+                    if not live_eff.enforced and (permitted is None or name not in permitted):
+                        raise PermissionError('skill-not-permitted')
                 model = getattr(dispatcher, 'resolved_model', None)
                 models = getattr(dispatcher, 'candidate_models', (model,))
                 if (not model or not any(s['name'] == name and s['version'] == version for s in available)
@@ -4267,7 +4637,7 @@ class MultiTenantPlatformRuntime(
 
             delivery.skill_check = check_skill
 
-        if eff_sandbox_enabled:
+        if eff_sandbox_enabled and neutral_conn is None:
             if delivery is None:
                 delivery = self._delivery(caller_tenant_id, caller_principal_id, t_tenant, sid)
             builtin('artifact_lookup', ['handle'], 'Resolve an exact artifact alias (a1 etc.) or revision. Use latest to list recent aliases.')
@@ -4341,8 +4711,8 @@ class MultiTenantPlatformRuntime(
         def _agent_fenced_exec(**kw: Any) -> dict:
             cmd = kw.get('command')
             raw_cmd = cmd if isinstance(cmd, str) else ''
-            target_cap = str(kw.get('capability') or '').strip() or self._preferred_exec_capability(t_tenant, sid)
-            if raw_cmd.strip():
+            if neutral_conn is None and raw_cmd.strip():
+                target_cap = str(kw.get('capability') or '').strip() or self._preferred_exec_capability(t_tenant, sid)
                 if target_cap == 'coding':
                     kw = dict(kw, command=wrap_sandbox_shell_command_with_tmp_env(raw_cmd))
                 else:
@@ -4358,26 +4728,66 @@ class MultiTenantPlatformRuntime(
         def _file_op(*, req, call_id):
             with self._session_control_lock(t_tenant, sid):
                 self._assert_no_human_control_takeover(t_tenant, sid)
-                self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, t_tenant, sid,
-                                                  is_write=req['operation'] != 'read', require_active_grant=True)
                 with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                     ledger = runner.tool_claim_store() if req['operation'] == 'append' else None
-                    def _slot_exec(**kw: Any) -> dict:
-                        if kw.get('capability') == 'coding':
-                            kw = dict(kw, capability=self._preferred_exec_capability(t_tenant, sid))
-                        return _raw_fenced_exec(**kw)
-                    return execute_file_op(req, _slot_exec, ledger=ledger, session=(t_tenant, sid), call_id=call_id)
+                    return self._execute_session_sandbox_file_request(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        req=req,
+                        call_id=call_id,
+                        ledger=ledger,
+                    )
+
+        # Collect server-supplied trusted HITL approval IDs from turn payload ONLY (never from LLM tool args).
+        trusted_hitl_approvals: List[Dict[str, str]] = []
+        raw_single_aid = payload.get('hitl_approval_id') or payload.get('hitl_approval_ref')
+        if isinstance(raw_single_aid, str) and raw_single_aid.strip():
+            trusted_hitl_approvals.append({'approval_id': raw_single_aid.strip(), 'capability': '', 'access_mode': ''})
+        for list_key in ('hitl_approval_ids', 'hitl_approvals'):
+            raw_list = payload.get(list_key)
+            if isinstance(raw_list, (list, tuple)):
+                for item in raw_list:
+                    if isinstance(item, str) and item.strip():
+                        trusted_hitl_approvals.append({'approval_id': item.strip(), 'capability': '', 'access_mode': ''})
+                    elif isinstance(item, Mapping):
+                        aid = str(item.get('approval_id') or item.get('hitl_approval_id') or '').strip()
+                        if aid:
+                            trusted_hitl_approvals.append({
+                                'approval_id': aid,
+                                'capability': str(item.get('capability') or '').strip(),
+                                'access_mode': str(item.get('access_mode') or '').strip(),
+                            })
+        hitl_queue_lock = threading.Lock()
+
+        def _pop_trusted_hitl_approval_id(cap_name: str, mode_name: Optional[str]) -> str:
+            eff_mode = str(mode_name or '').strip()
+            with hitl_queue_lock:
+                for idx, entry in enumerate(trusted_hitl_approvals):
+                    ecap = entry['capability']
+                    emode = entry['access_mode']
+                    if (not ecap or ecap == cap_name) and (not emode or emode == eff_mode):
+                        return trusted_hitl_approvals.pop(idx)['approval_id']
+            return ''
 
         def _fenced_ensure_cap(**kw: Any) -> dict:
             with self._session_control_lock(t_tenant, sid):
                 self._assert_no_human_control_takeover(t_tenant, sid)
+                cap_payload: Dict[str, Any] = {}
+                if kw.get('access_mode'):
+                    cap_payload['access_mode'] = kw.get('access_mode')
+                if kw.get('access_mode') == 'control':
+                    trusted_aid = _pop_trusted_hitl_approval_id(str(kw.get('capability') or ''), kw.get('access_mode'))
+                    if trusted_aid:
+                        cap_payload['hitl_approval_id'] = trusted_aid
                 res = self.ensure_session_sandbox_capability(
                     caller_tenant_id,
                     caller_principal_id,
                     target_tenant_id,
                     session_id,
                     kw['capability'],
-                    {'access_mode': kw.get('access_mode')} if kw.get('access_mode') else {},
+                    cap_payload,
                 )
                 self._assert_no_human_control_takeover(t_tenant, sid)
                 if kw.get('capability') in ('full', 'desktop'):
@@ -4417,8 +4827,8 @@ class MultiTenantPlatformRuntime(
                 def _present_exec(**kw: Any) -> dict:
                     if kw.get('capability') == 'office':
                         eff_cap_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
-                        self._require_sandbox_capability_entitlement(eff_cap_policy, 'office')
-                        avail = self._list_enabled_sandbox_capabilities()
+                        self._require_sandbox_capability_entitlement(eff_cap_policy, 'office', tenant_id=t_tenant, operation_kind='exec')
+                        avail = self._list_entitled_sandbox_capabilities(t_tenant, session_id=sid)
                         if not any(c.get('id') == 'office' for c in avail):
                             raise SandboxBoundaryError(
                                 400,
@@ -4640,14 +5050,33 @@ class MultiTenantPlatformRuntime(
                 return delegate(self, runner, session, payload['work_order_id'], dispatcher, args,
                                 turn, call, parent_run, cancel, verify)
 
+        def _list_caps_for_session(*, force_refresh: bool = False) -> List[Dict[str, Any]]:
+            # Enforce `sandbox:use` RBAC & session ownership on session capability catalog queries!
+            self._require_session_for_sandbox(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                is_write=False,
+                sandbox_permission='sandbox:use',
+            )
+            return self._list_entitled_sandbox_capabilities(
+                t_tenant,
+                session_id=sid,
+                force_refresh=force_refresh,
+                neutral_conn=neutral_conn,
+            )
+
         sandbox_ops = {
             'spawn': spawn,
             'default_capability': lambda: self._preferred_exec_capability(t_tenant, sid),
             'authorize_result': lambda: self._require_session_for_sandbox(
                 caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                 is_write=False, require_active_grant=True),
-            'list_capabilities': self._sandbox_provider.list_capabilities,
+            'list_capabilities': _list_caps_for_session,
+            'list_entitled_capabilities': _list_caps_for_session,
             'exec': _agent_fenced_exec,
+            'raw_exec': _raw_fenced_exec,
             'python': _fenced_python,
             'list_files': lambda **kw: self.list_session_sandbox_files(
                 caller_tenant_id,
@@ -4811,128 +5240,176 @@ class MultiTenantPlatformRuntime(
                 max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
                 max_latency_ms=payload.get('max_latency_ms'),
             )
-            with self._pin_route_for_runner(runner, pinned_route):
-                comp_observer = (
-                    self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
-                    if tool_defs
-                    else None
-                )
-                eff_ctx_window = self._resolve_offering_context_window(
-                    target_tenant_id, resolved_model, resolution_meta
-                )
-                try:
-                    if tool_executor is not None:
-                        tool_executor.resolved_model = resolved_model
-                        tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
-                        tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
-                                                          if pinned_route else (resolved_model,))
-                    projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
-                    runtime_turn_ctx = self._build_turn_runtime_context(
-                        caller_tenant_id,
-                        caller_principal_id,
-                        target_tenant_id,
-                        session_id,
-                        payload,
-                        sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
-                        planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+            # Consume CAP-03 action approval ONLY after skill, tools, and model route
+            # pre-checks succeed, bound strictly to `turn.execute`, session target, and effective tool set.
+            effective_turn_tools = self._effective_turn_tool_names(tool_defs, allowed_tools)
+            exec_allowed_tools = tuple(effective_turn_tools) if allowed_tools is not None else None
+            consumed_turn_action = self._consume_optional_action_approval(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                payload,
+                expected_action_type='turn.execute',
+                expected_payload_digest=self._compute_turn_approval_digest(
+                    model=resolved_model,
+                    work_order_id=payload.get('work_order_id'),
+                    message=effective_user_message,
+                    allowed_tools=effective_turn_tools,
+                ),
+                expected_target_id=session_id,
+                required=self._turn_requires_action_approval(effective_turn_tools),
+            )
+            turn_succeeded = False
+            turn_fail_code = 'turn-execution-failed'
+            try:
+                with self._pin_route_for_runner(runner, pinned_route):
+                    comp_observer = (
+                        self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
+                        if tool_defs
+                        else None
                     )
-                    self._record_tenant_skill_invocation_audit(
-                        target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
+                    eff_ctx_window = self._resolve_offering_context_window(
+                        target_tenant_id, resolved_model, resolution_meta
                     )
-                    from veronica.telemetry.context import bind_telemetry_context
-                    from veronica.telemetry.observers import compose_telemetry_observer
+                    try:
+                        if tool_executor is not None:
+                            tool_executor.resolved_model = resolved_model
+                            tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
+                            tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
+                                                              if pinned_route else (resolved_model,))
+                        projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
+                        runtime_turn_ctx = self._build_turn_runtime_context(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            session_id,
+                            payload,
+                            sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                            planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+                        )
+                        self._record_tenant_skill_invocation_audit(
+                            target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
+                        )
+                        from veronica.telemetry.context import bind_telemetry_context
+                        from veronica.telemetry.observers import compose_telemetry_observer
 
-                    raw_sync_run_id = payload.get('run_id')
-                    sync_run_id = (
-                        raw_sync_run_id.strip()
-                        if isinstance(raw_sync_run_id, str) and raw_sync_run_id.strip()
-                        else f'run-{secrets.token_hex(8)}'
-                    )
-                    sync_tel = self._telemetry_pipeline
-                    sync_th = None
-                    try:
-                        if sync_tel is not None and getattr(sync_tel, 'enabled', False):
-                            sync_th = sync_tel.start_run(
-                                run_id=sync_run_id,
-                                tenant_id=target_tenant_id,
-                                session_id=session_id,
-                                surface='session_sync',
-                            )
-                            if sync_th is not None:
-                                _now_ing = sync_th.now_unix_nano()
-                                sync_tel.record_span(
-                                    sync_th,
-                                    name='veronica.ingress.route_and_policy',
-                                    stage='ingress.route_and_policy',
-                                    start_time_unix_nano=_now_ing,
-                                    end_time_unix_nano=_now_ing,
-                                    anchor_key='ingress.route_and_policy',
-                                    attrs={
-                                        'gen_ai.request.model': str(resolved_model or ''),
-                                        'veronica.capability.tools_exposed_count': len(tool_defs or ()),
-                                        'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
-                                        'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
-                                        'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
-                                    },
-                                )
-                    except Exception:
+                        raw_sync_run_id = payload.get('run_id')
+                        sync_run_id = (
+                            raw_sync_run_id.strip()
+                            if isinstance(raw_sync_run_id, str) and raw_sync_run_id.strip()
+                            else f'run-{secrets.token_hex(8)}'
+                        )
+                        sync_tel = self._telemetry_pipeline
                         sync_th = None
-                    eff_sync_observer = compose_telemetry_observer(sync_tel, sync_th, comp_observer)
-                    sync_trace_status = 'ok'
-                    sync_trace_level = 'DEFAULT'
-                    sync_trace_msg = ''
-                    sync_trace_attrs: Dict[str, Any] = {}
-                    try:
-                        with bind_telemetry_context(sync_tel, sync_th):
-                            res = runner.execute_session_turn(
-                                caller_tenant_id=caller_tenant_id,
-                                caller_principal_id=caller_principal_id,
-                                session_id=session_id,
-                                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                                model=resolved_model,
-                                user_message=effective_user_message,  # type: ignore[arg-type]
-                                max_tokens=max_tokens,
-                                temperature=float(temperature),
-                                tools=tool_defs,
-                                allowed_tools=allowed_tools,
-                                tool_executor=tool_executor,
-                                max_steps=max_steps,
-                                event_observer=eff_sync_observer,
-                                context_window=eff_ctx_window,
-                                active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                                branch_checkpoint=projection,
-                                checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                                runtime_context=runtime_turn_ctx,
-                            )
-                        sync_trace_attrs = {
-                            'veronica.harvest.task_outcome': str(res.get('task_outcome') or res.get('status') or 'completed'),
-                            'veronica.harvest.total_tokens': int(res.get('total_tokens_used_in_loop') or 0),
-                        }
-                    except BaseException as turn_exc:
-                        sync_trace_status = 'error'
-                        sync_trace_level = 'ERROR'
-                        sync_trace_msg = str(turn_exc) or type(turn_exc).__name__
-                        raise
-                    finally:
-                        if sync_tel is not None and sync_th is not None:
-                            try:
-                                sync_tel.finish_run(
-                                    sync_th,
-                                    status_code=sync_trace_status,
-                                    level=sync_trace_level,
-                                    status_message=sync_trace_msg,
-                                    attrs=sync_trace_attrs,
+                        try:
+                            if sync_tel is not None and getattr(sync_tel, 'enabled', False):
+                                sync_th = sync_tel.start_run(
+                                    run_id=sync_run_id,
+                                    tenant_id=target_tenant_id,
+                                    session_id=session_id,
+                                    surface='session_sync',
                                 )
-                            except Exception:
-                                pass
-                finally:
-                    self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
-                if (
-                    any(tc.get('tool_name') == 'present_files' for tc in res.get('tool_invocations', []))
-                    or res.get('auto_harvested_artifacts')
-                ):
-                    self.session_artifacts(caller_tenant_id, caller_principal_id, target_tenant_id, session_id)
-                resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
+                                if sync_th is not None:
+                                    _now_ing = sync_th.now_unix_nano()
+                                    sync_tel.record_span(
+                                        sync_th,
+                                        name='veronica.ingress.route_and_policy',
+                                        stage='ingress.route_and_policy',
+                                        start_time_unix_nano=_now_ing,
+                                        end_time_unix_nano=_now_ing,
+                                        anchor_key='ingress.route_and_policy',
+                                        attrs={
+                                            'gen_ai.request.model': str(resolved_model or ''),
+                                            'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                            'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                                            'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                            'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
+                                        },
+                                    )
+                        except Exception:
+                            sync_th = None
+                        eff_sync_observer = compose_telemetry_observer(sync_tel, sync_th, comp_observer)
+                        sync_trace_status = 'ok'
+                        sync_trace_level = 'DEFAULT'
+                        sync_trace_msg = ''
+                        sync_trace_attrs: Dict[str, Any] = {}
+                        try:
+                            with self._sandbox_foreground_lease(target_tenant_id, session_id, lease_kind='turn', ttl_seconds=120.0):
+                                with bind_telemetry_context(sync_tel, sync_th):
+                                    res = runner.execute_session_turn(
+                                        caller_tenant_id=caller_tenant_id,
+                                        caller_principal_id=caller_principal_id,
+                                        session_id=session_id,
+                                        work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                                        model=resolved_model,
+                                        user_message=effective_user_message,  # type: ignore[arg-type]
+                                        max_tokens=max_tokens,
+                                        temperature=float(temperature),
+                                        tools=tool_defs,
+                                        allowed_tools=exec_allowed_tools,
+                                        tool_executor=tool_executor,
+                                        max_steps=max_steps,
+                                        event_observer=eff_sync_observer,
+                                        context_window=eff_ctx_window,
+                                        active_plan_getter=getattr(tool_executor, 'current_plan', None),
+                                        branch_checkpoint=projection,
+                                        checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                                        runtime_context=runtime_turn_ctx,
+                                    )
+                            res_outcome_norm = str(res.get('task_outcome') or res.get('status') or 'completed').strip().lower()
+                            sync_trace_attrs = {
+                                'veronica.harvest.task_outcome': res_outcome_norm,
+                                'veronica.harvest.total_tokens': int(res.get('total_tokens_used_in_loop') or 0),
+                            }
+                            if res_outcome_norm in ('completed', 'waiting_for_clarification'):
+                                turn_succeeded = True
+                            else:
+                                turn_fail_code = f'turn-outcome:{res_outcome_norm or "unknown"}'
+                                self._record_consumed_action_execution_failure(
+                                    tenant_id=target_tenant_id,
+                                    session_id=session_id,
+                                    consumed_action=consumed_turn_action,
+                                    reason=turn_fail_code,
+                                )
+                                turn_succeeded = True  # already recorded explicit outcome failure
+                        except BaseException as turn_exc:
+                            turn_fail_code = f'turn-execution-failed:{type(turn_exc).__name__}'
+                            sync_trace_status = 'error'
+                            sync_trace_level = 'ERROR'
+                            sync_trace_msg = str(turn_exc) or type(turn_exc).__name__
+                            raise
+                        finally:
+                            if sync_tel is not None and sync_th is not None:
+                                try:
+                                    sync_tel.finish_run(
+                                        sync_th,
+                                        status_code=sync_trace_status,
+                                        level=sync_trace_level,
+                                        status_message=sync_trace_msg,
+                                        attrs=sync_trace_attrs,
+                                    )
+                                except Exception:
+                                    pass
+                    finally:
+                        self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
+                    if (
+                        any(tc.get('tool_name') == 'present_files' for tc in res.get('tool_invocations', []))
+                        or res.get('auto_harvested_artifacts')
+                    ):
+                        self.session_artifacts(caller_tenant_id, caller_principal_id, target_tenant_id, session_id)
+                    resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
+            except BaseException as outer_exc:
+                if not turn_succeeded:
+                    if turn_fail_code == 'turn-execution-failed':
+                        turn_fail_code = f'turn-execution-failed:{type(outer_exc).__name__}'
+                    self._record_consumed_action_execution_failure(
+                        tenant_id=target_tenant_id,
+                        session_id=session_id,
+                        consumed_action=consumed_turn_action,
+                        reason=turn_fail_code,
+                    )
+                raise
         out = {**res, 'maturity': _honest_maturity()}
         if resolution_meta is not None:
             out['model_resolution'] = resolution_meta
@@ -5128,191 +5605,239 @@ class MultiTenantPlatformRuntime(
                     max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
                     max_latency_ms=payload.get('max_latency_ms'),
                 )
-                route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
-                stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
-                comp_observer = (
-                    self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
-                    if tool_defs
-                    else None
-                )
-                eff_ctx_window = self._resolve_offering_context_window(
-                    target_tenant_id, resolved_model, resolution_meta
-                )
-                if tool_executor is not None:
-                    tool_executor.resolved_model = resolved_model
-                    tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
-                    tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
-                                                      if pinned_route else (resolved_model,))
-                projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
-                if cancel_event is not None and cancel_event.is_set():
-                    outcome = 'cancelled'
-                    route_outcome['outcome'] = 'failed'
-                    route_outcome['error_code'] = 'cancelled'
-                    stream_trace_summary['task_outcome'] = 'cancelled'
-                    stream_trace_summary['last_error'] = 'cancelled'
-                    stream_trace_summary['terminal_sent'] = True
-                    self._record_stream_outcome(outcome, unresolved=False)
-                    yield format_sse_frame(
-                        {
-                            'event_type': 'cancelled',
-                            'seq': 1,
-                            'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
-                        },
-                        event='cancelled',
-                    )
-                    yield format_sse_frame('[DONE]', event='done')
-                    return
-                runtime_turn_ctx = self._build_turn_runtime_context(
+                effective_stream_tools = self._effective_turn_tool_names(tool_defs, allowed_tools)
+                exec_stream_allowed_tools = tuple(effective_stream_tools) if allowed_tools is not None else None
+                consumed_stream_action = self._consume_optional_action_approval(
                     caller_tenant_id,
                     caller_principal_id,
                     target_tenant_id,
                     session_id,
                     payload,
-                    sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
-                    planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+                    expected_action_type='turn.execute',
+                    expected_payload_digest=self._compute_turn_approval_digest(
+                        model=resolved_model,
+                        work_order_id=payload.get('work_order_id'),
+                        message=effective_user_message,
+                        allowed_tools=effective_stream_tools,
+                    ),
+                    expected_target_id=session_id,
+                    required=self._turn_requires_action_approval(effective_stream_tools),
                 )
-                if cancel_event is not None and cancel_event.is_set():
-                    outcome = 'cancelled'
-                    route_outcome['outcome'] = 'failed'
-                    route_outcome['error_code'] = 'cancelled'
-                    stream_trace_summary['task_outcome'] = 'cancelled'
-                    stream_trace_summary['last_error'] = 'cancelled'
-                    stream_trace_summary['terminal_sent'] = True
-                    self._record_stream_outcome(outcome, unresolved=False)
-                    yield format_sse_frame(
-                        {
-                            'event_type': 'cancelled',
-                            'seq': 1,
-                            'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
-                        },
-                        event='cancelled',
-                    )
-                    yield format_sse_frame('[DONE]', event='done')
-                    return
-                self._record_tenant_skill_invocation_audit(
-                    target_tenant_id, caller_principal_id, session_id, _skill_invocation_meta
-                )
-                if stream_tel is not None and stream_th is not None:
-                    try:
-                        _now_sing = stream_th.now_unix_nano()
-                        stream_tel.record_span(
-                            stream_th,
-                            name='veronica.ingress.route_and_policy',
-                            stage='ingress.route_and_policy',
-                            start_time_unix_nano=_now_sing,
-                            end_time_unix_nano=_now_sing,
-                            anchor_key='ingress.route_and_policy',
-                            attrs={
-                                'gen_ai.request.model': str(resolved_model or ''),
-                                'veronica.capability.tools_exposed_count': len(tool_defs or ()),
-                                'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
-                                'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
-                                'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
-                            },
-                        )
-                    except Exception:
-                        pass
-                stream_observer = compose_telemetry_observer(stream_tel, stream_th, comp_observer)
-                ev_gen = runner.stream_session_turn(
-                    caller_tenant_id=caller_tenant_id,
-                    caller_principal_id=caller_principal_id,
-                    session_id=session_id,
-                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                    model=resolved_model,
-                    user_message=effective_user_message,  # type: ignore[arg-type]
-                    max_tokens=max_tokens,
-                    temperature=float(temperature),
-                    tools=tool_defs,
-                    allowed_tools=allowed_tools,
-                    tool_executor=tool_executor,
-                    max_steps=max_steps,
-                    cancel_event=cancel_event,
-                    run_id=effective_stream_run_id,
-                    event_observer=stream_observer,
-                    context_window=eff_ctx_window,
-                    active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                    branch_checkpoint=projection,
-                    checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                    runtime_context=runtime_turn_ctx,
-                )
-                stream_final_status = 'aborted'
-                stream_final_tokens = 0
-                stream_last_err = ''
+                stream_action_fail_reason = 'stream-turn-interrupted'
                 try:
-                    published = set()
-                    seq = 0
-                    for ev in ev_gen:
-                        if isinstance(ev.payload, Mapping):
-                            ev_tu = ev.payload.get('turn_usage')
-                            if isinstance(ev_tu, Mapping):
-                                raw_tot = ev_tu.get('total') if 'total' in ev_tu else ev_tu.get('total_tokens')
-                                if isinstance(raw_tot, int) and not isinstance(raw_tot, bool) and raw_tot > stream_final_tokens:
-                                    stream_final_tokens = raw_tot
-                        if ev.event_type == 'agent_end':
-                            outcome = 'completed'
-                            route_outcome['outcome'] = 'succeeded'
-                            route_outcome['error_code'] = ''
-                            if isinstance(ev.payload, Mapping):
-                                stream_final_status = str(ev.payload.get('task_outcome') or ev.payload.get('status') or 'completed')
-                            else:
-                                stream_final_status = 'completed'
-                            stream_trace_summary['task_outcome'] = stream_final_status
-                            stream_trace_summary['total_tokens'] = stream_final_tokens
-                            stream_trace_summary['terminal_sent'] = True
-                        elif ev.event_type == 'cancelled':
-                            outcome = 'cancelled'
-                            stream_final_status = 'cancelled'
-                            route_outcome['outcome'] = 'failed'
-                            route_outcome['error_code'] = 'cancelled'
-                            stream_trace_summary['task_outcome'] = 'cancelled'
-                            stream_trace_summary['last_error'] = 'cancelled'
-                            stream_trace_summary['terminal_sent'] = True
-                        elif ev.event_type == 'error':
-                            err_s = str((ev.payload or {}).get('error', ''))
-                            stream_final_status = 'failed'
-                            stream_last_err = err_s[:240]
-                            route_outcome['outcome'] = 'failed'
-                            route_outcome['error_code'] = err_s[:160] or 'error'
-                            stream_trace_summary['task_outcome'] = 'failed'
-                            stream_trace_summary['last_error'] = stream_last_err
-                            stream_trace_summary['terminal_sent'] = True
-                            if self._is_unresolved_stream_error(err_s):
-                                unresolved_flag = True
-                        ev_doc = ev.to_dict()
-                        if isinstance(ev_doc.get('payload'), dict) and 'internal_reasoning_content' in ev_doc['payload']:
-                            clean_pl = dict(ev_doc['payload'])
-                            clean_pl.pop('internal_reasoning_content', None)
-                            ev_doc['payload'] = clean_pl
-                        if ev.event_type == 'agent_end' and resolution_meta is not None:
-                            merged_meta = self._merge_execution_receipt(runner, resolution_meta)
-                            end_pl = dict(ev_doc.get('payload')) if isinstance(ev_doc.get('payload'), dict) else {}
-                            end_pl['model_resolution'] = merged_meta
-                            ev_doc['payload'] = end_pl
-                        if ev.event_type == 'artifact_published':
-                            published.add(ev_doc['payload']['delivery_id'])
-                        if ev.event_type == 'agent_end' and published:
-                            catalog = self.session_artifacts(caller_tenant_id, caller_principal_id,
-                                                             target_tenant_id, session_id)
-                            for row in catalog['artifacts']:
-                                if row['delivery_id'] in published:
-                                    seq += 1
-                                    change = {k: row[k] for k in ('delivery_id', 'revision_id', 'status', 'entry_id')}
-                                    yield format_sse_frame(dict(event_type='artifact_status_changed', seq=seq,
-                                        payload=dict(change, pending_association=False)), event='artifact_status_changed')
-                        seq += 1
-                        ev_doc['seq'] = seq
-                        yield format_sse_frame(ev_doc, event=ev.event_type)
-                    yield format_sse_frame('[DONE]', event='done')
-                finally:
+                    route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                    stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
+                    stack.enter_context(
+                        self._sandbox_foreground_lease(
+                            target_tenant_id,
+                            session_id,
+                            lease_kind='turn_stream',
+                            ttl_seconds=120.0,
+                            cancel_event=cancel_event,
+                        )
+                    )
+                    comp_observer = (
+                        self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
+                        if tool_defs
+                        else None
+                    )
+                    eff_ctx_window = self._resolve_offering_context_window(
+                        target_tenant_id, resolved_model, resolution_meta
+                    )
+                    if tool_executor is not None:
+                        tool_executor.resolved_model = resolved_model
+                        tool_executor.child_route = replace(pinned_route, fallbacks=()) if pinned_route else None
+                        tool_executor.candidate_models = (tuple(t.model_id for t in pinned_route.all_targets())
+                                                          if pinned_route else (resolved_model,))
+                    projection = self._get_session_context_checkpoint(target_tenant_id, session_id)
+                    if cancel_event is not None and cancel_event.is_set():
+                        outcome = 'cancelled'
+                        stream_action_fail_reason = 'stream-turn-cancelled'
+                        route_outcome['outcome'] = 'failed'
+                        route_outcome['error_code'] = 'cancelled'
+                        stream_trace_summary['task_outcome'] = 'cancelled'
+                        stream_trace_summary['last_error'] = 'cancelled'
+                        stream_trace_summary['terminal_sent'] = True
+                        self._record_stream_outcome(outcome, unresolved=False)
+                        yield format_sse_frame(
+                            {
+                                'event_type': 'cancelled',
+                                'seq': 1,
+                                'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
+                            },
+                            event='cancelled',
+                        )
+                        yield format_sse_frame('[DONE]', event='done')
+                        return
+                    runtime_turn_ctx = self._build_turn_runtime_context(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        payload,
+                        sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                        planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
+                    )
+                    if cancel_event is not None and cancel_event.is_set():
+                        outcome = 'cancelled'
+                        stream_action_fail_reason = 'stream-turn-cancelled'
+                        route_outcome['outcome'] = 'failed'
+                        route_outcome['error_code'] = 'cancelled'
+                        stream_trace_summary['task_outcome'] = 'cancelled'
+                        stream_trace_summary['last_error'] = 'cancelled'
+                        stream_trace_summary['terminal_sent'] = True
+                        self._record_stream_outcome(outcome, unresolved=False)
+                        yield format_sse_frame(
+                            {
+                                'event_type': 'cancelled',
+                                'seq': 1,
+                                'payload': {'run_id': effective_stream_run_id, 'error': 'agent-turn-cancelled'},
+                            },
+                            event='cancelled',
+                        )
+                        yield format_sse_frame('[DONE]', event='done')
+                        return
+                    self._record_tenant_skill_invocation_audit(
+                        target_tenant_id, caller_principal_id, session_id, _skill_invocation_meta
+                    )
+                    if stream_tel is not None and stream_th is not None:
+                        try:
+                            _now_sing = stream_th.now_unix_nano()
+                            stream_tel.record_span(
+                                stream_th,
+                                name='veronica.ingress.route_and_policy',
+                                stage='ingress.route_and_policy',
+                                start_time_unix_nano=_now_sing,
+                                end_time_unix_nano=_now_sing,
+                                anchor_key='ingress.route_and_policy',
+                                attrs={
+                                    'gen_ai.request.model': str(resolved_model or ''),
+                                    'veronica.capability.tools_exposed_count': len(tool_defs or ()),
+                                    'veronica.capability.sandbox_enabled': bool(getattr(tool_executor, 'sandbox_enabled', False)),
+                                    'veronica.capability.planner_enabled': bool(getattr(tool_executor, 'planner_enabled', False)),
+                                    'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
+                                },
+                            )
+                        except Exception:
+                            pass
+                    stream_observer = compose_telemetry_observer(stream_tel, stream_th, comp_observer)
+                    ev_gen = runner.stream_session_turn(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        session_id=session_id,
+                        work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                        model=resolved_model,
+                        user_message=effective_user_message,  # type: ignore[arg-type]
+                        max_tokens=max_tokens,
+                        temperature=float(temperature),
+                        tools=tool_defs,
+                        allowed_tools=exec_stream_allowed_tools,
+                        tool_executor=tool_executor,
+                        max_steps=max_steps,
+                        cancel_event=cancel_event,
+                        run_id=effective_stream_run_id,
+                        event_observer=stream_observer,
+                        context_window=eff_ctx_window,
+                        active_plan_getter=getattr(tool_executor, 'current_plan', None),
+                        branch_checkpoint=projection,
+                        checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                        runtime_context=runtime_turn_ctx,
+                    )
+                    stream_final_status = 'aborted'
+                    stream_final_tokens = 0
+                    stream_last_err = ''
                     try:
-                        ev_gen.close()  # type: ignore[attr-defined]
-                    except Exception:
-                        pass
-                    stream_trace_summary['task_outcome'] = stream_final_status
-                    stream_trace_summary['total_tokens'] = stream_final_tokens
-                    stream_trace_summary['last_error'] = stream_last_err
-                    self._finalize_session_recording_async(target_tenant_id, session_id, reason=outcome)
-                    self._record_stream_outcome(outcome, unresolved=unresolved_flag)
+                        published = set()
+                        seq = 0
+                        for ev in ev_gen:
+                            if isinstance(ev.payload, Mapping):
+                                ev_tu = ev.payload.get('turn_usage')
+                                if isinstance(ev_tu, Mapping):
+                                    raw_tot = ev_tu.get('total') if 'total' in ev_tu else ev_tu.get('total_tokens')
+                                    if isinstance(raw_tot, int) and not isinstance(raw_tot, bool) and raw_tot > stream_final_tokens:
+                                        stream_final_tokens = raw_tot
+                            if ev.event_type == 'agent_end':
+                                if isinstance(ev.payload, Mapping):
+                                    stream_final_status = str(ev.payload.get('task_outcome') or ev.payload.get('status') or 'completed').strip().lower()
+                                else:
+                                    stream_final_status = 'completed'
+                                if stream_final_status in ('completed', 'waiting_for_clarification'):
+                                    outcome = 'completed'
+                                    route_outcome['outcome'] = 'succeeded'
+                                    route_outcome['error_code'] = ''
+                                else:
+                                    outcome = stream_final_status or 'partial'
+                                    route_outcome['outcome'] = 'failed'
+                                    route_outcome['error_code'] = outcome[:160]
+                                stream_trace_summary['task_outcome'] = stream_final_status
+                                stream_trace_summary['total_tokens'] = stream_final_tokens
+                                stream_trace_summary['terminal_sent'] = True
+                            elif ev.event_type == 'cancelled':
+                                outcome = 'cancelled'
+                                stream_final_status = 'cancelled'
+                                route_outcome['outcome'] = 'failed'
+                                route_outcome['error_code'] = 'cancelled'
+                                stream_trace_summary['task_outcome'] = 'cancelled'
+                                stream_trace_summary['last_error'] = 'cancelled'
+                                stream_trace_summary['terminal_sent'] = True
+                            elif ev.event_type == 'error':
+                                err_s = str((ev.payload or {}).get('error', ''))
+                                stream_final_status = 'failed'
+                                stream_last_err = err_s[:240]
+                                route_outcome['outcome'] = 'failed'
+                                route_outcome['error_code'] = err_s[:160] or 'error'
+                                stream_trace_summary['task_outcome'] = 'failed'
+                                stream_trace_summary['last_error'] = stream_last_err
+                                stream_trace_summary['terminal_sent'] = True
+                                if self._is_unresolved_stream_error(err_s):
+                                    unresolved_flag = True
+                            ev_doc = ev.to_dict()
+                            if isinstance(ev_doc.get('payload'), dict) and 'internal_reasoning_content' in ev_doc['payload']:
+                                clean_pl = dict(ev_doc['payload'])
+                                clean_pl.pop('internal_reasoning_content', None)
+                                ev_doc['payload'] = clean_pl
+                            if ev.event_type == 'agent_end' and resolution_meta is not None:
+                                merged_meta = self._merge_execution_receipt(runner, resolution_meta)
+                                end_pl = dict(ev_doc.get('payload')) if isinstance(ev_doc.get('payload'), dict) else {}
+                                end_pl['model_resolution'] = merged_meta
+                                ev_doc['payload'] = end_pl
+                            if ev.event_type == 'artifact_published':
+                                published.add(ev_doc['payload']['delivery_id'])
+                            if ev.event_type == 'agent_end' and published:
+                                catalog = self.session_artifacts(caller_tenant_id, caller_principal_id,
+                                                                 target_tenant_id, session_id)
+                                for row in catalog['artifacts']:
+                                    if row['delivery_id'] in published:
+                                        seq += 1
+                                        change = {k: row[k] for k in ('delivery_id', 'revision_id', 'status', 'entry_id')}
+                                        yield format_sse_frame(dict(event_type='artifact_status_changed', seq=seq,
+                                            payload=dict(change, pending_association=False)), event='artifact_status_changed')
+                            seq += 1
+                            ev_doc['seq'] = seq
+                            yield format_sse_frame(ev_doc, event=ev.event_type)
+                        yield format_sse_frame('[DONE]', event='done')
+                    finally:
+                        try:
+                            ev_gen.close()  # type: ignore[attr-defined]
+                        except Exception:
+                            pass
+                        stream_trace_summary['task_outcome'] = stream_final_status
+                        stream_trace_summary['total_tokens'] = stream_final_tokens
+                        stream_trace_summary['last_error'] = stream_last_err
+                        stream_action_fail_reason = f'stream-turn-{outcome}'
+                        self._finalize_session_recording_async(target_tenant_id, session_id, reason=outcome)
+                        self._record_stream_outcome(outcome, unresolved=unresolved_flag)
+                except BaseException as stream_exc:
+                    stream_action_fail_reason = f'stream-turn-failed:{type(stream_exc).__name__}'
+                    raise
+                finally:
+                    if consumed_stream_action is not None and outcome != 'completed':
+                        self._record_consumed_action_execution_failure(
+                            tenant_id=target_tenant_id,
+                            session_id=session_id,
+                            consumed_action=consumed_stream_action,
+                            reason=stream_action_fail_reason,
+                        )
 
         def _finalize_stream_trace(st: str, err: Optional[BaseException]) -> None:
             if stream_tel is None or stream_th is None:
@@ -6101,7 +6626,9 @@ def _make_multitenant_handler(
                 return None
             base_extra = ('X-Veronica-Tenant-Id', 'X-Veronica-Principal-Id') if bind_caller_headers else ()
             preview_extra = preview_extra_signed_headers(self.path, self.headers)
-            extra = tuple(dict.fromkeys(base_extra + preview_extra))
+            sa_extra = session_action_extra_signed_headers(self.path, self.headers)
+            hnd_extra = handoff_extra_signed_headers(self.path, self.headers)
+            extra = tuple(dict.fromkeys(base_extra + preview_extra + sa_extra + hnd_extra))
             require_v2 = force_v2 or is_v2_required_route(method, self.path, raw_body)
             try:
                 sig_ver, bound_map, _ = extract_v2_signing_context(
@@ -6173,6 +6700,92 @@ def _make_multitenant_handler(
                     caller_tenant=c_tenant,
                     caller_principal=c_principal,
                 )
+            elif is_public_handoff_route(parts):
+                verified_sig_v2 = self._verify_hmac_if_required(
+                    method, raw_body, bind_caller_headers=False, force_v2=True, require_verifier=True
+                )
+                h_res = dispatch_public_handoff_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    headers={k: v for k, v in self.headers.items()},
+                    raw_body=raw_body,
+                    verified_sig_v2=verified_sig_v2,
+                )
+                if h_res is None:
+                    return False
+                metrics.record_response(h_res.status_code)
+                self.send_response(h_res.status_code)
+                for hk, hv in h_res.headers:
+                    self.send_header(hk, hv)
+                self.end_headers()
+                if method.upper() != 'HEAD' and h_res.body:
+                    self.wfile.write(h_res.body)
+                return True
+            elif is_artifact_bundle_route(parts):
+                self._verify_hmac_if_required(method, raw_body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers()
+                b_res = dispatch_artifact_bundle_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    raw_body=raw_body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+                if b_res is None:
+                    return False
+                metrics.record_response(b_res.status_code)
+                self.send_response(b_res.status_code)
+                for hk, hv in b_res.headers:
+                    self.send_header(hk, hv)
+                self.end_headers()
+                if method.upper() != 'HEAD' and b_res.body:
+                    self.wfile.write(b_res.body)
+                return True
+            elif is_tenant_handoff_route(parts):
+                self._verify_hmac_if_required(method, raw_body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers()
+                t_res = dispatch_tenant_handoff_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    raw_body=raw_body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+                if t_res is None:
+                    return False
+                metrics.record_response(t_res.status_code)
+                self.send_response(t_res.status_code)
+                for hk, hv in t_res.headers:
+                    self.send_header(hk, hv)
+                self.end_headers()
+                if method.upper() != 'HEAD' and t_res.body:
+                    self.wfile.write(t_res.body)
+                return True
+            elif is_session_action_route(parts):
+                self._verify_hmac_if_required(method, raw_body, force_v2=True)
+                c_tenant, c_principal = self._require_caller_headers()
+                s_res = dispatch_session_action_http_request(
+                    runtime,
+                    method=method,
+                    path=self.path,
+                    headers={k: v for k, v in self.headers.items()},
+                    raw_body=raw_body,
+                    caller_tenant=c_tenant,
+                    caller_principal=c_principal,
+                )
+                if s_res is None:
+                    return False
+                metrics.record_response(s_res.status_code)
+                self.send_response(s_res.status_code)
+                for hk, hv in s_res.headers:
+                    self.send_header(hk, hv)
+                self.end_headers()
+                if method.upper() != 'HEAD' and s_res.body:
+                    self.wfile.write(s_res.body)
+                return True
             elif is_project_route(parts):
                 self._verify_hmac_if_required(method, raw_body, force_v2=True)
                 c_tenant, c_principal = self._require_caller_headers()
@@ -6249,6 +6862,14 @@ def _make_multitenant_handler(
                 self._send_json(403, {'error': str(exc)})
             elif isinstance(exc, (WorkOrderNotFoundError, ControlPlaneNotFoundError, FileNotFoundError)):
                 self._send_json(404, {'error': str(exc)})
+            elif isinstance(exc, SessionActionErasedError):
+                self._send_json(410, {'error': exc.code, **exc.detail})
+            elif isinstance(exc, SessionActionPreconditionFailedError):
+                self._send_json(412, {'error': exc.code, **exc.detail})
+            elif isinstance(exc, SessionActionConflictError):
+                self._send_json(409, {'error': exc.code, **exc.detail})
+            elif isinstance(exc, SessionActionNotFoundError):
+                self._send_json(404, {'error': exc.code, **exc.detail})
             elif isinstance(exc, ControlPlaneConflictError):
                 self._send_json(409, {'error': str(exc)})
             elif isinstance(exc, SandboxOperationFrozenError):
@@ -6486,7 +7107,15 @@ def _make_multitenant_handler(
             if length < 0:
                 self._send_json(400, {'error': 'invalid-content-length'})
                 return
-            max_allowed = project_max_body_bytes('POST', self.path, preview_max_body_bytes('POST', self.path, MAX_BODY_BYTES))
+            max_allowed = handoff_max_body_bytes(
+                'POST',
+                self.path,
+                session_action_max_body_bytes(
+                    'POST',
+                    self.path,
+                    project_max_body_bytes('POST', self.path, preview_max_body_bytes('POST', self.path, MAX_BODY_BYTES)),
+                ),
+            )
             if length > max_allowed:
                 self._send_json(413, {'error': 'request-body-too-large'})
                 return
@@ -6728,14 +7357,16 @@ def _make_multitenant_handler(
                 self._handle_platform_mutation('PUT')
                 return
             parts = [p for p in path_only.split('/') if p]
-            if is_preview_or_storage_route(parts):
+            if is_preview_or_storage_route(parts) or is_session_action_route(parts):
                 raw_len = self.headers.get('Content-Length', '0')
                 try:
                     length = int(raw_len)
                 except (TypeError, ValueError):
                     self._send_json(400, {'error': 'invalid-content-length'})
                     return
-                max_allowed = preview_max_body_bytes('PUT', self.path, MAX_BODY_BYTES)
+                max_allowed = session_action_max_body_bytes(
+                    'PUT', self.path, preview_max_body_bytes('PUT', self.path, MAX_BODY_BYTES)
+                )
                 if length < 0 or length > max_allowed:
                     self._send_json(413 if length > max_allowed else 400, {'error': 'request-body-too-large'})
                     return

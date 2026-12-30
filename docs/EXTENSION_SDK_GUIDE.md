@@ -38,14 +38,14 @@ All plugin UI surfaces pass through `resolveAuthorizedStudioCapabilities(...)` (
 
 ---
 
-## 2. Read-Only Workspace Host SDK & Fullscreen `/ext/<slug>` (`CAP-02`)
+## 2. Scoped Workspace Host SDK, CAS Documents & Fullscreen `/ext/<slug>` (`CAP-02`, `CAP-03`)
 
-Workspace panels (`WorkspaceInspectorPanel`) and artifact renderers (`ArtifactRenderer`) receive a read-only `host?: StudioPluginHost` ([studioPluginHost.ts](../apps/web/lib/workspace/studioPluginHost.ts)):
+Workspace panels (`WorkspaceInspectorPanel`) and artifact renderers (`ArtifactRenderer`) receive a scope-fenced `host?: StudioPluginHost` ([studioPluginHost.ts](../apps/web/lib/workspace/studioPluginHost.ts)):
 
 - `host.view` (`StudioPluginView`): Strictly scoped read-only workspace projection exposing `sessionId`, `activeBranchLeafId`, `isStreaming`, `streamMode`, `activeSkill`, `planSteps`, `deliveries`, and `pendingDeliveries` (never `csrfToken`, `tenantId`, raw SSE frames, or unredacted tool payloads).
-- `host.actions` (`StudioPluginActions`): Safe client navigation and composer prefill methods: `prefillComposer(text)`, `openInspectorTab(tabId)`, `selectArtifact(artifactId)`, and `openExtensionPage(slug, params?)`.
+- `host.workspace` (`StudioWorkspaceClient`): Session-scoped CAS structured document persistence (`listDocuments`, `getDocument`, `saveDocument`) backed by `GET|PUT /v1/tenants/{tid}/agent/sessions/{sid}/documents[/{doc_id}]` with strict `expected_revision`, strong `If-Match`, `X-Veronica-Idempotency-Key`, internal BFF CSRF injection, sanitized DTO returns, and stale `keepAlive` session-switch fencing.
+- `host.actions` (`StudioPluginActions`): Safe navigation/prefill methods (`prefillComposer`, `openInspectorTab`, `selectArtifact`, `openExtensionPage`) plus requester-only server action helpers (`listActions`, `requestAction`, `cancelAction`). Approval (`approve`), minimal SoD `approval-view`, and sensitive execution consumption (`consume` / `action_approval` on turns & handoffs) remain strictly in trusted Studio host UI and server routes — plugins never receive `approval_token` or `csrfToken`.
 - Both `keepAlive` and non-`keepAlive` right-rail panels receive identical inputs built by `buildPluginPanelRenderInput(...)` and are scoped by `(tenantId, principalId, appId, sessionId, bindingRev, authGen, panelId)`.
-- Writable server mutation actions (`requestAction`) are intentionally not exposed until `CAP-03` server persistence lands.
 
 ### Fullscreen Studio Pages (`/ext/<slug>`)
 
@@ -80,6 +80,8 @@ For deterministic compiler-emitted scriptless HTML/SVG previews:
 - **`verifyCompiledFragmentInBrowserDom(input, policy)`** ([compilerOutputGuard.ts](../apps/web/lib/workspace/compilerOutputGuard.ts)): Invokes `verifyCompiledScriptlessHtml` followed by standard browser `DOMParser` validation verifying `namespaceURI` (`xhtml` vs `svg`) and tree depth. Invoked automatically by `CompilerOnlyScriptlessFrame`.
 - **`CompilerOnlyScriptlessFrame`** ([CompilerOnlyScriptlessFrame.tsx](../apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx)): Defaults to the conservative semantic-prose `CONSERVATIVE_SCRIPTLESS_POLICY`; vertical domain plugins pass their own domain-scoped policy explicitly (including optional `validateElement` hooks for domain-specific SMIL constraints). Mounts verified fragments inside `<iframe sandbox="" referrerPolicy="no-referrer">` with strict CSP (`default-src 'none'; script-src 'none'; connect-src 'none'`).
 - **`LiveCanvasShell`** ([LiveCanvasShell.tsx](../apps/web/components/workspace/LiveCanvasShell.tsx)): Reusable studio header, device/mode controls, sticky-scroll body, and footer status chrome.
+- **`PresentationStageChrome`** ([PresentationStageChrome.tsx](../apps/web/components/workspace/PresentationStageChrome.tsx)): Reusable domain-neutral 16:9 presentation stage with fullscreen (`F`), keyboard navigation, step counter, elapsed timer, laser pointer (`L`), presenter notes drawer (`N`, stripped when `publicProjection` is true), overview grid (`G`), and watermark slot.
+- **`qrSvg.ts` & `LocalQrHandoffModal`** ([qrSvg.ts](../apps/web/lib/workspace/qrSvg.ts), [LocalQrHandoffModal.tsx](../apps/web/components/workspace/LocalQrHandoffModal.tsx)): Zero-dependency local ISO/IEC 18004 QR SVG encoder (Versions 1–10, ECC-M) and reusable handoff modal with live TTL countdown, 4-state indicator, revocation control, and automatic local/private host detection with governed ZIP fallback (`POST .../artifacts/bundle.zip`, `CAP-14`).
 - **`htmlCompileUtils.ts`** ([htmlCompileUtils.ts](../apps/web/lib/workspace/htmlCompileUtils.ts)): Shared `escHtml`, `utf8ByteLength`, `buildSafeDownloadableHtmlDocument` (escapes `<title>`), `copyDualMimeHtmlToClipboard`, and `triggerTextFileDownload`. Plugins should run independent final-artifact validation before clipboard copy or file download.
 
 > **Security Note**: Track 2 is strictly for deterministic compiler-emitted output. Never pass arbitrary untrusted third-party HTML directly to `CompilerOnlyScriptlessFrame` as a general sanitizer.
@@ -131,10 +133,12 @@ A governed B08 module under `modules/<module_dir>/` or `VERONICA_EXTRA_MODULES_D
 
 ---
 
-## 6. Provisional In-Turn Deliveries & Stream Mode (`CAP-06`, `CAP-11`)
+## 6. Provisional Deliveries, Stream Mode, External Skills & Governed Export (`CAP-06`, `CAP-08`, `CAP-11`, `CAP-14`)
 
 - **Provisional Deliveries (`CAP-06`)**: In-turn `artifact_published` and `artifact_status_changed` SSE events update `liveDeliveries.ts` (`published_pending -> awaiting_catalog -> confirmed | unavailable -> removed`), scoped by `(tenantId, principalId, sessionId, appId, branchLeafId, bindingRev, authGen)` and `runId`, so panels show mid-turn delivery progress without bypassing `artifacts.ts` `currentDeliveries()` catalog verification.
+- **External Governed Skill Catalog (`CAP-08`)**: Opt-in `VERONICA_EXTRA_SKILLS_DIR` paired with mandatory `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` loads `ext.<namespace>.<name>` declarative skill packages via `O_NOFOLLOW` + `dir_fd`, binds `catalog_source` and `catalog_digest` in B07/B14 authorization evidence, enforces explicit allowlisting in `allowed_skill_packages` (default-deny in compat mode), and checks `revoked_revisions` + closed output sets in `validate_set`.
 - **Stream Mode (`CAP-11`)**: `turn_start`, `turn_end`, and `agent_end` expose real adapter-reported `stream_mode` (`'incremental'`, `'buffered_fallback'`, or `'unknown'`), stored per session and surfaced to plugins via `host.view.streamMode`.
+- **Governed ZIP Export & Isolated Public Media Handoff (`CAP-14`)**: `POST /v1/tenants/{tid}/agent/sessions/{sid}/artifacts/bundle.zip` builds zip-slip-proof archives from verified active-branch `ArtifactDelivery` revisions; `/v1/public/handoff/*` + `/p/<token>` provide default-closed external PNG/JPEG handoff governed by `TenantPreviewPolicy`, parent-bound budgets, and BP03R2 erasure barriers.
 
 ---
 

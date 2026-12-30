@@ -19,10 +19,12 @@ from __future__ import annotations
 import http.server
 import json
 from pathlib import Path
+import secrets
 import tempfile
 import threading
+import time
 import unittest
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 from veronica.adapters.sandbox_boundary import SandboxBoundaryError
 from veronica.adapters.sandbox_ctk import verify_sandbox_adapter
@@ -48,8 +50,53 @@ class _ShellEchoProviderServer:
         self.create_idem: Dict[str, str] = {}
         self.ops: Dict[str, Dict[str, Any]] = {}
         self.exec_idem: Dict[str, str] = {}
+        self.cleanup_receipts: Dict[str, Dict[str, Any]] = {}
+        self._authority_runtime: Any = None
+        self._issued_cleanup_auths: Dict[str, Dict[str, Any]] = {}
 
         srv = self
+
+        def _verify_se_cleanup_auth(sid: str, cb_val: str, adm_val: str, eff_val: str) -> bool:
+            if not (cb_val and adm_val and eff_val):
+                return False
+            with srv.lock:
+                rec = srv._issued_cleanup_auths.get(cb_val)
+            if rec is not None:
+                return (
+                    rec['workspace_id'] == sid
+                    and rec['adm'] == adm_val
+                    and rec['eff'] == eff_val
+                    and not rec['revoked']
+                    and float(rec['expires_at']) > time.time()
+                )
+            rt = srv._authority_runtime
+            if rt is not None:
+                st = rt._get_sandbox_state_store(create=False)
+                if st is not None:
+                    row = st._conn.execute(
+                        'SELECT * FROM sandbox_cleanup_bindings WHERE cleanup_binding_id = ?',
+                        (cb_val,),
+                    ).fetchone()
+                    if row is not None and (
+                        str(row['status']) == 'active'
+                        and float(row['revoked_at'] or 0.0) == 0.0
+                        and float(row['expires_at'] or 0.0) > time.time()
+                        and str(row['bp04_admission_ref']) == adm_val
+                        and str(row['bp03_effect_auth_ref']) == eff_val
+                    ):
+                        if str(row['issued_by'] or '') == f'ctk-scope:{sid}':
+                            return True
+                        ob_m = st._conn.execute(
+                            'SELECT 1 FROM sandbox_cleanup_obligations WHERE cleanup_binding_id = ? AND remote_workspace_id = ? LIMIT 1',
+                            (cb_val, sid),
+                        ).fetchone()
+                        b_m = st._conn.execute(
+                            'SELECT 1 FROM sandbox_bindings WHERE tenant_id = ? AND connection_id = ? AND remote_workspace_id = ? LIMIT 1',
+                            (str(row['tenant_id']), str(row['connection_id']), sid),
+                        ).fetchone()
+                        if ob_m is not None or b_m is not None:
+                            return True
+            return False
 
         class _Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, format, *args):
@@ -75,9 +122,22 @@ class _ShellEchoProviderServer:
                 return json.loads(self.rfile.read(n).decode('utf-8')) if n > 0 else {}
 
             def do_GET(self) -> None:
+                path = self.path.split('?', 1)[0]
+                parts = [p for p in path.split('/') if p]
+                if (
+                    len(parts) == 3
+                    and parts[:2] == ['v1', 'operations']
+                    and self.headers.get('Authorization') == f'Bearer {srv.cleanup_token}'
+                ):
+                    with srv.lock:
+                        rcpt = srv.cleanup_receipts.get(parts[2])
+                    if rcpt is None:
+                        self._send(404, {'error_code': 'cleanup-receipt-not-found'})
+                        return
+                    self._send(200, rcpt)
+                    return
                 if not self._auth_ok():
                     return
-                path = self.path.split('?', 1)[0]
                 if path == '/v1/capabilities':
                     self._send(200, {
                         'provider_name': 'shell-echo-provider-v1',
@@ -87,7 +147,6 @@ class _ShellEchoProviderServer:
                         'capabilities': [{'id': 'sandbox.exec'}, {'id': 'sandbox.files'}],
                     })
                     return
-                parts = [p for p in path.split('/') if p]
                 if len(parts) == 3 and parts[:2] == ['v1', 'sandboxes']:
                     with srv.lock:
                         sb = srv.sandboxes.get(parts[2])
@@ -126,6 +185,12 @@ class _ShellEchoProviderServer:
                         return
                     body = self._json()
                     sid = path[len('/v1/sandboxes/'):-len(':terminate')]
+                    cb_val = str(body.get('cleanup_binding_id') or '').strip()
+                    adm_val = str(body.get('bp04_admission_ref') or '').strip()
+                    eff_val = str(body.get('bp03_effect_auth_ref') or '').strip()
+                    if not _verify_se_cleanup_auth(sid, cb_val, adm_val, eff_val):
+                        self._send(403, {'error_code': 'cleanup-authorization-rejected'})
+                        return
                     fence = int(body.get('fencing_token') or 0)
                     with srv.lock:
                         sb = srv.sandboxes.get(sid)
@@ -139,11 +204,20 @@ class _ShellEchoProviderServer:
                             self._send(202, {'operation_id': body.get('operation_id'), 'status': 'accepted'})
                             return
                         srv.sandboxes.pop(sid, None)
-                    self._send(200, {
-                        'operation_id': body.get('operation_id'),
-                        'verified_deleted': True,
-                        'deletion_receipt_id': f'se_rcpt_{sid}',
-                    })
+                        op_id = str(body.get('operation_id') or '')
+                        rcpt = {
+                            'sandbox_id': sid,
+                            'operation_id': op_id,
+                            'cleanup_binding_id': body.get('cleanup_binding_id') or '',
+                            'generation': sb['gen'],
+                            'fencing_token': fence,
+                            'executor_identity': srv.base_url,
+                            'verified_deleted': True,
+                            'deletion_receipt_id': f'se_rcpt_{sid}',
+                        }
+                        if op_id:
+                            srv.cleanup_receipts[op_id] = rcpt
+                    self._send(200, rcpt)
                     return
 
                 if not self._auth_ok():
@@ -223,6 +297,30 @@ class _ShellEchoProviderServer:
         self.base_url = f'http://127.0.0.1:{self.port}'
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
 
+    def bind_authority_runtime(self, runtime: Any) -> None:
+        self._authority_runtime = runtime
+
+    def issue_valid(self, ws_id: str, *, ttl_seconds: float = 300.0) -> Tuple[str, str, str]:
+        cb = f'clnb_{secrets.token_hex(12)}'
+        tag = secrets.token_hex(6)
+        adm = f'bp04:adm:acme:se:r1:{tag}'
+        eff = f'bp03:eff:acme:se:r1:{tag}:{secrets.token_hex(6)}'
+        with self.lock:
+            self._issued_cleanup_auths[cb] = {
+                'workspace_id': ws_id, 'adm': adm, 'eff': eff,
+                'revoked': False, 'expires_at': time.time() + float(ttl_seconds),
+            }
+        return cb, adm, eff
+
+    def issue_revoked(self, ws_id: str) -> Tuple[str, str, str]:
+        cb, adm, eff = self.issue_valid(ws_id, ttl_seconds=300.0)
+        with self.lock:
+            self._issued_cleanup_auths[cb]['revoked'] = True
+        return cb, adm, eff
+
+    def issue_expired(self, ws_id: str) -> Tuple[str, str, str]:
+        return self.issue_valid(ws_id, ttl_seconds=-10.0)
+
     def start(self) -> None:
         self.thread.start()
 
@@ -246,8 +344,53 @@ class _MinimalIndependentNeutralServer:
         self.idem_ws: Dict[str, str] = {}
         self.op_ledger: Dict[str, Dict[str, Any]] = {}
         self.idem_op: Dict[str, str] = {}
+        self.cleanup_receipts: Dict[tuple[str, str], Dict[str, Any]] = {}
+        self._authority_runtime: Any = None
+        self._issued_cleanup_auths: Dict[str, Dict[str, Any]] = {}
 
         srv = self
+
+        def _verify_min_cleanup_auth(wid: str, cb_val: str, adm_val: str, eff_val: str) -> bool:
+            if not (cb_val and adm_val and eff_val):
+                return False
+            with srv.lock:
+                rec = srv._issued_cleanup_auths.get(cb_val)
+            if rec is not None:
+                return (
+                    rec['workspace_id'] == wid
+                    and rec['adm'] == adm_val
+                    and rec['eff'] == eff_val
+                    and not rec['revoked']
+                    and float(rec['expires_at']) > time.time()
+                )
+            rt = srv._authority_runtime
+            if rt is not None:
+                st = rt._get_sandbox_state_store(create=False)
+                if st is not None:
+                    row = st._conn.execute(
+                        'SELECT * FROM sandbox_cleanup_bindings WHERE cleanup_binding_id = ?',
+                        (cb_val,),
+                    ).fetchone()
+                    if row is not None and (
+                        str(row['status']) == 'active'
+                        and float(row['revoked_at'] or 0.0) == 0.0
+                        and float(row['expires_at'] or 0.0) > time.time()
+                        and str(row['bp04_admission_ref']) == adm_val
+                        and str(row['bp03_effect_auth_ref']) == eff_val
+                    ):
+                        if str(row['issued_by'] or '') == f'ctk-scope:{wid}':
+                            return True
+                        ob_m = st._conn.execute(
+                            'SELECT 1 FROM sandbox_cleanup_obligations WHERE cleanup_binding_id = ? AND remote_workspace_id = ? LIMIT 1',
+                            (cb_val, wid),
+                        ).fetchone()
+                        b_m = st._conn.execute(
+                            'SELECT 1 FROM sandbox_bindings WHERE tenant_id = ? AND connection_id = ? AND remote_workspace_id = ? LIMIT 1',
+                            (str(row['tenant_id']), str(row['connection_id']), wid),
+                        ).fetchone()
+                        if ob_m is not None or b_m is not None:
+                            return True
+            return False
 
         class _MinHandler(http.server.BaseHTTPRequestHandler):
             def log_message(self, format, *args):
@@ -273,9 +416,20 @@ class _MinimalIndependentNeutralServer:
                 return json.loads(self.rfile.read(sz).decode('utf-8')) if sz > 0 else {}
 
             def do_GET(self) -> None:
+                path = self.path.split('?', 1)[0]
+                segs = [p for p in path.split('/') if p]
+                if len(segs) == 5 and segs[:2] == ['v1', 'workspaces'] and segs[3] == 'cleanup-receipts':
+                    if not self._verify(cleanup=True):
+                        return
+                    with srv.lock:
+                        rcpt = srv.cleanup_receipts.get((segs[2], segs[4]))
+                    if rcpt is None:
+                        self._reply(404, {'error': 'cleanup-receipt-not-found'})
+                        return
+                    self._reply(200, rcpt)
+                    return
                 if not self._verify():
                     return
-                path = self.path.split('?', 1)[0]
                 if path == '/v1/manifest':
                     doc: Dict[str, Any] = {
                         'provider_name': 'independent-minimal-sandbox',
@@ -288,7 +442,6 @@ class _MinimalIndependentNeutralServer:
                         doc['extensions'] = ['warm-pool-v1']
                     self._reply(200, doc)
                     return
-                segs = [p for p in path.split('/') if p]
                 if len(segs) == 3 and segs[:2] == ['v1', 'workspaces']:
                     with srv.lock:
                         rec = srv.ws_map.get(segs[2])
@@ -369,6 +522,12 @@ class _MinimalIndependentNeutralServer:
                 segs = [p for p in self.path.split('?', 1)[0].split('/') if p]
                 if len(segs) == 3 and segs[:2] == ['v1', 'workspaces']:
                     wid = segs[2]
+                    cb_val = str(self.headers.get('X-Veronica-Cleanup-Binding-Id') or '').strip()
+                    adm_val = str(self.headers.get('X-Veronica-Admission-Ref') or '').strip()
+                    eff_val = str(self.headers.get('X-Veronica-Effect-Auth-Ref') or '').strip()
+                    if not _verify_min_cleanup_auth(wid, cb_val, adm_val, eff_val):
+                        self._reply(403, {'error': 'cleanup-authorization-rejected'})
+                        return
                     fence = int(self.headers.get('X-Veronica-Fencing-Token') or '0')
                     with srv.lock:
                         rec = srv.ws_map.get(wid)
@@ -379,11 +538,20 @@ class _MinimalIndependentNeutralServer:
                             self._reply(409, {'error': 'fencing-token-stale'})
                             return
                         srv.ws_map.pop(wid, None)
-                    self._reply(200, {
-                        'operation_id': self.headers.get('X-Veronica-Operation-Id') or '',
-                        'verified_deleted': True,
-                        'deletion_receipt_id': f'min_rcpt_{wid}',
-                    })
+                        op_id = str(self.headers.get('X-Veronica-Operation-Id') or '')
+                        rcpt = {
+                            'workspace_id': wid,
+                            'operation_id': op_id,
+                            'cleanup_binding_id': self.headers.get('X-Veronica-Cleanup-Binding-Id') or '',
+                            'generation': rec['gen'],
+                            'fencing_token': fence,
+                            'executor_identity': srv.base_url,
+                            'verified_deleted': True,
+                            'deletion_receipt_id': f'min_rcpt_{wid}',
+                        }
+                        if op_id:
+                            srv.cleanup_receipts[(wid, op_id)] = rcpt
+                    self._reply(200, rcpt)
                     return
                 self._reply(404, {'error': 'unknown-route'})
 
@@ -391,6 +559,30 @@ class _MinimalIndependentNeutralServer:
         self.port = self.server.server_address[1]
         self.base_url = f'http://127.0.0.1:{self.port}'
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def bind_authority_runtime(self, runtime: Any) -> None:
+        self._authority_runtime = runtime
+
+    def issue_valid(self, ws_id: str, *, ttl_seconds: float = 300.0) -> Tuple[str, str, str]:
+        cb = f'clnb_{secrets.token_hex(12)}'
+        tag = secrets.token_hex(6)
+        adm = f'bp04:adm:acme:min:r1:{tag}'
+        eff = f'bp03:eff:acme:min:r1:{tag}:{secrets.token_hex(6)}'
+        with self.lock:
+            self._issued_cleanup_auths[cb] = {
+                'workspace_id': ws_id, 'adm': adm, 'eff': eff,
+                'revoked': False, 'expires_at': time.time() + float(ttl_seconds),
+            }
+        return cb, adm, eff
+
+    def issue_revoked(self, ws_id: str) -> Tuple[str, str, str]:
+        cb, adm, eff = self.issue_valid(ws_id, ttl_seconds=300.0)
+        with self.lock:
+            self._issued_cleanup_auths[cb]['revoked'] = True
+        return cb, adm, eff
+
+    def issue_expired(self, ws_id: str) -> Tuple[str, str, str]:
+        return self.issue_valid(ws_id, ttl_seconds=-10.0)
 
     def start(self) -> None:
         self.thread.start()
@@ -425,7 +617,7 @@ class TestStage3DualAdaptersAndCtk(unittest.TestCase):
             service_identity=se_srv.base_url, secret_resolver=reg,
             logical_secret_id='se-api', cleanup_logical_secret_id='se-cln',
         )
-        se_report = verify_sandbox_adapter(se_adapter)
+        se_report = verify_sandbox_adapter(se_adapter, cleanup_auth_fixture=se_srv)
         self.assertTrue(se_report.all_required_passed, se_report.to_dict())
         self.assertTrue(se_report.endpoint_fencing_proven)
         self.assertEqual(se_report.observed_guarantee_tier, 'durable_dedup_exec')
@@ -444,7 +636,7 @@ class TestStage3DualAdaptersAndCtk(unittest.TestCase):
             tenant_id='acme', service_identity=se_202.base_url, secret_resolver=reg,
             logical_secret_id='se202-api', cleanup_logical_secret_id='se202-cln',
         )
-        rep_202 = verify_sandbox_adapter(se_202_adapter)
+        rep_202 = verify_sandbox_adapter(se_202_adapter, cleanup_auth_fixture=se_202)
         self.assertFalse(rep_202.all_required_passed)
         self.assertEqual(rep_202.observed_qualification_candidate, 'offline_evaluation_only')
 
@@ -460,7 +652,7 @@ class TestStage3DualAdaptersAndCtk(unittest.TestCase):
             tenant_id='acme', service_identity=min_srv.base_url, secret_resolver=reg,
             logical_secret_id='min-api', cleanup_logical_secret_id='min-cln',
         )
-        min_report = verify_sandbox_adapter(min_adapter)
+        min_report = verify_sandbox_adapter(min_adapter, cleanup_auth_fixture=min_srv)
         self.assertTrue(min_report.all_required_passed, min_report.to_dict())
         self.assertTrue(min_report.endpoint_fencing_proven)
         self.assertEqual(min_report.observed_qualification_candidate, 'ha_production_candidate_pending_formal_admission')
@@ -477,7 +669,7 @@ class TestStage3DualAdaptersAndCtk(unittest.TestCase):
             tenant_id='acme', service_identity=u_srv.base_url, secret_resolver=reg,
             logical_secret_id='u-api', cleanup_logical_secret_id='u-cln',
         )
-        u_report = verify_sandbox_adapter(u_adapter)
+        u_report = verify_sandbox_adapter(u_adapter, cleanup_auth_fixture=u_srv)
         self.assertFalse(u_report.endpoint_fencing_proven)
         self.assertEqual(u_report.observed_qualification_candidate, 'offline_evaluation_only')
 

@@ -12,11 +12,15 @@
 4. **受治理 Agent 与开放实时协议闭环**：交付模型授权与 `BP03R1` 原子预算预留 + 租约/纪元防脑裂 + 调用后硬熔断、独立存储崩溃对账、工具调用幂等声明、协作式运行取消、分叉树形会话与 `BP03R2` v2 全树擦除墓碑、`reasoning_content` 三重隔离、支持 SSE 流式与分支切换的零 CDN `/ui` 工作台、Chat Completions SSE 与 Responses API（同步/SSE/ASGI WebSocket）以及 `2025-11-25` 至 `2024-11-05` MCP 多版本工具宿主。
 5. **跨语言离线审计与云原生多副本验证**：完成零依赖 Go Witness 13 项离线防篡改校验器、非 root 只读 Kubernetes 清单、基于共享 PostgreSQL 18 的多副本统一状态同步、`X-Veronica-Sig-Version: 2` 规范请求签名、有界背压（`429`）与 `DRAINING` 停机排水，并通过多副本与故障转移验证。
 6. **企业多租户控制平面与可定制 Web Studio 模板**：交付默认拒绝的 `/v1/platform/*` 企业控制平面 API（SQLite 与 PostgreSQL 18 双后端对等，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知多模型 Provider 注册与路由——仅存环境变量名与 `/models` 实时探测、`BP03R1` 预算恢复与哈希链审计账本），以及完全解耦的 **Node.js 26 Active LTS + Next.js 16 + TypeScript 7** Web Studio 模板（`apps/web/`、`deploy/compose/studio.yaml`），内置服务端 Sig v2 BFF、OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC `policy_version` 实时会话驱逐、Markdown/CSP 沙箱 Artifacts/分支树图、服务端强制 HITL 工具审批门禁及单文件品牌/插件定制入口。
+7. **自主 Agent 核心底座、确定性验证闭环与多协议引擎**：交付任务规划（`update_plan`）、结构化澄清（`ask_clarification`）、由 52 场景离线 CI 评测门禁护航的诚实完成门禁（离线评测 0% 伪完成）；补齐带行号读取、局部定向编辑、`sandbox_glob`、`sandbox_grep` 及 SQLite/PostgreSQL 对等 `ToolResultStore`、多格式确定性产物验证器（`sandbox_verify_artifact`）与验证-评审-修复闭环、重型工具 Schema 延迟加载与 KV-Cache 感知计量；新增零第三方依赖的 OpenAI Chat/Responses、Anthropic Messages 与 Gemini GenerateContent 原生协议适配器、持久化 `RunExecutionLogStore` 恢复回执、有界只读工具安全并发、三级产物信任分类、有界并行子代理委托、受治理外部 MCP 客户端、带密钥拦截与擦除墓碑的租户/主体/项目隔离长期记忆及配套 Web Studio 工作台与管理台面板。
 
 ## 下一阶段工程重点
 
 | 优先级 | 方向 | 目标 |
 |---|---|---|
+| 高 | 多厂商分层路由与原生多模态视觉自审实测 | 结合 Offering 能力档案实现按任务/阶段自动分层路由（复杂规划、重型建模与视觉质检路由至强模型或多模态模型，常规检索与校验留在低成本模型），并在多厂商环境下完成跨厂商自动故障切换与渲染草稿图视觉自审闭环实测 |
+| 中 | 多副本持久化 / 无状态文件版本句柄 | 将进程内有界的 `file_version` / `base_version` 乐观并发句柄映射（由 `sandbox_read_file` 签发、编辑时校验）升级为跨副本共享存储或无状态摘要句柄，避免工作进程重启或多副本切换时触发 `sandbox-file-unknown-version` |
+| 中 | Web Studio 可观测与信任分级可视化增强 | 在现有 Web Studio 受控交互预览与完成门禁告警基础上，进一步于工作台与管理台透出提示词缓存命中率与 `token_usage_summary` 可视化、完整三级产物信任分级标识以及验证器缺陷/修复详细轨迹 |
 | 中 | 受治理交互会话控制面（Interactive Control Plane） | 在独立原型契约与零依赖内核中演进有界会话租约、与普通请求共享 `BP03R1` 权威的连续预算窗口/检查点、`ControlEpoch` 人类接管屏障、一次性 `ActionPermit`、分离观察/引导/输入权限的 RBAC 约束、`BP03R2` 原始媒体零落盘边界及独立版本化 Go Witness 离线证据校验 |
 | 中 | 外部 Realtime Broker 与桌面沙箱参考接入 | 实现解耦的外部 **Realtime Session Broker**（先落地有界 Server-to-Server WebSocket 实时传输，再按需评估可选 WebRTC 客户端协商）与 **Desktop Control Sandbox** 适配器（沿“只读观察 → 非交互式 Overlay 视觉引导 → 可中断有限键鼠输入”路线演进，并明确要求具备本地立即停止与可强制执行的预算上限） |
 | 中 | 可选 Redis 防重放与流租约适配器 | 在现有 `NonceStorePort`（内存 / SQLite WAL / PostgreSQL）与进程内背压计数基础上，为超高 QPS 网关提供可选 Redis 适配器 |

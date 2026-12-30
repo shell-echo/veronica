@@ -137,6 +137,7 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         entitlement_refs=('allowed_ui_extensions',),
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
+            'apps/web/tests/wechat-live-studio.test.ts',
         ),
     ),
     PlatformCapabilityEntry(
@@ -159,6 +160,7 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         entitlement_refs=('allowed_ui_extensions',),
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
+            'apps/web/tests/wechat-live-studio.test.ts',
         ),
         deferred_notes=(
             'Track 2 strictly validates deterministic compiler-emitted HTML/SVG output and is NOT a general-purpose '

@@ -1,4 +1,5 @@
 import type { StudioPlugin } from '../registry';
+import { wechatArticlePlugin } from '../wechat/plugin';
 import {
   resolveEnabledOfficialPluginPackIds,
   type OfficialPluginPackId,
@@ -11,7 +12,9 @@ import {
  * build-time opt-in via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (default-off upstream).
  * Runtime visibility and execution remain governed by `capabilityUiPolicy` and RBAC.
  */
-export const OFFICIAL_PLUGIN_PACK_CATALOG: Readonly<Record<OfficialPluginPackId, StudioPlugin>> = {};
+export const OFFICIAL_PLUGIN_PACK_CATALOG: Readonly<Record<OfficialPluginPackId, StudioPlugin>> = {
+  'wechat-article': wechatArticlePlugin,
+};
 
 export function resolveEnabledOfficialPluginPacks(
   rawEnvValue?: string | null,

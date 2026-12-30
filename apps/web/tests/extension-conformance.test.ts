@@ -242,11 +242,23 @@ function makeFixtureConfig() {
 
 describe('CAP-01: Official Optional Plugin Packs & Centralized Studio Authorization', () => {
   it('defaults to zero optional packs, allows whitelisted packs, and fails closed on unknown tokens', () => {
-    assert.deepEqual(OFFICIAL_PLUGIN_PACK_IDS, []);
+    assert.deepEqual(OFFICIAL_PLUGIN_PACK_IDS, ['wechat-article']);
     assert.deepEqual(resolveEnabledOfficialPluginPackIds(''), []);
     assert.deepEqual(resolveEnabledOfficialPluginPackIds(null), []);
+    assert.deepEqual(
+      resolveEnabledOfficialPluginPackIds('  wechat-article , WECHAT-ARTICLE '),
+      ['wechat-article'],
+    );
     assert.throws(
       () => resolveEnabledOfficialPluginPackIds('unknown-pack'),
+      /studio-plugin-pack-unknown:unknown-pack/,
+    );
+
+    const badOfficial = parseOfficialPluginPackSelection('wechat-article,unknown-pack,../evil');
+    assert.deepEqual(badOfficial.enabledPackIds, ['wechat-article']);
+    assert.deepEqual(badOfficial.invalidTokens, ['unknown-pack', '../evil']);
+    assert.throws(
+      () => resolveEnabledOfficialPluginPackIds('wechat-article,unknown-pack'),
       /studio-plugin-pack-unknown:unknown-pack/,
     );
 

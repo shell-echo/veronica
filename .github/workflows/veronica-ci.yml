@@ -393,7 +393,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
 
-      - name: Install dependencies, run BFF security tests, typecheck, and build standalone bundle
+      - name: Install dependencies, run BFF security tests, typecheck, and build standalone bundle (default & optional pack)
         working-directory: apps/web
         env:
           VERONICA_ASSERT_EMPTY_EXTENSION_STUBS: ${{ github.repository == 'shell-echo/veronica' && '1' || '0' }}
@@ -402,6 +402,8 @@ jobs:
           pnpm test
           pnpm typecheck
           pnpm build
+          NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm test
+          NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
 
       - name: Run live BFF <-> Veronica Sig v2 + SSE + Tenant Lifecycle E2E smoke test
         run: |

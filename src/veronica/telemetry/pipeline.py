@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace as dataclass_replace
 import hashlib
 import secrets
 import threading
@@ -13,10 +14,12 @@ from veronica.telemetry.context import bind_trace_handle
 from veronica.telemetry.model import (
     ANCHOR_REGISTRY,
     RunTrackingState,
+    SpanEvent,
     SpanLink,
     TelemetryConfig,
     TelemetrySpan,
     TraceHandle,
+    VALID_SURFACES,
     generate_span_id,
     generate_trace_id,
 )
@@ -24,9 +27,23 @@ from veronica.telemetry.policy import (
     DenyAllExportAuthorizer,
     TelemetryExportAuthorizer,
     build_export_auth_request_for_span,
+    contains_normalized_token,
+    has_any_control_or_format_char,
     project_span,
 )
 from veronica.telemetry.ports import CompositeTelemetrySink, NoopTelemetrySink, TelemetrySinkPort
+
+# Closed platform-generated metadata keys set exclusively by telemetry core/projection;
+# exempt from substring tenant_id scrubbing so short tenant IDs like "dev" or "prototype"
+# never delete `veronica.telemetry.profile` / `veronica.telemetry.maturity` / `veronica.stage`.
+_PLATFORM_TRUSTED_METADATA_KEYS = frozenset((
+    'veronica.telemetry.non_authoritative',
+    'veronica.telemetry.maturity',
+    'veronica.telemetry.profile',
+    'veronica.surface',
+    'veronica.stage',
+    'veronica.code_anchor',
+))
 
 
 def _hash_bucket(value: str, salt: bytes) -> str:
@@ -208,17 +225,37 @@ class TelemetryPipeline:
             s_ns = int(start_time_unix_nano) if start_time_unix_nano is not None else now_ns
             e_ns = int(end_time_unix_nano) if end_time_unix_nano is not None else now_ns
 
-            merged_attrs: Dict[str, Any] = dict(attrs or {})
-            merged_attrs.setdefault('veronica.surface', handle.surface)
-            merged_attrs.setdefault('veronica.stage', stage)
+            # Reject whitespace-padded attribute key aliases (e.g. ' veronica.surface') uniformly
+            # with `project_span` so callers cannot forge or override authoritative platform keys.
+            merged_attrs: Dict[str, Any] = {}
+            if attrs:
+                for raw_k, raw_v in attrs.items():
+                    raw_ks = str(raw_k)
+                    ck = raw_ks.strip()
+                    if not ck or raw_ks != ck:
+                        continue
+                    if ck in _PLATFORM_TRUSTED_METADATA_KEYS:
+                        if ck == 'veronica.surface' and str(raw_v).strip() in VALID_SURFACES:
+                            merged_attrs['veronica.surface'] = str(raw_v).strip()
+                        continue
+                    merged_attrs[ck] = raw_v
+            raw_surface = str(merged_attrs.get('veronica.surface') or '').strip()
+            merged_attrs['veronica.surface'] = (
+                raw_surface
+                if raw_surface in VALID_SURFACES
+                else (handle.surface if handle.surface in VALID_SURFACES else 'unknown')
+            )
+            merged_attrs['veronica.stage'] = stage if stage in ANCHOR_REGISTRY else 'internal'
             if anomaly_code:
                 merged_attrs.setdefault('veronica.anomaly_code', anomaly_code)
             code_anchor = ''
             if self._config.expose_code_anchors:
                 ak = anchor_key or stage
                 code_anchor = str(ANCHOR_REGISTRY.get(ak, ''))
-                if code_anchor:
-                    merged_attrs.setdefault('veronica.code_anchor', code_anchor)
+            if code_anchor:
+                merged_attrs['veronica.code_anchor'] = code_anchor
+            else:
+                merged_attrs.pop('veronica.code_anchor', None)
             eff_status_message = status_message
             eff_events = events
             eff_links = links
@@ -226,14 +263,24 @@ class TelemetryPipeline:
                 raw_tid = str(handle.tenant_id or '').strip()
 
                 def _has_raw_tid(val: Any) -> bool:
-                    return bool(raw_tid and raw_tid in str(val or ''))
+                    return contains_normalized_token(val, raw_tid)
 
-                if handle.session_id and not _has_raw_tid(handle.session_id):
+                if (
+                    handle.session_id
+                    and not has_any_control_or_format_char(handle.session_id)
+                    and not _has_raw_tid(handle.session_id)
+                ):
                     merged_attrs.setdefault('session.id', handle.session_id)
-                if handle.run_id and not _has_raw_tid(handle.run_id):
+                if (
+                    handle.run_id
+                    and not has_any_control_or_format_char(handle.run_id)
+                    and not _has_raw_tid(handle.run_id)
+                ):
                     merged_attrs.setdefault('veronica.run_id', handle.run_id)
                 if raw_tid:
                     for ak_key in list(merged_attrs.keys()):
+                        if ak_key in _PLATFORM_TRUSTED_METADATA_KEYS:
+                            continue
                         if _has_raw_tid(merged_attrs[ak_key]):
                             merged_attrs.pop(ak_key, None)
                     if _has_raw_tid(eff_status_message):
@@ -288,6 +335,52 @@ class TelemetryPipeline:
                 max_events_per_span=self._config.max_events_per_span,
                 max_links_per_span=self._config.max_links_per_span,
             )
+
+            # Post-projection verification pass (defense in depth): guarantee no normalization
+            # inside `project_span` ever reconstituted raw `tenant_id` across caller-supplied attrs, events, links, or status,
+            # while preserving trusted platform-generated metadata (`veronica.telemetry.*`, `veronica.surface`, `veronica.stage`, `veronica.code_anchor`).
+            if handle.profile == 'dev_whitebox' and handle.tenant_id:
+                raw_tid_post = str(handle.tenant_id).strip()
+                clean_attrs = tuple(
+                    (k, v) for k, v in span.attributes
+                    if k in _PLATFORM_TRUSTED_METADATA_KEYS or not contains_normalized_token(v, raw_tid_post)
+                )
+                clean_status_msg = '' if contains_normalized_token(span.status_message, raw_tid_post) else span.status_message
+                clean_events = tuple(
+                    SpanEvent(
+                        name=ev.name,
+                        time_unix_nano=ev.time_unix_nano,
+                        attributes=tuple(
+                            (ek, evv) for ek, evv in ev.attributes
+                            if not contains_normalized_token(evv, raw_tid_post)
+                        ),
+                    )
+                    for ev in span.events
+                )
+                clean_links = tuple(
+                    SpanLink(
+                        trace_id=lk.trace_id,
+                        span_id=lk.span_id,
+                        attributes=tuple(
+                            (lk_k, lk_v) for lk_k, lk_v in lk.attributes
+                            if not contains_normalized_token(lk_v, raw_tid_post)
+                        ),
+                    )
+                    for lk in span.links
+                )
+                if (
+                    clean_attrs != span.attributes
+                    or clean_status_msg != span.status_message
+                    or clean_events != span.events
+                    or clean_links != span.links
+                ):
+                    span = dataclass_replace(
+                        span,
+                        status_message=clean_status_msg,
+                        attributes=clean_attrs,
+                        events=clean_events,
+                        links=clean_links,
+                    )
 
             sink_is_local = bool(getattr(self._sink, 'is_local_or_private_only', False))
             auth_req = build_export_auth_request_for_span(

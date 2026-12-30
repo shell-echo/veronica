@@ -80,6 +80,7 @@ class _LoopbackOtlpServer:
         self.mode = mode  # 'ok' | '500' | 'stall'
         self.lock = threading.Lock()
         self.batches: list[dict] = []
+        self.headers: list[dict] = []
         self.spans: list[dict] = []
         self.release_stall = threading.Event()
         parent = self
@@ -100,8 +101,10 @@ class _LoopbackOtlpServer:
                         pass
                     return
                 doc = json.loads(body.decode('utf-8'))
+                hdr_map = {k.lower(): v for k, v in self.headers.items()}
                 with parent.lock:
                     parent.batches.append(doc)
+                    parent.headers.append(hdr_map)
                     for rs in doc.get('resourceSpans', []):
                         for ss in rs.get('scopeSpans', []):
                             parent.spans.extend(ss.get('spans', []))
@@ -156,7 +159,7 @@ def _make_otlp_pipeline(
     url: str,
     port: int,
     *,
-    projection: str = 'langfuse_v3',
+    projection: str = 'langfuse_v4',
     profile: str = 'prod_zero_pii',
     known_safe_models: frozenset[str] = frozenset(('veronica-stub-v1', 'model-a', 'model-b')),
     read_timeout_seconds: float = 1.5,
@@ -237,7 +240,7 @@ class TestTelemetryTraceEndToEnd(unittest.TestCase):
             env_proto = {
                 'VERONICA_OTLP_EXPORT_ENABLED': 'true',
                 'VERONICA_OTLP_ENDPOINT': collector.url,
-                'VERONICA_OTLP_PROJECTION': 'langfuse_v3',
+                'VERONICA_OTLP_PROJECTION': 'langfuse_v4',
                 'VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP': 'true',
                 'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
                 'VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN': 'true',
@@ -277,7 +280,7 @@ class TestTelemetryTraceEndToEnd(unittest.TestCase):
     def test_sync_and_sse_agent_session_turns_export_full_linked_trace_tree(self) -> None:
         collector = _LoopbackOtlpServer(mode='ok')
         try:
-            pipe = _make_otlp_pipeline(collector.url, collector.port, projection='langfuse_v3')
+            pipe = _make_otlp_pipeline(collector.url, collector.port, projection='langfuse_v4')
             with TemporaryDirectory() as td:
                 rt = MultiTenantPlatformRuntime(Path(td), telemetry_pipeline=pipe)
                 try:
@@ -316,6 +319,9 @@ class TestTelemetryTraceEndToEnd(unittest.TestCase):
 
             roots = [s for s in collector.spans if 'parentSpanId' not in s]
             self.assertEqual(len(roots), 2)
+            self.assertGreaterEqual(len(collector.headers), 1)
+            for hdrs in collector.headers:
+                self.assertEqual(hdrs.get('x-langfuse-ingestion-version'), '4')
             for root in roots:
                 tid = root['traceId']
                 tree = [s for s in collector.spans if s['traceId'] == tid]

@@ -17,6 +17,7 @@ import json
 import math
 import re
 import time
+import unicodedata
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.context_compaction import redact_sensitive_text
@@ -189,10 +190,34 @@ _UNCLOSED_PEM_RE = re.compile(r'-----BEGIN [A-Z0-9 ]+-----')
 _JWT_RE = re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b')
 _AWS_KEY_RE = re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b')
 _GOOGLE_KEY_RE = re.compile(r'\bAIza[0-9A-Za-z_-]{20,}\b')
-_PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|xoxb|xoxp|glpat)-[A-Za-z0-9._-]{8,}\b')
+_PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}\b')
 _AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
 _DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
 _QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
+# Unanchored high-signal token patterns used ONLY when obfuscation (control/format chars or escapes) is present,
+# preventing control-char removal from defeating leading word-boundary anchors (`prefix\x00sk-...`, `prefix\ngh\tp_...`,
+# `prefix\x00Bea\x00rer ...`).
+_CTRL_OPT = r'[\x00-\x1f\x7f]*'
+_OBFUSCATED_INLINE_SECRET_RES = (
+    re.compile(r'(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}'),
+    re.compile(r'(?:AKIA|ASIA)[0-9A-Z]{16}'),
+    re.compile(r'AIza[0-9A-Za-z_-]{20,}'),
+    re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'),
+    re.compile(r'(?i)(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}'),
+    re.compile(
+        r'(?i)(?:'
+        + f'b{_CTRL_OPT}e{_CTRL_OPT}a{_CTRL_OPT}r{_CTRL_OPT}e{_CTRL_OPT}r'
+        + '|'
+        + f'b{_CTRL_OPT}a{_CTRL_OPT}s{_CTRL_OPT}i{_CTRL_OPT}c'
+        + r')[\s\x00-\x1f\x7f]+(?:[A-Za-z0-9+/=._-][\x00-\x1f\x7f]*){8,}'
+    ),
+    _DSN_CRED_RE,
+    _QUERY_SECRET_RE,
+    _UNCLOSED_PEM_RE,
+)
+_MAX_TOKEN_SCAN_NODES = 64
+_MAX_TOKEN_SCAN_LEAF_CHARS = 4096
+_MAX_TOKEN_SCAN_TOTAL_CHARS = 4096
 _PROTECTED_REASONING_MARKER_RE = re.compile(
     r'(?i)(?:reasoning_content|internal_reasoning|thinking_delta|reasoning_opaque)'
 )
@@ -230,23 +255,238 @@ def _object_contains_sensitive_key(obj: Any, *, depth: int = 0) -> bool:
     return False
 
 
-_UNICODE_HEX_ESCAPE_RE = re.compile(r'\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')
+_UNICODE_HEX_ESCAPE_RE = re.compile(r'\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')
+_SIMPLE_CTRL_ESCAPE_RE = re.compile(r'\\([0ntr])')
+_SIMPLE_CTRL_ESCAPE_MAP = {'0': '\x00', 'n': '\n', 't': '\t', 'r': '\r'}
 
 
-def _decode_unicode_hex_escapes(raw: str) -> str:
-    if '\\u' not in raw and '\\x' not in raw:
-        return raw
-    return _UNICODE_HEX_ESCAPE_RE.sub(
-        lambda m: chr(int(m.group(1) or m.group(2), 16)),
-        raw,
+def _decode_unicode_hex_escapes(raw: str, *, max_rounds: int = 4) -> str:
+    """Iteratively decode bounded Unicode/hex and simple control escapes up to `max_rounds`."""
+    cur = raw
+    for _ in range(max_rounds):
+        if '\\' not in cur:
+            break
+
+        def _repl(m: re.Match[str]) -> str:
+            hex_s = m.group(1) or m.group(2) or m.group(3)
+            cp = int(hex_s, 16)
+            if 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                return chr(cp)
+            return m.group(0)
+
+        nxt = _UNICODE_HEX_ESCAPE_RE.sub(_repl, cur)
+        nxt = _SIMPLE_CTRL_ESCAPE_RE.sub(lambda m: _SIMPLE_CTRL_ESCAPE_MAP[m.group(1)], nxt)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
+
+
+def _is_ctrl_or_format_char(ch: str) -> bool:
+    code = ord(ch)
+    return code < 32 or code == 127 or unicodedata.category(ch) in ('Cc', 'Cf')
+
+
+def normalize_control_chars(raw: str) -> str:
+    """Strip ASCII control chars (except tab/newline) and Unicode Cc/Cf format/control chars."""
+    return ''.join(
+        ch
+        for ch in raw
+        if ch in ('\n', '\t') or not _is_ctrl_or_format_char(ch)
     )
 
 
-def _has_structured_secret(raw: str) -> bool:
-    decoded = _decode_unicode_hex_escapes(raw)
-    if _SENSITIVE_STRUCTURED_KEY_RE.search(raw) or _SENSITIVE_STRUCTURED_KEY_RE.search(decoded):
+def strip_all_control_and_format_chars(raw: str) -> str:
+    """Strip ALL ASCII control chars (including TAB/LF/CR/NUL) and Unicode Cc/Cf chars."""
+    return ''.join(ch for ch in raw if not _is_ctrl_or_format_char(ch))
+
+
+def _replace_control_and_format_with_space(raw: str) -> str:
+    """Replace ALL ASCII control chars and Unicode Cc/Cf chars with a single ASCII space."""
+    return ''.join(' ' if _is_ctrl_or_format_char(ch) else ch for ch in raw)
+
+
+def has_any_control_or_format_char(raw: str) -> bool:
+    """Return True if string contains any ASCII control char (including CR/LF/TAB/NUL) or Unicode Cc/Cf char."""
+    return any(_is_ctrl_or_format_char(ch) for ch in raw)
+
+
+def _expand_inspection_variants_checked(raw: str) -> Tuple[Tuple[str, ...], bool]:
+    """Generate deduplicated inspection variants and report `unconverged=True` if nested escapes exceed 4 rounds."""
+    if '\\' not in raw and not has_any_control_or_format_char(raw):
+        return (raw,), False
+
+    seen: List[str] = []
+    unconverged = False
+
+    def _add(val: str) -> None:
+        if val not in seen:
+            seen.append(val)
+
+    def _fixed_point(transform: Any) -> str:
+        nonlocal unconverged
+        cur = raw
+        converged = False
+        for _ in range(4):
+            dec_pre = _decode_unicode_hex_escapes(cur)
+            nxt = transform(dec_pre)
+            dec_post = _decode_unicode_hex_escapes(nxt)
+            _add(dec_pre)
+            _add(nxt)
+            _add(dec_post)
+            if dec_post == cur:
+                converged = True
+                break
+            cur = dec_post
+        if not converged:
+            # Verify whether one extra step still changes the string (true non-convergence -> fail-closed).
+            probe = _decode_unicode_hex_escapes(transform(_decode_unicode_hex_escapes(cur)))
+            if probe != cur:
+                unconverged = True
+        return cur
+
+    cur_strip = _fixed_point(strip_all_control_and_format_chars)
+    _fixed_point(normalize_control_chars)
+    _fixed_point(_replace_control_and_format_with_space)
+
+    for base in (raw, _decode_unicode_hex_escapes(raw), cur_strip):
+        per_line = '\n'.join(
+            strip_all_control_and_format_chars(line)
+            for line in base.replace('\r', '\n').split('\n')
+        )
+        _add(base)
+        _add(per_line)
+        _add(_decode_unicode_hex_escapes(per_line))
+    return tuple(seen), unconverged
+
+
+def _expand_inspection_variants(raw: str) -> Tuple[str, ...]:
+    variants, _ = _expand_inspection_variants_checked(raw)
+    return variants
+
+
+def _exceeds_scan_budget(candidate: Any, budget: List[int], *, depth: int = 0) -> bool:
+    """Pure O(1)-per-node length/size pre-check running BEFORE any string normalization."""
+    if depth > 16 or budget[0] <= 0 or budget[1] < 0:
         return True
-    for candidate in (raw, decoded):
+    budget[0] -= 1
+    if candidate is None or isinstance(candidate, bool):
+        return False
+    if isinstance(candidate, Mapping):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for k, v in candidate.items():
+            if _exceeds_scan_budget(k, budget, depth=depth + 1):
+                return True
+            if _exceeds_scan_budget(v, budget, depth=depth + 1):
+                return True
+        return False
+    if isinstance(candidate, (list, tuple, set, frozenset)):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for item in candidate:
+            if _exceeds_scan_budget(item, budget, depth=depth + 1):
+                return True
+        return False
+    if isinstance(candidate, str):
+        n = len(candidate)
+    else:
+        n = len(str(candidate))
+    if n > _MAX_TOKEN_SCAN_LEAF_CHARS:
+        return True
+    budget[1] -= n
+    return budget[1] < 0
+
+
+def contains_normalized_token(
+    candidate: Any,
+    secret_token: str,
+    *,
+    _depth: int = 0,
+    _budget: Optional[List[int]] = None,
+    _tok_variants: Optional[Tuple[str, ...]] = None,
+) -> bool:
+    """Recursively check whether `secret_token` appears in `candidate` with strict O(1) size/work bounds.
+
+    Fail-closed on oversized `secret_token` or string leaves, unconverged nested escapes,
+    deep nesting (`> 16`), or containers exceeding cumulative node/character budgets BEFORE
+    running any string normalization so optional telemetry can never stall synchronous callers.
+    """
+    if _tok_variants is None:
+        if isinstance(secret_token, str):
+            if len(secret_token) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+                return True
+            raw_tok = secret_token.strip()
+        else:
+            if secret_token is None:
+                return False
+            s_tok = str(secret_token)
+            if len(s_tok) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+                return True
+            raw_tok = s_tok.strip()
+        if not raw_tok:
+            return False
+        if has_any_control_or_format_char(raw_tok):
+            stripped_tok = strip_all_control_and_format_chars(raw_tok).strip()
+            _tok_variants = tuple(dict.fromkeys((raw_tok, stripped_tok)))
+        else:
+            _tok_variants = (raw_tok,)
+        # Pre-validate total container node + char budget BEFORE performing any string normalization!
+        if _exceeds_scan_budget(candidate, [_MAX_TOKEN_SCAN_NODES, _MAX_TOKEN_SCAN_TOTAL_CHARS]):
+            return True
+    if _budget is None:
+        _budget = [_MAX_TOKEN_SCAN_NODES, _MAX_TOKEN_SCAN_TOTAL_CHARS]
+    if _depth > 16 or _budget[0] <= 0 or _budget[1] < 0:
+        return True
+    _budget[0] -= 1
+    if candidate is None or isinstance(candidate, bool):
+        return False
+    if isinstance(candidate, Mapping):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for k, v in candidate.items():
+            if contains_normalized_token(k, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+            if contains_normalized_token(v, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+        return False
+    if isinstance(candidate, (list, tuple, set, frozenset)):
+        if len(candidate) > _MAX_TOKEN_SCAN_NODES:
+            return True
+        for item in candidate:
+            if contains_normalized_token(item, '', _depth=_depth + 1, _budget=_budget, _tok_variants=_tok_variants):
+                return True
+        return False
+
+    if isinstance(candidate, str):
+        if len(candidate) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+            return True
+        s = candidate
+    else:
+        s = str(candidate)
+        if len(s) > _MAX_TOKEN_SCAN_LEAF_CHARS:
+            return True
+    if not s:
+        return False
+    _budget[1] -= len(s)
+    if _budget[1] < 0:
+        return True
+    variants, unconverged = _expand_inspection_variants_checked(s)
+    if unconverged:
+        return True
+    for cand_v in variants:
+        for tok in _tok_variants:
+            if tok and tok in cand_v:
+                return True
+    return False
+
+
+def _has_structured_secret(raw: str) -> bool:
+    variants = _expand_inspection_variants(raw)
+    for candidate in variants:
+        if _SENSITIVE_STRUCTURED_KEY_RE.search(candidate):
+            return True
+    for candidate in variants:
         for open_ch, close_ch in (('{', '}'), ('[', ']')):
             first = candidate.find(open_ch)
             last = candidate.rfind(close_ch)
@@ -265,17 +505,35 @@ def _has_structured_secret(raw: str) -> bool:
     return False
 
 
+def _apply_all_secret_redactions(text: str) -> str:
+    """Single canonical inline secret redaction pipeline shared by redaction and obfuscation checks."""
+    out = redact_sensitive_text(text)
+    out = _PEM_RE.sub('[REDACTED_PEM]', out)
+    out = _JWT_RE.sub('[REDACTED_JWT]', out)
+    out = _AWS_KEY_RE.sub('[REDACTED_AWS_KEY]', out)
+    out = _GOOGLE_KEY_RE.sub('[REDACTED_API_KEY]', out)
+    out = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', out)
+    out = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', out)
+    out = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', out)
+    out = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', out)
+    return out
+
+
+def _contains_any_inline_secret(text: str) -> bool:
+    return bool(_UNCLOSED_PEM_RE.search(text)) or _apply_all_secret_redactions(text) != text
+
+
 def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool]:
     """Bounded, fail-closed secret redaction and UTF-8 truncation for `dev_whitebox`.
 
     Returns `(safe_text, dropped_uncertain)`.
+    - Inspects raw, space-separated control-char, control-stripped, and bounded multi-round
+      escape-decoded variants BEFORE redacting so embedded NUL/CR/TAB/LF/ZWSP/unicode-hex escapes
+      cannot evade credential/reasoning detection or break word boundaries.
     - Fail-closed drops the entire field if `len(raw) > _MAX_RAW_REDACT_CHARS` (8192 chars),
-      ensuring no secret, PEM block, or reasoning marker straddling or past the scan limit can leak.
-    - Fail-closed drops the entire field if pre-clipping leaves an unclosed PEM block OR
-      if ANY protected reasoning marker (`reasoning_content`, `internal_reasoning`,
-      `thinking_delta`, `reasoning_opaque`) or structured credential key (`password`,
-      `api_key`, `secret`, `token`, `authorization`, `cookie`, etc.) appears anywhere in the text
-      (including inside prefixed strings or unicode/hex-escaped JSON/dict keys).
+      if ANY protected reasoning marker or structured credential key appears in any variant,
+      if an unclosed PEM header remains, OR if obfuscation (control/format chars or escape sequences)
+      conceals an inline credential matched by the unified redaction pipeline.
     - When UTF-8 truncation slices across ANY token (even 1-11 chars before the cut point),
       strips the ENTIRE partial trailing token (or drops the field if nothing safe remains).
     """
@@ -284,27 +542,34 @@ def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool
     if len(raw) > _MAX_RAW_REDACT_CHARS:
         return '', True
     eff_max = max(64, min(1024, int(max_bytes)))
-    decoded = _decode_unicode_hex_escapes(raw)
-    if (
-        _PROTECTED_REASONING_MARKER_RE.search(raw)
-        or _PROTECTED_REASONING_MARKER_RE.search(decoded)
-        or _has_structured_secret(raw)
-    ):
+    variants, unconverged = _expand_inspection_variants_checked(raw)
+    if unconverged:
         return '', True
-    text = redact_sensitive_text(raw)
-    text = _PEM_RE.sub('[REDACTED_PEM]', text)
+    for cand in variants:
+        if _PROTECTED_REASONING_MARKER_RE.search(cand):
+            return '', True
+    if _has_structured_secret(raw):
+        return '', True
+
+    clean_raw = normalize_control_chars(raw)
+    decoded = _decode_unicode_hex_escapes(raw)
+    has_ctrl_or_escape = has_any_control_or_format_char(raw) or (decoded != raw)
+    if has_ctrl_or_escape:
+        # Fail-closed drop if ANY control-char / whitespace-control / escape variant reveals a credential
+        # (including unanchored high-signal token prefixes when control chars could collapse word boundaries).
+        for cand in variants:
+            if _contains_any_inline_secret(cand) or any(p.search(cand) for p in _OBFUSCATED_INLINE_SECRET_RES):
+                return '', True
+
+    text = _apply_all_secret_redactions(clean_raw)
     # Fail-closed (P0-6): if an unclosed PEM header remains (e.g. END cut off by 8192 cap), drop entire field!
     if _UNCLOSED_PEM_RE.search(text):
         return '', True
-    text = _JWT_RE.sub('[REDACTED_JWT]', text)
-    text = _AWS_KEY_RE.sub('[REDACTED_AWS_KEY]', text)
-    text = _GOOGLE_KEY_RE.sub('[REDACTED_API_KEY]', text)
-    text = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', text)
-    text = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', text)
-    text = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', text)
-    text = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', text)
-    # Strip control characters except tab/newline
-    text = ''.join(ch for ch in text if ch in ('\n', '\t') or (ord(ch) >= 32 and ord(ch) != 127))
+    # Re-verify no control-stripped form of the redacted output still contains a secret!
+    stripped_out = strip_all_control_and_format_chars(text)
+    if _contains_any_inline_secret(stripped_out):
+        return '', True
+    text = normalize_control_chars(text)
 
     enc = text.encode('utf-8')
     if len(enc) <= eff_max:
@@ -611,11 +876,30 @@ def _is_allowed_dev_attr_key(key: str) -> bool:
 def _project_dev_attr(key: str, val: Any, *, max_attr_bytes: int) -> Optional[AttrValue]:
     if not _is_allowed_dev_attr_key(key):
         return None
+    # Enforce closed-domain validation for authoritative platform routing/stage/anchor metadata even in dev_whitebox.
+    if key == 'veronica.surface':
+        s = str(val).strip()
+        return s if s in VALID_SURFACES else 'unknown'
+    if key == 'veronica.stage':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY else 'internal'
+    if key == 'veronica.code_anchor':
+        from veronica.telemetry.model import ANCHOR_REGISTRY
+        s = str(val).strip()
+        return s if s in ANCHOR_REGISTRY.values() else None
     eff_max = max(64, min(1024, int(max_attr_bytes)))
     if key == 'veronica.anomaly_code':
         ac = sanitize_anomaly_code(str(val))
         return ac if ac else None
     if isinstance(val, str):
+        if key in ('session.id', 'veronica.run_id'):
+            if has_any_control_or_format_char(val):
+                return None
+            safe, dropped = redact_and_bound_text(val, max_bytes=eff_max)
+            if dropped or safe != val:
+                return None
+            return safe
         safe, dropped = redact_and_bound_text(val, max_bytes=eff_max)
         if dropped:
             return None
@@ -693,8 +977,9 @@ def project_span(
         for k in sorted(raw_attrs.keys()):
             if len(projected) >= max_attributes_per_span:
                 break
-            ks = str(k).strip()
-            if not ks or ks in projected:
+            raw_ks = str(k)
+            ks = raw_ks.strip()
+            if not ks or raw_ks != ks or ks in projected:
                 continue
             if eff_profile == 'prod_zero_pii':
                 pv = _project_prod_attr(
@@ -718,8 +1003,9 @@ def project_span(
             for ek in sorted(ev_attrs.keys()):
                 if len(ev_map) >= 12:
                     break
-                eks = str(ek).strip()
-                if not eks:
+                raw_ek = str(ek)
+                eks = raw_ek.strip()
+                if not eks or raw_ek != eks or eks in ev_map:
                     continue
                 if eff_profile == 'prod_zero_pii':
                     ev_val = _project_prod_attr(
@@ -744,18 +1030,22 @@ def project_span(
     for lk in tuple(raw_links)[:max_links_per_span]:
         lk_attrs: Dict[str, AttrValue] = {}
         for lk_k, lk_v in lk.attributes:
+            raw_lk = str(lk_k)
+            lks = raw_lk.strip()
+            if not lks or raw_lk != lks or lks in lk_attrs:
+                continue
             if eff_profile == 'prod_zero_pii':
                 pv = _project_prod_attr(
-                    lk_k,
+                    lks,
                     lk_v,
                     known_safe_models=known_safe_models,
                     known_safe_offerings=known_safe_offerings,
                     known_safe_providers=known_safe_providers,
                 )
             else:
-                pv = _project_dev_attr(lk_k, lk_v, max_attr_bytes=min(256, max_attr_bytes))
+                pv = _project_dev_attr(lks, lk_v, max_attr_bytes=min(256, max_attr_bytes))
             if pv is not None:
-                lk_attrs[lk_k] = pv
+                lk_attrs[lks] = pv
         links_out.append(SpanLink(
             trace_id=lk.trace_id,
             span_id=lk.span_id,

@@ -1,7 +1,7 @@
-"""Explicit OTLP wire projection adapters: `StandardOtlpProjection` and `LangfuseV3Projection`.
+"""Explicit OTLP wire projection adapters: `StandardOtlpProjection`, `LangfuseV3Projection`, and `LangfuseV4Projection`.
 
 Design invariants:
-- Projection dialect is selected EXPLICITLY via configuration (`standard` vs `langfuse_v3`),
+- Projection dialect is selected EXPLICITLY via configuration (`standard`, `langfuse_v3`, or `langfuse_v4`),
   NEVER guessed from URL substrings.
 - Projections consume ONLY already-projected, profile-safe `TelemetrySpan` fields and NEVER
   widen the `prod_zero_pii` closed value domain or reintroduce raw PII / `reasoning_content`.
@@ -14,7 +14,7 @@ import re
 from typing import Any, Dict, List, Optional, Protocol, Tuple, runtime_checkable
 
 from veronica.telemetry.model import AttrPairs, TelemetrySpan, attrs_to_dict, freeze_attrs
-from veronica.telemetry.policy import redact_and_bound_text
+from veronica.telemetry.policy import has_any_control_or_format_char, redact_and_bound_text
 
 _VALID_PROD_SERVICE_NAMES = frozenset(('veronica-runtime', 'veronica-worker', 'veronica-gateway'))
 _VALID_ENVS = frozenset(('development', 'staging', 'production', 'test', 'local'))
@@ -169,10 +169,42 @@ class LangfuseV3Projection:
         return freeze_attrs(extras, max_attrs=16)
 
 
+class LangfuseV4Projection(LangfuseV3Projection):
+    """Explicit Langfuse v4 observations-first OTLP projection respecting profile privacy guarantees.
+
+    Extends the Langfuse OTLP observation mapping for Langfuse v4 (`x-langfuse-ingestion-version: 4`):
+    - Propagates `langfuse.session.id` onto every observation in `dev_whitebox` (already tenant-scrubbed
+      and redacted in `TelemetrySpan`) to support v4's observations-first filtering without joins.
+    - Preserves strict zero-PII closed domains in `prod_zero_pii`.
+    """
+
+    dialect_name: str = 'langfuse_v4'
+
+    def project_span_extras(self, span: TelemetrySpan) -> AttrPairs:
+        base = dict(super().project_span_extras(span))
+        if span.profile == 'dev_whitebox':
+            amap = attrs_to_dict(span.attributes)
+            sid = amap.get('session.id')
+            if (
+                isinstance(sid, str)
+                and sid
+                and not has_any_control_or_format_char(sid)
+                and '[REDACTED' not in sid
+            ):
+                base['langfuse.session.id'] = sid
+        return freeze_attrs(base, max_attrs=16)
+
+
+def is_langfuse_projection(dialect: str) -> bool:
+    return str(dialect or '').strip().lower() in ('langfuse_v3', 'langfuse_v4')
+
+
 def build_otlp_projector(dialect: str) -> OtlpSpanProjector:
     norm = str(dialect or 'standard').strip().lower()
     if norm == 'standard':
         return StandardOtlpProjection()
     if norm == 'langfuse_v3':
         return LangfuseV3Projection()
+    if norm == 'langfuse_v4':
+        return LangfuseV4Projection()
     raise ValueError(f'otlp-unsupported-projection-dialect:{dialect}')

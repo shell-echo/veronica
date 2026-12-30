@@ -392,6 +392,43 @@ class TestPlatformFoundationSync(unittest.TestCase):
                         msg=f'Broken relative link in {rel}: {raw_link}',
                     )
 
+    def test_cap13_observability_sync_and_compose_alignment(self) -> None:
+        from veronica.adapters.langfuse_projection import build_otlp_projector
+
+        reg = _load_registry_module()
+        cap13 = reg.capability_map()['CAP-13']
+        self.assertEqual(cap13.status, 'partial')
+        self.assertIn('langfuse_v3', cap13.summary)
+        self.assertIn('langfuse_v4', cap13.summary)
+        self.assertIn('Langfuse v4', cap13.summary)
+        self.assertIn('Langfuse v4', cap13.deferred_notes)
+        self.assertIn('test_langfuse_live_smoke.py', cap13.deferred_notes)
+        self.assertIn('BP03R2', cap13.deferred_notes)
+
+        for dialect in ('standard', 'langfuse_v3', 'langfuse_v4'):
+            self.assertEqual(build_otlp_projector(dialect).dialect_name, dialect)
+
+        foundation_text = FOUNDATION_DOC_PATH.read_text(encoding='utf-8')
+        self.assertIn('`CAP-13` (`partial`)', foundation_text)
+        self.assertIn('Langfuse v4', foundation_text)
+        self.assertIn('tests/integration/test_langfuse_live_smoke.py', foundation_text)
+
+        obs_doc = (REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md').read_text(encoding='utf-8')
+        self.assertIn('4.107.0', obs_doc)
+        self.assertIn('26.3.87.14', obs_doc)
+        self.assertIn('langfuse_v4', obs_doc)
+        self.assertIn('langfuse_v3', obs_doc)
+        self.assertIn('x-langfuse-ingestion-version: 4', obs_doc)
+
+        compose_text = (REPO_ROOT / 'deploy' / 'compose' / 'observability.langfuse.yaml').read_text(encoding='utf-8')
+        self.assertIn('docker.io/langfuse/langfuse:4.107.0', compose_text)
+        self.assertIn('docker.io/langfuse/langfuse-worker:4.107.0', compose_text)
+        self.assertIn('docker.io/clickhouse/clickhouse-server:26.3.87.14', compose_text)
+        self.assertIn('VERONICA_OTLP_PROJECTION: ${VERONICA_OTLP_PROJECTION:-langfuse_v4}', compose_text)
+        self.assertIn('VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-}', compose_text)
+        self.assertNotIn('VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-4}', compose_text)
+        self.assertEqual(compose_text.count('ports:'), 1, msg='Only langfuse-web may publish a host port')
+
 
 if __name__ == '__main__':
     unittest.main()

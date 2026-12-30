@@ -192,6 +192,105 @@ def _valid_ooxml_printer_settings(raw, member_name, declared_printer_parts, refe
     return chunks >= 1 and offset == len(raw)
 
 
+def _valid_png_keyword(keyword: bytes) -> bool:
+    if not (1 <= len(keyword) <= 79):
+        return False
+    if keyword[0] == 0x20 or keyword[-1] == 0x20 or b'  ' in keyword:
+        return False
+    return all((0x20 <= b <= 0x7E) or (0xA1 <= b <= 0xFF) for b in keyword)
+
+
+def _has_forbidden_unicode_ctrl(text: str, *, allow_ws: bool = False) -> bool:
+    for ch in text:
+        code = ord(ch)
+        if code < 0x20:
+            if not (allow_ws and ch in ('\t', '\n', '\r')):
+                return True
+        elif 0x7F <= code <= 0x9F:
+            return True
+    return False
+
+
+def _valid_png_ancillary_meta(tag: bytes, payload: bytes, *, color_type: int, has_idat: bool) -> bool:
+    """Validate bounded passive standard PNG metadata chunks for OOXML-embedded media."""
+    n = len(payload)
+    if not has_idat and (tag, n) in ((b'pHYs', 9), (b'sRGB', 1), (b'gAMA', 4), (b'cHRM', 32)):
+        return True
+    if not has_idat and tag == b'bKGD':
+        expected = 2 if color_type in (0, 4) else 6
+        return n == expected
+    if tag == b'tIME':
+        if n != 7:
+            return False
+        month, day, hour, minute, second = payload[2], payload[3], payload[4], payload[5], payload[6]
+        return 1 <= month <= 12 and 1 <= day <= 31 and hour <= 23 and minute <= 59 and second <= 60
+    if tag == b'tEXt':
+        sep = payload.find(b'\x00')
+        if sep < 1 or sep > 79 or not _valid_png_keyword(payload[:sep]):
+            return False
+        text_raw = payload[sep + 1:]
+        if b'\x00' in text_raw:
+            return False
+        if not all((0x20 <= b <= 0x7E) or (0xA0 <= b <= 0xFF) or b in (9, 10, 13) for b in text_raw):
+            return False
+        return not DENY.search(payload) and not PRIVATE.search(payload)
+    if tag == b'iTXt':
+        sep = payload.find(b'\x00')
+        if sep < 1 or sep > 79 or not _valid_png_keyword(payload[:sep]) or sep + 3 > n:
+            return False
+        comp_flag = payload[sep + 1]
+        comp_method = payload[sep + 2]
+        if comp_flag not in (0, 1) or comp_method != 0:
+            return False
+        sep2 = payload.find(b'\x00', sep + 3)
+        if sep2 == -1:
+            return False
+        lang_tag = payload[sep + 3:sep2]
+        if len(lang_tag) > 64 or not all(
+            (0x41 <= b <= 0x5A) or (0x61 <= b <= 0x7A) or (0x30 <= b <= 0x39) or b == 0x2D
+            for b in lang_tag
+        ):
+            return False
+        sep3 = payload.find(b'\x00', sep2 + 1)
+        if sep3 == -1:
+            return False
+        translated_kw = payload[sep2 + 1:sep3]
+        if len(translated_kw) > 256 or b'\x00' in translated_kw:
+            return False
+        try:
+            tkw_str = translated_kw.decode('utf-8')
+        except UnicodeDecodeError:
+            return False
+        if _has_forbidden_unicode_ctrl(tkw_str, allow_ws=False):
+            return False
+        text_raw = payload[sep3 + 1:]
+        if comp_flag == 1:
+            dec = zlib.decompressobj()
+            try:
+                text_raw = dec.decompress(text_raw, 8192 + 1)
+            except zlib.error:
+                return False
+            if not dec.eof or dec.unused_data or len(text_raw) > 8192:
+                return False
+        if b'\x00' in text_raw:
+            return False
+        try:
+            text_str = text_raw.decode('utf-8')
+        except UnicodeDecodeError:
+            return False
+        if _has_forbidden_unicode_ctrl(text_str, allow_ws=True):
+            return False
+        return (
+            not DENY.search(payload)
+            and not PRIVATE.search(payload)
+            and not DENY.search(translated_kw)
+            and not PRIVATE.search(translated_kw)
+            and not DENY.search(text_raw)
+            and not PRIVATE.search(text_raw)
+        )
+    return False
+
+
 def valid_image(data, fmt, *, allow_standard_meta=False):
     """Decode only bounded, inspectable image representations."""
     if fmt == 'jpeg':
@@ -223,6 +322,8 @@ def valid_image(data, fmt, *, allow_standard_meta=False):
         return False
     offset = 8
     compressed = bytearray()
+    color_type = -1
+    meta_bytes = 0
     for i in range(4096):
         if offset + 12 > len(data):
             return False
@@ -236,13 +337,16 @@ def valid_image(data, fmt, *, allow_standard_meta=False):
             if tag != b'IHDR' or n != 13 or payload[8] != 8 or any(payload[10:]):
                 return False
             width, height = int.from_bytes(payload[:4], 'big'), int.from_bytes(payload[4:8], 'big')
-            channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(payload[9])
+            color_type = payload[9]
+            channels = {0: 1, 2: 3, 4: 2, 6: 4}.get(color_type)
             if not channels or not width or not height or width * height > 12_000_000 or max(width, height) > 32768:
                 return False
             stride = width * channels + 1
         elif tag == b'IDAT':
             compressed.extend(payload)
         elif tag == b'IEND' and n == 0 and offset == len(data):
+            if not compressed:
+                return False
             decoder = zlib.decompressobj()
             try:
                 pixels = decoder.decompress(compressed, stride * height + 1)
@@ -250,6 +354,13 @@ def valid_image(data, fmt, *, allow_standard_meta=False):
                 return False
             return (decoder.eof and not decoder.unused_data and len(pixels) == stride * height
                     and max(pixels[::stride]) <= 4 and not PRIVATE.search(pixels) and not DENY.search(pixels))
+        elif allow_standard_meta:
+            if tag in (b'tEXt', b'iTXt'):
+                meta_bytes += n
+                if meta_bytes > 8192:
+                    return False
+            if not _valid_png_ancillary_meta(tag, payload, color_type=color_type, has_idat=bool(compressed)):
+                return False
         elif compressed or (tag, n) not in ((b'pHYs', 9), (b'sRGB', 1), (b'gAMA', 4), (b'cHRM', 32)):
             return False
     return False

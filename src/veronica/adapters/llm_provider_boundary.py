@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import codecs
 from collections import deque
+import copy
 import contextlib
 import contextvars
-import copy
-from .vision_boundary import ImageRef, wire_message
 from dataclasses import dataclass, replace
 import hashlib
 from http import client as httpclient
+import inspect
 import ipaddress
 import json
 import math
@@ -28,9 +28,72 @@ import socket
 import ssl
 import threading
 import time
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
+from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 from urllib import error as urlerror, parse as urlparse, request as urlrequest
 
+from veronica.adapters.llm_wire_core import (
+    ALLOWED_STREAM_MODES,
+    DEFAULT_LLM_MAX_RESPONSE_BYTES,
+    DEFAULT_LLM_MAX_STREAM_BYTES,
+    DEFAULT_LLM_TIMEOUT_SECONDS,
+    DEFAULT_MODEL_COMPATIBILITY,
+    DEFAULT_SSE_MAX_EVENT_BYTES,
+    DEFAULT_TOOL_ARGS_MAX_BYTES,
+    DEFAULT_TOOL_ARGS_MAX_DEPTH,
+    ImageRef,
+    LlmCompletionRequest,
+    LlmCompletionResponse,
+    LlmMessage,
+    LlmProviderCircuitOpenError,
+    LlmProviderError,
+    LlmProviderPort,
+    LlmStreamEvent,
+    LlmToolCall,
+    LlmToolDefinition,
+    LlmUsageRecord,
+    MAX_REASONING_OPAQUE_BYTES,
+    ModelCapabilityProfile,
+    ModelCompatibility,
+    StreamingLlmProviderPort,
+    ToolCallChunkAggregator,
+    _ALLOWED_ROLES,
+    _DenyRedirectHandler,
+    _HTTP_OVERFLOW_HINTS,
+    _LOOPBACK_HOSTS,
+    _MAX_RATE_LIMIT_RETRIES_DEFAULT,
+    _MAX_RETRY_AFTER_SECONDS,
+    _PROMPT_CACHE_MODES,
+    _REASONING_EFFORT_LEVELS,
+    _REASONING_REPLAY_MODES,
+    _RESPONSE_FORMATS,
+    _SAFE_COMPAT_ID_RE,
+    _TEMPERATURE_POLICIES,
+    _TOOL_NAME_RE,
+    _WIRE_PROTOCOLS,
+    _adapter_accepts_kwarg,
+    _build_normalized_response,
+    _canonical_digest,
+    _check_json_depth,
+    _extract_cached_prompt_tokens,
+    _format_http_provider_error,
+    _parse_allowed_loopback_ports_env,
+    _parse_retry_after_seconds,
+    _read_next_chunk,
+    _reject_dup_json_pairs,
+    _reject_nonfinite_json,
+    _require,
+    _sleep_cancelable,
+    _translate_egress_error,
+    _validate_base_url,
+    _validate_optional_positive_timeout,
+    build_llm_egress_policy,
+    estimate_opaque_reasoning_extra,
+    iter_sse_events,
+    model_compatibility_from_offering,
+    resolve_model_compatibility,
+    strict_parse_json_object,
+    wire_message,
+)
 from veronica.adapters.sandbox_egress_boundary import (
     PinnedEgressHttpClient,
     SafeEgressPolicy,
@@ -39,794 +102,40 @@ from veronica.adapters.sandbox_egress_boundary import (
 from veronica.governed_registries import LlmProviderDescriptor, LlmProviderRegistry
 
 
-DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
-DEFAULT_LLM_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
-DEFAULT_LLM_MAX_STREAM_BYTES = 16 * 1024 * 1024
-_ALLOWED_ROLES = frozenset(('system', 'user', 'assistant', 'tool'))
-_LOOPBACK_HOSTS = frozenset(('127.0.0.1', 'localhost', '::1'))
-_TOOL_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
-DEFAULT_SSE_MAX_EVENT_BYTES = 64 * 1024
-DEFAULT_TOOL_ARGS_MAX_BYTES = 256 * 1024
-DEFAULT_TOOL_ARGS_MAX_DEPTH = 16
-_REASONING_REPLAY_MODES = frozenset(('disabled', 'same_turn', 'required_for_tool_continuation'))
-_WIRE_PROTOCOLS = frozenset(('openai_chat', 'openai_responses'))
-_RESPONSE_FORMATS = frozenset(('', 'json_object'))
-ALLOWED_STREAM_MODES = frozenset(('incremental', 'buffered_fallback', 'unknown'))
 
-
-class LlmProviderError(RuntimeError):
-    """Raised on normalized upstream LLM provider transport, HTTP, or protocol errors."""
-
-
-class LlmProviderCircuitOpenError(LlmProviderError):
-    """Raised BEFORE dispatching any upstream HTTP call when target provider circuit(s) are open."""
-
-
-def _require(condition: bool, reason: str) -> None:
-    if not condition:
-        raise ValueError(reason)
-
-
-def _canonical_digest(obj: dict) -> str:
-    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
-    return 'sha256:' + hashlib.sha256(raw).hexdigest()
-
-
-def _validate_base_url(base_url: str) -> str:
-    _require(isinstance(base_url, str) and bool(base_url.strip()), 'llm-provider-invalid-base-url')
-    _require(not any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in base_url.strip()), 'llm-provider-unsafe-base-url')
-    cleaned = base_url.strip().rstrip('/')
-    parsed = urlparse.urlsplit(cleaned)
-    try:
-        _ = parsed.port
-    except ValueError as exc:
-        raise ValueError('llm-provider-unsafe-base-url') from exc
-    _require(bool(parsed.hostname), 'llm-provider-invalid-base-url')
-    _require(not parsed.username and not parsed.password and not parsed.fragment and not parsed.query, 'llm-provider-unsafe-base-url')
-    host = parsed.hostname.lower()
-    try:
-        ip_obj = ipaddress.ip_address(host)
-    except ValueError:
-        ip_obj = None
-    if ip_obj is not None and (ip_obj.is_link_local or ip_obj.is_unspecified or ip_obj.is_multicast):
-        raise ValueError('llm-provider-unsafe-base-url')
-    if parsed.scheme == 'https':
-        return cleaned
-    if parsed.scheme == 'http' and host in _LOOPBACK_HOSTS:
-        return cleaned
-    raise ValueError('llm-provider-cleartext-http-rejected')
-
-
-def _parse_allowed_loopback_ports_env() -> Optional[Tuple[int, ...]]:
-    """Parse `VERONICA_LLM_ALLOWED_LOOPBACK_PORTS` if set (`none` -> empty deny-all tuple)."""
-    raw = os.environ.get('VERONICA_LLM_ALLOWED_LOOPBACK_PORTS')
-    if raw is None:
-        return None
-    cleaned = raw.strip().lower()
-    if cleaned in ('', 'none', 'off', 'false', '0'):
-        return ()
-    ports: List[int] = []
-    for tok in cleaned.split(','):
-        part = tok.strip()
-        if not part:
-            continue
-        if not part.isdigit():
-            raise ValueError(f'llm-provider-invalid-loopback-port:{part}')
-        p = int(part)
-        if not (1 <= p <= 65535):
-            raise ValueError(f'llm-provider-invalid-loopback-port:{part}')
-        if p not in ports:
-            ports.append(p)
-    return tuple(ports)
-
-
-def build_llm_egress_policy(
-    base_url: str,
+def build_chat_completion_wire_payload(
+    request: LlmCompletionRequest,
     *,
-    timeout_seconds: float = DEFAULT_LLM_TIMEOUT_SECONDS,
-    max_response_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
-    loopback_allowed_ports: Optional[Sequence[int]] = None,
-    allow_private_endpoints: Optional[bool] = None,
-) -> SafeEgressPolicy:
-    """Build a `SafeEgressPolicy` for an LLM provider base URL with loopback-host-bound port allowlist (P1-22)."""
-    parsed = urlparse.urlsplit(base_url)
-    host = (parsed.hostname or '').strip().lower()
-    scheme = parsed.scheme.lower()
-    port = parsed.port if parsed.port is not None else (443 if scheme == 'https' else 80)
-    is_loopback = host in _LOOPBACK_HOSTS
-
-    if loopback_allowed_ports is not None:
-        lb_ports = tuple(int(p) for p in loopback_allowed_ports)
-    else:
-        env_lb = _parse_allowed_loopback_ports_env()
-        if env_lb is not None:
-            lb_ports = env_lb
-        elif os.environ.get('VERONICA_ENV', '').strip().lower() == 'production' or os.environ.get('VERONICA_STRICT_LLM_EGRESS', '').strip() == '1':
-            # Production fail-closed default: loopback LLM endpoints require explicit port allowlist
-            lb_ports = ()
-        elif is_loopback and port >= 1024:
-            # Local dev / test ephemeral loopback server port (privileged loopback ports still blocked)
-            lb_ports = (port,)
-        else:
-            lb_ports = ()
-
-    if allow_private_endpoints is None:
-        eff_private = os.environ.get('VERONICA_LLM_ALLOW_PRIVATE_ENDPOINTS', '').strip() == '1'
-    else:
-        eff_private = bool(allow_private_endpoints)
-
-    # Non-loopback hosts are strictly HTTPS-only on port 443 (or explicit HTTPS port on the configured host).
-    # Loopback ports are strictly bound to loopback hosts via `allow_loopback_ports` and NEVER open non-loopback ports.
-    non_lb_ports = (443,) if (is_loopback or port == 443) else (443, port)
-    schemes: Tuple[str, ...] = ('https', 'http') if (is_loopback and lb_ports) else ('https',)
-    return SafeEgressPolicy(
-        allowed_schemes=schemes,
-        allowed_hosts=(host,) if not is_loopback else (),
-        allowed_ports=non_lb_ports,
-        allow_public_internet=False,
-        allow_private_endpoints=eff_private,
-        allow_loopback_hosts=(host,) if (is_loopback and lb_ports) else (),
-        allow_loopback_ports=lb_ports,
-        allow_http_for_loopback_only=True,
-        max_response_bytes=int(max_response_bytes),
-        connect_timeout_seconds=min(5.0, float(timeout_seconds)),
-        read_timeout_seconds=float(timeout_seconds),
-    )
-
-
-def _translate_egress_error(exc: SandboxEgressError) -> LlmProviderError:
-    if exc.code == 'egress-redirect-forbidden':
-        code = exc.detail.replace('status=', '').strip() or '302'
-        return LlmProviderError(f'llm-provider-redirect-rejected:{code}')
-    if exc.code == 'egress-response-too-large':
-        return LlmProviderError('llm-provider-response-too-large')
-    return LlmProviderError(f'llm-provider-egress-blocked:{exc.code}')
-
-
-class _DenyRedirectHandler(urlrequest.HTTPRedirectHandler):
-    """Refuse HTTP redirects on authenticated LLM API requests to prevent Bearer token leakage."""
-
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise LlmProviderError(f'llm-provider-redirect-rejected:{code}')
-
-
-@dataclass(frozen=True)
-class LlmToolDefinition:
-    name: str
-    description: str
-    parameters_json: str = '{"type":"object","properties":{}}'
-
-    def __post_init__(self) -> None:
-        _require(
-            isinstance(self.name, str) and _TOOL_NAME_RE.fullmatch(self.name) is not None,
-            'llm-tool-invalid-name',
-        )
-        _require(isinstance(self.description, str) and bool(self.description.strip()), 'llm-tool-invalid-description')
-        _require(isinstance(self.parameters_json, str) and bool(self.parameters_json.strip()), 'llm-tool-invalid-parameters')
-        try:
-            parsed = json.loads(self.parameters_json)
-        except Exception as exc:
-            raise ValueError('llm-tool-invalid-parameters-json') from exc
-        _require(type(parsed) is dict, 'llm-tool-parameters-must-be-object')
-
-    def to_openai_dict(self) -> dict:
-        return {
-            'type': 'function',
-            'function': {
-                'name': self.name,
-                'description': self.description,
-                'parameters': json.loads(self.parameters_json),
-            },
-        }
-
-
-@dataclass(frozen=True)
-class ModelCompatibility:
-    """Server-governed model wire capabilities and strict tri-split reasoning permissions (AP00/R13)."""
-
-    compat_id: str = 'default-safe'
-    wire_protocol: str = 'openai_chat'
-    capture_reasoning: bool = False
-    reasoning_replay: str = 'disabled'
-    expose_reasoning_to_client: bool = False
-    supports_stream_usage: bool = True
-    supports_remote_cancellation: bool = True
-    supports_store: bool = False
-    max_output_tokens: int = 32768
-
-    def __post_init__(self) -> None:
-        _require(type(self.max_output_tokens) is int and 1 <= self.max_output_tokens <= 32768, 'llm-compat-invalid-output-limit')
-        _require(isinstance(self.compat_id, str) and bool(self.compat_id.strip()), 'llm-compat-invalid-id')
-        _require(self.wire_protocol in _WIRE_PROTOCOLS, 'llm-compat-invalid-wire-protocol')
-        _require(self.reasoning_replay in _REASONING_REPLAY_MODES, 'llm-compat-invalid-reasoning-replay')
-        for bfield in (
-            'capture_reasoning',
-            'expose_reasoning_to_client',
-            'supports_stream_usage',
-            'supports_remote_cancellation',
-            'supports_store',
-        ):
-            _require(type(getattr(self, bfield)) is bool, f'llm-compat-invalid-{bfield}')
-
-
-DEFAULT_MODEL_COMPATIBILITY = ModelCompatibility()
-
-
-def resolve_model_compatibility(
-    model: str,
-    policy_overrides: Optional[Dict[str, ModelCompatibility]] = None,
-) -> ModelCompatibility:
-    """Resolve authoritative server-side model compatibility without accepting client overrides."""
-    if policy_overrides and model in policy_overrides:
-        override = policy_overrides[model]
-        _require(isinstance(override, ModelCompatibility), 'llm-compat-invalid-override')
-        return override
-    return DEFAULT_MODEL_COMPATIBILITY
-
-
-def _reject_dup_json_pairs(pairs: List[Tuple[str, Any]]) -> dict:
-    out: dict = {}
-    for k, v in pairs:
-        if k in out:
-            raise ValueError(f'llm-json-duplicate-key:{k}')
-        out[k] = v
-    return out
-
-
-def _reject_nonfinite_json(val: str) -> Any:
-    raise ValueError(f'llm-json-nonfinite-constant:{val}')
-
-
-def _check_json_depth(obj: Any, *, max_depth: int = DEFAULT_TOOL_ARGS_MAX_DEPTH, depth: int = 0) -> None:
-    if depth > max_depth:
-        raise ValueError('llm-json-max-depth-exceeded')
-    if isinstance(obj, float) and not math.isfinite(obj):
-        raise ValueError('llm-json-nonfinite-float')
-    if isinstance(obj, dict):
-        for v in obj.values():
-            _check_json_depth(v, max_depth=max_depth, depth=depth + 1)
-    elif isinstance(obj, list):
-        for v in obj:
-            _check_json_depth(v, max_depth=max_depth, depth=depth + 1)
-
-
-def strict_parse_json_object(raw: str, *, max_bytes: int = DEFAULT_TOOL_ARGS_MAX_BYTES) -> dict:
-    _require(isinstance(raw, str), 'llm-tool-call-invalid-arguments')
-    _require(len(raw.encode('utf-8')) <= max_bytes, 'llm-provider-tool-args-too-large')
-    parsed = json.loads(
-        raw,
-        object_pairs_hook=_reject_dup_json_pairs,
-        parse_constant=_reject_nonfinite_json,
-    )
-    _require(type(parsed) is dict, 'llm-tool-call-arguments-must-be-object')
-    _check_json_depth(parsed)
-    return parsed
-
-
-@dataclass(frozen=True)
-class LlmToolCall:
-    call_id: str
-    name: str
-    arguments_json: str
-
-    def __post_init__(self) -> None:
-        _require(isinstance(self.call_id, str) and bool(self.call_id.strip()), 'llm-tool-call-invalid-id')
-        _require(
-            isinstance(self.name, str) and _TOOL_NAME_RE.fullmatch(self.name) is not None,
-            'llm-tool-call-invalid-name',
-        )
-        _require(isinstance(self.arguments_json, str), 'llm-tool-call-invalid-arguments')
-        try:
-            parsed = json.loads(self.arguments_json)
-        except Exception as exc:
-            raise ValueError('llm-tool-call-invalid-arguments-json') from exc
-        _require(type(parsed) is dict, 'llm-tool-call-arguments-must-be-object')
-        strict_parse_json_object(self.arguments_json)
-
-    def to_dict(self) -> dict:
-        return {
-            'call_id': self.call_id,
-            'name': self.name,
-            'arguments_json': self.arguments_json,
-        }
-
-    def to_openai_dict(self) -> dict:
-        return {
-            'id': self.call_id,
-            'type': 'function',
-            'function': {
-                'name': self.name,
-                'arguments': self.arguments_json,
-            },
-        }
-
-
-@dataclass(frozen=True)
-class LlmMessage:
-    role: str
-    content: str
-    tool_call_id: str = ''
-    tool_calls: Tuple[LlmToolCall, ...] = ()
-    reasoning_content: str = ''
-
-    image_refs: Tuple[ImageRef, ...] = ()
-
-    def __post_init__(self) -> None:
-        _require(type(self.image_refs) is tuple and len(self.image_refs) <= 4
-                 and all(isinstance(ref, ImageRef) for ref in self.image_refs)
-                 and (not self.image_refs or self.role == 'user'), 'invalid-image-refs')
-        _require(isinstance(self.role, str) and self.role in _ALLOWED_ROLES, 'llm-message-invalid-role')
-        _require(isinstance(self.tool_call_id, str), 'llm-message-invalid-tool-call-id')
-        _require(isinstance(self.reasoning_content, str), 'llm-message-invalid-reasoning-content')
-        _require(
-            isinstance(self.tool_calls, tuple) and all(isinstance(tc, LlmToolCall) for tc in self.tool_calls),
-            'llm-message-invalid-tool-calls',
-        )
-        if self.role == 'tool':
-            _require(bool(self.tool_call_id.strip()), 'llm-message-tool-call-id-required')
-            _require(len(self.tool_calls) == 0, 'llm-message-tool-calls-forbidden')
-            _require(isinstance(self.content, str) and bool(self.content), 'llm-message-empty-content')
-        else:
-            _require(self.tool_call_id == '', 'llm-message-tool-call-id-forbidden')
-            if self.role != 'assistant':
-                _require(len(self.tool_calls) == 0, 'llm-message-tool-calls-forbidden')
-            if not (self.role == 'assistant' and len(self.tool_calls) > 0):
-                _require(isinstance(self.content, str) and bool(self.content), 'llm-message-empty-content')
-            else:
-                _require(isinstance(self.content, str), 'llm-message-empty-content')
-
-    def to_openai_dict(self, *, include_reasoning: bool = False) -> dict:
-        out: dict = {'role': self.role, 'content': self.content}
-        if self.role == 'tool':
-            out['tool_call_id'] = self.tool_call_id
-        elif self.tool_calls:
-            out['tool_calls'] = [tc.to_openai_dict() for tc in self.tool_calls]
-        if include_reasoning and self.role == 'assistant' and self.reasoning_content:
-            out['reasoning_content'] = self.reasoning_content
-        return out
-
-
-@dataclass(frozen=True)
-class LlmCompletionRequest:
-    model: str
-    messages: Tuple[LlmMessage, ...]
-    max_tokens: int = 256
-    temperature: float = 0.0
-    tenant_id: str = ''
-    work_order_id: str = ''
-    tools: Tuple[LlmToolDefinition, ...] = ()
-    response_format: str = ''
-
-    def __post_init__(self) -> None:
-        _require(isinstance(self.model, str) and bool(self.model.strip()), 'llm-request-invalid-model')
-        _require(
-            isinstance(self.messages, tuple)
-            and len(self.messages) > 0
-            and all(isinstance(m, LlmMessage) for m in self.messages),
-            'llm-request-invalid-messages',
-        )
-        _require(type(self.max_tokens) is int and 1 <= self.max_tokens <= 32768, 'llm-request-invalid-max-tokens')
-        _require(
-            isinstance(self.temperature, (int, float))
-            and not isinstance(self.temperature, bool)
-            and 0.0 <= float(self.temperature) <= 2.0,
-            'llm-request-invalid-temperature',
-        )
-        _require(isinstance(self.tenant_id, str), 'llm-request-invalid-tenant-id')
-        _require(isinstance(self.work_order_id, str), 'llm-request-invalid-work-order-id')
-        _require(
-            isinstance(self.tools, tuple) and all(isinstance(t, LlmToolDefinition) for t in self.tools),
-            'llm-request-invalid-tools',
-        )
-        tool_names = [t.name for t in self.tools]
-        _require(len(tool_names) == len(set(tool_names)), 'llm-request-duplicate-tool-names')
-        _require(
-            isinstance(self.response_format, str) and self.response_format in _RESPONSE_FORMATS,
-            'llm-request-invalid-response-format',
-        )
-
-
-@dataclass(frozen=True)
-class LlmUsageRecord:
-    prompt_tokens: int
-    completion_tokens: int
-    total_tokens: int
-    provider_id: str
-    model: str
-
-    def __post_init__(self) -> None:
-        for field_name in ('prompt_tokens', 'completion_tokens', 'total_tokens'):
-            val = getattr(self, field_name)
-            _require(type(val) is int and val >= 0, f'llm-usage-invalid-{field_name}')
-        _require(self.total_tokens >= self.prompt_tokens + self.completion_tokens, 'llm-usage-total-underflow')
-        _require(isinstance(self.provider_id, str) and bool(self.provider_id.strip()), 'llm-usage-invalid-provider-id')
-        _require(isinstance(self.model, str) and bool(self.model.strip()), 'llm-usage-invalid-model')
-
-    def to_accounting_dict(self) -> dict:
-        return {
-            'provider_id': self.provider_id,
-            'model': self.model,
-            'prompt_tokens': self.prompt_tokens,
-            'completion_tokens': self.completion_tokens,
-            'total_tokens': self.total_tokens,
-        }
-
-
-@dataclass(frozen=True)
-class LlmCompletionResponse:
-    content: str
-    finish_reason: str
-    model: str
-    provider_id: str
-    usage: LlmUsageRecord
-    response_digest: str
-    tool_calls: Tuple[LlmToolCall, ...] = ()
-    reasoning_content: str = ''
-
-    def to_dict(self, *, include_reasoning: bool = False) -> dict:
-        out = {
-            'content': self.content,
-            'finish_reason': self.finish_reason,
-            'model': self.model,
-            'provider_id': self.provider_id,
-            'usage': self.usage.to_accounting_dict(),
-            'response_digest': self.response_digest,
-        }
-        if self.tool_calls:
-            out['tool_calls'] = [tc.to_dict() for tc in self.tool_calls]
-        if include_reasoning and self.reasoning_content:
-            out['reasoning_content'] = self.reasoning_content
-        return out
-
-
-@dataclass(frozen=True)
-class LlmStreamEvent:
-    """Normalized provider/adapter streaming event decoupled from wire SSE/JSON chunks."""
-
-    event_type: str  # 'text_delta' | 'thinking_delta' | 'tool_call_delta' | 'usage' | 'completed' | 'error' | 'cancelled'
-    text_delta: str = ''
-    thinking_delta: str = ''
-    choice_index: int = 0
-    tool_call_index: int = 0
-    item_id: str = ''
-    tool_call_id: str = ''
-    tool_name: str = ''
-    arguments_delta: str = ''
-    finish_reason: str = ''
-    usage: Optional[LlmUsageRecord] = None
-    response_digest: str = ''
-    tool_calls: Tuple[LlmToolCall, ...] = ()
-    content: str = ''
-    reasoning_content: str = ''
-    error_code: str = ''
-    model: str = ''
-    provider_id: str = ''
-    stream_mode: str = ''  # '' (unspecified -> 'unknown') | 'incremental' | 'buffered_fallback' | 'unknown'
-
-
-@runtime_checkable
-class LlmProviderPort(Protocol):
-    """Normalized LLM provider port isolating domain code from external SDKs."""
-
-    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
-        ...
-
-
-@runtime_checkable
-class StreamingLlmProviderPort(Protocol):
-    """Optional streaming provider port for true incremental SSE/chunked responses."""
-
-    def stream(
-        self,
-        request: LlmCompletionRequest,
-        *,
-        cancel_event: Optional[threading.Event] = None,
-        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
-    ) -> Iterator[LlmStreamEvent]:
-        ...
-
-
-class ToolCallChunkAggregator:
-    """Strict incremental tool-call fragment aggregator keyed by stable wire slot."""
-
-    def __init__(self, *, max_arguments_bytes: int = DEFAULT_TOOL_ARGS_MAX_BYTES) -> None:
-        self._max_arguments_bytes = max_arguments_bytes
-        self.overflow = False
-        self._slots: Dict[Tuple[Any, ...], dict] = {}
-        self._slot_order: List[Tuple[Any, ...]] = []
-        self._id_to_slot: Dict[str, Tuple[Any, ...]] = {}
-
-    def add_delta(
-        self,
-        *,
-        slot_key: Tuple[Any, ...],
-        tool_call_id: Optional[str] = None,
-        name: Optional[str] = None,
-        arguments_delta: str = '',
-    ) -> None:
-        for idx_part in slot_key:
-            if isinstance(idx_part, int):
-                if type(idx_part) is bool or idx_part < 0 or idx_part > 64:
-                    raise LlmProviderError('llm-provider-invalid-tool-call-index')
-        slot = self._slots.get(slot_key)
-        if slot is None:
-            if len(self._slots) >= 64:
-                raise LlmProviderError('llm-provider-too-many-tool-calls')
-            slot = {'call_id': '', 'name': '', 'arg_parts': [], 'arg_bytes': 0}
-            self._slots[slot_key] = slot
-            self._slot_order.append(slot_key)
-
-        if tool_call_id is not None:
-            if not isinstance(tool_call_id, str):
-                raise LlmProviderError('llm-provider-invalid-tool-calls')
-            cleaned_id = tool_call_id.strip()
-            if cleaned_id:
-                existing_owner = self._id_to_slot.get(cleaned_id)
-                if existing_owner is not None and existing_owner != slot_key:
-                    raise LlmProviderError(f'llm-provider-duplicate-tool-call-id:{cleaned_id}')
-                if slot['call_id'] and slot['call_id'] != cleaned_id:
-                    raise LlmProviderError(f'llm-provider-tool-call-id-conflict:{cleaned_id}')
-                slot['call_id'] = cleaned_id
-                self._id_to_slot[cleaned_id] = slot_key
-
-        if name is not None:
-            if not isinstance(name, str):
-                raise LlmProviderError('llm-provider-invalid-tool-calls')
-            cleaned_name = name.strip()
-            if cleaned_name:
-                if slot['name'] and slot['name'] != cleaned_name:
-                    raise LlmProviderError(f'llm-provider-tool-name-conflict:{cleaned_name}')
-                slot['name'] = cleaned_name
-
-        if arguments_delta:
-            if not isinstance(arguments_delta, str):
-                raise LlmProviderError('llm-provider-invalid-tool-calls')
-            delta_len = len(arguments_delta.encode('utf-8'))
-            if slot['arg_bytes'] + delta_len > self._max_arguments_bytes:
-                # Keep draining for the terminal reason and billable usage. Never execute this batch.
-                self.overflow = True
-                return
-            if self.overflow:
-                return
-            slot['arg_parts'].append(arguments_delta)
-            slot['arg_bytes'] += delta_len
-
-    def has_pending(self) -> bool:
-        return bool(self._slots)
-
-    def finalize(self) -> Tuple[LlmToolCall, ...]:
-        if self.overflow:
-            raise LlmProviderError('llm-provider-tool-args-too-large')
-        out: List[LlmToolCall] = []
-        seen_ids: set = set()
-        for key in self._slot_order:
-            slot = self._slots[key]
-            raw_args = ''.join(slot['arg_parts'])
-            try:
-                strict_parse_json_object(raw_args, max_bytes=self._max_arguments_bytes)
-                tc = LlmToolCall(
-                    call_id=slot['call_id'],
-                    name=slot['name'],
-                    arguments_json=raw_args,
-                )
-            except Exception as exc:
-                raise LlmProviderError(f'llm-provider-invalid-tool-calls:{exc}') from exc
-            if tc.call_id in seen_ids:
-                raise LlmProviderError(f'llm-provider-duplicate-tool-call-id:{tc.call_id}')
-            seen_ids.add(tc.call_id)
-            out.append(tc)
-        return tuple(out)
-
-
-def _read_next_chunk(source: Any) -> bytes:
-    read1 = getattr(source, 'read1', None)
-    if callable(read1):
-        return read1(4096)
-    return source.read(4096)
-
-
-def iter_sse_events(
-    chunk_iter: Iterable[bytes],
-    *,
-    max_event_bytes: int = DEFAULT_SSE_MAX_EVENT_BYTES,
-    max_total_bytes: int = DEFAULT_LLM_MAX_RESPONSE_BYTES,
-    cancel_event: Optional[threading.Event] = None,
-    deadline_monotonic: Optional[float] = None,
-    close_on_cancel: Optional[Callable[[], None]] = None,
-) -> Iterator[dict]:
-    """Pure-stdlib incremental WHATWG SSE parser supporting CRLF/LF, chunk-split UTF-8, comments & bounds."""
-    decoder = codecs.getincrementaldecoder('utf-8')('strict')
-    line_parts: List[str] = []
-    line_bytes_cur = 0
-    pending_cr = False
-    total_decoded_bytes = 0
-    ev_event = ''
-    ev_id: Optional[str] = None
-    ev_data: List[str] = []
-    ev_bytes = 0
-
-    def _emit_event() -> Optional[dict]:
-        nonlocal ev_event, ev_id, ev_data, ev_bytes
-        if not ev_data and not ev_event and ev_id is None:
-            return None
-        evt = {
-            'event': ev_event or 'message',
-            'data': '\n'.join(ev_data),
-        }
-        if ev_id is not None:
-            evt['id'] = ev_id
-        ev_event = ''
-        ev_id = None
-        ev_data = []
-        ev_bytes = 0
-        return evt
-
-    def _process_line(line: str) -> Optional[dict]:
-        nonlocal ev_event, ev_id, ev_bytes
-        if line == '':
-            return _emit_event()
-        if line.startswith(':'):
-            return None
-        if ':' in line:
-            field, val = line.split(':', 1)
-            if val.startswith(' '):
-                val = val[1:]
-        else:
-            field, val = line, ''
-        line_bytes = len(line.encode('utf-8')) + 1
-        ev_bytes += line_bytes
-        if ev_bytes > max_event_bytes:
-            raise LlmProviderError('llm-provider-sse-event-too-large')
-        if field == 'data':
-            ev_data.append(val)
-        elif field == 'event':
-            ev_event = val
-        elif field == 'id' and '\x00' not in val:
-            ev_id = val
-        return None
-
-    def _feed_text(text: str) -> Iterator[dict]:
-        nonlocal line_parts, line_bytes_cur, pending_cr
-        idx = 0
-        n = len(text)
-        while idx < n:
-            if pending_cr:
-                pending_cr = False
-                if text[idx] == '\n':
-                    idx += 1
-                    continue
-            pos_r = text.find('\r', idx)
-            pos_n = text.find('\n', idx)
-            if pos_r == -1 and pos_n == -1:
-                seg = text[idx:]
-                line_bytes_cur += len(seg.encode('utf-8'))
-                if line_bytes_cur + ev_bytes > max_event_bytes:
-                    raise LlmProviderError('llm-provider-sse-event-too-large')
-                if seg:
-                    line_parts.append(seg)
-                break
-            if pos_r == -1:
-                pos = pos_n
-                delim = '\n'
-            elif pos_n == -1:
-                pos = pos_r
-                delim = '\r'
-            elif pos_r < pos_n:
-                pos = pos_r
-                delim = '\r'
-            else:
-                pos = pos_n
-                delim = '\n'
-            seg = text[idx:pos]
-            if seg:
-                line_bytes_cur += len(seg.encode('utf-8'))
-                if line_bytes_cur + ev_bytes > max_event_bytes:
-                    raise LlmProviderError('llm-provider-sse-event-too-large')
-                line_parts.append(seg)
-            line = ''.join(line_parts) if len(line_parts) > 1 else (line_parts[0] if line_parts else '')
-            line_parts = []
-            line_bytes_cur = 0
-            pending_cr = (delim == '\r')
-            ev = _process_line(line)
-            if ev is not None:
-                yield ev
-            idx = pos + 1
-
-    for chunk in chunk_iter:
-        if cancel_event is not None and cancel_event.is_set():
-            if callable(close_on_cancel):
-                close_on_cancel()
-            raise LlmProviderError('llm-provider-stream-cancelled')
-        if deadline_monotonic is not None and time.monotonic() > deadline_monotonic:
-            if callable(close_on_cancel):
-                close_on_cancel()
-            raise LlmProviderError('llm-provider-stream-timeout')
-        if not chunk:
-            continue
-        try:
-            decoded = decoder.decode(chunk, final=False)
-        except UnicodeDecodeError as exc:
-            raise LlmProviderError('llm-provider-invalid-utf8') from exc
-        total_decoded_bytes += len(decoded.encode('utf-8'))
-        if total_decoded_bytes > max_total_bytes:
-            raise LlmProviderError('llm-provider-response-too-large')
-        for ev in _feed_text(decoded):
-            yield ev
-
-    try:
-        tail = decoder.decode(b'', final=True)
-    except UnicodeDecodeError as exc:
-        raise LlmProviderError('llm-provider-invalid-utf8') from exc
-    if tail:
-        total_decoded_bytes += len(tail.encode('utf-8'))
-        if total_decoded_bytes > max_total_bytes:
-            raise LlmProviderError('llm-provider-response-too-large')
-        for ev in _feed_text(tail):
-            yield ev
-    if line_parts or ev_data or ev_event or (ev_id is not None):
-        raise LlmProviderError('llm-provider-stream-incomplete')
-
-
-def _build_normalized_response(
-    *,
-    content: str,
-    finish_reason: str,
-    model: str,
     provider_id: str,
-    prompt_tokens: int,
-    completion_tokens: int,
-    total_tokens: int,
-    tool_calls: Tuple[LlmToolCall, ...] = (),
-    reasoning_content: str = '',
-) -> LlmCompletionResponse:
-    usage = LlmUsageRecord(
-        prompt_tokens=prompt_tokens,
-        completion_tokens=completion_tokens,
-        total_tokens=total_tokens,
-        provider_id=provider_id,
-        model=model,
-    )
-    digest_body: dict = {
-        'content': content,
-        'finish_reason': finish_reason,
-        'model': model,
-        'provider_id': provider_id,
-        'usage': usage.to_accounting_dict(),
+    compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    stream: bool = False,
+) -> dict:
+    """Unified Sync & Stream request projector honoring server-governed `ModelCompatibility`."""
+    include_reasoning_in = (compat.reasoning_replay != 'disabled')
+    wire_payload: dict = {
+        'model': request.model,
+        'messages': [
+            wire_message(m, request.model, provider_id, include_reasoning=include_reasoning_in)
+            for m in request.messages
+        ],
+        'max_tokens': request.max_tokens,
     }
-    if tool_calls:
-        digest_body['tool_calls'] = [tc.to_dict() for tc in tool_calls]
-    if reasoning_content:
-        digest_body['reasoning_content'] = reasoning_content
-    return LlmCompletionResponse(
-        content=content,
-        finish_reason=finish_reason,
-        model=model,
-        provider_id=provider_id,
-        usage=usage,
-        response_digest=_canonical_digest(digest_body),
-        tool_calls=tool_calls,
-        reasoning_content=reasoning_content,
-    )
-
-
-_HTTP_OVERFLOW_HINTS = (
-    'context_length_exceeded',
-    'maximum context length',
-    'prompt is too long',
-    'too many tokens',
-    'context window',
-    'token limit exceeded',
-    'input is too long',
-)
-
-
-def _format_http_provider_error(status_code: int, raw_body: bytes) -> str:
-    """Classify verified 4xx context-overflow rejections without reflecting raw body/secrets."""
-    if status_code in (400, 413, 422) and raw_body:
-        text = raw_body[:4096].decode('utf-8', errors='replace').lower()
-        if any(hint in text for hint in _HTTP_OVERFLOW_HINTS):
-            return f'llm-provider-http-error:{status_code}:context_length_exceeded'
-    return f'llm-provider-http-error:{status_code}'
+    if compat.temperature_policy != 'omitted' and request.temperature is not None:
+        wire_payload['temperature'] = float(request.temperature)
+    if stream:
+        wire_payload['stream'] = True
+        if compat.supports_stream_usage:
+            wire_payload['stream_options'] = {'include_usage': True}
+    if request.tools and compat.supports_tools:
+        wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
+        wire_payload['tool_choice'] = 'auto'
+    if request.response_format == 'json_object':
+        wire_payload['response_format'] = {'type': 'json_object'}
+    if request.reasoning_effort and compat.supports_reasoning_effort:
+        wire_payload['reasoning_effort'] = request.reasoning_effort
+    if request.prompt_cache_key and compat.prompt_cache_mode == 'cache_key':
+        wire_payload['prompt_cache_key'] = request.prompt_cache_key
+    return wire_payload
 
 
 class OpenAICompatibleHttpAdapter:
@@ -848,6 +157,7 @@ class OpenAICompatibleHttpAdapter:
         ssl_context: Optional[ssl.SSLContext] = None,
         loopback_allowed_ports: Optional[Sequence[int]] = None,
         allow_private_endpoints: Optional[bool] = None,
+        max_rate_limit_retries: int = _MAX_RATE_LIMIT_RETRIES_DEFAULT,
     ) -> None:
         self._base_url = _validate_base_url(base_url)
         if not allow_unauthenticated:
@@ -863,6 +173,7 @@ class OpenAICompatibleHttpAdapter:
             'llm-provider-invalid-timeout',
         )
         _require(type(max_response_bytes) is int and max_response_bytes > 0, 'llm-provider-invalid-max-response-bytes')
+        _require(type(max_rate_limit_retries) is int and 0 <= max_rate_limit_retries <= 5, 'llm-provider-invalid-retries')
         if max_stream_bytes is not None:
             _require(type(max_stream_bytes) is int and max_stream_bytes > 0, 'llm-provider-invalid-max-stream-bytes')
             resolved_stream_bytes = max_stream_bytes
@@ -878,6 +189,7 @@ class OpenAICompatibleHttpAdapter:
         self._timeout = float(timeout_seconds)
         self._max_response_bytes = max_response_bytes
         self._max_stream_bytes = resolved_stream_bytes
+        self._max_rate_limit_retries = max_rate_limit_retries
         if egress_client is not None:
             self._egress_client = egress_client
         else:
@@ -897,20 +209,46 @@ class OpenAICompatibleHttpAdapter:
     def __repr__(self) -> str:
         return f"OpenAICompatibleHttpAdapter(provider_id={self._provider_id!r}, base_url={self._base_url!r})"
 
-    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+    def _effective_read_timeout(self, compat: ModelCompatibility, *, streaming: bool) -> float:
+        if streaming:
+            if compat.first_byte_timeout_seconds is not None:
+                return float(compat.first_byte_timeout_seconds)
+            if compat.chunk_idle_timeout_seconds is not None:
+                return float(compat.chunk_idle_timeout_seconds)
+            if compat.connect_timeout_seconds is not None:
+                return float(compat.connect_timeout_seconds)
+            return self._timeout
+        if compat.first_byte_timeout_seconds is not None:
+            return float(compat.first_byte_timeout_seconds)
+        if compat.connect_timeout_seconds is not None:
+            return float(compat.connect_timeout_seconds)
+        return self._timeout
+
+    def _effective_chunk_idle_timeout(self, compat: ModelCompatibility) -> Optional[float]:
+        if compat.chunk_idle_timeout_seconds is not None:
+            return float(compat.chunk_idle_timeout_seconds)
+        return None
+
+    def _effective_stream_deadline_seconds(self, compat: ModelCompatibility) -> float:
+        if compat.total_stream_timeout_seconds is not None:
+            return float(compat.total_stream_timeout_seconds)
+        return self._timeout * 4.0
+
+    def complete(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> LlmCompletionResponse:
         _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
+        _require(isinstance(compat, ModelCompatibility), 'llm-compat-invalid-type')
         endpoint = f'{self._base_url}/chat/completions'
-        wire_payload: dict = {
-            'model': request.model,
-            'messages': [wire_message(m, request.model, self._provider_id) for m in request.messages],
-            'max_tokens': request.max_tokens,
-            'temperature': float(request.temperature),
-        }
-        if request.tools:
-            wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
-            wire_payload['tool_choice'] = 'auto'
-        if request.response_format == 'json_object':
-            wire_payload['response_format'] = {'type': 'json_object'}
+        wire_payload = build_chat_completion_wire_payload(
+            request,
+            provider_id=self._provider_id,
+            compat=compat,
+            stream=False,
+        )
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
         req_headers = {
             'Content-Type': 'application/json',
@@ -918,38 +256,46 @@ class OpenAICompatibleHttpAdapter:
         }
         if self._api_key:
             req_headers['Authorization'] = f'Bearer {self._api_key}'
-        try:
-            with self._egress_client.request_stream(
-                'POST',
-                endpoint,
-                body=raw_req,
-                headers=req_headers,
-                timeout=self._timeout,
-                max_bytes=self._max_response_bytes,
-                chunk_size=65536,
-            ) as (status, _, body_iter):
-                chunks: List[bytes] = []
-                total = 0
-                for chunk in body_iter:
-                    total += len(chunk)
-                    if status >= 400:
-                        if total <= 4096:
-                            chunks.append(chunk)
-                        if total >= 4096:
-                            break
+        req_timeout = self._effective_read_timeout(compat, streaming=False)
+        raw_resp = b''
+        for attempt in range(self._max_rate_limit_retries + 1):
+            try:
+                with self._egress_client.request_stream(
+                    'POST',
+                    endpoint,
+                    body=raw_req,
+                    headers=req_headers,
+                    timeout=req_timeout,
+                    max_bytes=self._max_response_bytes,
+                    chunk_size=65536,
+                ) as (status, resp_headers, body_iter):
+                    chunks: List[bytes] = []
+                    total = 0
+                    for chunk in body_iter:
+                        total += len(chunk)
+                        if status >= 400:
+                            if total <= 4096:
+                                chunks.append(chunk)
+                            if total >= 4096:
+                                break
+                            continue
+                        if total > self._max_response_bytes:
+                            raise LlmProviderError('llm-provider-response-too-large')
+                        chunks.append(chunk)
+                    raw_resp = b''.join(chunks)
+                    if status == 429 and attempt < self._max_rate_limit_retries:
+                        # Explicit pre-inference HTTP 429 rejection (zero tokens billed); bounded retry.
+                        time.sleep(_parse_retry_after_seconds(resp_headers, attempt))
                         continue
-                    if total > self._max_response_bytes:
-                        raise LlmProviderError('llm-provider-response-too-large')
-                    chunks.append(chunk)
-                raw_resp = b''.join(chunks)
-                if status >= 400:
-                    raise LlmProviderError(_format_http_provider_error(status, raw_resp[:4096]))
-        except LlmProviderError:
-            raise
-        except SandboxEgressError as exc:
-            raise _translate_egress_error(exc) from None
-        except Exception as exc:
-            raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
+                    if status >= 400:
+                        raise LlmProviderError(_format_http_provider_error(status, raw_resp[:4096]))
+                    break
+            except LlmProviderError:
+                raise
+            except SandboxEgressError as exc:
+                raise _translate_egress_error(exc) from None
+            except Exception as exc:
+                raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
 
         try:
             doc = json.loads(raw_resp.decode('utf-8'), parse_constant=_reject_nonfinite_json)
@@ -992,6 +338,8 @@ class OpenAICompatibleHttpAdapter:
             content = ''
         else:
             raise LlmProviderError('llm-provider-missing-content')
+        raw_reasoning = msg.get('reasoning_content')
+        reasoning_out = raw_reasoning if (compat.capture_reasoning and isinstance(raw_reasoning, str)) else ''
         finish_reason = choices[0].get('finish_reason')
         if not isinstance(finish_reason, str) or not finish_reason:
             finish_reason = 'tool_calls' if parsed_tcs else 'stop'
@@ -1004,6 +352,7 @@ class OpenAICompatibleHttpAdapter:
         t_tok = usage_raw.get('total_tokens')
         if type(p_tok) is not int or type(c_tok) is not int or type(t_tok) is not int:
             raise LlmProviderError('llm-provider-invalid-usage-counts')
+        cached_tok = _extract_cached_prompt_tokens(usage_raw, p_tok)
         if any(m.image_refs for m in request.messages) and (
                 doc.get('model') != request.model or choices[0].get('finish_reason') != 'stop' or len(choices) != 1):
             finish_reason = 'unverified'
@@ -1019,11 +368,20 @@ class OpenAICompatibleHttpAdapter:
                 completion_tokens=c_tok,
                 total_tokens=t_tok,
                 tool_calls=tuple(parsed_tcs),
+                reasoning_content=reasoning_out,
+                cached_prompt_tokens=cached_tok,
             )
         except ValueError as exc:
             raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
 
-    def _open_streaming_connection(self, payload_bytes: bytes, endpoint_path: str) -> Tuple[Iterator[bytes], Callable[[], None]]:
+    def _open_streaming_connection(
+        self,
+        payload_bytes: bytes,
+        endpoint_path: str,
+        *,
+        timeout_seconds: Optional[float] = None,
+        cancel_event: Optional[threading.Event] = None,
+    ) -> Tuple[Iterator[bytes], Callable[[], None]]:
         endpoint = f'{self._base_url}{endpoint_path}'
         stream_headers = {
             'Content-Type': 'application/json',
@@ -1031,38 +389,47 @@ class OpenAICompatibleHttpAdapter:
         }
         if self._api_key:
             stream_headers['Authorization'] = f'Bearer {self._api_key}'
-        try:
-            status, _, body_iter, close_fn = self._egress_client.open_pinned_stream(
-                'POST',
-                endpoint,
-                body=payload_bytes,
-                headers=stream_headers,
-                timeout=self._timeout,
-                max_bytes=self._max_stream_bytes,
-                chunk_size=16384,
-                incremental=True,
-            )
-            if status >= 400:
-                err_chunks: List[bytes] = []
-                got = 0
-                try:
-                    for piece in body_iter:
-                        err_chunks.append(piece)
-                        got += len(piece)
-                        if got >= 4096:
-                            break
-                except Exception:
-                    pass
-                finally:
-                    close_fn()
-                raise LlmProviderError(_format_http_provider_error(status, b''.join(err_chunks)[:4096]))
-            return body_iter, close_fn
-        except LlmProviderError:
-            raise
-        except SandboxEgressError as exc:
-            raise _translate_egress_error(exc) from None
-        except Exception as exc:
-            raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
+        eff_timeout = float(timeout_seconds) if timeout_seconds is not None else self._timeout
+        for attempt in range(self._max_rate_limit_retries + 1):
+            if cancel_event is not None and cancel_event.is_set():
+                raise LlmProviderError('llm-provider-stream-cancelled')
+            try:
+                status, resp_headers, body_iter, close_fn = self._egress_client.open_pinned_stream(
+                    'POST',
+                    endpoint,
+                    body=payload_bytes,
+                    headers=stream_headers,
+                    timeout=eff_timeout,
+                    max_bytes=self._max_stream_bytes,
+                    chunk_size=16384,
+                    incremental=True,
+                )
+                if status >= 400:
+                    err_chunks: List[bytes] = []
+                    got = 0
+                    try:
+                        for piece in body_iter:
+                            err_chunks.append(piece)
+                            got += len(piece)
+                            if got >= 4096:
+                                break
+                    except Exception:
+                        pass
+                    finally:
+                        close_fn()
+                    if status == 429 and attempt < self._max_rate_limit_retries:
+                        if _sleep_cancelable(_parse_retry_after_seconds(resp_headers, attempt), cancel_event):
+                            raise LlmProviderError('llm-provider-stream-cancelled')
+                        continue
+                    raise LlmProviderError(_format_http_provider_error(status, b''.join(err_chunks)[:4096]))
+                return body_iter, close_fn
+            except LlmProviderError:
+                raise
+            except SandboxEgressError as exc:
+                raise _translate_egress_error(exc) from None
+            except Exception as exc:
+                raise LlmProviderError(f'llm-provider-transport-error:{type(exc).__name__}') from None
+        raise LlmProviderError('llm-provider-http-error:429')
 
     def stream(
         self,
@@ -1073,31 +440,39 @@ class OpenAICompatibleHttpAdapter:
     ) -> Iterator[LlmStreamEvent]:
         _require(isinstance(request, LlmCompletionRequest), 'llm-request-invalid-type')
         _require(isinstance(compat, ModelCompatibility), 'llm-compat-invalid-type')
-        include_reasoning_in = (compat.reasoning_replay != 'disabled')
-        wire_payload: dict = {
-            'model': request.model,
-            'messages': [wire_message(m, request.model, self._provider_id, include_reasoning=include_reasoning_in) for m in request.messages],
-            'max_tokens': request.max_tokens,
-            'temperature': float(request.temperature),
-            'stream': True,
-        }
-        if compat.supports_stream_usage:
-            wire_payload['stream_options'] = {'include_usage': True}
-        if request.tools:
-            wire_payload['tools'] = [t.to_openai_dict() for t in request.tools]
-            wire_payload['tool_choice'] = 'auto'
-        if request.response_format == 'json_object':
-            wire_payload['response_format'] = {'type': 'json_object'}
+        wire_payload = build_chat_completion_wire_payload(
+            request,
+            provider_id=self._provider_id,
+            compat=compat,
+            stream=True,
+        )
         raw_req = json.dumps(wire_payload, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
-        body_iter, _close_conn = self._open_streaming_connection(raw_req, '/chat/completions')
+        body_iter, _close_conn = self._open_streaming_connection(
+            raw_req,
+            '/chat/completions',
+            timeout_seconds=self._effective_read_timeout(compat, streaming=True),
+            cancel_event=cancel_event,
+        )
+
+        chunk_idle_limit = self._effective_chunk_idle_timeout(compat)
 
         def _chunks() -> Iterator[bytes]:
+            last_chunk_at: Optional[float] = None
             try:
                 for chunk in body_iter:
+                    now_m = time.monotonic()
+                    if (
+                        last_chunk_at is not None
+                        and chunk_idle_limit is not None
+                        and (now_m - last_chunk_at) > chunk_idle_limit
+                    ):
+                        _close_conn()
+                        raise LlmProviderError('llm-provider-stream-chunk-idle-timeout')
                     if cancel_event is not None and cancel_event.is_set():
                         _close_conn()
                         raise LlmProviderError('llm-provider-stream-cancelled')
                     if chunk:
+                        last_chunk_at = now_m
                         yield chunk
             except LlmProviderError:
                 raise
@@ -1115,7 +490,7 @@ class OpenAICompatibleHttpAdapter:
         saw_choice_zero = False
         model_out = request.model
         saw_done = False
-        deadline = time.monotonic() + (self._timeout * 4.0)
+        deadline = time.monotonic() + self._effective_stream_deadline_seconds(compat)
 
         try:
             for sse_ev in iter_sse_events(
@@ -1152,6 +527,7 @@ class OpenAICompatibleHttpAdapter:
                             total_tokens=seen_usage.total_tokens,
                             tool_calls=tool_calls,
                             reasoning_content=reasoning_content,
+                            cached_prompt_tokens=seen_usage.cached_prompt_tokens,
                         )
                         resp_digest = norm.response_digest
                     yield LlmStreamEvent(
@@ -1193,6 +569,7 @@ class OpenAICompatibleHttpAdapter:
                             total_tokens=t_tok,
                             provider_id=self._provider_id,
                             model=model_out,
+                            cached_prompt_tokens=_extract_cached_prompt_tokens(usage_raw, p_tok),
                         )
                     except ValueError as exc:
                         raise LlmProviderError(f'llm-provider-normalization-failed:{exc}') from exc
@@ -1564,6 +941,7 @@ class PinnedRouteTarget:
     require_structured_output: bool = False
     context_window: Optional[int] = None
     completion_mode: str = ''
+    compat: Optional[ModelCompatibility] = None
 
 
 @dataclass(frozen=True)
@@ -2273,6 +1651,7 @@ class RoutingLlmProviderAdapter:
         self._fallback = fallback_provider
         self._circuit_breaker = circuit_breaker
         self._telemetry = telemetry
+        # Per-instance ContextVars prevent `id(self)` address-reuse collisions and share zero mutable state (P1-5).
         self._route_stack_var: contextvars.ContextVar[Tuple[Optional[PinnedModelRoute], ...]] = contextvars.ContextVar(
             f'veronica_route_stack_{id(self)}',
             default=(),
@@ -2316,27 +1695,118 @@ class RoutingLlmProviderAdapter:
             self._route_stack_var.set(cur_s[:-1] if len(cur_s) > 1 else ())
             self._last_receipt_var.set(prev_receipt)
 
-    def _build_adapter_from_record(self, rec: Optional[dict]) -> LlmProviderPort:
+    def _build_adapter_from_record(
+        self,
+        rec: Optional[dict],
+        *,
+        wire_protocol: str = 'openai_chat',
+    ) -> LlmProviderPort:
         if rec is None:
             return self._fallback
         kind = str(rec.get('provider_kind', ''))
+        eff_proto = wire_protocol if wire_protocol in _WIRE_PROTOCOLS else 'openai_chat'
+        if kind == 'openai_compat' and eff_proto != 'openai_chat':
+            return _build_openai_compat_llm_adapter(rec, wire_protocol=eff_proto)
         desc = DEFAULT_LLM_PROVIDER_REGISTRY.get(kind)
         if desc is None:
             raise LlmProviderError(f'llm-provider-unsupported-kind:{kind}')
         return desc.adapter_factory(rec)
+
+    def _call_build_adapter(
+        self,
+        rec: Optional[dict],
+        wire_protocol: str = 'openai_chat',
+    ) -> LlmProviderPort:
+        fn = self._build_adapter_from_record
+        if wire_protocol == 'openai_chat':
+            return fn(rec)
+        return fn(rec, wire_protocol=wire_protocol)
 
     def _select_provider(self, model: str) -> LlmProviderPort:
         rec = self._resolve_provider_fn(self._tenant_id, model)
         return self._build_adapter_from_record(rec)
 
     @staticmethod
-    def _prepare_target_request(request: LlmCompletionRequest, target: PinnedRouteTarget) -> LlmCompletionRequest:
-        new_fmt = 'json_object' if target.require_structured_output else request.response_format
-        if target.model_id == request.model and new_fmt == request.response_format:
-            return request
-        return replace(request, model=target.model_id, response_format=new_fmt)
+    def _resolve_target_compat(
+        target: PinnedRouteTarget,
+        fallback_compat: ModelCompatibility,
+    ) -> ModelCompatibility:
+        return target.compat if target.compat is not None else fallback_compat
 
-    def complete(self, request: LlmCompletionRequest) -> LlmCompletionResponse:
+    @staticmethod
+    def _is_safe_pre_inference_failover_error(exc: LlmProviderError) -> bool:
+        """Failover ONLY on guaranteed pre-inference rejections to uphold BP03R1 zero double-billing."""
+        if isinstance(exc, LlmProviderCircuitOpenError):
+            return True
+        msg = str(exc)
+        return msg.startswith((
+            'llm-provider-circuit-open:',
+            'llm-provider-http-error:429',
+            'llm-provider-http-error:401',
+            'llm-provider-http-error:403',
+            'llm-provider-http-error:404',
+            'llm-provider-transport-error:ConnectionRefusedError',
+            'llm-provider-transport-error:gaierror',
+            'llm-provider-egress-blocked:egress-dns-resolution-failed',
+            'llm-provider-egress-blocked:egress-dns-empty',
+        ))
+
+    @staticmethod
+    def _prepare_target_request(
+        request: LlmCompletionRequest,
+        target: PinnedRouteTarget,
+        *,
+        target_compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+        is_failover: bool = False,
+        strip_reasoning: bool = False,
+    ) -> LlmCompletionRequest:
+        _ = is_failover  # Provenance matching handles both forward and reverse failover uniformly.
+        new_fmt = 'json_object' if target.require_structured_output else request.response_format
+        target_pid = str(target.provider_record.get('provider_id', ''))
+        target_mid = target.model_id
+        replay_allowed = target_compat.reasoning_replay in ('same_turn', 'required_for_tool_continuation')
+
+        def _should_keep_reasoning(m: LlmMessage) -> bool:
+            if not (m.reasoning_content or m.reasoning_opaque):
+                return False
+            if strip_reasoning or not replay_allowed:
+                return False
+            # Strict bidirectional BP03R2 provenance enforcement (fail-closed on unknown provenance):
+            # replay reasoning (including opaque native signatures) ONLY to the exact (provider_id, model_id)
+            # that produced it.
+            return (
+                bool(m.reasoning_provider_id)
+                and bool(m.reasoning_model_id)
+                and m.reasoning_provider_id == target_pid
+                and m.reasoning_model_id == target_mid
+            )
+
+        new_msgs = tuple(
+            m if (not (m.reasoning_content or m.reasoning_opaque) or _should_keep_reasoning(m))
+            else replace(m, reasoning_content='', reasoning_opaque='', reasoning_provider_id='', reasoning_model_id='')
+            for m in request.messages
+        )
+        if target.model_id == request.model and new_fmt == request.response_format and new_msgs is request.messages:
+            return request
+        return replace(request, model=target.model_id, response_format=new_fmt, messages=new_msgs)
+
+    @staticmethod
+    def _complete_single(
+        selected: LlmProviderPort,
+        request: LlmCompletionRequest,
+        *,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> LlmCompletionResponse:
+        if _adapter_accepts_kwarg(selected.complete, 'compat'):
+            return selected.complete(request, compat=compat)  # type: ignore[call-arg]
+        return selected.complete(request)
+
+    def complete(
+        self,
+        request: LlmCompletionRequest,
+        *,
+        compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
+    ) -> LlmCompletionResponse:
         from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
 
         tp = current_telemetry_pipeline()
@@ -2351,14 +1821,18 @@ class RoutingLlmProviderAdapter:
             t0 = time.monotonic()
             s_ns = _safe_telemetry_start_ns(tp, th)
             try:
-                resp_unpinned = self._build_adapter_from_record(rec).complete(request)
+                resp_unpinned = self._complete_single(
+                    self._call_build_adapter(rec, compat.wire_protocol),
+                    request,
+                    compat=compat,
+                )
                 lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 if self._circuit_breaker is not None and pid:
                     self._circuit_breaker.record_success(pid)
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=request.model, resp_model=resp_unpinned.model,
                     req_max_tokens=request.max_tokens, provider_id=pid or resp_unpinned.provider_id,
-                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    provider_kind=pkind, offering_id='', wire_protocol=compat.wire_protocol,
                     failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=lat_ms,
                     finish_reason=resp_unpinned.finish_reason,
                     input_tokens=resp_unpinned.usage.prompt_tokens,
@@ -2375,7 +1849,7 @@ class RoutingLlmProviderAdapter:
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
                     req_max_tokens=request.max_tokens, provider_id=pid,
-                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    provider_kind=pkind, offering_id='', wire_protocol=compat.wire_protocol,
                     failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=None,
                     finish_reason='error', input_tokens=None, output_tokens=None, total_tokens=None,
                     tool_calls_count=0, status_code='error', level='ERROR',
@@ -2389,7 +1863,7 @@ class RoutingLlmProviderAdapter:
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=request.model, resp_model=request.model,
                     req_max_tokens=request.max_tokens, provider_id=pid,
-                    provider_kind=pkind, offering_id='', wire_protocol='openai_chat',
+                    provider_kind=pkind, offering_id='', wire_protocol=compat.wire_protocol,
                     failover_used=False, skipped_open=0, latency_ms=lat_ms, ttfe_ms=None,
                     finish_reason='cancelled', input_tokens=None, output_tokens=None, total_tokens=None,
                     tool_calls_count=0, status_code='error', level='WARNING',
@@ -2401,6 +1875,7 @@ class RoutingLlmProviderAdapter:
             targets = targets[:1]
         last_exc: Optional[LlmProviderError] = None
         selected_target: Optional[PinnedRouteTarget] = None
+        selected_compat: ModelCompatibility = compat
         selected_lat_ms = 0
         selected_start_ns = 0
         selected_failover = False
@@ -2412,11 +1887,24 @@ class RoutingLlmProviderAdapter:
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 skipped_open += 1
                 continue
-            eff_req = self._prepare_target_request(request, target)
+            target_compat = self._resolve_target_compat(target, compat)
+            eff_req = self._prepare_target_request(
+                request,
+                target,
+                target_compat=target_compat,
+                is_failover=(idx > 0),
+                strip_reasoning=(target_compat.reasoning_replay == 'disabled'),
+            )
             t0 = time.monotonic()
             s_ns = _safe_telemetry_start_ns(tp, th)
             try:
-                resp = self._build_adapter_from_record(target.provider_record).complete(eff_req)
+                resp = self._complete_single(
+                    self._call_build_adapter(target.provider_record, target_compat.wire_protocol),
+                    eff_req,
+                    compat=target_compat,
+                )
+                if not target_compat.capture_reasoning and resp.reasoning_content:
+                    resp = replace(resp, reasoning_content='')
                 lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                 failover_used = idx > 0 or skipped_open > 0
                 if self._circuit_breaker is not None and pid:
@@ -2431,6 +1919,7 @@ class RoutingLlmProviderAdapter:
                         failover_used=failover_used,
                     )
                 selected_target = target
+                selected_compat = target_compat
                 selected_lat_ms = lat_ms
                 selected_start_ns = s_ns
                 selected_failover = failover_used
@@ -2440,6 +1929,7 @@ class RoutingLlmProviderAdapter:
                     'executed_offering_id': target.offering_id,
                     'executed_latency_ms': lat_ms,
                     'failover_used': failover_used,
+                    'executed_compat': target_compat.to_public_dict(),
                 })
                 break
             except LlmProviderError as exc:
@@ -2458,7 +1948,7 @@ class RoutingLlmProviderAdapter:
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
                     req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                    offering_id=target.offering_id, wire_protocol='openai_chat',
+                    offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                     failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                     latency_ms=lat_ms, ttfe_ms=None, finish_reason='error',
                     input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
@@ -2466,6 +1956,8 @@ class RoutingLlmProviderAdapter:
                     anomaly_code='PROVIDER_ATTEMPT_FAILED',
                 )
                 last_exc = exc
+                if not self._is_safe_pre_inference_failover_error(exc):
+                    raise
                 continue
             except BaseException as exc:
                 if self._circuit_breaker is not None and pid:
@@ -2474,7 +1966,7 @@ class RoutingLlmProviderAdapter:
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
                     req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                    offering_id=target.offering_id, wire_protocol='openai_chat',
+                    offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                     failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                     latency_ms=lat_ms, ttfe_ms=None, finish_reason='cancelled',
                     input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
@@ -2496,7 +1988,7 @@ class RoutingLlmProviderAdapter:
             _record_llm_generation_span(
                 tp, th, start_ns=selected_start_ns, req_model=request.model, resp_model=resp.model,
                 req_max_tokens=request.max_tokens, provider_id=sel_pid, provider_kind=sel_pkind,
-                offering_id=selected_target.offering_id, wire_protocol='openai_chat',
+                offering_id=selected_target.offering_id, wire_protocol=selected_compat.wire_protocol,
                 failover_used=selected_failover, skipped_open=skipped_open,
                 latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
                 input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
@@ -2508,7 +2000,7 @@ class RoutingLlmProviderAdapter:
         _record_llm_generation_span(
             tp, th, start_ns=selected_start_ns, req_model=request.model, resp_model=resp.model,
             req_max_tokens=request.max_tokens, provider_id=sel_pid, provider_kind=sel_pkind,
-            offering_id=selected_target.offering_id, wire_protocol='openai_chat',
+            offering_id=selected_target.offering_id, wire_protocol=selected_compat.wire_protocol,
             failover_used=selected_failover, skipped_open=skipped_open,
             latency_ms=selected_lat_ms, ttfe_ms=selected_lat_ms, finish_reason=resp.finish_reason,
             input_tokens=resp.usage.prompt_tokens, output_tokens=resp.usage.completion_tokens,
@@ -2527,7 +2019,7 @@ class RoutingLlmProviderAdapter:
         cancel_event: Optional[threading.Event] = None,
         compat: ModelCompatibility = DEFAULT_MODEL_COMPATIBILITY,
     ) -> Iterator[LlmStreamEvent]:
-        """Synchronous entry capturing trace & pinned route BEFORE returning generator."""
+        """Synchronous entry capturing trace & pinned route BEFORE returning generator (P0-2)."""
         from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
 
         tp = current_telemetry_pipeline()
@@ -2560,28 +2052,24 @@ class RoutingLlmProviderAdapter:
             pkind = str(rec.get('provider_kind', 'stub')) if isinstance(rec, dict) else 'stub'
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 raise LlmProviderCircuitOpenError(f'llm-provider-circuit-open:{pid}')
-            selected = self._build_adapter_from_record(rec)
+            selected = self._call_build_adapter(rec, compat.wire_protocol)
             yielded_unpinned = False
             t0 = time.monotonic()
             s_ns = _safe_telemetry_start_ns(tp, th)
             ttfe_ms: Optional[int] = None
             comp_ev: Optional[LlmStreamEvent] = None
-            last_usage: Optional[LlmUsageRecord] = None
+            seen_stream_usage: Optional[LlmUsageRecord] = None
             span_emitted = False
             try:
                 for ev in self._stream_single(selected, request, cancel_event=cancel_event, compat=compat):
-                    is_client_visible = (
-                        ev.event_type in ('text_delta', 'tool_call_delta', 'completed')
-                        or (
-                            ev.event_type == 'thinking_delta'
-                            and compat.capture_reasoning
-                            and compat.expose_reasoning_to_client
-                        )
+                    is_hidden_thinking = (
+                        ev.event_type == 'thinking_delta'
+                        and (not compat.capture_reasoning or not compat.expose_reasoning_to_client)
                     )
-                    if ttfe_ms is None and is_client_visible:
+                    if ev.event_type == 'usage' and ev.usage is not None:
+                        seen_stream_usage = ev.usage
+                    if ttfe_ms is None and not is_hidden_thinking and ev.event_type != 'usage':
                         ttfe_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
-                    if ev.event_type in ('usage', 'completed') and ev.usage is not None:
-                        last_usage = ev.usage
                     if ev.event_type == 'completed':
                         comp_ev = ev
                     yielded_unpinned = True
@@ -2593,7 +2081,7 @@ class RoutingLlmProviderAdapter:
                         self._circuit_breaker.release_probe(pid)
                     else:
                         self._circuit_breaker.record_success(pid)
-                u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else last_usage)
+                u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
                 _record_llm_generation_span(
                     tp, th, start_ns=s_ns, req_model=request.model,
                     resp_model=(comp_ev.model if comp_ev and comp_ev.model else request.model),
@@ -2656,33 +2144,51 @@ class RoutingLlmProviderAdapter:
             if self._circuit_breaker is not None and pid and not self._circuit_breaker.try_admit(pid):
                 skipped_open += 1
                 continue
-            eff_req = self._prepare_target_request(request, target)
+            target_compat = self._resolve_target_compat(target, compat)
+            eff_req = self._prepare_target_request(
+                request,
+                target,
+                target_compat=target_compat,
+                is_failover=(idx > 0),
+                strip_reasoning=(target_compat.reasoning_replay == 'disabled'),
+            )
             yielded_any = False
             recorded_success = False
             recorded_telemetry = False
             span_emitted = False
             ttfe_ms = None
             comp_ev = None
-            last_usage = None
+            seen_stream_usage = None
             t0 = time.monotonic()
             s_ns = _safe_telemetry_start_ns(tp, th)
             try:
-                adapter = self._build_adapter_from_record(target.provider_record)
-                for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=compat):
-                    is_client_visible = (
-                        ev.event_type in ('text_delta', 'tool_call_delta', 'completed')
-                        or (
-                            ev.event_type == 'thinking_delta'
-                            and compat.capture_reasoning
-                            and compat.expose_reasoning_to_client
+                adapter = self._call_build_adapter(
+                    target.provider_record, target_compat.wire_protocol
+                )
+                for ev in self._stream_single(adapter, eff_req, cancel_event=cancel_event, compat=target_compat):
+                    if ev.event_type == 'thinking_delta':
+                        if not target_compat.capture_reasoning or not target_compat.expose_reasoning_to_client:
+                            continue
+                        ev = replace(ev, expose_reasoning=True)
+                    elif ev.event_type == 'usage' and ev.usage is not None:
+                        seen_stream_usage = ev.usage
+                    elif ev.event_type == 'completed':
+                        strip_text = not target_compat.capture_reasoning and bool(ev.reasoning_content)
+                        strip_opaque = (
+                            not target_compat.capture_reasoning
+                            and target_compat.reasoning_replay == 'disabled'
+                            and bool(ev.reasoning_opaque)
                         )
-                    )
-                    if ttfe_ms is None and is_client_visible:
-                        ttfe_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
-                    if ev.event_type in ('usage', 'completed') and ev.usage is not None:
-                        last_usage = ev.usage
-                    if ev.event_type == 'completed':
+                        if strip_text or strip_opaque:
+                            ev = replace(
+                                ev,
+                                reasoning_content='' if strip_text else ev.reasoning_content,
+                                reasoning_opaque='' if strip_opaque else ev.reasoning_opaque,
+                            )
                         comp_ev = ev
+                    # TTFE recorded strictly on first client-observable event (ignoring hidden thinking_delta & internal usage).
+                    if ttfe_ms is None and ev.event_type != 'usage':
+                        ttfe_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
                     if ev.event_type == 'completed' and target.require_structured_output and ev.finish_reason != 'length' and not ev.tool_calls:
                         yielded_any = True
                         lat_ms = max(1, int(round((time.monotonic() - t0) * 1000.0)))
@@ -2706,17 +2212,18 @@ class RoutingLlmProviderAdapter:
                                 'executed_offering_id': target.offering_id,
                                 'executed_latency_ms': lat_ms,
                                 'failover_used': failover_used,
+                                'executed_compat': target_compat.to_public_dict(),
                             })
                             recorded_telemetry = True
                         try:
                             _validate_structured_json_object(ev.content, role=target.model_role)
                         except BaseException:
-                            u = ev.usage if ev.usage is not None else last_usage
+                            u = ev.usage if ev.usage is not None else seen_stream_usage
                             _record_llm_generation_span(
                                 tp, th, start_ns=s_ns, req_model=eff_req.model,
                                 resp_model=ev.model or target.model_id,
                                 req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                                offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                                offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                                 failover_used=failover_used, skipped_open=skipped_open,
                                 latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason=ev.finish_reason,
                                 input_tokens=(u.prompt_tokens if u else None),
@@ -2756,16 +2263,17 @@ class RoutingLlmProviderAdapter:
                         'executed_offering_id': target.offering_id,
                         'executed_latency_ms': lat_ms,
                         'failover_used': failover_used,
+                        'executed_compat': target_compat.to_public_dict(),
                     })
                     recorded_telemetry = True
                 if not span_emitted:
-                    u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else last_usage)
+                    u = (comp_ev.usage if (comp_ev is not None and comp_ev.usage is not None) else seen_stream_usage)
                     missing_comp = (not cancelled and comp_ev is None)
                     _record_llm_generation_span(
                         tp, th, start_ns=s_ns, req_model=eff_req.model,
                         resp_model=(comp_ev.model if comp_ev and comp_ev.model else target.model_id),
                         req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                         failover_used=failover_used, skipped_open=skipped_open,
                         latency_ms=lat_ms, ttfe_ms=ttfe_ms,
                         finish_reason=('cancelled' if cancelled else (comp_ev.finish_reason if comp_ev else 'unknown')),
@@ -2803,7 +2311,7 @@ class RoutingLlmProviderAdapter:
                     _record_llm_generation_span(
                         tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
                         req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                         failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                         latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='error',
                         input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
@@ -2811,7 +2319,7 @@ class RoutingLlmProviderAdapter:
                         anomaly_code='PROVIDER_ATTEMPT_FAILED',
                     )
                     span_emitted = True
-                if yielded_any or cancelled:
+                if yielded_any or cancelled or not self._is_safe_pre_inference_failover_error(exc):
                     raise
                 last_exc = exc
                 continue
@@ -2823,7 +2331,7 @@ class RoutingLlmProviderAdapter:
                     _record_llm_generation_span(
                         tp, th, start_ns=s_ns, req_model=eff_req.model, resp_model=target.model_id,
                         req_max_tokens=eff_req.max_tokens, provider_id=pid, provider_kind=pkind,
-                        offering_id=target.offering_id, wire_protocol=compat.wire_protocol,
+                        offering_id=target.offering_id, wire_protocol=target_compat.wire_protocol,
                         failover_used=(idx > 0 or skipped_open > 0), skipped_open=skipped_open,
                         latency_ms=lat_ms, ttfe_ms=ttfe_ms, finish_reason='cancelled',
                         input_tokens=None, output_tokens=None, total_tokens=None, tool_calls_count=0,
@@ -2846,7 +2354,7 @@ class RoutingLlmProviderAdapter:
         if isinstance(selected, StreamingLlmProviderPort):
             yield from selected.stream(request, cancel_event=cancel_event, compat=compat)
             return
-        resp = selected.complete(request)
+        resp = RoutingLlmProviderAdapter._complete_single(selected, request, compat=compat)
         if resp.content:
             yield LlmStreamEvent(
                 event_type='text_delta',
@@ -2869,6 +2377,7 @@ class RoutingLlmProviderAdapter:
             response_digest=resp.response_digest,
             tool_calls=resp.tool_calls,
             content=resp.content,
+            reasoning_content=resp.reasoning_content if compat.capture_reasoning else '',
             model=resp.model,
             provider_id=resp.provider_id,
             stream_mode='buffered_fallback',
@@ -2879,7 +2388,11 @@ def _build_stub_llm_adapter(rec: Mapping[str, Any]) -> LlmProviderPort:
     return DeterministicStubLlmAdapter(provider_id=str(rec.get('provider_id', 'custom-provider')))
 
 
-def _build_openai_compat_llm_adapter(rec: Mapping[str, Any]) -> LlmProviderPort:
+def _build_openai_compat_llm_adapter(
+    rec: Mapping[str, Any],
+    *,
+    wire_protocol: str = 'openai_chat',
+) -> LlmProviderPort:
     provider_id = str(rec.get('provider_id', 'custom-provider'))
     env_var = str(rec.get('api_key_env_var') or '').strip()
     api_key: Optional[str] = None
@@ -2893,6 +2406,17 @@ def _build_openai_compat_llm_adapter(rec: Mapping[str, Any]) -> LlmProviderPort:
         api_key = os.environ.get(safe_env, '').strip() or None
         if api_key is None:
             raise LlmProviderError(f'llm-provider-api-key-env-missing:{provider_id}')
+    if wire_protocol != 'openai_chat':
+        from veronica.adapters.multi_protocol_llm import build_protocol_llm_adapter
+
+        proto_adapter = build_protocol_llm_adapter(
+            rec,
+            wire_protocol=wire_protocol,
+            api_key=api_key,
+            allow_unauthenticated=(not env_var),
+        )
+        if proto_adapter is not None:
+            return proto_adapter
     return OpenAICompatibleHttpAdapter(
         base_url=str(rec['base_url']),
         api_key=api_key,

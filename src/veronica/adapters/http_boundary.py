@@ -1225,6 +1225,7 @@ class MultiTenantAsgiAdapter:
                 c_tenant,
                 c_principal,
                 payload,
+                raw_path=req.path,
                 signature_verifier_configured=(self._signature_verifier is not None),
             )
             if routed is not None:

@@ -38,6 +38,7 @@ from veronica.adapters.llm_provider_boundary import (
     StreamingLlmProviderPort,
     ToolCallChunkAggregator,
     _build_normalized_response,
+    estimate_opaque_reasoning_extra,
     resolve_model_compatibility,
     strict_parse_json_object,
 )
@@ -94,7 +95,7 @@ _SNAPSHOT_BODY_KEYS = frozenset((
     'maturity',
 ))
 
-MAX_TOOL_LOOP_STEPS = 24
+MAX_TOOL_LOOP_STEPS = 64
 
 CONTEXT_COMPACT_MAX_MESSAGES = 32
 
@@ -120,8 +121,67 @@ def _validate_id(val: object, label: str) -> str:
 
 
 def _canonical_digest(obj: dict) -> str:
-    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False).encode('utf-8')
+    raw = json.dumps(obj, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False).encode('utf-8')
     return 'sha256:' + hashlib.sha256(raw).hexdigest()
+
+
+def _estimate_prompt_tokens_by_source(
+    request: LlmCompletionRequest,
+    *,
+    compat: Optional[ModelCompatibility] = None,
+) -> Dict[str, int]:
+    """Break down conservative prompt token estimate by source for budget observability."""
+    include_reasoning = compat is None or compat.reasoning_replay != 'disabled'
+    system_toks = 0
+    history_toks = 0
+    reasoning_toks = 0
+    image_toks = 0
+    history_tool_bytes = 0
+    schema_bytes = 0
+    for m in request.messages:
+        image_toks += 2048 * len(m.image_refs)
+        if m.content:
+            words = len(m.content.split())
+            byte_len = len(m.content.encode('utf-8'))
+            msg_toks = max(1, words, (byte_len + 3) // 4)
+        else:
+            msg_toks = 1
+        if m.role == 'system':
+            system_toks += msg_toks
+        else:
+            history_toks += msg_toks
+        rc = getattr(m, 'reasoning_content', '') or ''
+        if include_reasoning and rc:
+            r_words = len(rc.split())
+            r_bytes = len(rc.encode('utf-8'))
+            reasoning_toks += max(1, r_words, (r_bytes + 3) // 4)
+        if include_reasoning:
+            _, op_bytes, op_words = estimate_opaque_reasoning_extra(m)
+            if op_bytes > 0:
+                reasoning_toks += max(1, op_words, (op_bytes + 3) // 4)
+        if m.tool_call_id:
+            history_tool_bytes += len(m.tool_call_id.encode('utf-8'))
+        for tc in m.tool_calls:
+            history_tool_bytes += (
+                len(tc.call_id.encode('utf-8'))
+                + len(tc.name.encode('utf-8'))
+                + len(tc.arguments_json.encode('utf-8'))
+            )
+    for t in request.tools:
+        schema_bytes += len(json.dumps(t.to_openai_dict(), sort_keys=True, separators=(',', ':')).encode('utf-8'))
+    extra_bytes = history_tool_bytes + schema_bytes
+    extra_toks = (extra_bytes + 3) // 4 if extra_bytes > 0 else 0
+    schema_toks = (schema_bytes + 3) // 4 if schema_bytes > 0 else 0
+    history_extra_toks = max(0, extra_toks - schema_toks)
+    total = system_toks + history_toks + reasoning_toks + image_toks + extra_toks
+    return {
+        'system': system_toks,
+        'history': history_toks + history_extra_toks,
+        'reasoning': reasoning_toks,
+        'tool_schemas': schema_toks,
+        'images': image_toks,
+        'total': total,
+    }
 
 
 def _estimate_prompt_tokens(
@@ -136,36 +196,7 @@ def _estimate_prompt_tokens(
     `tools` definitions with zero free byte allowances, preventing unspaced payload,
     reasoning replay, or caller-supplied history bypasses.
     """
-    include_reasoning = compat is None or compat.reasoning_replay != 'disabled'
-    total = 0
-    extra_tool_bytes = 0
-    for m in request.messages:
-        # Reserve conservatively for low-detail vision. Settle against total provider usage.
-        total += 2048 * len(m.image_refs)
-        if m.content:
-            words = len(m.content.split())
-            byte_len = len(m.content.encode('utf-8'))
-            total += max(1, words, (byte_len + 3) // 4)
-        else:
-            total += 1
-        rc = getattr(m, 'reasoning_content', '') or ''
-        if include_reasoning and rc:
-            r_words = len(rc.split())
-            r_bytes = len(rc.encode('utf-8'))
-            total += max(1, r_words, (r_bytes + 3) // 4)
-        if m.tool_call_id:
-            extra_tool_bytes += len(m.tool_call_id.encode('utf-8'))
-        for tc in m.tool_calls:
-            extra_tool_bytes += (
-                len(tc.call_id.encode('utf-8'))
-                + len(tc.name.encode('utf-8'))
-                + len(tc.arguments_json.encode('utf-8'))
-            )
-    for t in request.tools:
-        extra_tool_bytes += len(json.dumps(t.to_openai_dict(), sort_keys=True, separators=(',', ':')).encode('utf-8'))
-    if extra_tool_bytes > 0:
-        total += (extra_tool_bytes + 3) // 4
-    return total
+    return _estimate_prompt_tokens_by_source(request, compat=compat)['total']
 
 
 def _honest_maturity() -> dict:
@@ -290,6 +321,7 @@ def _estimate_history_chars(history: Sequence[LlmMessage]) -> int:
     for m in history:
         total += len(m.content or '')
         total += len(getattr(m, 'reasoning_content', '') or '')
+        total += estimate_opaque_reasoning_extra(m)[0]
         for tc in m.tool_calls:
             total += len(tc.name) + len(tc.arguments_json)
     return total
@@ -807,11 +839,13 @@ class AgentTurnFencingMixin:
             'work_order_id': work_order_id,
             'model': request.model,
             'max_tokens': request.max_tokens,
-            'temperature': float(request.temperature),
+            'temperature': float(request.temperature) if request.temperature is not None else None,
             'messages': serialized_msgs,
         }
         if request.tools:
             req_digest_body['tools'] = [t.to_openai_dict() for t in request.tools]
+        if getattr(request, 'reasoning_effort', ''):
+            req_digest_body['reasoning_effort'] = request.reasoning_effort
         return _canonical_digest(req_digest_body)
 
     def _record_terminal_fail_locked(
@@ -899,53 +933,52 @@ class AgentTurnFencingMixin:
             used_before = int(self._store.used_tokens_for_grant(gid))
             has_res_port = isinstance(self._store, AgentBudgetReservationPort)
             reserved_before = int(self._store.reserved_tokens_for_grant(gid)) if has_res_port else 0
-            est_prompt_tokens = _estimate_prompt_tokens(request, compat=compat)
+            grant_remaining_before_call = max(0, budget_limit - used_before - reserved_before)
+            requested_max_tokens = request.max_tokens
+            est_by_source = _estimate_prompt_tokens_by_source(request, compat=compat)
+            est_prompt_tokens = est_by_source['total']
             if self._prompt_token_estimator is not None:
                 custom_est = self._prompt_token_estimator(request)
                 if type(custom_est) is not int or custom_est < 0:
                     raise ValueError('agent-invalid-prompt-token-estimate')
                 est_prompt_tokens = max(est_prompt_tokens, custom_est)
             # Explicit single-turn requests retain strict reservation semantics.
-            requested_max_tokens = int(request.max_tokens)
+            cap = min(request.max_tokens, compat.max_output_tokens, 32768)
             cap_constraints: List[str] = []
-            cap = requested_max_tokens
-            if compat.max_output_tokens < cap:
-                cap = compat.max_output_tokens
+            if compat.max_output_tokens < requested_max_tokens:
                 cap_constraints.append('model_compat')
-            if 32768 < cap:
-                cap = 32768
+            if 32768 < requested_max_tokens:
                 cap_constraints.append('hard_ceiling')
             targets = getattr(self._provider, 'pinned_targets', lambda: ())()
-            for target in targets:
-                t_max = self.resolve_compat(target.model_id).max_output_tokens
-                if t_max < cap:
-                    cap = t_max
-                    if 'fallback_compat' not in cap_constraints:
-                        cap_constraints.append('fallback_compat')
+            for idx_t, target in enumerate(targets):
+                target_compat = target.compat if getattr(target, 'compat', None) is not None else self.resolve_compat(target.model_id)
+                if target_compat.max_output_tokens < cap:
+                    cap_constraints.append('model_compat' if idx_t == 0 else 'fallback_compat')
+                cap = min(cap, target_compat.max_output_tokens)
                 if output_window is not None:
                     output_window = min(output_window, resolve_model_context_window(
                         target.model_id, target.context_window))
             if output_window is not None:
-                ctx_cap = output_window - est_prompt_tokens
-                bud_cap = budget_limit - used_before - reserved_before - est_prompt_tokens
-                if ctx_cap < cap:
-                    cap = ctx_cap
+                win_cap = output_window - est_prompt_tokens
+                grant_cap = budget_limit - used_before - reserved_before - est_prompt_tokens
+                if win_cap < cap:
                     cap_constraints.append('context_window')
-                if bud_cap < cap:
-                    cap = bud_cap
+                if grant_cap < cap:
                     cap_constraints.append('grant_budget')
+                cap = min(cap, win_cap, grant_cap)
                 if cap < 1:
                     raise PermissionError('agent-budget-exceeded' if budget_limit - used_before
                                           - reserved_before <= est_prompt_tokens else 'context_length_exceeded')
             request = replace(request, max_tokens=cap)
             reserve_amount = est_prompt_tokens + request.max_tokens
             budget_telemetry = {
+                'grant_remaining_before_call': grant_remaining_before_call,
+                'estimated_prompt_tokens': est_prompt_tokens,
+                'estimated_prompt_tokens_by_source': est_by_source,
                 'requested_max_tokens': requested_max_tokens,
-                'effective_output_tokens_after_fencing': int(cap),
-                'estimated_prompt_tokens': int(est_prompt_tokens),
-                'reserved_tokens': int(reserve_amount),
-                'grant_remaining_before_call': max(0, int(budget_limit - used_before - reserved_before)),
-                'cap_constraints': tuple(cap_constraints),
+                'effective_output_tokens_after_fencing': request.max_tokens,
+                'reserved_tokens': reserve_amount,
+                'cap_constraints': tuple(dict.fromkeys(cap_constraints)),
             }
             if used_before + reserved_before + reserve_amount > budget_limit:
                 raise PermissionError('agent-budget-exceeded')
@@ -1442,6 +1475,7 @@ class AgentTurnFencingMixin:
                 'status': 'partial' if res.finish_reason == 'length' else 'completed',
                 **({'vision_charge': charge} if charge else {}),
                 'effective_max_tokens': ctx['request'].max_tokens,
+                'budget_telemetry': ctx.get('budget_telemetry'),
                 'response': res.to_dict(),
                 'request_digest': req_digest,
                 'usage_entry_digest': usage_digest,
@@ -1458,7 +1492,9 @@ class AgentTurnFencingMixin:
         work_order_id: str,
         request: LlmCompletionRequest,
         output_window: Optional[int] = None,
+        _internal_reasoning_out: Optional[List[Tuple[str, ...]]] = None,
     ) -> dict:
+        compat = self.resolve_compat(request.model)
         ctx = self._begin_turn_dispatch(
             caller_tenant_id=caller_tenant_id,
             caller_principal_id=caller_principal_id,
@@ -1483,7 +1519,10 @@ class AgentTurnFencingMixin:
 
         try:
             try:
-                res = self._provider.complete(request)
+                if _accepts_kwarg(self._provider.complete, 'compat'):
+                    res = self._provider.complete(request, compat=compat)  # type: ignore[call-arg]
+                else:
+                    res = self._provider.complete(request)
                 if (
                     not isinstance(res, LlmCompletionResponse)
                     or not isinstance(res.usage, LlmUsageRecord)
@@ -1523,6 +1562,9 @@ class AgentTurnFencingMixin:
             if hb is not None:
                 hb.stop()
 
+        if _internal_reasoning_out is not None and (res.reasoning_content or res.reasoning_opaque):
+            _internal_reasoning_out.append((res.reasoning_content, res.provider_id, res.model, res.reasoning_opaque))
+
         return self._settle_and_finalize_turn(
             ctx,
             res=res,
@@ -1530,6 +1572,11 @@ class AgentTurnFencingMixin:
         )
 
     def resolve_compat(self, model: str) -> ModelCompatibility:
+        targets = getattr(self._provider, 'pinned_targets', lambda: ())()
+        if targets:
+            primary = targets[0]
+            if primary.model_id == model and getattr(primary, 'compat', None) is not None:
+                return primary.compat
         return resolve_model_compatibility(model, self._model_compat_map)
 
     def register_run_intent(

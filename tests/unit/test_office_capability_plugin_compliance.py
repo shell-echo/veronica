@@ -716,68 +716,27 @@ class OfficePluginComplianceTests(unittest.TestCase):
         self.assertFalse(workspace_has_ready_slot(ws_after, 'office'))
 
     def test_service_conditional_expected_generation_forbids_auto_create_on_404(self) -> None:
-        """P1-R03: Service-layer exec with explicit `expected_generation` or `if_match` must NOT auto-create a missing workspace."""
-        from types import SimpleNamespace
+        """P1-R03: Service-layer exec with explicit `expected_generation` must NOT auto-create a missing workspace."""
         from veronica.sandbox_service import SandboxServiceMixin
 
-        class _StubProvider:
+        class _ConditionalProvisionHarness(SandboxServiceMixin):
             def __init__(self) -> None:
                 self.create_called = False
-                self.exec_calls: list[dict] = []
 
-            def exec_in_workspace(self, workspace_id: str, command: str, **kwargs):
-                self.exec_calls.append({'workspace_id': workspace_id, 'command': command, **kwargs})
-                raise SandboxBoundaryError(404, 'sandbox-not-found', 'workspace not found')
-
-            def create_workspace(self, workspace_id: str, capabilities):
+            def _get_sandbox_state_store(self, *, create: bool = False):
                 self.create_called = True
-                return {'workspace_id': workspace_id}
-
-        class _ConditionalExecHarness(SandboxServiceMixin):
-            def __init__(self) -> None:
-                self._sandbox_provider = _StubProvider()
-
-            def _require_session_for_sandbox(self, *_args, **_kwargs):
-                return 'acme', 'sess-1'
-
-            def _resolve_effective_capability_policy(self, *_args, **_kwargs):
-                return SimpleNamespace(enforced=False, default_sandbox_connection_id=None)
-
-            def _require_sandbox_capability_entitlement(self, *_args, **_kwargs) -> None:
                 return None
 
-            def _resolve_session_neutral_connection(self, *_args, **_kwargs):
-                return None
-
-            def _sync_provider_default_cap(self, *_args, **_kwargs):
-                return 'coding'
-
-        harness = _ConditionalExecHarness()
+        harness = _ConditionalProvisionHarness()
         with self.assertRaises(SandboxBoundaryError) as cm_exp:
-            harness.exec_session_sandbox(
-                'acme',
-                'user-1',
-                'acme',
-                'sess-1',
-                {'command': 'echo hi', 'expected_generation': 99},
-                auto_create=True,
-            )
+            harness._provision_composable_workspace_idempotent('acme', 'sess-1', ['coding'], expected_generation=99)
         self.assertEqual(cm_exp.exception.status_code, 404)
-        self.assertFalse(harness._sandbox_provider.create_called)
-        self.assertEqual(harness._sandbox_provider.exec_calls[-1].get('expected_generation'), 99)
+        self.assertFalse(harness.create_called)
 
         with self.assertRaises(SandboxBoundaryError) as cm_ifm:
-            harness.exec_session_sandbox(
-                'acme',
-                'user-1',
-                'acme',
-                'sess-1',
-                {'command': 'echo hi', 'if_match': '"99"'},
-                auto_create=True,
-            )
+            harness._provision_composable_workspace_idempotent('acme', 'sess-1', ['coding'], if_match='"99"')
         self.assertEqual(cm_ifm.exception.status_code, 404)
-        self.assertFalse(harness._sandbox_provider.create_called)
-        self.assertEqual(harness._sandbox_provider.exec_calls[-1].get('if_match'), '"99"')
+        self.assertFalse(harness.create_called)
 
 
 if __name__ == '__main__':

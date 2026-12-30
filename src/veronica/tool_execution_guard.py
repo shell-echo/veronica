@@ -15,7 +15,7 @@ from typing import Any, Deque, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 
-DEFAULT_TOOL_RESULT_MAX_CHARS = 8192
+DEFAULT_TOOL_RESULT_MAX_CHARS = 16384
 DEFAULT_HISTORY_MAX_CHARS = 64_000
 DEFAULT_HISTORY_TARGET_CHARS = 44_000
 DEFAULT_GUARD_WINDOW = 16
@@ -729,6 +729,7 @@ class GuardObservation:
     result_fp: str
     is_failure: bool
     error_code: str
+    norm_failure_fp: str = ''
 
 
 @dataclass(frozen=True)
@@ -761,11 +762,17 @@ class ToolExecutionGuard:
         self._browser_total_blocks = 0
         self._env_constraint_counts: Dict[str, int] = {}
         self._compute_evidence_count = 0
+        self._last_defect_counts: Dict[str, int] = {}
         self._pending = {(step.get('id'), step.get('title'), step.get('expected_deliverable'))
                          for step in (initial_plan or {}).get('steps', [])
                          if step.get('status') in ('pending', 'in_progress', 'blocked')}
         self._polls = 0
         self._stagnant = 0
+        self._wrote_file = False
+        self._micro_append_path = ''
+        self._micro_append_streak = 0
+        self._exec_sprawl_streak = 0
+        self._failed_verify_counts: Dict[str, int] = {}
         self._history: Deque[GuardObservation] = deque(maxlen=max(4, window_size))
         self._warn_repeat = max(2, warn_repeat_threshold)
         self._block_repeat = max(self._warn_repeat + 1, block_repeat_threshold)
@@ -844,21 +851,69 @@ class ToolExecutionGuard:
                         evidence.add(('source', item['url'].partition('#')[0]))
             elif name in ('sandbox_read_file', 'sandbox_read_tool_result'):
                 key = (name, result.get('path'), result.get('sha256') or args.get('result_ref'))
-                start, end = args.get('offset', 0), result.get('next_offset')
-                if key[-1] and type(start) is int and type(end) is int and 0 <= start < end:
-                    spans = self._pages.setdefault(key, [])
-                    if not any(left <= start and end <= right for left, right in spans):
-                        evidence.add(('page', key, start, end))
-                        spans.append((start, end))
-                        merged = []
-                        for left, right in sorted(spans):
-                            if merged and merged[-1][1] >= left:
-                                merged[-1] = (merged[-1][0], max(right, merged[-1][1]))
-                            else:
-                                merged.append((left, right))
-                        self._pages[key] = merged
+                if result.get('mode') == 'lines':
+                    start_ln, end_ln = result.get('start_line'), result.get('end_line')
+                    if key[-1] and type(start_ln) is int and type(end_ln) is int and 1 <= start_ln <= end_ln:
+                        lkey = ('lines', *key)
+                        spans = self._pages.setdefault(lkey, [])
+                        if not any(left <= start_ln and end_ln <= right for left, right in spans):
+                            evidence.add(('line_page', lkey, start_ln, end_ln))
+                            spans.append((start_ln, end_ln))
+                            merged = []
+                            for left, right in sorted(spans):
+                                if merged and merged[-1][1] + 1 >= left:
+                                    merged[-1] = (merged[-1][0], max(right, merged[-1][1]))
+                                else:
+                                    merged.append((left, right))
+                            self._pages[lkey] = merged
+                elif result.get('mode') == 'search' and key[-1]:
+                    res_matches = result.get('matches') if isinstance(result.get('matches'), list) else []
+                    if res_matches:
+                        evidence.add(('result_search', key[-1], _canonical_sha256(res_matches)))
+                    else:
+                        evidence.add(('result_search_empty', key[-1]))
+                else:
+                    start, end = args.get('offset', 0), result.get('next_offset')
+                    if key[-1] and type(start) is int and type(end) is int and 0 <= start < end:
+                        spans = self._pages.setdefault(key, [])
+                        if not any(left <= start and end <= right for left, right in spans):
+                            evidence.add(('page', key, start, end))
+                            spans.append((start, end))
+                            merged = []
+                            for left, right in sorted(spans):
+                                if merged and merged[-1][1] >= left:
+                                    merged[-1] = (merged[-1][0], max(right, merged[-1][1]))
+                                else:
+                                    merged.append((left, right))
+                            self._pages[key] = merged
             elif name == 'sandbox_list_files':
                 evidence.add(('listing', _canonical_sha256(result.get('entries', []))))
+            elif name == 'sandbox_glob':
+                g_matches = result.get('matches') if isinstance(result.get('matches'), list) else []
+                if g_matches:
+                    evidence.add(('glob', result.get('root'), _canonical_sha256(g_matches)))
+                else:
+                    evidence.add(('glob_empty', result.get('root')))
+            elif name == 'sandbox_grep':
+                g_matches = result.get('matches') if isinstance(result.get('matches'), list) else []
+                if g_matches:
+                    evidence.add(('grep', result.get('root'), _canonical_sha256(g_matches)))
+                else:
+                    evidence.add(('grep_empty', result.get('root')))
+            elif name == 'sandbox_verify_artifact':
+                v_path = str(result.get('path') or args.get('path') or '')
+                v_sha = str(result.get('sha256') or '')
+                v_status = str(result.get('verification_status') or '').strip().lower()
+                if result.get('validation_passed') is True and v_status in ('passed', '') and v_path and v_sha:
+                    evidence.add(('verified_artifact', v_path, v_sha))
+                raw_defects = result.get('defects')
+                if isinstance(raw_defects, list) and v_path:
+                    d_key = f'verify:{v_path}'
+                    prev_cnt = self._last_defect_counts.get(d_key)
+                    cur_cnt = len(raw_defects)
+                    self._last_defect_counts[d_key] = cur_cnt
+                    if prev_cnt is None or cur_cnt < prev_cnt:
+                        evidence.add(('verify_defects', v_path, v_sha, cur_cnt))
             elif name == 'update_plan':
                 pending = set()
                 for step in result.get('plan', {}).get('steps', []):
@@ -904,9 +959,35 @@ class ToolExecutionGuard:
                 if norm_out:
                     out_fp = _canonical_sha256({'tool': name, 'out': norm_out})
                     ev_key = ('compute', name, out_fp)
-                    if ev_key not in self._progress and self._compute_evidence_count < 6:
+                    if ev_key not in self._progress and self._compute_evidence_count < 48:
                         self._compute_evidence_count += 1
                         evidence.add(ev_key)
+                # Failure-to-success recovery counts once per distinct normalized prior failure signature
+                # (stripped of timestamps/volatile tokens) so ticking failure loops cannot spoof progress.
+                if (
+                    len(self._history) >= 2
+                    and self._history[-2].is_failure
+                    and not self._history[-1].is_failure
+                ):
+                    rec_fp = self._history[-2].norm_failure_fp or self._history[-2].result_fp
+                    rec_key = ('recovery', name, rec_fp)
+                    if rec_key not in self._progress:
+                        evidence.add(rec_key)
+                # Structured verification / defect reduction progress keyed by normalized target/output
+                # (never raw call_fp) so volatile ticks cannot spoof stagnation resets.
+                if result.get('validation_passed') is True:
+                    val_target = _normalize_volatile_text(
+                        str(result.get('path') or result.get('artifact_id') or args.get('path') or norm_out or '')[:512]
+                    )
+                    val_fp = _canonical_sha256({'tool': name, 'target': val_target, 'out': norm_out})
+                    evidence.add(('validation_passed', name, val_fp))
+                raw_defects = result.get('defects')
+                if isinstance(raw_defects, list):
+                    prev_cnt = self._last_defect_counts.get(name)
+                    cur_cnt = len(raw_defects)
+                    self._last_defect_counts[name] = cur_cnt
+                    if prev_cnt is not None and cur_cnt < prev_cnt:
+                        evidence.add(('defects_reduced', name, cur_cnt))
             elif name == 'sandbox_ensure_capability':
                 cap = str(result.get('capability') or args.get('capability') or '').strip()
                 if cap:
@@ -986,7 +1067,18 @@ class ToolExecutionGuard:
                 'Do NOT retry `sandbox_browser_*` tools; pivot to an available alternative or explain the limitation.',
             )
         call_fp = self.fingerprint_call(tool_name, args_obj, workspace_generation=workspace_generation)
-        is_failure, error_code, _exit_code, result_fp = _classify_tool_outcome(tool_res)
+        is_failure, error_code, exit_code, result_fp = _classify_tool_outcome(tool_res)
+        norm_fail_fp = ''
+        if is_failure:
+            raw_stderr = str(tool_res.get('stderr') or '')
+            if not raw_stderr and isinstance(tool_res.get('result'), dict):
+                raw_stderr = str(tool_res['result'].get('stderr') or '')
+            norm_fail_fp = _canonical_sha256({
+                'tool': tool_name,
+                'exit_code': exit_code,
+                'error_code': _normalize_volatile_text(error_code),
+                'stderr': _normalize_volatile_text(raw_stderr[:250]),
+            })
         self._history.append(
             GuardObservation(
                 tool_name=tool_name,
@@ -994,6 +1086,7 @@ class ToolExecutionGuard:
                 result_fp=result_fp,
                 is_failure=is_failure,
                 error_code=error_code,
+                norm_failure_fp=norm_fail_fp,
             )
         )
 
@@ -1174,4 +1267,64 @@ class ToolExecutionGuard:
                 'If you have files ready, move/save final deliverables to /mnt/user-data/outputs, '
                 'call present_files, and update update_plan now — or change approach immediately.',
             )
+        # 4. Passive KV-cache-safe token-efficiency nudges against micro-stepping sprawl
+        if not is_failure and tool_name in ('sandbox_write_file', 'sandbox_str_replace'):
+            self._wrote_file = True
+        if not is_failure and tool_name == 'sandbox_verify_artifact':
+            v_path = str(tool_res.get('path') or args_obj.get('path') or '')
+            if v_path:
+                if tool_res.get('validation_passed') is True:
+                    self._failed_verify_counts.pop(v_path, None)
+                elif tool_res.get('validation_passed') is False:
+                    vc = self._failed_verify_counts.get(v_path, 0) + 1
+                    self._failed_verify_counts[v_path] = vc
+                    if vc >= 3 and vc % 2 == 1:
+                        self._exec_sprawl_streak = 0
+                        return GuardDecision(
+                            'warning',
+                            'verify-churn',
+                            vc,
+                            f'[System] Token-efficiency notice: `sandbox_verify_artifact` has failed {vc} times on '
+                            f'`{v_path}`. Stop fixing one defect per turn — batch ALL remaining blocking fixes in ONE '
+                            'script edit, re-run, and re-verify once.',
+                        )
+        if (
+            not is_failure
+            and tool_name == 'sandbox_write_file'
+            and bool(args_obj.get('append'))
+            and isinstance(args_obj.get('content'), str)
+            and len(args_obj['content']) < 4096
+        ):
+            w_path = str(args_obj.get('path') or '')
+            if w_path and w_path == self._micro_append_path:
+                self._micro_append_streak += 1
+            else:
+                self._micro_append_path = w_path
+                self._micro_append_streak = 1
+            self._exec_sprawl_streak = 0
+            if self._micro_append_streak == 3:
+                return GuardDecision(
+                    'warning',
+                    'micro-append-sprawl',
+                    self._micro_append_streak,
+                    '[System] Token-efficiency notice: you appended 3 small chunks in a row. '
+                    'Write the remaining file content in ONE `sandbox_write_file` call (up to 256 KiB supported) '
+                    'instead of splitting across many turns.',
+                )
+        else:
+            self._micro_append_path = ''
+            self._micro_append_streak = 0
+            if not is_failure and self._wrote_file and tool_name in ('sandbox_exec', 'sandbox_python'):
+                self._exec_sprawl_streak += 1
+                if self._exec_sprawl_streak == 4:
+                    return GuardDecision(
+                        'warning',
+                        'exec-sprawl',
+                        self._exec_sprawl_streak,
+                        '[System] Token-efficiency notice: 4 consecutive shell/python steps after authoring files. '
+                        'Chain remaining commands with `&&` in ONE call, then run `sandbox_verify_artifact` and '
+                        'batch `present_files` + `update_plan` to finish concisely.',
+                    )
+            else:
+                self._exec_sprawl_streak = 0
         return GuardDecision(action='allow')

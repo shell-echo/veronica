@@ -388,9 +388,66 @@ def _build_component_schemas() -> Dict[str, Any]:
                 'temperature': {'type': 'number', 'minimum': 0.0, 'maximum': 2.0, 'default': 0.0},
                 'tools': {'type': 'array', 'items': {'$ref': '#/components/schemas/ToolDefinition'}},
                 'allowed_tools': {'type': 'array', 'items': {'type': 'string'}},
-                'max_steps': {'type': 'integer', 'minimum': 1, 'maximum': 8, 'default': 4},
+                'max_steps': {'type': 'integer', 'minimum': 1, 'maximum': 64, 'default': 4},
                 'stream': {'type': 'boolean', 'default': False},
                 'run_id': {'type': 'string'},
+                'enable_memory': {'type': 'boolean', 'default': False},
+                'enable_external_mcp': {'type': 'boolean', 'default': False},
+                'allowed_mcp_servers': {'type': 'array', 'items': {'type': 'string'}},
+            },
+        },
+        'SaveLongTermMemoryRequest': {
+            'type': 'object',
+            'required': ['scope', 'memory_key', 'category', 'value'],
+            'properties': {
+                'scope': {'type': 'string', 'enum': ['principal', 'project']},
+                'memory_key': {'type': 'string', 'minLength': 1, 'maxLength': 64, 'pattern': '^[a-z0-9][a-z0-9._:-]{0,63}$'},
+                'category': {
+                    'type': 'string',
+                    'enum': ['preference', 'deliverable_standard', 'workspace_fact', 'terminology'],
+                },
+                'value': {'type': 'string', 'minLength': 1, 'maxLength': 1024},
+                'project_id': {'type': 'string'},
+                'tags': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 6},
+            },
+            'allOf': [
+                {
+                    'if': {'properties': {'scope': {'const': 'project'}}},
+                    'then': {'required': ['project_id'], 'properties': {'project_id': {'type': 'string', 'minLength': 1}}},
+                },
+                {
+                    'if': {'properties': {'scope': {'const': 'principal'}}},
+                    'then': {'properties': {'project_id': {'type': 'string', 'maxLength': 0}}},
+                },
+            ],
+        },
+        'DeleteLongTermMemoryRequest': {
+            'type': 'object',
+            'properties': {
+                'project_id': {'type': 'string', 'minLength': 1},
+            },
+        },
+        'ErasePrincipalMemoriesRequest': {
+            'type': 'object',
+            'required': ['confirm_erase_all'],
+            'properties': {
+                'confirm_erase_all': {'type': 'boolean', 'const': True},
+            },
+        },
+        'RegisterExternalMcpServerRequest': {
+            'type': 'object',
+            'required': ['server_id', 'endpoint_url'],
+            'properties': {
+                'server_id': {'type': 'string', 'minLength': 1, 'maxLength': 32, 'pattern': '^[a-z0-9][a-z0-9-]{0,31}$'},
+                'endpoint_url': {'type': 'string', 'format': 'uri', 'pattern': '^https://'},
+                'display_name': {'type': 'string', 'maxLength': 80},
+                'require_read_only': {'type': 'boolean', 'default': True},
+                'enabled': {'type': 'boolean', 'default': True},
+                'timeout_seconds': {'type': 'number', 'minimum': 1.0, 'maximum': 60.0, 'default': 15.0},
+                'allowed_tools': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 64},
+                'denied_tools': {'type': 'array', 'items': {'type': 'string'}, 'maxItems': 64},
+                'auth_header_name': {'type': 'string', 'default': 'Authorization'},
+                'auth_token': {'type': 'string', 'writeOnly': True},
             },
         },
         'BranchAgentSessionRequest': {
@@ -1105,6 +1162,8 @@ def build_openapi_schema(routes: Sequence[RouteSpec] = TENANT_HTTP_ROUTES) -> Di
             if spec.path_template.endswith('/media/{cap}/{filename}') and spec.method == 'GET':
                 pub_params.append({'$ref': '#/components/parameters/RangeHeader'})
             op['parameters'] = pub_params
+        if spec.query_params:
+            op.setdefault('parameters', []).extend(dict(qp) for qp in spec.query_params)
         if spec.request_body_schema is not None:
             op['requestBody'] = _json_body(spec.request_body_schema, required=spec.request_body_required)
         if spec.streaming:

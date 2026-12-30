@@ -30,7 +30,11 @@ import secrets
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from veronica.adapters.llm_provider_boundary import LlmMessage, LlmToolDefinition
+from veronica.adapters.llm_provider_boundary import (
+    LlmMessage,
+    LlmToolDefinition,
+    estimate_opaque_reasoning_extra,
+)
 
 DEFAULT_CONTEXT_WINDOW = 64_000
 DEFAULT_L1_RATIO = 0.76
@@ -42,29 +46,34 @@ DEFAULT_MICRO_COMPACT_MIN_SAVINGS_CHARS = 4000
 DEFAULT_KEEP_RECENT_TOOL_GROUPS = 6
 DEFAULT_KEEP_RECENT_MESSAGES = 16
 DEFAULT_MAX_MESSAGES = 120
-DEFAULT_PROTECTED_TOOL_NAMES = frozenset(('activate_skill', 'update_plan', 'present_files'))
+DEFAULT_PROTECTED_TOOL_NAMES = frozenset(('activate_skill', 'update_plan', 'present_files', 'sandbox_verify_artifact'))
 
 CHECKPOINT_HEADER_PREFIX = '[Veronica Context Checkpoint'
 LEGACY_COMPACT_PREFIX = '[Compacted Context Summary:'
 
 _MODEL_CONTEXT_WINDOW_HINTS: Tuple[Tuple[str, int], ...] = (
+    ('claude-4', 200_000),
     ('claude-3', 200_000),
     ('claude-sonnet', 200_000),
     ('claude-opus', 200_000),
     ('claude-haiku', 200_000),
-    ('gemini-2', 128_000),
-    ('gemini-1.5', 128_000),
-    ('gpt-4.1', 128_000),
+    ('gemini-2.5', 1_000_000),
+    ('gemini-2', 1_000_000),
+    ('gemini-1.5', 1_000_000),
+    ('gpt-4.1', 1_000_000),
+    ('gpt-5', 400_000),
     ('gpt-4o', 128_000),
-    ('gpt-5', 200_000),
-    ('o1', 128_000),
-    ('o3', 128_000),
-    ('o4', 128_000),
-    ('deepseek-chat', 64_000),
-    ('deepseek-reasoner', 64_000),
-    ('deepseek', 64_000),
-    ('qwen', 64_000),
-    ('llama', 64_000),
+    ('o4', 200_000),
+    ('o3', 200_000),
+    ('o1', 200_000),
+    ('deepseek-chat', 128_000),
+    ('deepseek-reasoner', 128_000),
+    ('deepseek', 128_000),
+    ('qwen3', 128_000),
+    ('qwen-2.5', 128_000),
+    ('qwen', 128_000),
+    ('llama-4', 256_000),
+    ('llama', 128_000),
 )
 
 _CONTEXT_OVERFLOW_PATTERNS: Tuple[re.Pattern[str], ...] = (
@@ -165,6 +174,9 @@ def estimate_message_tokens(msg: LlmMessage) -> int:
     tokens += estimate_text_tokens(msg.content)
     if msg.reasoning_content:
         tokens += estimate_text_tokens(msg.reasoning_content)
+    _, extra_opaque_bytes, _ = estimate_opaque_reasoning_extra(msg)
+    if extra_opaque_bytes > 0:
+        tokens += max(1, int(math.ceil(extra_opaque_bytes / 3.6)))
     if msg.tool_call_id:
         tokens += 4
     if msg.tool_calls:
@@ -353,12 +365,104 @@ def coalesce_consecutive_user_messages(messages: Sequence[LlmMessage], *, indice
     return out
 
 
+_MAX_STUB_CHARS = 1200
+_MAX_STUB_INT = 10**12
+_VALID_STUB_VERIFICATION_STATUSES = frozenset((
+    'passed', 'failed', 'skipped', 'warning', 'error', 'unverified', 'partial', 'unknown',
+))
+_VALID_STUB_RREF_RE = re.compile(r'^tr_[A-Za-z0-9_-]{8,64}\Z')
+_VALID_STUB_FV_RE = re.compile(r'^(?:fv_)?[A-Za-z0-9._:-]{6,80}\Z')
+_VALID_STUB_PLAN_RE = re.compile(r'^rev=(0|[1-9][0-9]*) \((0|[1-9][0-9]*)/(0|[1-9][0-9]*)\)\Z', re.ASCII)
+_VALID_STUB_KEYS = frozenset((
+    '_micro_compacted', 'orig_chars', 'tool', 'ok', 'exit_code', 'error', 'path',
+    'result_ref', 'file_version', 'verification_status', 'validation_passed',
+    'blocking_defect_count', 'total_matches', 'matched_paths', 'bytes_written',
+    'size', 'count', 'stdout', 'stderr', 'content', 'preview', 'plan', 'truncated',
+))
+
+
+def _safe_bounded_int(val: Any, *, non_negative: bool = False) -> Optional[int]:
+    if type(val) is not int:
+        return None
+    if non_negative and val < 0:
+        return None
+    if abs(val) > _MAX_STUB_INT:
+        return None
+    return val
+
+
+def _is_valid_compacted_stub(content: str) -> bool:
+    """Validate BOTH structure AND every field value/bound of an existing micro-compaction stub (R3-M4)."""
+    if not isinstance(content, str) or len(content) > _MAX_STUB_CHARS:
+        return False
+    try:
+        obj = json.loads(content)
+    except Exception:
+        return False
+    if type(obj) is not dict or obj.get('_micro_compacted') is not True:
+        return False
+    if not set(obj.keys()).issubset(_VALID_STUB_KEYS):
+        return False
+    for k, v in obj.items():
+        if k in ('_micro_compacted', 'ok', 'validation_passed', 'truncated'):
+            if type(v) is not bool:
+                return False
+        elif k in ('orig_chars', 'blocking_defect_count', 'total_matches', 'bytes_written', 'size', 'count'):
+            if _safe_bounded_int(v, non_negative=True) is None:
+                return False
+        elif k == 'exit_code':
+            if _safe_bounded_int(v, non_negative=False) is None:
+                return False
+        elif k == 'tool':
+            if not isinstance(v, str) or len(v) > 64 or '\n' in v or '\r' in v:
+                return False
+        elif k == 'result_ref':
+            if not isinstance(v, str) or _VALID_STUB_RREF_RE.fullmatch(v) is None:
+                return False
+        elif k == 'file_version':
+            if not isinstance(v, str) or _VALID_STUB_FV_RE.fullmatch(v) is None:
+                return False
+        elif k == 'verification_status':
+            if not isinstance(v, str) or v not in _VALID_STUB_VERIFICATION_STATUSES:
+                return False
+        elif k == 'matched_paths':
+            if type(v) is not list or len(v) > 6:
+                return False
+            for item in v:
+                if not isinstance(item, str) or len(item) > 120 or '\n' in item or '\r' in item:
+                    return False
+        elif k == 'plan':
+            if not isinstance(v, str) or len(v) > 64:
+                return False
+            m_plan = _VALID_STUB_PLAN_RE.fullmatch(v)
+            if m_plan is None:
+                return False
+            rev_i = int(m_plan.group(1))
+            done_i = int(m_plan.group(2))
+            total_i = int(m_plan.group(3))
+            if (
+                rev_i > _MAX_STUB_INT
+                or done_i > _MAX_STUB_INT
+                or total_i > _MAX_STUB_INT
+                or done_i > total_i
+            ):
+                return False
+        elif k in ('error', 'path', 'stdout', 'stderr', 'content', 'preview'):
+            if not isinstance(v, str) or len(v) > 220:
+                return False
+        else:
+            return False
+    return True
+
+
 def _compact_tool_payload_stub(content: str, tool_name: str = '') -> str:
     """Turn a large tool output message into a compact, secret-redacted structured stub."""
+    if _is_valid_compacted_stub(content):
+        return content
     orig_chars = len(content)
-    stub: Dict[str, Any] = {'_micro_compacted': True, 'orig_chars': orig_chars}
-    if tool_name:
-        stub['tool'] = tool_name
+    stub: Dict[str, Any] = {'_micro_compacted': True, 'orig_chars': min(orig_chars, _MAX_STUB_INT)}
+    if isinstance(tool_name, str) and tool_name.strip():
+        stub['tool'] = redact_sensitive_text(tool_name.strip().replace('\n', ' ').replace('\r', ' '))[:64]
 
     parsed: Optional[Dict[str, Any]] = None
     try:
@@ -369,22 +473,56 @@ def _compact_tool_payload_stub(content: str, tool_name: str = '') -> str:
         parsed = None
 
     if parsed is not None:
-        if parsed.get('_micro_compacted') is True:
-            return content
         if 'ok' in parsed:
             stub['ok'] = bool(parsed['ok'])
-        if 'exit_code' in parsed and isinstance(parsed.get('exit_code'), int):
-            stub['exit_code'] = parsed['exit_code']
+        ec = _safe_bounded_int(parsed.get('exit_code'))
+        if ec is not None:
+            stub['exit_code'] = ec
         if isinstance(parsed.get('error'), str) and parsed['error'].strip():
             stub['error'] = redact_sensitive_text(parsed['error'].strip())[:180]
         if isinstance(parsed.get('path'), str) and parsed['path'].strip():
-            stub['path'] = parsed['path'].strip()
-        if isinstance(parsed.get('bytes_written'), int):
-            stub['bytes_written'] = parsed['bytes_written']
-        if isinstance(parsed.get('size'), int):
-            stub['size'] = parsed['size']
-        if isinstance(parsed.get('count'), int):
-            stub['count'] = parsed['count']
+            safe_p = redact_sensitive_text(parsed['path'].strip().replace('\n', ' ').replace('\r', ' '))[:160]
+            if safe_p:
+                stub['path'] = safe_p
+        raw_rref = parsed.get('result_ref')
+        if isinstance(raw_rref, str) and _VALID_STUB_RREF_RE.fullmatch(raw_rref.strip()):
+            stub['result_ref'] = raw_rref.strip()
+        raw_fv = parsed.get('file_version')
+        if isinstance(raw_fv, str) and _VALID_STUB_FV_RE.fullmatch(raw_fv.strip()):
+            stub['file_version'] = raw_fv.strip()
+        raw_vstat = parsed.get('verification_status')
+        if isinstance(raw_vstat, str) and raw_vstat.strip().lower() in _VALID_STUB_VERIFICATION_STATUSES:
+            stub['verification_status'] = raw_vstat.strip().lower()
+        if isinstance(parsed.get('validation_passed'), bool):
+            stub['validation_passed'] = parsed['validation_passed']
+        bdc = _safe_bounded_int(parsed.get('blocking_defect_count'), non_negative=True)
+        if bdc is not None:
+            stub['blocking_defect_count'] = bdc
+        tm = _safe_bounded_int(parsed.get('total_matches'), non_negative=True)
+        if tm is not None:
+            stub['total_matches'] = tm
+        if isinstance(parsed.get('matches'), list) and parsed['matches']:
+            sample_paths: List[str] = []
+            for m_item in parsed['matches'][:12]:
+                if isinstance(m_item, dict) and isinstance(m_item.get('path'), str):
+                    p_str = redact_sensitive_text(
+                        m_item['path'].strip().replace('\n', ' ').replace('\r', ' ')
+                    )[:120]
+                    if p_str and p_str not in sample_paths:
+                        sample_paths.append(p_str)
+                if len(sample_paths) >= 6:
+                    break
+            if sample_paths:
+                stub['matched_paths'] = sample_paths
+        bw = _safe_bounded_int(parsed.get('bytes_written'), non_negative=True)
+        if bw is not None:
+            stub['bytes_written'] = bw
+        sz = _safe_bounded_int(parsed.get('size'), non_negative=True)
+        if sz is not None:
+            stub['size'] = sz
+        cnt = _safe_bounded_int(parsed.get('count'), non_negative=True)
+        if cnt is not None:
+            stub['count'] = cnt
 
         def _clip_field(raw_val: str, max_len: int = 200) -> str:
             cleaned = redact_sensitive_text(raw_val.strip())
@@ -408,21 +546,43 @@ def _compact_tool_payload_stub(content: str, tool_name: str = '') -> str:
 
         plan_obj = parsed.get('plan')
         if isinstance(plan_obj, dict) and isinstance(plan_obj.get('steps'), list):
-            done_n = sum(1 for s in plan_obj['steps'] if isinstance(s, dict) and s.get('status') in ('done', 'skipped'))
-            stub['plan'] = f"rev={plan_obj.get('revision', 1)} ({done_n}/{len(plan_obj['steps'])})"
+            total_n = min(len(plan_obj['steps']), _MAX_STUB_INT)
+            done_n = min(
+                sum(1 for s in plan_obj['steps'] if isinstance(s, dict) and s.get('status') in ('done', 'skipped')),
+                total_n,
+            )
+            safe_rev = _safe_bounded_int(plan_obj.get('revision'), non_negative=True)
+            rev_val = safe_rev if safe_rev is not None else 1
+            stub['plan'] = f'rev={rev_val} ({done_n}/{total_n})'
     else:
         cleaned = redact_sensitive_text(content.strip())
         stub['preview'] = cleaned[:180] + ('...' if len(cleaned) > 180 else '')
 
-    return json.dumps(stub, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    serialized = json.dumps(stub, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    # Hard final ceiling so abnormal payloads can never bloat L1 stubs.
+    if len(serialized) > _MAX_STUB_CHARS:
+        for drop_key in ('matched_paths', 'preview', 'content', 'stdout', 'stderr', 'plan', 'error', 'path'):
+            if drop_key in stub and len(serialized) > _MAX_STUB_CHARS:
+                stub.pop(drop_key, None)
+                serialized = json.dumps(stub, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+        if len(serialized) > _MAX_STUB_CHARS:
+            minimal_stub = {
+                k: stub[k]
+                for k in (
+                    '_micro_compacted', 'tool', 'ok', 'exit_code', 'result_ref',
+                    'file_version', 'verification_status', 'validation_passed',
+                    'blocking_defect_count', 'orig_chars',
+                )
+                if k in stub
+            }
+            serialized = json.dumps(minimal_stub, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+        if len(serialized) > _MAX_STUB_CHARS:
+            serialized = json.dumps({'_micro_compacted': True, 'truncated': True}, sort_keys=True, separators=(',', ':'))
+    return serialized
 
 
 def _is_already_micro_compacted(content: str) -> bool:
-    try:
-        obj = json.loads(content)
-        return isinstance(obj, dict) and obj.get('_micro_compacted') is True
-    except Exception:
-        return False
+    return _is_valid_compacted_stub(content)
 
 
 def micro_compact_history(

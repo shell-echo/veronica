@@ -5,6 +5,7 @@ from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+import threading
 from time import monotonic
 
 from veronica.context_compaction import estimate_message_tokens, _is_already_micro_compacted
@@ -39,13 +40,17 @@ def merge_state(state, checkpoint, leaf, events, usage=None, elapsed_ms=None):
 class TurnUsage:
     """One snapshot per completed model call, including synchronous nested calls."""
     calls: dict = field(default_factory=dict)
+    _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False, compare=False)
 
     def add(self, turn_id, usage):
-        self.calls[turn_id] = (usage.prompt_tokens, usage.completion_tokens, usage.total_tokens)
+        with self._lock:
+            self.calls[turn_id] = (usage.prompt_tokens, usage.completion_tokens, usage.total_tokens)
 
     def snapshot(self):
-        return dict(calls=len(self.calls), input=sum(v[0] for v in self.calls.values()),
-                    output=sum(v[1] for v in self.calls.values()), total=sum(v[2] for v in self.calls.values()))
+        with self._lock:
+            vals = list(self.calls.values())
+        return dict(calls=len(vals), input=sum(v[0] for v in vals),
+                    output=sum(v[1] for v in vals), total=sum(v[2] for v in vals))
 
 
 # Bound only inside synchronous call frames. Never hold this across an SSE yield.

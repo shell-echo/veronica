@@ -383,7 +383,7 @@ class TestAuthoritativeDateSoftLandingAndPlanReconcile(unittest.TestCase):
             self.assertIsNotNone(ctx_plan)
             self.assertIn('Runtime Clock Context', ctx_plan or '')
 
-    def test_reconcile_plan_marks_pending_and_in_progress_done_preserving_blocked_and_skipped(self) -> None:
+    def test_reconcile_plan_preserves_honest_unfinished_statuses(self) -> None:
         plan = {
             'goal': 'Research Agent Frameworks',
             'steps': [
@@ -399,27 +399,22 @@ class TestAuthoritativeDateSoftLandingAndPlanReconcile(unittest.TestCase):
             {'role': 'tool', 'tool_call_id': 'c-plan', 'content': json.dumps({'ok': True, 'plan': plan})},
             {'role': 'assistant', 'content': 'All done.'},
         ]
+        # Honest completion gate: never fabricate 'done' for unverified pending/in_progress steps.
         reconciled = _reconcile_plan_on_clean_completion(
             entries, plan, asked_clarification=False, turn_status='completed'
         )
-        self.assertIsNotNone(reconciled)
-        statuses = [s['status'] for s in reconciled['steps']]  # type: ignore[index]
-        self.assertEqual(statuses, ['done', 'done', 'done', 'skipped', 'blocked'])
-        self.assertTrue(reconciled['reconciled'])  # type: ignore[index]
-        # Persisted tool entry content updated in-place
+        self.assertIsNone(reconciled)
         persisted = json.loads(entries[1]['content'])
-        self.assertEqual([s['status'] for s in persisted['plan']['steps']], ['done', 'done', 'done', 'skipped', 'blocked'])
-
-        # Clarification pause or partial turn MUST NOT auto-reconcile
-        entries2 = [
-            {'role': 'assistant', 'content': '', 'tool_calls': [{'call_id': 'c-plan', 'name': 'update_plan', 'arguments_json': '{}'}]},
-            {'role': 'tool', 'tool_call_id': 'c-plan', 'content': json.dumps({'ok': True, 'plan': plan})},
-        ]
+        self.assertEqual(
+            [s['status'] for s in persisted['plan']['steps']],
+            ['done', 'in_progress', 'pending', 'skipped', 'blocked'],
+        )
+        # Clarification pause or partial turn likewise preserves honest statuses
         self.assertIsNone(
-            _reconcile_plan_on_clean_completion(entries2, plan, asked_clarification=True, turn_status='completed')
+            _reconcile_plan_on_clean_completion(entries, plan, asked_clarification=True, turn_status='completed')
         )
         self.assertIsNone(
-            _reconcile_plan_on_clean_completion(entries2, plan, asked_clarification=False, turn_status='partial')
+            _reconcile_plan_on_clean_completion(entries, plan, asked_clarification=False, turn_status='partial')
         )
 
     def test_soft_landing_nudge_fires_at_remaining_two_steps_in_streaming_and_sync(self) -> None:
@@ -623,10 +618,12 @@ class TestAutoHarvestOutputsAndPlanEndToEnd(unittest.TestCase):
             self.assertEqual(filenames, ['analysis.html'])
             self.assertEqual(catalog['artifacts'][0]['status'], 'available')
 
-            # Verify plan steps were auto-reconciled to 'done' in persisted branch state
+            # Verify plan steps remain honest (never fabricated to 'done') and completion gate reports partial
             plan_state = rt.get_agent_session_plan('acme', 'alice', 'acme', 's-ah')
             self.assertIsNotNone(plan_state['plan'])
-            self.assertEqual([s['status'] for s in plan_state['plan']['steps']], ['done', 'done'])
+            self.assertEqual([s['status'] for s in plan_state['plan']['steps']], ['in_progress', 'pending'])
+            self.assertIn('event: completion_gate', raw_sse)
+            self.assertIn('"task_outcome":"partial"', raw_sse.replace(' ', ''))
 
     def test_auto_harvest_recovers_after_rejected_present_files_and_scans_nested_subdir(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -71,6 +71,14 @@ class ProjectStorePort(Protocol):
         project_id: str,
     ) -> Optional[ProjectRecord]: ...
 
+    def find_project_for_session(
+        self,
+        *,
+        tenant_id: str,
+        owner_principal_id: str,
+        session_id: str,
+    ) -> Optional[ProjectRecord]: ...
+
     def create_project(
         self,
         *,
@@ -766,6 +774,36 @@ class SqliteProjectStore:
                     (now, tid, str(r['owner_principal_id']), str(r['project_id'])),
                 )
             return int(cur.rowcount)
+
+    def find_project_for_session(
+        self,
+        *,
+        tenant_id: str,
+        owner_principal_id: str,
+        session_id: str,
+    ) -> Optional[ProjectRecord]:
+        tid = validate_tenant_id(tenant_id)
+        oid = validate_principal_id(owner_principal_id)
+        sid = validate_session_id(session_id)
+        with self._lock:
+            erased = self._conn.execute(
+                'SELECT 1 FROM workspace_erased_sessions WHERE tenant_id = ? AND session_id = ?',
+                (tid, sid),
+            ).fetchone()
+            if erased is not None:
+                return None
+            row = self._conn.execute(
+                """
+                SELECT project_id FROM workspace_project_sessions
+                WHERE tenant_id = ? AND owner_principal_id = ? AND session_id = ?
+                ORDER BY bound_at DESC
+                LIMIT 1
+                """,
+                (tid, oid, sid),
+            ).fetchone()
+            if row is None:
+                return None
+            return self._get_project_in_tx(tid, oid, str(row['project_id']))
 
 
 _MAX_INT64 = (1 << 63) - 1
@@ -1690,5 +1728,43 @@ class PostgresProjectStore:
                             )
                         total += len(deleted_rows)
                     return total
+
+        return self._run(_op())
+
+    def find_project_for_session(
+        self,
+        *,
+        tenant_id: str,
+        owner_principal_id: str,
+        session_id: str,
+    ) -> Optional[ProjectRecord]:
+        tid = validate_tenant_id(tenant_id)
+        oid = validate_principal_id(owner_principal_id)
+        sid = validate_session_id(session_id)
+
+        async def _op() -> Optional[ProjectRecord]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction(isolation='repeatable_read', readonly=True):
+                    erased = await conn.fetchval(
+                        'SELECT 1 FROM workspace_erased_sessions WHERE tenant_id = $1 AND session_id = $2',
+                        tid,
+                        sid,
+                    )
+                    if erased is not None:
+                        return None
+                    pid = await conn.fetchval(
+                        """
+                        SELECT project_id FROM workspace_project_sessions
+                        WHERE tenant_id = $1 AND owner_principal_id = $2 AND session_id = $3
+                        ORDER BY bound_at DESC
+                        LIMIT 1
+                        """,
+                        tid,
+                        oid,
+                        sid,
+                    )
+                    if not pid:
+                        return None
+                    return await self._get_project_in_tx(conn, tid, oid, str(pid))
 
         return self._run(_op())

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import concurrent.futures
 import contextlib
+import contextvars
 import hashlib
 import inspect
 import json
@@ -72,6 +74,7 @@ from veronica.tool_execution_guard import (
     ToolExecutionGuard,
     project_tool_result_for_model,
 )
+from veronica.run_execution_log import classify_run_error_code
 
 from veronica.agent_turn_fencing import (
     AGENT_AUDIT_SNAPSHOT_FORMAT,
@@ -116,6 +119,50 @@ _SANDBOX_MUTATING_TOOL_NAMES = frozenset((
     'sandbox_browser_action',
 ))
 
+_DELIVERY_FINALIZATION_TOOL_NAMES = frozenset((
+    'sandbox_verify_artifact',
+    'present_files',
+    'update_plan',
+    'ask_user_clarification',
+))
+
+
+def _has_accepted_present_files_in_invocations(tool_invocations: Sequence[Mapping[str, Any]]) -> bool:
+    for inv in tool_invocations:
+        if inv.get('tool_name') != 'present_files' or inv.get('rejected_undeclared'):
+            continue
+        res = inv.get('result')
+        if not isinstance(res, dict):
+            continue
+        files = res.get('files')
+        if isinstance(files, list) and any(isinstance(f, dict) and f.get('status') == 'available' for f in files):
+            return True
+        if res.get('ok') is True and int(res.get('accepted_count') or 0) > 0:
+            return True
+    return False
+
+
+def _has_accepted_present_files_in_entries(entries: Sequence[Mapping[str, Any]]) -> bool:
+    pf_ids: set[str] = set()
+    for ent in entries:
+        if ent.get('role') == 'assistant':
+            for tc in (ent.get('tool_calls') or []):
+                if isinstance(tc, dict) and tc.get('name') == 'present_files' and tc.get('call_id'):
+                    pf_ids.add(str(tc['call_id']))
+        elif ent.get('role') == 'tool' and str(ent.get('tool_call_id') or '') in pf_ids:
+            try:
+                res = json.loads(str(ent.get('content') or ''))
+            except Exception:
+                continue
+            if not isinstance(res, dict):
+                continue
+            files = res.get('files')
+            if isinstance(files, list) and any(isinstance(f, dict) and f.get('status') == 'available' for f in files):
+                return True
+            if res.get('ok') is True and int(res.get('accepted_count') or 0) > 0:
+                return True
+    return False
+
 
 _INCOMPLETE_COMPLETION_RE = re.compile(
     r'(?i)(?:'
@@ -129,50 +176,14 @@ _INCOMPLETE_COMPLETION_RE = re.compile(
 )
 
 
-def _reconcile_plan_on_clean_completion(
-    new_entries: List[Dict[str, Any]],
+def _extract_latest_plan(
+    new_entries: Sequence[Mapping[str, Any]],
     latest_plan: Optional[Dict[str, Any]],
-    *,
-    asked_clarification: bool,
-    turn_status: str,
 ) -> Optional[Dict[str, Any]]:
-    """Mark remaining pending/in_progress plan steps done when a turn finishes cleanly."""
-    if asked_clarification or turn_status != 'completed':
-        return None
-    # Guard against falsely marking unfinished steps done when final prose admits incomplete delivery
-    # or the last substantive non-plan tool call failed without recovery.
-    for entry in reversed(new_entries):
-        if entry.get('role') == 'assistant' and not entry.get('tool_calls'):
-            if _INCOMPLETE_COMPLETION_RE.search(str(entry.get('content') or '')):
-                return None
-            break
-    call_names: Dict[str, str] = {}
-    for entry in new_entries:
-        if entry.get('role') == 'assistant':
-            for tc in entry.get('tool_calls') or ():
-                if isinstance(tc, dict) and tc.get('call_id') and tc.get('name'):
-                    call_names[str(tc['call_id'])] = str(tc['name'])
-    for entry in reversed(new_entries):
-        if entry.get('role') != 'tool':
-            continue
-        tname = call_names.get(str(entry.get('tool_call_id') or ''), '')
-        if tname == 'update_plan':
-            continue
-        try:
-            last_res = json.loads(entry.get('content') or '')
-        except (ValueError, TypeError):
-            break
-        if isinstance(last_res, dict) and (
-            last_res.get('ok') is False
-            or (isinstance(last_res.get('exit_code'), int) and last_res['exit_code'] != 0)
-        ):
-            return None
-        break
-    # Prefer the most recent update_plan tool result inside this turn so persisted branch history stays synchronized.
-    target_entry_idx: Optional[int] = None
-    target_payload: Optional[Dict[str, Any]] = None
+    """Return the latest valid plan snapshot from current-turn tool results or caller plan getter."""
     plan_call_ids: set[str] = set()
-    for idx, entry in enumerate(new_entries):
+    found_plan: Optional[Dict[str, Any]] = None
+    for entry in new_entries:
         if entry.get('role') == 'assistant':
             for tc in entry.get('tool_calls') or ():
                 if isinstance(tc, dict) and tc.get('name') == 'update_plan' and tc.get('call_id'):
@@ -183,45 +194,608 @@ def _reconcile_plan_on_clean_completion(
             except (ValueError, TypeError):
                 continue
             if isinstance(parsed, dict) and parsed.get('ok') is True and isinstance(parsed.get('plan'), dict):
-                target_entry_idx = idx
-                target_payload = parsed
+                found_plan = parsed['plan']
+    if isinstance(found_plan, dict):
+        return found_plan
+    return latest_plan if isinstance(latest_plan, dict) else None
 
-    source_plan = (
-        target_payload['plan']
-        if isinstance(target_payload, dict) and isinstance(target_payload.get('plan'), dict)
-        else (latest_plan if isinstance(latest_plan, dict) else None)
-    )
-    if not isinstance(source_plan, dict):
-        return None
-    raw_steps = source_plan.get('steps')
-    if not isinstance(raw_steps, list) or not raw_steps:
-        return None
 
-    changed = False
-    reconciled_steps: List[Dict[str, Any]] = []
-    for st in raw_steps:
-        if not isinstance(st, dict):
+_STRICT_SHA256_RE = re.compile(r'^[0-9a-f]{64}\Z')
+
+# Strictly read-only, non-HITL, non-mutating tools eligible for bounded concurrent dispatch.
+SAFE_PARALLEL_READONLY_TOOLS = frozenset((
+    'sandbox_read_file',
+    'sandbox_list_files',
+    'sandbox_glob',
+    'sandbox_grep',
+    'sandbox_read_tool_result',
+    'sandbox_list_capabilities',
+    'sandbox_verify_artifact',
+    'artifact_lookup',
+    'web_search',
+    'web_fetch',
+    'tool_search',
+    'memory_search',
+))
+MAX_PARALLEL_READONLY_TOOLS = 4
+MAX_PARALLEL_SUBAGENT_BATCH = 3
+
+
+def _is_safe_parallel_readonly_call(
+    tool_name: str,
+    args_obj: Mapping[str, Any],
+    *,
+    is_readonly_fn: Optional[Callable[[str], bool]] = None,
+) -> bool:
+    if tool_name == 'spawn_subagent':
+        # Tool-enabled read-only explorer/reviewer subagents may run up to 3 concurrently;
+        # legacy isolated/snapshot modes remain strictly exclusive & serial.
+        return args_obj.get('mode') in ('explorer', 'reviewer')
+    if tool_name in SAFE_PARALLEL_READONLY_TOOLS:
+        # Serialize heavy LibreOffice render checks; fast XML/AST verification is safe to parallelize.
+        if tool_name == 'sandbox_verify_artifact' and bool(args_obj.get('render_check')):
+            return False
+        return True
+    if callable(is_readonly_fn):
+        try:
+            return bool(is_readonly_fn(tool_name))
+        except Exception:
+            return False
+    return False
+
+
+def _merge_active_deferred_tools(
+    base_tools: Tuple[LlmToolDefinition, ...],
+    base_declared: set[str],
+    base_allowed: set[str],
+    tool_executor: Any,
+    *,
+    explicit_allowed: bool = False,
+) -> Tuple[Tuple[LlmToolDefinition, ...], set[str], set[str]]:
+    """Merge pre-authorized deferred tools activated via `tool_search` into the active step toolset.
+
+    When `explicit_allowed=True`, `base_allowed` is a hard authorization ceiling and is NEVER widened.
+    """
+    getter = getattr(tool_executor, 'active_deferred_tools', None)
+    if not callable(getter):
+        return base_tools, base_declared, base_allowed
+    try:
+        extra = tuple(getter() or ())
+    except Exception:
+        return base_tools, base_declared, base_allowed
+    if not extra:
+        return base_tools, base_declared, base_allowed
+    merged_list = list(base_tools)
+    merged_declared = set(base_declared)
+    merged_allowed = set(base_allowed)
+    for td in extra:
+        if not isinstance(td, LlmToolDefinition) or not td.name or td.name in merged_declared:
             continue
-        item = dict(st)
-        if item.get('status') in ('pending', 'in_progress'):
-            item['status'] = 'done'
-            changed = True
-        reconciled_steps.append(item)
-    if not changed:
+        if explicit_allowed and td.name not in merged_allowed:
+            continue
+        merged_list.append(td)
+        merged_declared.add(td.name)
+        if not explicit_allowed:
+            merged_allowed.add(td.name)
+    return tuple(merged_list), merged_declared, merged_allowed
+
+
+_MAX_UNDECLARED_TOOL_RECOVERIES_PER_TURN = 4
+
+
+def _build_undeclared_tool_error_result(
+    requested_tool: str,
+    available_tools: Iterable[str],
+    *,
+    locked_delivery: bool = False,
+) -> Dict[str, Any]:
+    req_clean = str(requested_tool or '').strip()[:128]
+    avail = sorted({str(t) for t in available_tools if isinstance(t, str) and t})
+    req_low = req_clean.lower()
+    suggested = [
+        t for t in avail
+        if req_low and (t.lower() in req_low or req_low.endswith(f'_{t.lower()}') or req_low in t.lower())
+    ][:3]
+    if locked_delivery:
+        hint = (
+            f"Tool '{req_clean}' is locked during the final delivery phase and was NOT executed. "
+            'Use ONLY the delivery tools listed in available_tools: run sandbox_verify_artifact '
+            'if not yet verified, then batch present_files AND update_plan (marking all finished '
+            'steps done) together in ONE tool step so completion_gate does not fail with unfinished_plan_steps.'
+        )
+        err_code = 'tool-locked-for-delivery-phase'
+    else:
+        hint = (
+            f"Tool '{req_clean}' is not declared or available in this session and was NOT executed. "
+            'Use ONLY tools listed in available_tools.'
+        )
+        err_code = 'tool-not-available'
+    if suggested:
+        hint += f" Closest available tool(s): {', '.join(suggested)}."
+    return {
+        'ok': False,
+        'error': err_code,
+        'requested_tool': req_clean,
+        'available_tools': avail,
+        'hint': hint,
+    }
+
+
+def _partition_tool_call_batches(
+    validated_calls: Sequence[Tuple[LlmToolCall, Dict[str, Any], str]],
+    *,
+    max_batch_size: int = MAX_PARALLEL_READONLY_TOOLS,
+    is_readonly_fn: Optional[Callable[[str], bool]] = None,
+    excluded_call_ids: Optional[set[str]] = None,
+) -> List[List[Tuple[LlmToolCall, Dict[str, Any], str]]]:
+    """Partition tool calls into bounded parallel read-only batches separated by serial barriers.
+
+    Duplicate `(tool_name, args_digest)` calls never share a parallel batch so Guard repetition
+    tracking runs strictly between repeated identical invocations. Tool-enabled subagent calls
+    never mix with non-subagent tools in the same batch and are capped at `MAX_PARALLEL_SUBAGENT_BATCH`.
+    """
+    cap = max(1, min(int(max_batch_size), MAX_PARALLEL_READONLY_TOOLS))
+    excluded = excluded_call_ids or set()
+    batches: List[List[Tuple[LlmToolCall, Dict[str, Any], str]]] = []
+    cur_batch: List[Tuple[LlmToolCall, Dict[str, Any], str]] = []
+    cur_keys: set[Tuple[str, str]] = set()
+    cur_is_subagent = False
+    for item in validated_calls:
+        tc, args_obj, args_digest = item
+        if tc.call_id not in excluded and _is_safe_parallel_readonly_call(
+            tc.name, args_obj, is_readonly_fn=is_readonly_fn
+        ):
+            item_is_subagent = (tc.name == 'spawn_subagent')
+            eff_cap = min(cap, MAX_PARALLEL_SUBAGENT_BATCH) if item_is_subagent else cap
+            dedup_key = (tc.name, args_digest)
+            if (
+                cur_batch
+                and (
+                    cur_is_subagent != item_is_subagent
+                    or len(cur_batch) >= eff_cap
+                    or dedup_key in cur_keys
+                )
+            ):
+                batches.append(cur_batch)
+                cur_batch = [item]
+                cur_keys = {dedup_key}
+                cur_is_subagent = item_is_subagent
+            else:
+                if not cur_batch:
+                    cur_is_subagent = item_is_subagent
+                cur_batch.append(item)
+                cur_keys.add(dedup_key)
+        else:
+            if cur_batch:
+                batches.append(cur_batch)
+                cur_batch = []
+                cur_keys = set()
+                cur_is_subagent = False
+            batches.append([item])
+    if cur_batch:
+        batches.append(cur_batch)
+    return batches
+
+
+def _strict_sha256(val: Any) -> str:
+    """Return canonical lowercase 64-hex SHA256 strictly without type/whitespace/case coercion."""
+    return val if (isinstance(val, str) and _STRICT_SHA256_RE.fullmatch(val) is not None) else ''
+
+
+def _read_bound_skills(tool_executor: Any) -> Tuple[str, ...]:
+    """Read server-authoritative bound skill name(s) from the active delivery executor."""
+    getter = getattr(tool_executor, 'active_skill', None)
+    if not callable(getter):
+        return ()
+    try:
+        raw = getter()
+    except Exception:
+        return ()
+    if not raw:
+        return ()
+    if isinstance(raw, str):
+        s = raw.strip()
+        return (s,) if s else ()
+    if isinstance(raw, Mapping):
+        nm = str(raw.get('name') or '').strip()
+        return (nm,) if nm else ()
+    if isinstance(raw, (tuple, list)):
+        if raw and isinstance(raw[0], str):
+            s = raw[0].strip()
+            return (s,) if s else ()
+        out: List[str] = []
+        for item in raw:
+            if isinstance(item, str) and item.strip():
+                out.append(item.strip())
+            elif isinstance(item, (tuple, list)) and item and isinstance(item[0], str) and item[0].strip():
+                out.append(item[0].strip())
+        return tuple(out)
+    return ()
+
+
+def evaluate_completion_gate(
+    new_entries: Sequence[Mapping[str, Any]],
+    latest_plan: Optional[Dict[str, Any]],
+    *,
+    asked_clarification: bool = False,
+    waiting_clarification: bool = False,
+    turn_status: str = 'completed',
+    cap_stop_reason: str = '',
+    harvested_items: Sequence[Mapping[str, Any]] = (),
+    bound_skills: Sequence[Any] = (),
+    aborted: bool = False,
+    budget_exhausted: bool = False,
+    cancelled: bool = False,
+) -> Dict[str, Any]:
+    """Compute honest task terminal state (`task_outcome`) and evidence-backed completion gate report.
+
+    Explicitly separates execution completion, file availability, and actual goal completion.
+    Never fabricates `done` for unverified plan steps.
+    """
+    unmet_reasons: List[str] = []
+
+    # 1. Inspect plan steps honestly without mutating statuses
+    plan_obj = _extract_latest_plan(new_entries, latest_plan)
+    raw_steps = plan_obj.get('steps') if isinstance(plan_obj, dict) else None
+    steps_list = [s for s in raw_steps if isinstance(s, dict)] if isinstance(raw_steps, list) else []
+    done_n = sum(1 for s in steps_list if s.get('status') == 'done')
+    pending_n = sum(1 for s in steps_list if s.get('status') == 'pending')
+    in_prog_n = sum(1 for s in steps_list if s.get('status') == 'in_progress')
+    blocked_n = sum(1 for s in steps_list if s.get('status') == 'blocked')
+    skipped_n = sum(1 for s in steps_list if s.get('status') == 'skipped')
+    unfinished_titles = [
+        str(s.get('title') or s.get('id') or '').strip()
+        for s in steps_list
+        if s.get('status') in ('pending', 'in_progress')
+    ]
+    plan_summary = {
+        'has_plan': bool(steps_list),
+        'total_steps': len(steps_list),
+        'done_steps': done_n,
+        'pending_steps': pending_n,
+        'in_progress_steps': in_prog_n,
+        'blocked_steps': blocked_n,
+        'skipped_steps': skipped_n,
+        'unfinished_titles': unfinished_titles,
+    }
+
+    # 2. Inspect trailing tool failure, prose admission, artifact verification, and acceptance status sequentially
+    # so reusing the same tool call_id in a later step never overwrites earlier tool attributions.
+    def _norm_art_path(raw_p: Any) -> str:
+        s = str(raw_p or '').strip()
+        if not s:
+            return ''
+        return re.sub(r'/+', '/', s)
+
+    _VERIFIABLE_EXTS = frozenset((
+        '.pptx', '.xlsx', '.docx', '.html', '.htm',
+        '.csv', '.tsv', '.json', '.md', '.markdown',
+        '.py', '.js', '.mjs', '.cjs', '.sh',
+    ))
+    _MANDATORY_VERIFY_SKILLS = frozenset((
+        'ppt-generation', 'document-export', 'frontend-design',
+        'data-analysis-viz', 'deep-research',
+    ))
+
+    active_call_names: Dict[str, str] = {}
+    active_call_args: Dict[str, Dict[str, Any]] = {}
+    trailing_tool_failed = False
+    latest_file_status: Dict[str, str] = {}
+    latest_published_by_key: Dict[str, Dict[str, Any]] = {}
+    latest_verified_by_path: Dict[str, Dict[str, Any]] = {}
+    latest_written_sha_by_path: Dict[str, str] = {}
+    activated_mandatory_skills: set[str] = set()
+    for b_item in bound_skills:
+        b_name = ''
+        if isinstance(b_item, str):
+            b_name = b_item.strip()
+        elif isinstance(b_item, Mapping):
+            b_name = str(b_item.get('name') or '').strip()
+        elif isinstance(b_item, (tuple, list)) and b_item and isinstance(b_item[0], str):
+            b_name = b_item[0].strip()
+        if b_name in _MANDATORY_VERIFY_SKILLS:
+            activated_mandatory_skills.add(b_name)
+    auto_harvested_n = 0
+    for h_item in harvested_items:
+        if not isinstance(h_item, Mapping):
+            continue
+        h_status = str(h_item.get('status') or '').strip()
+        if h_status == 'available':
+            auto_harvested_n += 1
+            h_path = _norm_art_path(h_item.get('path') or '')
+            h_name = str(h_item.get('filename') or (Path(h_path).name if h_path else '')).strip()
+            h_sha = _strict_sha256(h_item.get('sha256'))
+            h_key = h_path or h_name
+            if h_key:
+                latest_published_by_key[h_key] = {
+                    'path': h_path,
+                    'filename': h_name,
+                    'status': h_status,
+                    'sha256': h_sha,
+                }
+
+    for entry in new_entries:
+        role = entry.get('role')
+        if role == 'assistant':
+            tcs = entry.get('tool_calls') or ()
+            if tcs:
+                active_call_names = {}
+                active_call_args = {}
+                for tc in tcs:
+                    if isinstance(tc, dict) and tc.get('call_id') and tc.get('name'):
+                        cid_k = str(tc['call_id'])
+                        active_call_names[cid_k] = str(tc['name'])
+                        try:
+                            a_obj = json.loads(tc.get('arguments_json') or '{}')
+                        except (ValueError, TypeError):
+                            a_obj = {}
+                        if isinstance(a_obj, dict):
+                            active_call_args[cid_k] = a_obj
+            continue
+        if role != 'tool':
+            continue
+        cid = str(entry.get('tool_call_id') or '')
+        tname = active_call_names.get(cid, '')
+        targs = active_call_args.get(cid, {})
+        try:
+            parsed = json.loads(entry.get('content') or '')
+        except (ValueError, TypeError):
+            parsed = None
+        if isinstance(parsed, dict) and (tname != 'update_plan' or parsed.get('error') == 'tool-not-available'):
+            trailing_tool_failed = bool(
+                parsed.get('ok') is False
+                or (isinstance(parsed.get('exit_code'), int) and parsed['exit_code'] != 0)
+            )
+        if tname == 'activate_skill' and isinstance(parsed, dict) and parsed.get('ok'):
+            sk_name = str(parsed.get('name') or targs.get('name') or '').strip()
+            if sk_name in _MANDATORY_VERIFY_SKILLS:
+                activated_mandatory_skills.add(sk_name)
+        if tname in ('sandbox_write_file', 'sandbox_str_replace') and isinstance(parsed, dict) and parsed.get('ok') is True:
+            w_path = _norm_art_path(parsed.get('path') or targs.get('path') or '')
+            w_sha = _strict_sha256(parsed.get('sha256'))
+            if w_path:
+                # Any successful write invalidates prior verification even if its sha256 is missing/non-canonical.
+                latest_written_sha_by_path[w_path] = w_sha or '__unverified_write__'
+        is_verify_result = (tname == 'sandbox_verify_artifact') or (
+            not tname
+            and isinstance(parsed, dict)
+            and 'validation_passed' in parsed
+            and 'blocking_defect_count' in parsed
+            and isinstance(parsed.get('path'), str)
+        )
+        if is_verify_result and isinstance(parsed, dict) and parsed.get('ok') is True:
+            v_path = _norm_art_path(parsed.get('path') or targs.get('path') or '')
+            if v_path:
+                v_sha = _strict_sha256(parsed.get('sha256'))
+                raw_vs = parsed.get('verification_status')
+                vs_exact = raw_vs if (isinstance(raw_vs, str) and raw_vs in ('passed', 'failed', 'skipped', 'unsupported')) else ''
+                val_passed_raw = parsed.get('validation_passed')
+                blk_raw = parsed.get('blocking_defect_count')
+                blk_n = blk_raw if (type(blk_raw) is int and blk_raw >= 0) else 1
+                v_passed = (
+                    type(val_passed_raw) is bool
+                    and val_passed_raw is True
+                    and vs_exact == 'passed'
+                    and blk_n == 0
+                    and bool(v_sha)
+                )
+                latest_verified_by_path[v_path] = {
+                    'sha256': v_sha,
+                    'validation_passed': v_passed,
+                    'verification_status': vs_exact or 'invalid',
+                    'blocking_defect_count': blk_n,
+                }
+                if v_passed:
+                    # Event-order semantics: a valid subsequent verification supersedes earlier writes on this path.
+                    latest_written_sha_by_path.pop(v_path, None)
+        is_present_result = (tname == 'present_files') or (
+            not tname
+            and isinstance(parsed, dict)
+            and isinstance(parsed.get('files'), list)
+            and any(isinstance(it, dict) and 'status' in it for it in parsed.get('files') or ())
+        )
+        if is_present_result and isinstance(parsed, dict):
+            req_files = targs.get('files') if isinstance(targs.get('files'), list) else []
+            for idx, item in enumerate(parsed.get('files') or ()):
+                if not isinstance(item, dict):
+                    continue
+                req_path = ''
+                if idx < len(req_files) and isinstance(req_files[idx], dict):
+                    req_path = _norm_art_path(req_files[idx].get('path') or '')
+                p_path = _norm_art_path(item.get('path') or req_path)
+                fname = str(item.get('filename') or (Path(p_path).name if p_path else '')).strip()
+                st = str(item.get('status') or '').strip()
+                p_sha = _strict_sha256(item.get('sha256'))
+                if fname and st:
+                    latest_file_status[fname] = st
+                key = p_path or fname
+                if key and st:
+                    latest_published_by_key[key] = {
+                        'path': p_path,
+                        'filename': fname,
+                        'status': st,
+                        'sha256': p_sha,
+                    }
+
+    final_prose_incomplete = False
+    for entry in reversed(new_entries):
+        if entry.get('role') == 'assistant' and not entry.get('tool_calls'):
+            if _INCOMPLETE_COMPLETION_RE.search(str(entry.get('content') or '')):
+                final_prose_incomplete = True
+            break
+
+    accepted_n = sum(1 for st in latest_file_status.values() if st == 'available')
+    rejected_n = sum(1 for st in latest_file_status.values() if st != 'available')
+
+    def _lookup_verified(pub_path: str, pub_name: str) -> Optional[Dict[str, Any]]:
+        if pub_path and pub_path in latest_verified_by_path:
+            return latest_verified_by_path[pub_path]
+        if pub_name:
+            matches = [v for vp, v in latest_verified_by_path.items() if Path(vp).name == pub_name]
+            if len(matches) == 1:
+                return matches[0]
         return None
 
-    reconciled = dict(source_plan)
-    reconciled['steps'] = reconciled_steps
-    reconciled['updated_at'] = int(time.time())
-    reconciled['reconciled'] = True
+    unrepaired_verified_paths = [
+        v_path
+        for v_path, v_info in latest_verified_by_path.items()
+        if v_info['verification_status'] != 'unsupported'
+        and (not v_info['validation_passed'] or v_info['blocking_defect_count'] > 0)
+    ]
+    stale_verified_paths: List[str] = []
+    stale_seen: set[str] = set()
+    for v_path, v_info in latest_verified_by_path.items():
+        if v_info['validation_passed'] and v_path in latest_written_sha_by_path:
+            if v_info['sha256'] and latest_written_sha_by_path[v_path] != v_info['sha256']:
+                if v_path not in stale_seen:
+                    stale_seen.add(v_path)
+                    stale_verified_paths.append(v_path)
+    unverified_skill_paths: List[str] = []
+    unverified_seen: set[str] = set()
+    for pub in latest_published_by_key.values():
+        if pub.get('status') != 'available':
+            continue
+        p_path = str(pub.get('path') or '')
+        p_name = str(pub.get('filename') or '')
+        p_sha = _strict_sha256(pub.get('sha256'))
+        p_sha_valid = bool(p_sha)
+        p_label = p_path or p_name
+        v_info = _lookup_verified(p_path, p_name)
+        if v_info is not None and v_info['validation_passed']:
+            if (not p_sha_valid) or (not v_info['sha256']) or (p_sha != v_info['sha256']):
+                if p_label and p_label not in stale_seen:
+                    stale_seen.add(p_label)
+                    stale_verified_paths.append(p_label)
+        if activated_mandatory_skills and p_label and Path(p_label).suffix.lower() in _VERIFIABLE_EXTS:
+            matched_ok = (
+                v_info is not None
+                and v_info['validation_passed'] is True
+                and p_sha_valid
+                and v_info['sha256'] == p_sha
+            )
+            if not matched_ok and p_label not in unverified_seen:
+                unverified_seen.add(p_label)
+                unverified_skill_paths.append(p_label)
 
-    if target_entry_idx is not None and isinstance(target_payload, dict):
-        updated_payload = dict(target_payload)
-        updated_payload['plan'] = reconciled
-        new_entries[target_entry_idx]['content'] = json.dumps(
-            updated_payload, sort_keys=True, separators=(',', ':'), ensure_ascii=False
+    verifications_summary = {
+        'verified_count': len(latest_verified_by_path),
+        'passed_count': sum(
+            1 for vp, v in latest_verified_by_path.items()
+            if v['validation_passed'] and vp not in stale_seen
+        ),
+        'failed_paths': unrepaired_verified_paths,
+        'stale_paths': stale_verified_paths,
+        'unverified_skill_paths': unverified_skill_paths,
+    }
+    artifacts_summary = {
+        'published_count': len(latest_file_status),
+        'accepted_count': accepted_n,
+        'auto_harvested_count': auto_harvested_n,
+        'rejected_count': rejected_n,
+    }
+
+    if unfinished_titles:
+        unmet_reasons.append('unfinished_plan_steps')
+    if blocked_n > 0:
+        unmet_reasons.append('blocked_plan_steps')
+    if trailing_tool_failed:
+        unmet_reasons.append('trailing_tool_failure')
+    if rejected_n > 0:
+        unmet_reasons.append('unrepaired_artifact_rejection')
+    if unrepaired_verified_paths:
+        unmet_reasons.append('unrepaired_verification_defects')
+    if stale_verified_paths:
+        unmet_reasons.append('stale_verification_evidence')
+    if unverified_skill_paths:
+        unmet_reasons.append('unverified_skill_deliverable')
+    if final_prose_incomplete:
+        unmet_reasons.append('incomplete_prose_admitted')
+    if cap_stop_reason:
+        unmet_reasons.append(f'stop_reason:{cap_stop_reason}')
+    if turn_status == 'partial':
+        unmet_reasons.append('output_truncated')
+
+    # 3. Determine honest terminal task_outcome
+    if cancelled:
+        task_outcome = 'cancelled'
+    elif budget_exhausted:
+        task_outcome = 'budget_exhausted'
+    elif aborted:
+        task_outcome = 'failed'
+    elif waiting_clarification or asked_clarification or turn_status == 'waiting_for_clarification':
+        task_outcome = 'needs_clarification'
+    elif cap_stop_reason == 'stagnation-handoff' or (blocked_n > 0 and pending_n == 0 and in_prog_n == 0):
+        task_outcome = 'blocked'
+    elif unmet_reasons:
+        task_outcome = 'partial'
+    else:
+        task_outcome = 'completed'
+
+    return {
+        'task_outcome': task_outcome,
+        'passed': task_outcome == 'completed',
+        'plan': plan_summary,
+        'artifacts': artifacts_summary,
+        'verifications': verifications_summary,
+        'unmet_reasons': unmet_reasons,
+    }
+
+
+def _build_completion_gate_nudge(gate: Mapping[str, Any]) -> str:
+    """Build a concise self-verification nudge when the agent attempts to conclude with unmet obligations."""
+    plan = gate.get('plan') if isinstance(gate.get('plan'), Mapping) else {}
+    unfinished = list(plan.get('unfinished_titles') or ())
+    reasons = list(gate.get('unmet_reasons') or ())
+    verif = gate.get('verifications') if isinstance(gate.get('verifications'), Mapping) else {}
+    failed_vpaths = list(verif.get('failed_paths') or ())
+    stale_vpaths = list(verif.get('stale_paths') or ())
+    unverif_skill_paths = list(verif.get('unverified_skill_paths') or ())
+    parts = [
+        '[System] Completion Gate Check: You are about to finish, but evidence shows incomplete obligation(s).'
+    ]
+    if unfinished:
+        parts.append('Unfinished plan steps: ' + '; '.join(unfinished[:6]) + '.')
+    if 'unrepaired_artifact_rejection' in reasons:
+        parts.append('One or more files submitted to `present_files` were rejected and have not yet been fixed and re-published.')
+    if 'unrepaired_verification_defects' in reasons:
+        parts.append(
+            'Blocking verification defects remain unrepaired on: '
+            + ', '.join(failed_vpaths[:4])
+            + '. Repair the defects and re-run `sandbox_verify_artifact` until `validation_passed: true`.'
         )
-    return reconciled
+    if 'stale_verification_evidence' in reasons:
+        parts.append(
+            'Deliverable(s) were modified after verification without re-verifying the final digest: '
+            + ', '.join(stale_vpaths[:4])
+            + '. Re-run `sandbox_verify_artifact` on the final file(s) before publishing.'
+        )
+    if 'unverified_skill_deliverable' in reasons:
+        parts.append(
+            'Activated skill deliverable(s) lack a passing `sandbox_verify_artifact` check matching the published digest: '
+            + ', '.join(unverif_skill_paths[:4])
+            + '. Run `sandbox_verify_artifact` and repair any defects before finishing.'
+        )
+    if 'trailing_tool_failure' in reasons:
+        parts.append('Your last tool execution failed without a subsequent verified recovery.')
+    parts.append(
+        'Either execute the remaining verification/delivery steps now (and call `present_files` + `update_plan` to mark verified steps `done`), '
+        'OR explicitly update `update_plan` to mark any unachievable step `blocked`/`skipped` with an honest explanation before responding.'
+    )
+    return ' '.join(parts)
+
+
+def _reconcile_plan_on_clean_completion(
+    new_entries: List[Dict[str, Any]],
+    latest_plan: Optional[Dict[str, Any]],
+    *,
+    asked_clarification: bool,
+    turn_status: str,
+) -> Optional[Dict[str, Any]]:
+    """Preserve honest plan step statuses: never fabricate `done` for unverified pending/in_progress steps."""
+    # Deliberately returns None so unfinished steps stay honest (`pending`/`in_progress`) unless
+    # the agent explicitly verifies and updates them via `update_plan`.
+    _ = (new_entries, latest_plan, asked_clarification, turn_status)
+    return None
 
 
 def _collect_presented_signatures(
@@ -439,6 +1013,41 @@ def _build_final_synthesis_prompt(inventory: Mapping[str, Sequence[str]], *, sto
     return '\n'.join(parts)
 
 
+_LENGTH_RECOVERY_NOTE = (
+    '[System] Your previous response hit max_tokens (finish_reason=length) before finishing '
+    'its tool call, so the truncated call was dropped and NOT executed. '
+    'Do NOT retry one huge tool call and do NOT split one file into 4+ fragile `append=True` chunks! '
+    'Instead, split cleanly into 2 compact modular files via separate `sandbox_write_file` calls '
+    '(e.g., a helper/config module under ~150 lines + a concise main script under ~150 lines), '
+    'execute once, run `sandbox_verify_artifact`, and batch `present_files` + `update_plan` together.'
+)
+
+_DELIVERY_LOCK_LENGTH_RECOVERY_NOTE = (
+    '[System] Your previous response hit max_tokens (finish_reason=length) during the final delivery phase, '
+    'so the truncated call was dropped and NOT executed. Editing tools remain locked — do NOT attempt '
+    'file edits; immediately run `sandbox_verify_artifact` (if not yet verified), then batch `present_files` '
+    'AND `update_plan` (marking all finished steps done, or blocked if unresolvable) together in ONE concise step.'
+)
+
+
+def _build_length_recovery_note(*, force_delivery_phase: bool = False) -> str:
+    return _DELIVERY_LOCK_LENGTH_RECOVERY_NOTE if force_delivery_phase else _LENGTH_RECOVERY_NOTE
+
+
+def _build_urgent_delivery_note(remaining_tool_steps: int, *, force_delivery_phase: bool) -> str:
+    return (
+        f'[System] URGENT: only {remaining_tool_steps} tool step(s) remain before tools are disabled! '
+        + (
+            'Editing tools are now locked for clean delivery — immediately run '
+            if force_delivery_phase
+            else 'Stop editing now — immediately run '
+        )
+        + 'sandbox_verify_artifact (if not yet verified), then ALWAYS batch present_files AND update_plan '
+        '(marking all completed steps done, or blocked if unresolvable) together in ONE step so '
+        'completion_gate does not fail with unfinished_plan_steps.'
+    )
+
+
 def _build_concrete_fallback_summary(
     entries: Sequence[Mapping[str, Any]],
     inventory: Mapping[str, Sequence[str]],
@@ -547,13 +1156,123 @@ def _build_concrete_fallback_summary(
     return '\n'.join(lines)
 
 
+def _persist_skill_activation_summary(tool_res: Any, args_obj: Any) -> str:
+    """Persist a bounded version-pinned summary of an activated skill instead of erasing methodology context."""
+    res = tool_res if isinstance(tool_res, Mapping) else {}
+    args = args_obj if isinstance(args_obj, Mapping) else {}
+    summary_obj: Dict[str, Any] = {
+        'ok': bool(res.get('ok', True)),
+        'skill': str(res.get('name') or args.get('name') or ''),
+        'version': str(res.get('version') or args.get('version') or ''),
+        'revision': str(res.get('revision') or '')[:64],
+        'guidance': 'Active skill pinned; run sandbox_verify_artifact before present_files or reload full guide via activate_skill if needed.',
+    }
+    if isinstance(res.get('outputs'), list):
+        summary_obj['outputs'] = [str(x)[:64] for x in res['outputs'][:8]]
+    guide_txt = str(res.get('guide') or res.get('guidance') or '').strip()
+    if guide_txt:
+        summary_obj['methodology_excerpt'] = guide_txt[:360]
+    return json.dumps(summary_obj, ensure_ascii=False, separators=(',', ':'))
+
+
+_SLIMMABLE_EMPTY_TOOL_KEYS = frozenset((
+    'stderr',
+    'error',
+    'result',
+    'preview_images',
+    'checks_skipped',
+    'context_id',
+    'note',
+))
+_SLIMMABLE_FALSE_TOOL_KEYS = frozenset((
+    'truncated',
+    'timed_out',
+    'kernel_restarted',
+    'source_truncated',
+))
+
+
+def _slim_tool_json_for_model(name: str, raw: str) -> str:
+    """Strip zero-information null/empty/false-default boilerplate from model-facing tool JSON.
+
+    Strictly preserves all governance, completion-gate, sha256/file_version, defect, and error fields.
+    """
+    if (
+        not isinstance(raw, str)
+        or not raw.startswith('{')
+        or name not in (
+            'sandbox_exec',
+            'sandbox_python',
+            'sandbox_write_file',
+            'sandbox_str_replace',
+            'sandbox_read_file',
+            'sandbox_list_files',
+            'sandbox_glob',
+            'sandbox_grep',
+            'sandbox_verify_artifact',
+        )
+    ):
+        return raw
+    try:
+        doc = json.loads(raw)
+    except Exception:
+        return raw
+    if type(doc) is not dict:
+        return raw
+    slimmed: Dict[str, Any] = {}
+    raw_dc = doc.get('defect_count')
+    is_clean_verify = (
+        name == 'sandbox_verify_artifact'
+        and doc.get('ok') is True
+        and doc.get('validation_passed') is True
+        and (raw_dc is None or (type(raw_dc) is int and raw_dc == 0))
+    )
+    for k, v in doc.items():
+        if k in _SLIMMABLE_EMPTY_TOOL_KEYS and (v is None or v == '' or v == []):
+            continue
+        if k in _SLIMMABLE_FALSE_TOOL_KEYS and v is False:
+            continue
+        if is_clean_verify and k in ('defects', 'warning_defect_count') and (v == [] or (type(v) is int and v == 0)):
+            continue
+        slimmed[k] = v
+    if len(slimmed) == len(doc):
+        return raw
+    return json.dumps(slimmed, ensure_ascii=False, separators=(',', ':'))
+
+
+def _build_token_usage_summary(
+    prompt_tokens: int,
+    cached_prompt_tokens: int,
+    completion_tokens: int,
+    total_tokens: int,
+) -> Dict[str, Any]:
+    """Build observability token usage summary (never used for billing or BP03 budget enforcement)."""
+    uncached = max(0, prompt_tokens - cached_prompt_tokens)
+    # Indicative observability estimate using a 0.1x cached-input heuristic (not a billing formula).
+    est_effective_input = uncached + round(0.1 * cached_prompt_tokens)
+    return {
+        'prompt_tokens': prompt_tokens,
+        'cached_prompt_tokens': cached_prompt_tokens,
+        'uncached_prompt_tokens': uncached,
+        'estimated_effective_input_tokens': est_effective_input,
+        'completion_tokens': completion_tokens,
+        'total_tokens': total_tokens,
+        'cache_hit_ratio': (
+            round(cached_prompt_tokens / prompt_tokens, 4)
+            if prompt_tokens > 0
+            else 0.0
+        ),
+    }
+
+
 def _model_tool_output(name, raw):
-    # Publication receipts are already bounded by the server batch limit. A cut through
-    # the middle of the array would silently hide rejected files.
-    if name in ('present_files', 'update_plan', 'sandbox_view_image'):
-        out = raw
+    # Publication receipts and structured verification reports are already bounded;
+    # never slice mid-JSON and drop defects or rejected file statuses.
+    slim_raw = _slim_tool_json_for_model(name, raw)
+    if name in ('present_files', 'update_plan', 'sandbox_view_image', 'sandbox_verify_artifact'):
+        out = slim_raw
     else:
-        out = project_tool_result_for_model(raw, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
+        out = project_tool_result_for_model(slim_raw, max_chars=DEFAULT_TOOL_RESULT_MAX_CHARS)
     try:
         from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
 
@@ -561,6 +1280,7 @@ def _model_tool_output(name, raw):
         _th = current_trace_handle()
         if _tp is not None and _tp.enabled and _th is not None and _th.sampled:
             raw_b = len(raw.encode('utf-8')) if isinstance(raw, str) else 0
+            slim_b = len(slim_raw.encode('utf-8')) if isinstance(slim_raw, str) else 0
             proj_b = len(out.encode('utf-8')) if isinstance(out, str) else 0
             src_trunc = False
             ref_present = False
@@ -572,8 +1292,11 @@ def _model_tool_output(name, raw):
                         ref_present = bool(parsed.get('result_ref'))
                 except Exception:
                     pass
-            if proj_b < raw_b or src_trunc:
-                destructive = bool((proj_b < raw_b and not ref_present) or src_trunc)
+            # Only treat actual content slicing (`proj_b < slim_b`) or source truncation as truncation;
+            # lossless boilerplate slimming (`slim_b < raw_b` with `proj_b == slim_b`) is NOT destructive!
+            actual_trunc = proj_b < slim_b
+            if actual_trunc or src_trunc:
+                destructive = bool((actual_trunc and not ref_present) or src_trunc)
                 _now = _th.now_unix_nano()
                 _tp.record_span(
                     _th,
@@ -589,6 +1312,7 @@ def _model_tool_output(name, raw):
                     attrs={
                         'veronica.tool_name': str(name),
                         'veronica.tool_proj.raw_utf8_bytes': raw_b,
+                        'veronica.tool_proj.slimmed_utf8_bytes': slim_b,
                         'veronica.tool_proj.projected_utf8_bytes': proj_b,
                         'veronica.tool_proj.result_ref_present': ref_present,
                         'veronica.tool_proj.source_truncated': src_trunc,
@@ -602,16 +1326,27 @@ def _model_tool_output(name, raw):
 
 def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None, cancel=None, verify=None):
     def _invoke():
+        if cancel is not None and cancel.is_set():
+            raise PermissionError('agent-turn-cancelled')
+        call_kwargs: Dict[str, Any] = {}
         if tc.name == 'spawn_subagent' and _accepts_kwarg(executor, 'parent_run'):
-            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id,
-                            parent_run=parent_run, cancel=cancel, verify=verify)
-        if tc.name == 'present_files' and _accepts_kwarg(executor, 'execution_id'):
-            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id, execution_id=execution_id)
-        if tc.name == 'present_files' and _accepts_kwarg(executor, 'turn_id'):
-            return executor(tc.name, args, tool_call_id=tc.call_id, turn_id=turn_id)
-        if tc.name in ('sandbox_write_file', 'sandbox_str_replace', 'present_files') and _accepts_kwarg(executor, 'tool_call_id'):
-            return executor(tc.name, args, tool_call_id=tc.call_id)
-        return executor(tc.name, args)
+            call_kwargs = {
+                'tool_call_id': tc.call_id,
+                'turn_id': turn_id,
+                'parent_run': parent_run,
+                'cancel': cancel,
+                'verify': verify,
+            }
+        elif tc.name == 'present_files' and _accepts_kwarg(executor, 'execution_id'):
+            call_kwargs = {'tool_call_id': tc.call_id, 'turn_id': turn_id, 'execution_id': execution_id}
+        elif tc.name == 'present_files' and _accepts_kwarg(executor, 'turn_id'):
+            call_kwargs = {'tool_call_id': tc.call_id, 'turn_id': turn_id}
+        elif tc.name in ('sandbox_write_file', 'sandbox_str_replace', 'present_files') and _accepts_kwarg(executor, 'tool_call_id'):
+            call_kwargs = {'tool_call_id': tc.call_id}
+        # Final cancellation check immediately before invoking executor (after any __signature__ inspection).
+        if cancel is not None and cancel.is_set():
+            raise PermissionError('agent-turn-cancelled')
+        return executor(tc.name, args, **call_kwargs)
 
     _tp = None
     _th = None
@@ -652,8 +1387,32 @@ def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None,
         return res
 
 
+def _serialize_tool_result_strict(tool_res: Dict[str, Any]) -> Tuple[str, str]:
+    """Serialize a tool result strictly (rejecting NaN/Infinity and unserializable objects).
+
+    Returns `(canonical_json, canonical_digest)`. Preserves `TypeError` for non-JSON types
+    and raises `ValueError` for non-finite floats / other serialization errors, while setting
+    the message to `'tool-result-serialization-error'` so every path normalizes cleanly via
+    `classify_run_error_code()`.
+    """
+    try:
+        res_json = json.dumps(
+            tool_res,
+            sort_keys=True,
+            separators=(',', ':'),
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        res_digest = _canonical_digest(tool_res)
+    except TypeError as exc:
+        raise TypeError('tool-result-serialization-error') from exc
+    except Exception as exc:
+        raise ValueError('tool-result-serialization-error') from exc
+    return res_json, res_digest
+
+
 def _bound_tool_result_preview(tool_res: dict, max_chars: int = 4096) -> Any:
-    raw = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    raw = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
     if len(raw) <= max_chars:
         return tool_res
     out: Dict[str, Any] = {'preview': raw[:max_chars] + '...[truncated]', 'truncated': True}
@@ -674,7 +1433,10 @@ def _sanitize_tool_args_for_telemetry(tool_name: str, args_obj: Any) -> Any:
     if not isinstance(args_obj, dict):
         return args_obj
     if tool_name in ('sandbox_write_file', 'sandbox_str_replace'):
-        return {k: v for k, v in args_obj.items() if k in ('path', 'append', 'expected_size')}
+        out_meta = {k: v for k, v in args_obj.items() if k in ('path', 'append', 'expected_size', 'base_version')}
+        if isinstance(args_obj.get('edits'), list):
+            out_meta['edit_count'] = len(args_obj['edits'])
+        return out_meta
     if tool_name != 'sandbox_browser_action':
         def safe(value):
             if isinstance(value, str):
@@ -722,9 +1484,30 @@ def _extract_safe_display_meta(tool_name: str, args_obj: Any) -> Dict[str, Any]:
     if tool_name == 'sandbox_python':
         code = _redact_secret_patterns(str(args_obj.get('code') or '').strip())
         return {'code': code[:1200]} if code else {}
-    if tool_name in ('sandbox_write_file', 'sandbox_read_file', 'sandbox_list_files'):
+    if tool_name in ('sandbox_write_file', 'sandbox_read_file', 'sandbox_list_files', 'sandbox_verify_artifact'):
         path = str(args_obj.get('path') or '').strip()
-        return {'path': path[:260]} if path else {}
+        meta: Dict[str, Any] = {'path': path[:260]} if path else {}
+        if tool_name == 'sandbox_verify_artifact' and 'render_check' in args_obj:
+            meta['render_check'] = bool(args_obj.get('render_check'))
+        return meta
+    if tool_name == 'sandbox_glob':
+        pat = str(args_obj.get('pattern') or '').strip()
+        path = str(args_obj.get('path') or '').strip()
+        meta = {}
+        if pat:
+            meta['pattern'] = pat[:180]
+        if path:
+            meta['path'] = path[:260]
+        return meta
+    if tool_name == 'sandbox_grep':
+        q = _redact_secret_patterns(str(args_obj.get('query') or '').strip())
+        path = str(args_obj.get('path') or '').strip()
+        meta = {}
+        if q:
+            meta['query'] = q[:180]
+        if path:
+            meta['path'] = path[:260]
+        return meta
     if tool_name == 'sandbox_browser_open':
         url = _redact_secret_patterns(str(args_obj.get('url') or '').strip().split('?', 1)[0])
         return {'url': url[:260]} if url else {}
@@ -870,7 +1653,8 @@ class AgentToolLoopMixin:
         allowed_tools: Optional[Iterable[str]] = None,
         max_steps: int = 4,
         max_tokens: int = 256,
-        temperature: float = 0.0,
+        temperature: Optional[float] = 0.0,
+        reasoning_effort: str = '',
         _appended_messages_out: Optional[list] = None,
         _session_id: str = '',
         _session_verify_fn: Optional[Callable[[], bool]] = None,
@@ -881,6 +1665,7 @@ class AgentToolLoopMixin:
         initial_compaction_rev: int = 0,
         _latest_compaction_out: Optional[Dict[str, Any]] = None,
         _trace: Optional[Trace] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> dict:
         """Multi-turn governed Agent tool-calling loop with BP03 Grant + external tool/B08 admission guards."""
         _require(
@@ -892,6 +1677,7 @@ class AgentToolLoopMixin:
         _require(callable(tool_executor), 'agent-tool-loop-invalid-executor')
         _require(type(max_steps) is int and 1 <= max_steps <= MAX_TOOL_LOOP_STEPS, 'agent-tool-loop-invalid-max-steps')
         declared_names = {t.name for t in tools}
+        has_explicit_allowed = allowed_tools is not None
         allowed_set = declared_names
         if allowed_tools is not None:
             _require(
@@ -906,12 +1692,18 @@ class AgentToolLoopMixin:
         steps_out = []
         tool_invocations = []
         total_tokens_in_loop = 0
+        total_prompt_tokens_in_loop = 0
+        total_cached_prompt_tokens_in_loop = 0
+        total_completion_tokens_in_loop = 0
         guard = ToolExecutionGuard(initial_plan=active_plan_getter() if callable(active_plan_getter) else None)
         calibration_ratio = 1.0
         last_prompt_tokens: Optional[int] = None
         compaction_rev = max(0, int(initial_compaction_rev))
         soft_landing_nudged_limit = 0
+        urgent_landing_nudged_limit = 0
         length_recoveries = 0
+        completion_gate_nudges = 0
+        undeclared_tool_recoveries = 0
         cap_stop_reason = ''
         last_turn: Optional[dict] = None
         last_step_tools: Tuple[LlmToolDefinition, ...] = tools
@@ -933,13 +1725,16 @@ class AgentToolLoopMixin:
         )
 
         for step_idx in range(1, max_steps + 1):
+            cur_tools, cur_declared_names, cur_allowed_set = _merge_active_deferred_tools(
+                tools, declared_names, allowed_set, tool_executor, explicit_allowed=has_explicit_allowed
+            )
             cur_plan = active_plan_getter() if callable(active_plan_getter) else None
             c_out = compact_history_tiered(
                 history,
                 model=model,
                 context_window=context_window,
                 max_output_tokens=max_tokens,
-                tools=tools,
+                tools=cur_tools,
                 actual_prompt_tokens=last_prompt_tokens,
                 calibration_ratio=calibration_ratio,
                 active_plan=cur_plan,
@@ -983,28 +1778,69 @@ class AgentToolLoopMixin:
             cur_step_limit = guard.step_limit(max_steps)
             is_final_wrapup = max_steps >= 4 and step_idx == cur_step_limit and step_idx > 1
             remaining_tool_steps = cur_step_limit - step_idx
+            soft_window = 5 if cur_step_limit >= 24 else 3
             is_delivery_nudge = (
                 not guard.handoff_required
                 and not is_final_wrapup
                 and soft_landing_nudged_limit != cur_step_limit
                 and max_steps >= 6
                 and step_idx > 1
+                and 1 <= remaining_tool_steps <= soft_window
+            )
+            is_urgent_nudge = (
+                not guard.handoff_required
+                and not is_final_wrapup
+                and not is_delivery_nudge
+                and urgent_landing_nudged_limit != cur_step_limit
+                and cur_step_limit >= 24
+                and step_idx > 1
                 and 1 <= remaining_tool_steps <= 3
             )
-            step_tools = () if guard.handoff_required or is_final_wrapup else tools
+            delivery_tools = tuple(t for t in cur_tools if t.name in _DELIVERY_FINALIZATION_TOOL_NAMES)
+            has_sandbox_mut = any(
+                inv.get('tool_name') in _SANDBOX_MUTATING_TOOL_NAMES and not inv.get('rejected_undeclared')
+                for inv in tool_invocations
+            )
+            force_delivery_phase = (
+                not guard.handoff_required
+                and not is_final_wrapup
+                and cur_step_limit >= 24
+                and 1 <= remaining_tool_steps <= 3
+                and bool(delivery_tools)
+                and any(t.name == 'present_files' for t in delivery_tools)
+                and has_sandbox_mut
+                and not _has_accepted_present_files_in_invocations(tool_invocations)
+            )
+            step_tools = (
+                ()
+                if guard.handoff_required or is_final_wrapup
+                else (delivery_tools if force_delivery_phase else cur_tools)
+            )
+            step_declared_names = frozenset(t.name for t in step_tools)
             last_step_tools = step_tools
             if is_delivery_nudge:
                 soft_landing_nudged_limit = cur_step_limit
                 nudge_note = (
                     f'[System] Tool budget soft-landing: only {remaining_tool_steps} tool step(s) remain in this turn. '
-                    'STOP further exploration, package installs, or retries immediately. '
-                    'Finalize deliverable(s) into /mnt/user-data/outputs/, call present_files to publish them, '
-                    'mark completed steps done via update_plan, and prepare your concise final summary.'
+                    'STOP further exploration, rewrites, or package installs immediately. '
+                    'Finalize deliverable(s) into /mnt/user-data/outputs/, verify with sandbox_verify_artifact, '
+                    'call present_files to publish them, and mark completed steps done via update_plan '
+                    '(you may batch present_files and update_plan together).'
                 )
                 if history and history[-1].role == 'user':
                     history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
                 else:
                     history.append(LlmMessage(role='user', content=nudge_note))
+            elif is_urgent_nudge:
+                urgent_landing_nudged_limit = cur_step_limit
+                urgent_note = _build_urgent_delivery_note(
+                    remaining_tool_steps,
+                    force_delivery_phase=force_delivery_phase,
+                )
+                if history and history[-1].role == 'user':
+                    history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{urgent_note}')
+                else:
+                    history.append(LlmMessage(role='user', content=urgent_note))
             if is_final_wrapup:
                 wrapup_note = (
                     '[System] Final execution step reached for this turn. Do NOT call any more tools. '
@@ -1016,7 +1852,9 @@ class AgentToolLoopMixin:
                 else:
                     history.append(LlmMessage(role='user', content=wrapup_note))
             overflow_recoveries = 0
+            step_internal_reasoning: List[Tuple[str, ...]] = []
             while True:
+                step_internal_reasoning.clear()
                 est_before_call = estimate_history_tokens(history) + estimate_tool_schema_tokens(step_tools)
                 req = LlmCompletionRequest(
                     model=model,
@@ -1026,6 +1864,8 @@ class AgentToolLoopMixin:
                     tenant_id=caller_tenant_id,
                     work_order_id=work_order_id,
                     tools=step_tools,
+                    reasoning_effort=reasoning_effort,
+                    prompt_cache_key=_session_id[:128] if _session_id else '',
                 )
                 try:
                     turn = self.execute_turn(
@@ -1035,6 +1875,7 @@ class AgentToolLoopMixin:
                         work_order_id=work_order_id,
                         request=req,
                         output_window=resolve_model_context_window(model, context_window),
+                        _internal_reasoning_out=step_internal_reasoning,
                     )
                     break
                 except Exception as exc:
@@ -1096,14 +1937,24 @@ class AgentToolLoopMixin:
                 raw_ratio = pt / float(est_before_call)
                 if 0.3 <= raw_ratio <= 3.5:
                     calibration_ratio = 0.5 * calibration_ratio + 0.5 * raw_ratio
+            step_pt = int(usage_obj.get('prompt_tokens') or 0)
+            step_cpt = int(usage_obj.get('cached_prompt_tokens') or 0)
+            step_ct = int(usage_obj.get('completion_tokens') or 0)
+            step_tt = int(usage_obj.get('total_tokens') or 0)
             steps_out.append({
                 'step': step_idx,
                 'turn_id': turn['turn_id'],
                 'receipt_digest': turn['receipt_digest'],
                 'usage_entry_digest': turn['usage_entry_digest'],
-                'total_tokens': turn['response']['usage']['total_tokens'],
+                'prompt_tokens': step_pt,
+                'cached_prompt_tokens': step_cpt,
+                'completion_tokens': step_ct,
+                'total_tokens': step_tt,
             })
-            total_tokens_in_loop += int(turn['response']['usage']['total_tokens'])
+            total_tokens_in_loop += step_tt
+            total_prompt_tokens_in_loop += step_pt
+            total_cached_prompt_tokens_in_loop += step_cpt
+            total_completion_tokens_in_loop += step_ct
 
             last_turn = turn
             raw_tcs = turn['response'].get('tool_calls') or []
@@ -1116,23 +1967,76 @@ class AgentToolLoopMixin:
                 and length_recoveries < 2
             ):
                 length_recoveries += 1
-                recovery_note = (
-                    '[System] Your previous response hit max_tokens (finish_reason=length) before finishing '
-                    'its tool call, so it was truncated and NOT executed. '
-                    'Split the deliverable into compact, modular calls (under ~200 lines / ~8 KiB each) '
-                    'via `sandbox_write_file`, then run, verify, and call `present_files`.'
-                )
+                recovery_note = _build_length_recovery_note(force_delivery_phase=force_delivery_phase)
                 if history and history[-1].role == 'user':
                     history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
                 else:
                     history.append(LlmMessage(role='user', content=recovery_note))
                 last_prompt_tokens = None
                 continue
-            waiting = _clarification(turn, raw_tcs, declared_names, allowed_set)
+            waiting = _clarification(turn, raw_tcs, step_declared_names, cur_allowed_set)
             if waiting:
                 waiting_calls = raw_tcs
                 turn, raw_tcs = waiting, []
             if not raw_tcs:
+                if (
+                    not waiting
+                    and tool_invocations
+                    and bool(step_tools)
+                    and not guard.handoff_required
+                    and not is_final_wrapup
+                    and step_idx < cur_step_limit
+                    and completion_gate_nudges < 1
+                ):
+                    probe_entries = [
+                        {
+                            'role': msg.role,
+                            'content': msg.content,
+                            'tool_call_id': msg.tool_call_id,
+                            'tool_calls': [tc.to_dict() for tc in msg.tool_calls],
+                        }
+                        for msg in generated_messages
+                    ]
+                    if str(turn['response'].get('content') or '').strip():
+                        probe_entries.append({
+                            'role': 'assistant',
+                            'content': turn['response'].get('content', ''),
+                            'tool_call_id': '',
+                            'tool_calls': [],
+                        })
+                    pre_gate = evaluate_completion_gate(
+                        probe_entries,
+                        active_plan_getter() if callable(active_plan_getter) else None,
+                        asked_clarification=False,
+                        waiting_clarification=False,
+                        turn_status=str(turn.get('status') or 'completed'),
+                        bound_skills=_read_bound_skills(tool_executor),
+                    )
+                    trigger_reasons = set(pre_gate['unmet_reasons']) & {
+                        'unfinished_plan_steps',
+                        'unrepaired_verification_defects',
+                        'stale_verification_evidence',
+                        'unverified_skill_deliverable',
+                    }
+                    if (
+                        'unrepaired_artifact_rejection' in pre_gate['unmet_reasons']
+                        and int((pre_gate.get('artifacts') or {}).get('accepted_count', 0)) == 0
+                    ):
+                        trigger_reasons.add('unrepaired_artifact_rejection')
+                    if trigger_reasons:
+                        completion_gate_nudges += 1
+                        draft_text = str(turn['response'].get('content') or '').strip()
+                        if draft_text:
+                            history.append(LlmMessage(role='assistant', content=draft_text))
+                        history.append(LlmMessage(role='user', content=_build_completion_gate_nudge(pre_gate)))
+                        last_prompt_tokens = None
+                        _emit_observer(event_observer, {
+                            'kind': 'completion.gate.nudge',
+                            'step': step_idx,
+                            'unmet_reasons': pre_gate['unmet_reasons'],
+                            'unfinished_steps': pre_gate['plan']['unfinished_titles'],
+                        })
+                        continue
                 if not waiting and tool_invocations and not str(turn['response'].get('content') or '').strip():
                     cap_stop_reason = 'stagnation-handoff' if guard.handoff_required else ('step-cap' if is_final_wrapup else '')
                     break
@@ -1179,9 +2083,17 @@ class AgentToolLoopMixin:
                     'tool_invocations': tool_invocations,
                     'final_response': turn['response'],
                     'total_tokens_used_in_loop': total_tokens_in_loop,
+                    'token_usage_summary': _build_token_usage_summary(
+                        total_prompt_tokens_in_loop,
+                        total_cached_prompt_tokens_in_loop,
+                        total_completion_tokens_in_loop,
+                        total_tokens_in_loop,
+                    ),
                     'remaining_budget_tokens': turn['remaining_budget_tokens'],
                     'context_budget': final_budget.to_dict(),
                 }
+                if isinstance(turn.get('budget_telemetry'), dict):
+                    loop_body['budget_telemetry'] = turn['budget_telemetry']
                 if waiting:
                     loop_body['clarification'] = waiting['clarification']
                     loop_body['pending_clarification'] = {
@@ -1209,33 +2121,437 @@ class AgentToolLoopMixin:
                 )
                 for tc in raw_tcs
             )
+            cur_permitted_names = step_declared_names & cur_allowed_set
             seen_call_ids: set = set()
             validated_calls: list = []
+            undeclared_calls: set[str] = set()
+            locked_delivery_calls: set[str] = set()
             for tc in parsed_tcs:
                 if tc.call_id in seen_call_ids:
                     raise ValueError(f'agent-tool-call-duplicate-id:{tc.call_id}')
                 seen_call_ids.add(tc.call_id)
-                if tc.name not in declared_names or tc.name not in allowed_set:
-                    raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                is_locked_delivery_tool = (
+                    force_delivery_phase
+                    and tc.name in cur_declared_names
+                    and tc.name in cur_allowed_set
+                    and tc.name not in step_declared_names
+                )
+                if tc.name not in step_declared_names or tc.name not in cur_allowed_set:
+                    can_recover_undeclared = (
+                        (tc.name not in cur_declared_names or is_locked_delivery_tool)
+                        and bool(cur_permitted_names)
+                        and max_steps >= 2
+                        and undeclared_tool_recoveries < _MAX_UNDECLARED_TOOL_RECOVERIES_PER_TURN
+                    )
+                    if not can_recover_undeclared:
+                        raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                    undeclared_tool_recoveries += 1
+                    raw_arg_digest = 'sha256:' + hashlib.sha256(
+                        tc.arguments_json.encode('utf-8', errors='replace')
+                    ).hexdigest()
+                    undeclared_calls.add(tc.call_id)
+                    if is_locked_delivery_tool:
+                        locked_delivery_calls.add(tc.call_id)
+                    validated_calls.append((tc, {'_requested_tool': tc.name[:128]}, raw_arg_digest))
+                    continue
                 args_obj = strict_parse_json_object(tc.arguments_json)
                 validated_calls.append((tc, args_obj, _canonical_digest(args_obj)))
 
-            assistant_tc_msg = LlmMessage(
+            step_compat = self.resolve_compat(model)
+            receipt_fn = getattr(self._provider, 'last_execution_receipt', None)
+            exec_receipt = receipt_fn() if callable(receipt_fn) else None
+            exec_compat_dict = exec_receipt.get('executed_compat') if isinstance(exec_receipt, dict) else None
+            replay_mode = (
+                str(exec_compat_dict.get('reasoning_replay'))
+                if isinstance(exec_compat_dict, dict) and exec_compat_dict.get('reasoning_replay')
+                else step_compat.reasoning_replay
+            )
+            if step_internal_reasoning:
+                r_entry = step_internal_reasoning[-1]
+                r_text = r_entry[0]
+                r_prov = r_entry[1]
+                r_model = r_entry[2]
+                r_opaque = r_entry[3] if len(r_entry) > 3 else ''
+            else:
+                r_text, r_prov, r_model, r_opaque = '', '', '', ''
+            allow_replay = replay_mode in ('same_turn', 'required_for_tool_continuation')
+            keep_sync_reasoning = r_text if allow_replay else ''
+            keep_sync_opaque = r_opaque if allow_replay else ''
+            has_replayed_reasoning = bool(keep_sync_reasoning or keep_sync_opaque)
+            assistant_tc_history_msg = LlmMessage(
+                role='assistant',
+                content=turn['response']['content'],
+                tool_calls=parsed_tcs,
+                reasoning_content=keep_sync_reasoning,
+                reasoning_provider_id=r_prov if has_replayed_reasoning else '',
+                reasoning_model_id=r_model if has_replayed_reasoning else '',
+                reasoning_opaque=keep_sync_opaque,
+            )
+            # Persisted generated_messages NEVER includes internal reasoning_content (BP03R2).
+            assistant_tc_persisted_msg = LlmMessage(
                 role='assistant',
                 content=turn['response']['content'],
                 tool_calls=parsed_tcs,
             )
-            history.append(assistant_tc_msg)
+            history.append(assistant_tc_history_msg)
             if _trace is not None:
                 _trace.pending(history, len(generated_messages) + 1)
-            generated_messages.append(assistant_tc_msg)
+            generated_messages.append(assistant_tc_persisted_msg)
             generated_turns.append(turn['turn_id'])
 
             has_claim_port = isinstance(self._store, AgentToolCallClaimPort)
             turn_id_for_claims = turn['turn_id']
             exec_id_for_claims = turn.get('execution_id') or turn_id_for_claims
             step_guard_warnings: List[str] = []
-            for tc, args_obj, args_digest in validated_calls:
+
+            def _complete_claim_safe(call_id_k: str, status_k: str, res_json_k: str = '', err_k: str = '') -> bool:
+                if not has_claim_port:
+                    return True
+                for attempt in range(3):
+                    try:
+                        self._store.complete_tool_call_execution(
+                            tenant_id=self._tenant_id,
+                            turn_id=turn_id_for_claims,
+                            tool_call_id=call_id_k,
+                            execution_id=exec_id_for_claims,
+                            status=status_k,
+                            result_json=res_json_k,
+                            error_code=err_k,
+                        )
+                        return True
+                    except Exception:
+                        if attempt < 2:
+                            time.sleep(0.02 * (attempt + 1))
+                return False
+
+            for call_batch in _partition_tool_call_batches(
+                validated_calls,
+                is_readonly_fn=getattr(tool_executor, 'is_readonly_deferred_tool', None),
+                excluded_call_ids=undeclared_calls,
+            ):
+                if guard.handoff_required:
+                    for tc, _, _ in call_batch:
+                        skipped = LlmMessage(role='tool', content='{"ok":false,"error":"skipped-for-verification"}',
+                                             tool_call_id=tc.call_id)
+                        history.append(skipped)
+                        if _trace is not None:
+                            _trace.pending(history, len(generated_messages) + 1)
+                        generated_messages.append(skipped)
+                        generated_turns.append(turn_id_for_claims)
+                    continue
+                if len(call_batch) > 1:
+                    # Pre-flight governance checks + claims sequentially before spawning read-only workers.
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise PermissionError('agent-turn-cancelled')
+                    current_grant = self._store.get_grant(grant_id)
+                    if current_grant is None or current_grant['state'] != 'active':
+                        raise PermissionError('agent-grant-revoked')
+                    if bool(current_grant.get('budget_frozen', False)):
+                        raise PermissionError('agent-grant-budget-frozen-pending-reconciliation')
+                    if callable(_session_verify_fn) and not _session_verify_fn():
+                        raise ValueError('agent-session-cas-conflict')
+                    unfinalized_claims: Dict[str, Tuple[Optional[Dict[str, Any]], Optional[BaseException]]] = {}
+                    observed_calls: set[str] = set()
+                    preflight_aborted = False
+                    batch_exc_propagating = False
+                    try:
+                        try:
+                            for tc, args_obj, args_digest in call_batch:
+                                pre_dec = guard.before_dispatch(tc.name, args_obj)
+                                if pre_dec.action == 'blocked':
+                                    _emit_observer(event_observer, {
+                                        'kind': 'loop.blocked',
+                                        'step': step_idx,
+                                        'turn_id': turn_id_for_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': pre_dec.reason,
+                                        'attempts': pre_dec.attempts,
+                                        'guidance': pre_dec.guidance,
+                                    })
+                                    raise ValueError(f'agent-tool-loop-blocked:{pre_dec.reason}')
+                                if has_claim_port:
+                                    claim = self._store.claim_tool_call_execution(
+                                        tenant_id=self._tenant_id,
+                                        turn_id=turn_id_for_claims,
+                                        tool_call_id=tc.call_id,
+                                        tool_name=tc.name,
+                                        args_digest=args_digest,
+                                        execution_id=exec_id_for_claims,
+                                        session_id=_session_id,
+                                    )
+                                    if not claim['claimed']:
+                                        raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                                    unfinalized_claims[tc.call_id] = (None, None)
+                        except BaseException:
+                            preflight_aborted = True
+                            raise
+
+                        for tc, args_obj, _ in call_batch:
+                            _emit_observer(event_observer, {
+                                'kind': 'tool.started',
+                                'step': step_idx,
+                                'turn_id': turn_id_for_claims,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
+                                'parallel_batch_size': len(call_batch),
+                            })
+
+                        batch_outcomes: List[Tuple[Optional[Dict[str, Any]], Optional[BaseException]]] = [(None, None)] * len(call_batch)
+                        task_gates: List[Tuple[threading.Event, List[bool]]] = [
+                            (threading.Event(), [False]) for _ in call_batch
+                        ]
+
+                        def _run_ro(idx_k: int, tc_k: LlmToolCall, args_k: Dict[str, Any]) -> Tuple[int, Optional[Dict[str, Any]], Optional[BaseException]]:
+                            gate_ev, gate_allowed = task_gates[idx_k]
+                            gate_ev.wait()
+                            if not gate_allowed[0]:
+                                return idx_k, None, None
+                            try:
+                                if cancel_event is not None and cancel_event.is_set():
+                                    raise PermissionError('agent-turn-cancelled')
+                                w_grant = self._store.get_grant(grant_id)
+                                if w_grant is None or w_grant['state'] != 'active' or bool(w_grant.get('budget_frozen', False)):
+                                    raise PermissionError('agent-grant-revoked')
+                                if callable(_session_verify_fn) and not _session_verify_fn():
+                                    raise ValueError('agent-session-cas-conflict')
+                                if cancel_event is not None and cancel_event.is_set():
+                                    raise PermissionError('agent-turn-cancelled')
+                                res_k = _execute_tool(
+                                    tool_executor, tc_k, args_k, turn_id_for_claims, exec_id_for_claims,
+                                    cancel=cancel_event, verify=_session_verify_fn,
+                                )
+                                if not isinstance(res_k, dict):
+                                    raise ValueError(f'agent-tool-invalid-result:{tc_k.name}')
+                                return idx_k, res_k, None
+                            except BaseException as exc_k:
+                                return idx_k, None, exc_k
+
+                        # Track submitted futures with per-task permit gates so a partially failed
+                        # submit() cannot execute an enqueued task whose future was never registered.
+                        submit_exc: Optional[BaseException] = None
+                        submitted_indices: set[int] = set()
+                        submitted_futs: List[Tuple[int, concurrent.futures.Future]] = []
+                        with concurrent.futures.ThreadPoolExecutor(max_workers=len(call_batch)) as pool:
+                            try:
+                                for idx_k, (tc_k, args_k, _) in enumerate(call_batch):
+                                    gate_ev, gate_allowed = task_gates[idx_k]
+                                    fut = pool.submit(contextvars.copy_context().run, _run_ro, idx_k, tc_k, args_k)
+                                    submitted_futs.append((idx_k, fut))
+                                    submitted_indices.add(idx_k)
+                                    gate_allowed[0] = True
+                                    gate_ev.set()
+                            except BaseException as s_exc:
+                                submit_exc = s_exc
+                            finally:
+                                for idx_g, (gate_ev, gate_allowed) in enumerate(task_gates):
+                                    if not gate_ev.is_set():
+                                        gate_allowed[0] = (idx_g in submitted_indices)
+                                        gate_ev.set()
+                                if submitted_futs:
+                                    concurrent.futures.wait([f for _, f in submitted_futs])
+                                    for idx_k, fut in submitted_futs:
+                                        try:
+                                            r_idx, res_k, exc_k = fut.result()
+                                        except BaseException as fut_exc:
+                                            r_idx, res_k, exc_k = idx_k, None, fut_exc
+                                        batch_outcomes[r_idx] = (res_k, exc_k)
+                                        tc_done = call_batch[r_idx][0]
+                                        if tc_done.call_id in unfinalized_claims:
+                                            unfinalized_claims[tc_done.call_id] = (res_k, exc_k)
+
+                        # Strict JSON serializability (allow_nan=False) BEFORE finalizing claims!
+                        serialized_batch: List[Tuple[Optional[str], Optional[str]]] = [(None, None)] * len(call_batch)
+                        for idx_k, ((tc, _, _), (res_k, exc_k)) in enumerate(zip(call_batch, batch_outcomes, strict=True)):
+                            if exc_k is None and res_k is not None:
+                                try:
+                                    r_json, r_dig = _serialize_tool_result_strict(res_k)
+                                    serialized_batch[idx_k] = (r_json, r_dig)
+                                except (TypeError, ValueError) as ser_err:
+                                    batch_outcomes[idx_k] = (None, ser_err)
+                                    if tc.call_id in unfinalized_claims:
+                                        unfinalized_claims[tc.call_id] = (None, ser_err)
+
+                        # Emit idempotent observer receipts AND finalize ALL executed claims
+                        # BEFORE raising submit_exc / first_exc or checking post-batch CAS!
+                        first_exc: Optional[BaseException] = None
+                        for idx_k, ((tc, args_obj, _), (res_k, exc_k)) in enumerate(zip(call_batch, batch_outcomes, strict=True)):
+                            if idx_k not in submitted_indices:
+                                if tc.call_id in unfinalized_claims:
+                                    if _complete_claim_safe(tc.call_id, 'cancelled', err_k='parallel-submit-aborted'):
+                                        unfinalized_claims.pop(tc.call_id, None)
+                                continue
+                            if exc_k is not None:
+                                err_code_k = classify_run_error_code(exc_k)
+                                if tc.call_id not in observed_calls:
+                                    observed_calls.add(tc.call_id)
+                                    _emit_observer(event_observer, {
+                                        'kind': 'tool.failed',
+                                        'step': step_idx,
+                                        'turn_id': turn_id_for_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'error': err_code_k,
+                                    })
+                                if tc.call_id in unfinalized_claims:
+                                    if _complete_claim_safe(tc.call_id, 'failed', err_k=err_code_k):
+                                        unfinalized_claims.pop(tc.call_id, None)
+                                if first_exc is None:
+                                    first_exc = exc_k
+                            elif res_k is not None:
+                                res_json_ok, res_dig_ok = serialized_batch[idx_k]
+                                assert res_json_ok is not None and res_dig_ok is not None
+                                if tc.call_id in unfinalized_claims:
+                                    if _complete_claim_safe(tc.call_id, 'completed', res_json_k=res_json_ok):
+                                        unfinalized_claims.pop(tc.call_id, None)
+                                if tc.call_id not in observed_calls:
+                                    observed_calls.add(tc.call_id)
+                                    _emit_observer(event_observer, {
+                                        'kind': 'tool.completed',
+                                        'step': step_idx,
+                                        'turn_id': turn_id_for_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
+                                        'output': _bound_tool_result_preview(res_k),
+                                        'result_digest': res_dig_ok,
+                                    })
+
+                        if submit_exc is not None:
+                            raise submit_exc
+                        if first_exc is not None:
+                            raise first_exc
+
+                        if callable(_session_verify_fn) and not _session_verify_fn():
+                            raise ValueError('agent-session-cas-conflict')
+
+                        for (tc, args_obj, args_digest), (tool_res, _), (res_json, res_digest) in zip(
+                            call_batch, batch_outcomes, serialized_batch, strict=True
+                        ):
+                            assert tool_res is not None and res_json is not None and res_digest is not None
+                            tool_invocations.append({
+                                'step': step_idx,
+                                'call_id': tc.call_id,
+                                'tool_name': tc.name,
+                                'arguments_digest': args_digest,
+                                'result_digest': res_digest,
+                                'result': tool_res,
+                            })
+                            model_res_json = _model_tool_output(tc.name, res_json)
+                            tool_msg = LlmMessage(
+                                role='tool',
+                                content=model_res_json,
+                                tool_call_id=tc.call_id,
+                            )
+                            history.append(tool_msg)
+                            if _trace is not None:
+                                _trace.pending(history, len(generated_messages) + 1)
+                            generated_messages.append(tool_msg)
+                            generated_turns.append(turn['turn_id'])
+                            post_dec = guard.after_result(tc.name, args_obj, tool_res)
+                            if post_dec.action == 'warning':
+                                step_guard_warnings.append(post_dec.guidance)
+                                _emit_observer(event_observer, {
+                                    'kind': 'loop.warning',
+                                    'step': step_idx,
+                                    'turn_id': turn_id_for_claims,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'reason': post_dec.reason,
+                                    'attempts': post_dec.attempts,
+                                    'guidance': post_dec.guidance,
+                                })
+                            elif post_dec.action == 'blocked':
+                                if post_dec.reason == 'no-effective-progress' and not guard.handoff_required:
+                                    if guard.has_progress and step_idx < guard.step_limit(max_steps):
+                                        guard.handoff_required = True
+                                        wrapup_guidance = (
+                                            '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                            'Immediately present a clear, complete final Markdown response based strictly '
+                                            'on the verified data already collected above, and transparently note any items '
+                                            'that could not be fetched. Never fabricate missing figures or sources.'
+                                        )
+                                        step_guard_warnings.append(wrapup_guidance)
+                                        _emit_observer(event_observer, {
+                                            'kind': 'loop.warning',
+                                            'step': step_idx,
+                                            'turn_id': turn_id_for_claims,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'reason': post_dec.reason,
+                                            'attempts': post_dec.attempts,
+                                            'guidance': wrapup_guidance,
+                                        })
+                                        continue
+                                    if tool_invocations and max_steps >= 4:
+                                        guard.handoff_required = True
+                                        cap_stop_reason = 'no-effective-progress'
+                                        _emit_observer(event_observer, {
+                                            'kind': 'loop.warning',
+                                            'step': step_idx,
+                                            'turn_id': turn_id_for_claims,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'reason': post_dec.reason,
+                                            'attempts': post_dec.attempts,
+                                            'guidance': post_dec.guidance,
+                                        })
+                                        continue
+                                _emit_observer(event_observer, {
+                                    'kind': 'loop.blocked',
+                                    'step': step_idx,
+                                    'turn_id': turn_id_for_claims,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'reason': post_dec.reason,
+                                    'attempts': post_dec.attempts,
+                                    'guidance': post_dec.guidance,
+                                })
+                                raise ValueError(f'agent-tool-loop-blocked:{post_dec.reason}')
+                    except BaseException:
+                        batch_exc_propagating = True
+                        raise
+                    finally:
+                        for cid_rem, (rem_res, rem_exc) in list(unfinalized_claims.items()):
+                            cleaned = False
+                            if rem_exc is not None:
+                                cleaned = _complete_claim_safe(
+                                    cid_rem, 'failed', err_k=classify_run_error_code(rem_exc)
+                                )
+                            elif rem_res is not None:
+                                try:
+                                    rem_json, _ = _serialize_tool_result_strict(rem_res)
+                                except (TypeError, ValueError) as ser_exc:
+                                    cleaned = _complete_claim_safe(
+                                        cid_rem, 'failed', err_k=classify_run_error_code(ser_exc)
+                                    )
+                                else:
+                                    cleaned = _complete_claim_safe(cid_rem, 'completed', res_json_k=rem_json)
+                            else:
+                                cleaned = _complete_claim_safe(
+                                    cid_rem,
+                                    'cancelled',
+                                    err_k='parallel-preflight-aborted' if preflight_aborted else 'parallel-batch-aborted',
+                                )
+                            if cleaned:
+                                unfinalized_claims.pop(cid_rem, None)
+                        if unfinalized_claims:
+                            orphan_ids = sorted(unfinalized_claims.keys())
+                            _emit_observer(event_observer, {
+                                'kind': 'tool.claim_reconciliation_required',
+                                'step': step_idx,
+                                'turn_id': turn_id_for_claims,
+                                'call_id': orphan_ids[0],
+                                'reason': 'claim-cleanup-failed',
+                                'orphan_call_ids': orphan_ids,
+                            })
+                            if not batch_exc_propagating:
+                                raise RuntimeError(f"agent-tool-claim-cleanup-failed:{','.join(orphan_ids)}")
+                    continue
+
+                tc, args_obj, args_digest = call_batch[0]
+                is_undeclared_call = tc.call_id in undeclared_calls
                 current_grant = self._store.get_grant(grant_id)
                 if current_grant is None or current_grant['state'] != 'active':
                     raise PermissionError('agent-grant-revoked')
@@ -1287,23 +2603,38 @@ class AgentToolLoopMixin:
                     'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                 })
                 try:
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise PermissionError('agent-turn-cancelled')
                     if callable(_session_verify_fn) and not _session_verify_fn():
                         raise ValueError('agent-session-cas-conflict')
-                    tool_res = _execute_tool(tool_executor, tc, args_obj, turn_id_for_claims, exec_id_for_claims, verify=_session_verify_fn)
-                    if not isinstance(tool_res, dict):
-                        raise ValueError(f'agent-tool-invalid-result:{tc.name}')
-                    if tc.name == 'update_plan':
-                        tool_res.pop('_veronica_plan', None)
-                    res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                    res_digest = _canonical_digest(tool_res)
+                    if cancel_event is not None and cancel_event.is_set():
+                        raise PermissionError('agent-turn-cancelled')
+                    if is_undeclared_call:
+                        # Fail-closed non-dispatch recovery: tool_executor is NEVER called for undeclared or delivery-locked tools.
+                        tool_res = _build_undeclared_tool_error_result(
+                            tc.name,
+                            cur_permitted_names,
+                            locked_delivery=(tc.call_id in locked_delivery_calls),
+                        )
+                    else:
+                        tool_res = _execute_tool(
+                            tool_executor, tc, args_obj, turn_id_for_claims, exec_id_for_claims,
+                            cancel=cancel_event, verify=_session_verify_fn,
+                        )
+                        if not isinstance(tool_res, dict):
+                            raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                        if tc.name == 'update_plan':
+                            tool_res.pop('_veronica_plan', None)
+                    res_json, res_digest = _serialize_tool_result_strict(tool_res)
                 except BaseException as exc:
+                    err_code = classify_run_error_code(exc)
                     _emit_observer(event_observer, {
                         'kind': 'tool.failed',
                         'step': step_idx,
                         'turn_id': turn_id_for_claims,
                         'call_id': tc.call_id,
                         'tool_name': tc.name,
-                        'error': str(exc) or type(exc).__name__,
+                        'error': err_code,
                     })
                     if has_claim_port:
                         try:
@@ -1314,7 +2645,7 @@ class AgentToolLoopMixin:
                                 execution_id=exec_id_for_claims,
                                 status='failed',
                                 result_json='',
-                                error_code=type(exc).__name__,
+                                error_code=err_code,
                             )
                         except Exception:
                             pass
@@ -1325,8 +2656,9 @@ class AgentToolLoopMixin:
                         turn_id=turn_id_for_claims,
                         tool_call_id=tc.call_id,
                         execution_id=exec_id_for_claims,
-                        status='completed',
+                        status='failed' if is_undeclared_call else 'completed',
                         result_json=res_json,
+                        error_code='agent-tool-not-declared' if is_undeclared_call else '',
                     )
                 _emit_observer(event_observer, {
                     'kind': 'tool.completed',
@@ -1337,6 +2669,7 @@ class AgentToolLoopMixin:
                     'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                     'output': _bound_tool_result_preview(tool_res),
                     'result_digest': res_digest,
+                    **({'rejected_undeclared': True} if is_undeclared_call else {}),
                 })
                 tool_invocations.append({
                     'step': step_idx,
@@ -1345,6 +2678,7 @@ class AgentToolLoopMixin:
                     'arguments_digest': args_digest,
                     'result_digest': res_digest,
                     'result': tool_res,
+                    **({'rejected_undeclared': True} if is_undeclared_call else {}),
                 })
                 model_res_json = _model_tool_output(tc.name, res_json)
                 tool_msg = LlmMessage(
@@ -1355,8 +2689,10 @@ class AgentToolLoopMixin:
                 history.append(tool_msg)
                 if _trace is not None:
                     _trace.pending(history, len(generated_messages) + 1)
-                generated_messages.append(replace(tool_msg, content='{"guidance":"reload with activate_skill"}')
-                                          if tc.name == 'activate_skill' else tool_msg)
+                generated_messages.append(
+                    replace(tool_msg, content=_persist_skill_activation_summary(tool_res, args_obj))
+                    if (not is_undeclared_call and tc.name == 'activate_skill') else tool_msg
+                )
                 generated_turns.append(turn['turn_id'])
                 post_dec = guard.after_result(tc.name, args_obj, tool_res)
                 if post_dec.action == 'warning':
@@ -1484,14 +2820,25 @@ class AgentToolLoopMixin:
                 synth_turn = None
 
             if synth_turn is not None:
+                su = (synth_turn.get('response') or {}).get('usage') or {}
+                s_pt = int(su.get('prompt_tokens') or 0)
+                s_cpt = int(su.get('cached_prompt_tokens') or 0)
+                s_ct = int(su.get('completion_tokens') or 0)
+                s_tt = int(su.get('total_tokens') or 0)
                 steps_out.append({
                     'step': len(steps_out) + 1,
                     'turn_id': synth_turn['turn_id'],
                     'receipt_digest': synth_turn['receipt_digest'],
                     'usage_entry_digest': synth_turn['usage_entry_digest'],
-                    'total_tokens': synth_turn['response']['usage']['total_tokens'],
+                    'prompt_tokens': s_pt,
+                    'cached_prompt_tokens': s_cpt,
+                    'completion_tokens': s_ct,
+                    'total_tokens': s_tt,
                 })
-                total_tokens_in_loop += int(synth_turn['response']['usage']['total_tokens'])
+                total_tokens_in_loop += s_tt
+                total_prompt_tokens_in_loop += s_pt
+                total_cached_prompt_tokens_in_loop += s_cpt
+                total_completion_tokens_in_loop += s_ct
                 last_turn = synth_turn
                 last_step_tools = ()
 
@@ -1546,9 +2893,17 @@ class AgentToolLoopMixin:
                 'tool_invocations': tool_invocations,
                 'final_response': final_resp,
                 'total_tokens_used_in_loop': total_tokens_in_loop,
+                'token_usage_summary': _build_token_usage_summary(
+                    total_prompt_tokens_in_loop,
+                    total_cached_prompt_tokens_in_loop,
+                    total_completion_tokens_in_loop,
+                    total_tokens_in_loop,
+                ),
                 'remaining_budget_tokens': last_turn['remaining_budget_tokens'],
                 'context_budget': final_budget.to_dict(),
             }
+            if isinstance(last_turn.get('budget_telemetry'), dict):
+                loop_body['budget_telemetry'] = last_turn['budget_telemetry']
             if cap_stop_reason:
                 loop_body['cap_stop_reason'] = cap_stop_reason
             return dict(loop_body, loop_receipt_digest=_canonical_digest(loop_body))
@@ -1769,7 +3124,8 @@ class AgentToolLoopMixin:
         model: str,
         user_message: str,
         max_tokens: int = 256,
-        temperature: float = 0.0,
+        temperature: Optional[float] = 0.0,
+        reasoning_effort: str = '',
         tools: Tuple[LlmToolDefinition, ...] = (),
         allowed_tools: Optional[Iterable[str]] = None,
         tool_executor: Optional[Callable[[str, dict], dict]] = None,
@@ -1781,6 +3137,8 @@ class AgentToolLoopMixin:
         checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
         use_llm_compaction: bool = True,
         runtime_context: Optional[str] = None,
+        ephemeral_user_prefix: Optional[str] = None,
+        cancel_event: Optional[threading.Event] = None,
     ) -> dict:
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
         c_principal = _validate_id(caller_principal_id, 'principal_id')
@@ -1853,7 +3211,12 @@ class AgentToolLoopMixin:
                         tool_calls=parsed_tcs,
                     )
                 )
-            llm_messages.append(LlmMessage(role='user', content=user_message))
+            llm_user_content = (
+                f'{ephemeral_user_prefix}\n\n{user_message}'
+                if (ephemeral_user_prefix and isinstance(user_message, str))
+                else user_message
+            )
+            llm_messages.append(LlmMessage(role='user', content=llm_user_content))
             trace.pending(llm_messages, 0)
 
         def _verify_sync_slot() -> bool:
@@ -1885,6 +3248,7 @@ class AgentToolLoopMixin:
                     max_steps=max_steps,
                     max_tokens=max_tokens,
                     temperature=temperature,
+                    reasoning_effort=reasoning_effort,
                     _appended_messages_out=loop_appended,
                     _session_id=sid,
                     _session_verify_fn=_verify_sync_slot if slot_acquired else None,
@@ -1894,6 +3258,7 @@ class AgentToolLoopMixin:
                     use_llm_compaction=use_llm_compaction,
                     initial_compaction_rev=int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0,
                     _latest_compaction_out=auto_compaction_rec,
+                    cancel_event=cancel_event,
                 )
                 new_msgs.extend(loop_appended)
             else:
@@ -1951,6 +3316,8 @@ class AgentToolLoopMixin:
                     messages=tuple(llm_messages),
                     max_tokens=max_tokens,
                     temperature=temperature,
+                    reasoning_effort=reasoning_effort,
+                    prompt_cache_key=sid[:128],
                 )
                 try:
                     result = measured(usage, self.execute_turn,
@@ -2051,11 +3418,15 @@ class AgentToolLoopMixin:
             if tools and tool_executor is not None:
                 invocations = result.get('tool_invocations') if isinstance(result.get('tool_invocations'), list) else []
                 ran_sb_mut = any(
-                    isinstance(inv, dict) and inv.get('tool_name') in _SANDBOX_MUTATING_TOOL_NAMES
+                    isinstance(inv, dict)
+                    and not inv.get('rejected_undeclared')
+                    and inv.get('tool_name') in _SANDBOX_MUTATING_TOOL_NAMES
                     for inv in invocations
                 )
                 asked_clar = any(
-                    isinstance(inv, dict) and inv.get('tool_name') == 'ask_clarification'
+                    isinstance(inv, dict)
+                    and not inv.get('rejected_undeclared')
+                    and inv.get('tool_name') == 'ask_clarification'
                     for inv in invocations
                 ) or str(result.get('status') or '') == 'waiting_for_clarification'
                 auto_harvested_items = _try_auto_harvest_outputs(
@@ -2086,6 +3457,27 @@ class AgentToolLoopMixin:
                     })
                 if auto_harvested_items:
                     result = dict(result, auto_harvested_artifacts=auto_harvested_items)
+                gate_res = evaluate_completion_gate(
+                    new_msgs,
+                    active_plan_getter() if callable(active_plan_getter) else None,
+                    asked_clarification=asked_clar,
+                    waiting_clarification=str(result.get('status') or '') == 'waiting_for_clarification',
+                    turn_status=str(result.get('status') or 'completed'),
+                    cap_stop_reason=str(result.get('cap_stop_reason') or ''),
+                    harvested_items=auto_harvested_items,
+                    bound_skills=_read_bound_skills(tool_executor),
+                )
+                result = dict(result, task_outcome=gate_res['task_outcome'], completion_gate=gate_res)
+            else:
+                gate_res = evaluate_completion_gate(
+                    new_msgs,
+                    active_plan_getter() if callable(active_plan_getter) else None,
+                    asked_clarification=False,
+                    waiting_clarification=str(result.get('status') or '') == 'waiting_for_clarification',
+                    turn_status=str(result.get('status') or 'completed'),
+                    bound_skills=_read_bound_skills(tool_executor),
+                )
+                result = dict(result, task_outcome=gate_res['task_outcome'], completion_gate=gate_res)
 
             with self._lock, self._store_op_lock():
                 if is_tree:

@@ -38,6 +38,43 @@ class RouteSpec:
     require_caller_headers: bool = True
     streaming: bool = False
     delegated_router: Optional[str] = None  # platform | preview | project | public_share | office_protocol | None
+    query_params: Tuple[Dict[str, Any], ...] = ()
+
+
+def _qp(name: str, schema: Dict[str, Any], description: str, *, required: bool = False) -> Dict[str, Any]:
+    return {'name': name, 'in': 'query', 'required': required, 'description': description, 'schema': schema}
+
+
+def _parse_single_optional_query_param(query_str: str, name: str, err_code: str) -> Optional[str]:
+    """Parse at most one non-blank query parameter value; fail closed on duplicates or blank values."""
+    qs = urlparse.parse_qs(query_str, keep_blank_values=True)
+    vals = qs.get(name)
+    if vals is None:
+        return None
+    if len(vals) != 1 or not vals[0].strip():
+        raise ValueError(err_code)
+    return vals[0].strip()
+
+
+def _parse_single_int_query_param(
+    query_str: str,
+    name: str,
+    *,
+    default: int,
+    minimum: int,
+    maximum: int,
+    err_code: str,
+) -> int:
+    raw = _parse_single_optional_query_param(query_str, name, err_code)
+    if raw is None:
+        return default
+    try:
+        val = int(raw)
+    except ValueError as exc:
+        raise ValueError(err_code) from exc
+    if val < minimum or val > maximum:
+        raise ValueError(err_code)
+    return val
 
 
 @dataclass(frozen=True)
@@ -73,6 +110,7 @@ def _r(
     require_caller_headers: bool = True,
     streaming: bool = False,
     delegated_router: Optional[str] = None,
+    query_params: Tuple[Dict[str, Any], ...] = (),
 ) -> RouteSpec:
     m = method.upper()
     if response_profile is None:
@@ -104,6 +142,7 @@ def _r(
         require_caller_headers=require_caller_headers,
         streaming=streaming,
         delegated_router=delegated_router,
+        query_params=query_params,
     )
 
 
@@ -168,6 +207,57 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/context/checkpoint', 'DELETE', 'Clear session context compaction checkpoint', 'agent', request_body_schema='EmptyObjectRequest', request_body_required=False, response_profile='tenant_delete'),
     _r('/v1/tenants/{tenant_id}/agent/runs/{run_id}/cancel', 'POST', 'Request cancellation of an in-flight agent run', 'agent', request_body_schema='EmptyObjectRequest', request_body_required=False),
     _r('/v1/tenants/{tenant_id}/agent/audit', 'GET', 'Export tamper-evident per-tenant agent audit snapshot', 'agent'),
+    _r(
+        '/v1/tenants/{tenant_id}/agent/capabilities/diagnostics',
+        'GET',
+        'Inspect tenant agent capability readiness, model profiles, and budget preflight',
+        'agent',
+        query_params=(
+            _qp('session_id', {'type': 'string'}, 'Optional session ID for session-scoped capability and grant preflight'),
+            _qp('model', {'type': 'string'}, 'Optional target model ID for budget preflight'),
+        ),
+    ),
+    _r(
+        '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/runs',
+        'GET',
+        'List sanitized crash-safe run execution logs for a session',
+        'agent',
+        query_params=(
+            _qp('limit', {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 20}, 'Maximum run logs to return'),
+        ),
+    ),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/runs/{run_id}', 'GET', 'Inspect a single sanitized run execution log for a session', 'agent'),
+    _r(
+        '/v1/tenants/{tenant_id}/agent/memories',
+        'GET',
+        'List or search caller isolated principal/project long-term memories',
+        'agent',
+        query_params=(
+            _qp('project_id', {'type': 'string'}, 'Optional active project ID owned by caller'),
+            _qp('scope', {'type': 'string', 'enum': ['principal', 'project']}, 'Optional memory scope filter'),
+            _qp('category', {'type': 'string', 'enum': ['preference', 'deliverable_standard', 'workspace_fact', 'terminology']}, 'Optional memory category filter'),
+            _qp('q', {'type': 'string'}, 'Optional keyword search query'),
+            _qp('limit', {'type': 'integer', 'minimum': 1, 'maximum': 100, 'default': 20}, 'Maximum memories to return'),
+        ),
+    ),
+    _r('/v1/tenants/{tenant_id}/agent/memories', 'POST', 'Save an isolated principal/project long-term memory entry', 'agent', request_body_schema='SaveLongTermMemoryRequest'),
+    _r('/v1/tenants/{tenant_id}/agent/memories', 'DELETE', 'Clear all personal (principal-scoped) long-term memories for caller without affecting project memories', 'agent', request_body_schema='ErasePrincipalMemoriesRequest', response_profile='tenant_delete'),
+    _r(
+        '/v1/tenants/{tenant_id}/agent/memories/{scope}/{memory_key}',
+        'DELETE',
+        'Delete a single caller-owned long-term memory entry',
+        'agent',
+        request_body_schema='DeleteLongTermMemoryRequest',
+        request_body_required=False,
+        response_profile='tenant_delete',
+        query_params=(
+            _qp('project_id', {'type': 'string'}, 'Required when scope is project'),
+        ),
+    ),
+    _r('/v1/tenants/{tenant_id}/agent/memories/drain-erasures', 'POST', 'Drain pending recoverable project memory erasures for tenant (requires module:manage)', 'agent', request_body_schema='EmptyObjectRequest', request_body_required=False),
+    _r('/v1/tenants/{tenant_id}/agent/mcp-servers', 'GET', 'List registered governed external MCP servers for tenant (zero secrets)', 'agent'),
+    _r('/v1/tenants/{tenant_id}/agent/mcp-servers', 'POST', 'Register a governed HTTPS external MCP server for tenant', 'agent', request_body_schema='RegisterExternalMcpServerRequest'),
+    _r('/v1/tenants/{tenant_id}/agent/mcp-servers/{server_id}', 'DELETE', 'Unregister an external MCP server for tenant', 'agent', request_body_schema='EmptyObjectRequest', request_body_required=False, response_profile='tenant_delete'),
 
     # Session Uploads
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/uploads', 'POST', 'Initiate a chunked session file upload', 'uploads', request_body_schema='UploadInitRequest'),
@@ -442,7 +532,9 @@ class TenantHttpRouter:
             return True
         if n == 5 and parts[3] == 'rbac' and parts[4] == 'whoami':
             return True
-        if n == 5 and parts[3] == 'agent' and parts[4] in ('grants', 'sessions', 'audit'):
+        if n == 5 and parts[3] == 'agent' and parts[4] in ('grants', 'sessions', 'audit', 'memories', 'mcp-servers'):
+            return True
+        if n == 6 and parts[3] == 'agent' and parts[4] == 'capabilities' and parts[5] == 'diagnostics':
             return True
         if n == 5 and parts[3] == 'sandbox' and parts[4] in ('connections', 'interaction-policy', 'secrets', 'capabilities'):
             return True
@@ -459,7 +551,9 @@ class TenantHttpRouter:
         if n >= 6 and parts[3] == 'agent' and parts[4] == 'sessions':
             if n == 6:
                 return True
-            if n == 7 and parts[6] in ('tree', 'plan', 'context', 'sandbox', 'computer'):
+            if n == 7 and parts[6] in ('tree', 'plan', 'context', 'sandbox', 'computer', 'runs'):
+                return True
+            if n == 8 and parts[6] == 'runs':
                 return True
             if n == 8 and parts[6] == 'sandbox' and parts[7] in ('operations', 'files'):
                 return True
@@ -480,7 +574,9 @@ class TenantHttpRouter:
         n = len(parts)
         if n == 4 and parts[3] in ('applications', 'mcp'):
             return True
-        if n == 5 and parts[3] == 'agent' and parts[4] in ('grants', 'turns', 'tool-turns', 'sessions'):
+        if n == 5 and parts[3] == 'agent' and parts[4] in ('grants', 'turns', 'tool-turns', 'sessions', 'memories', 'mcp-servers'):
+            return True
+        if n == 6 and parts[3] == 'agent' and parts[4] == 'memories' and parts[5] == 'drain-erasures':
             return True
         if n == 5 and parts[3] == 'sandbox' and parts[4] == 'connections':
             return True
@@ -534,11 +630,19 @@ class TenantHttpRouter:
 
     @staticmethod
     def is_known_tenant_delete_route(parts: Sequence[str]) -> bool:
-        if len(parts) < 6 or parts[0] != 'v1' or parts[1] != 'tenants':
+        if len(parts) < 5 or parts[0] != 'v1' or parts[1] != 'tenants':
             return False
         if upload_route(list(parts)) and len(parts) == 8:
             return True
-        if parts[3] != 'agent' or parts[4] != 'sessions':
+        if parts[3] != 'agent':
+            return False
+        if len(parts) == 5 and parts[4] == 'memories':
+            return True
+        if len(parts) == 7 and parts[4] == 'memories' and parts[5] in ('principal', 'project'):
+            return True
+        if len(parts) == 6 and parts[4] == 'mcp-servers':
+            return True
+        if parts[4] != 'sessions':
             return False
         if len(parts) == 6:
             return True
@@ -591,6 +695,48 @@ class TenantHttpRouter:
             if metrics is not None:
                 metrics.record_audit_snapshot()
             return RouterDispatchResult(200, snap)
+        if n == 6 and parts[3] == 'agent' and parts[4] == 'capabilities' and parts[5] == 'diagnostics':
+            q_sid = _parse_single_optional_query_param(query_str, 'session_id', 'diagnostics-invalid-session-id')
+            q_model = _parse_single_optional_query_param(query_str, 'model', 'diagnostics-invalid-model')
+            return RouterDispatchResult(
+                200,
+                runtime.get_agent_capability_diagnostics(
+                    c_tenant, c_principal, tenant_id, session_id=q_sid, model=q_model
+                ),
+            )
+        if n == 5 and parts[3] == 'agent' and parts[4] == 'memories':
+            proj_q = _parse_single_optional_query_param(query_str, 'project_id', 'memory-invalid-project-id')
+            scope_q = _parse_single_optional_query_param(query_str, 'scope', 'memory-invalid-scope')
+            cat_q = _parse_single_optional_query_param(query_str, 'category', 'memory-invalid-category')
+            q_text = _parse_single_optional_query_param(query_str, 'q', 'memory-invalid-query') or ''
+            lim_val = _parse_single_int_query_param(
+                query_str, 'limit', default=20, minimum=1, maximum=100, err_code='memory-invalid-limit'
+            )
+            if q_text:
+                rows = runtime.search_long_term_memories(
+                    c_tenant,
+                    c_principal,
+                    tenant_id,
+                    query=q_text,
+                    project_id=proj_q,
+                    scope=scope_q,
+                    category=cat_q,
+                    limit=lim_val,
+                )
+            else:
+                rows = runtime.list_long_term_memories(
+                    c_tenant,
+                    c_principal,
+                    tenant_id,
+                    project_id=proj_q,
+                    scope=scope_q,
+                    category=cat_q,
+                    limit=lim_val,
+                )
+            return RouterDispatchResult(200, {'memories': rows, 'count': len(rows)})
+        if n == 5 and parts[3] == 'agent' and parts[4] == 'mcp-servers':
+            servers = runtime.list_external_mcp_servers(c_tenant, c_principal, tenant_id)
+            return RouterDispatchResult(200, {'servers': servers, 'count': len(servers)})
         if n == 5 and parts[3] == 'sandbox' and parts[4] == 'connections':
             return RouterDispatchResult(200, runtime.list_tenant_sandbox_connections(c_tenant, c_principal, tenant_id))
         if n == 5 and parts[3] == 'sandbox' and parts[4] == 'interaction-policy':
@@ -699,6 +845,21 @@ class TenantHttpRouter:
                     200,
                     runtime.get_agent_session_context(c_tenant, c_principal, tenant_id, session_id, model=q_model),
                 )
+            if n == 7 and parts[6] == 'runs':
+                lim_val = _parse_single_int_query_param(
+                    query_str, 'limit', default=20, minimum=1, maximum=100, err_code='run-log-invalid-limit'
+                )
+                runs = runtime.list_session_run_logs(
+                    c_tenant, c_principal, tenant_id, session_id, limit=lim_val
+                )
+                return RouterDispatchResult(200, {'runs': runs, 'count': len(runs)})
+            if n == 8 and parts[6] == 'runs':
+                run_obj = runtime.get_agent_run_log(
+                    c_tenant, c_principal, tenant_id, session_id, parts[7]
+                )
+                if run_obj is None:
+                    return RouterDispatchResult(404, {'error': 'agent-run-log-not-found'})
+                return RouterDispatchResult(200, run_obj)
             if n == 7 and parts[6] == 'sandbox':
                 return RouterDispatchResult(200, runtime.get_session_sandbox(c_tenant, c_principal, tenant_id, session_id))
             if n == 8 and parts[6] == 'sandbox' and parts[7] == 'operations':
@@ -840,6 +1001,34 @@ class TenantHttpRouter:
             return RouterDispatchResult(200, res)
         if n == 5 and parts[3] == 'agent' and parts[4] == 'sessions':
             return RouterDispatchResult(200, runtime.create_agent_session(c_tenant, c_principal, tenant_id, payload))
+        if n == 5 and parts[3] == 'agent' and parts[4] == 'memories':
+            raw_pid = payload.get('project_id', '')
+            if raw_pid is None:
+                raw_pid = ''
+            if not isinstance(raw_pid, str):
+                raise ValueError('memory-invalid-project-id')
+            saved = runtime.save_long_term_memory(
+                c_tenant,
+                c_principal,
+                tenant_id,
+                scope=payload.get('scope', ''),
+                memory_key=payload.get('memory_key', ''),
+                category=payload.get('category', ''),
+                value=payload.get('value', ''),
+                project_id=raw_pid.strip(),
+                tags=payload.get('tags'),
+            )
+            return RouterDispatchResult(200, {'ok': True, 'memory': saved})
+        if n == 6 and parts[3] == 'agent' and parts[4] == 'memories' and parts[5] == 'drain-erasures':
+            return RouterDispatchResult(
+                200,
+                runtime.drain_pending_memory_erasures(c_tenant, c_principal, tenant_id),
+            )
+        if n == 5 and parts[3] == 'agent' and parts[4] == 'mcp-servers':
+            summary = runtime.register_external_mcp_server_from_payload(
+                c_tenant, c_principal, tenant_id, payload
+            )
+            return RouterDispatchResult(200, {'ok': True, 'server': summary})
         if n == 7 and parts[3] == 'agent' and parts[4] == 'sessions' and parts[6] == 'branch':
             return RouterDispatchResult(200, runtime.branch_agent_session(c_tenant, c_principal, tenant_id, parts[5], payload))
         if n == 7 and parts[3] == 'agent' and parts[4] == 'runs' and parts[6] == 'cancel':
@@ -968,6 +1157,7 @@ class TenantHttpRouter:
         c_principal: str,
         payload: Optional[Dict[str, Any]],
         *,
+        raw_path: str = '',
         signature_verifier_configured: bool = False,
     ) -> Optional[RouterDispatchResult]:
         if not self.is_known_tenant_delete_route(parts):
@@ -981,6 +1171,37 @@ class TenantHttpRouter:
                 200,
                 runtime.session_upload(c_tenant, c_principal, list(parts), payload or {}, delete=True),
             )
+        if n == 5 and parts[3] == 'agent' and parts[4] == 'memories':
+            if not isinstance(payload, dict) or payload.get('confirm_erase_all') is not True:
+                return RouterDispatchResult(400, {'error': 'memory-erase-confirmation-required'})
+            cleared_n = runtime.clear_personal_long_term_memories(c_tenant, c_principal, tenant_id)
+            return RouterDispatchResult(200, {'ok': True, 'erased_count': cleared_n, 'scope': 'principal'})
+        if n == 7 and parts[3] == 'agent' and parts[4] == 'memories':
+            scope = parts[5]
+            mem_key = urlparse.unquote(parts[6])
+            query_str = raw_path.split('?', 1)[1] if '?' in raw_path else ''
+            proj_q = _parse_single_optional_query_param(query_str, 'project_id', 'memory-invalid-project-id') or ''
+            body_pid = ''
+            if isinstance(payload, dict) and payload.get('project_id') not in (None, ''):
+                if not isinstance(payload.get('project_id'), str):
+                    raise ValueError('memory-invalid-project-id')
+                body_pid = payload['project_id'].strip()
+            if proj_q and body_pid and proj_q != body_pid:
+                raise ValueError('memory-ambiguous-project-id')
+            eff_pid = proj_q or body_pid
+            removed = runtime.delete_long_term_memory(
+                c_tenant,
+                c_principal,
+                tenant_id,
+                scope=scope,
+                memory_key=mem_key,
+                project_id=eff_pid,
+            )
+            return RouterDispatchResult(200, {'ok': True, 'deleted': bool(removed)})
+        if n == 6 and parts[3] == 'agent' and parts[4] == 'mcp-servers':
+            srv_id = urlparse.unquote(parts[5])
+            removed = runtime.unregister_external_mcp_server(c_tenant, c_principal, tenant_id, srv_id)
+            return RouterDispatchResult(200, {'ok': True, 'removed': bool(removed), 'server_id': srv_id})
         session_id = parts[5]
         if n == 6:
             return RouterDispatchResult(200, runtime.delete_agent_session(c_tenant, c_principal, tenant_id, session_id, payload))

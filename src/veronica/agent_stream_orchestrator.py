@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import concurrent.futures
 import contextlib
+import contextvars
 import hashlib
 import inspect
 import json
@@ -101,23 +103,38 @@ from veronica.agent_turn_fencing import (
     verify_agent_audit_snapshot,
 )
 from veronica.agent_tool_loop import (
+    _DELIVERY_FINALIZATION_TOOL_NAMES,
+    _MAX_UNDECLARED_TOOL_RECOVERIES_PER_TURN,
     _SANDBOX_MUTATING_TOOL_NAMES,
     _SECRET_VALUE_RE,
     _SENSITIVE_ARG_TOKENS,
     _bound_tool_result_preview,
+    _build_completion_gate_nudge,
     _build_concrete_fallback_summary,
     _build_final_synthesis_prompt,
+    _build_length_recovery_note,
+    _build_token_usage_summary,
+    _build_undeclared_tool_error_result,
+    _build_urgent_delivery_note,
     _collect_presented_signatures,
     _collect_sandbox_file_inventory,
     _execute_tool,
     _extract_safe_display_meta,
+    _has_accepted_present_files_in_entries,
+    _merge_active_deferred_tools,
     _model_tool_output,
+    _partition_tool_call_batches,
+    _persist_skill_activation_summary,
+    _read_bound_skills,
     _reconcile_plan_on_clean_completion,
     _redact_secret_patterns,
     _sanitize_tool_args_for_telemetry,
+    _serialize_tool_result_strict,
     _summarize_tool_call_args,
     _try_auto_harvest_outputs,
+    evaluate_completion_gate,
 )
+from veronica.run_execution_log import classify_run_error_code
 
 
 class AgentStreamOrchestratorMixin:
@@ -201,6 +218,7 @@ class AgentStreamOrchestratorMixin:
                     'grant_id': ctx['grant_id'],
                     'work_order_id': ctx['work_order_id'],
                     'stream_mode': initial_stream_mode,
+                    'budget_telemetry': ctx.get('budget_telemetry'),
                 },
             )
             seq += 1
@@ -226,6 +244,7 @@ class AgentStreamOrchestratorMixin:
             agg = ToolCallChunkAggregator()
             text_parts: list = []
             reasoning_parts: list = []
+            reasoning_opaque_val = ''
             seen_usage: Optional[LlmUsageRecord] = None
             finish_reason = ''
             model_out = request.model
@@ -263,9 +282,14 @@ class AgentStreamOrchestratorMixin:
                         )
                         seq += 1
                     elif p_ev.event_type == 'thinking_delta':
-                        if compat.capture_reasoning and p_ev.thinking_delta:
-                            reasoning_parts.append(p_ev.thinking_delta)
-                            if compat.expose_reasoning_to_client:
+                        if p_ev.thinking_delta:
+                            if p_ev.expose_reasoning is True or (p_ev.expose_reasoning is None and compat.capture_reasoning):
+                                reasoning_parts.append(p_ev.thinking_delta)
+                            should_expose_delta = (
+                                p_ev.expose_reasoning is True
+                                or (p_ev.expose_reasoning is None and compat.capture_reasoning and compat.expose_reasoning_to_client)
+                            )
+                            if should_expose_delta:
                                 yield AgentEvent(
                                     event_type='thinking_delta',
                                     turn_id=turn_id,
@@ -305,6 +329,10 @@ class AgentStreamOrchestratorMixin:
                         if p_ev.usage is not None:
                             seen_usage = p_ev.usage
                         finish_reason = p_ev.finish_reason or finish_reason
+                        if p_ev.reasoning_content and not reasoning_parts:
+                            reasoning_parts.append(p_ev.reasoning_content)
+                        if p_ev.reasoning_opaque:
+                            reasoning_opaque_val = p_ev.reasoning_opaque
                         if p_ev.tool_calls and not agg.has_pending():
                             for idx, tc in enumerate(p_ev.tool_calls):
                                 agg.add_delta(
@@ -315,7 +343,10 @@ class AgentStreamOrchestratorMixin:
                                 )
             else:
                 observed_stream_mode = 'buffered_fallback'
-                res_sync = self._provider.complete(request)
+                if _accepts_kwarg(self._provider.complete, 'compat'):
+                    res_sync = self._provider.complete(request, compat=compat)  # type: ignore[call-arg]
+                else:
+                    res_sync = self._provider.complete(request)
                 if (
                     not isinstance(res_sync, LlmCompletionResponse)
                     or not isinstance(res_sync.usage, LlmUsageRecord)
@@ -325,6 +356,10 @@ class AgentStreamOrchestratorMixin:
                 model_out = res_sync.model
                 provider_id_out = res_sync.provider_id
                 finish_reason = res_sync.finish_reason
+                if res_sync.reasoning_content:
+                    reasoning_parts.append(res_sync.reasoning_content)
+                if res_sync.reasoning_opaque:
+                    reasoning_opaque_val = res_sync.reasoning_opaque
                 if res_sync.content:
                     text_parts.append(res_sync.content)
                     yield AgentEvent(
@@ -374,7 +409,19 @@ class AgentStreamOrchestratorMixin:
 
             tool_calls = agg.finalize() if finish_reason != 'length' and agg.has_pending() else ()
             content_final = ''.join(text_parts)
-            reasoning_final = ''.join(reasoning_parts) if compat.capture_reasoning else ''
+            receipt_fn = getattr(self._provider, 'last_execution_receipt', None)
+            exec_receipt = receipt_fn() if callable(receipt_fn) else None
+            exec_compat = exec_receipt.get('executed_compat') if isinstance(exec_receipt, dict) else None
+            if isinstance(exec_compat, dict):
+                eff_capture = bool(exec_compat.get('capture_reasoning', False))
+                eff_expose = bool(exec_compat.get('expose_reasoning_to_client', False))
+                eff_replay_mode = str(exec_compat.get('reasoning_replay') or 'disabled')
+            else:
+                eff_capture = compat.capture_reasoning
+                eff_expose = compat.expose_reasoning_to_client
+                eff_replay_mode = compat.reasoning_replay
+            reasoning_final = ''.join(reasoning_parts) if eff_capture else ''
+            opaque_final = reasoning_opaque_val if (eff_capture or eff_replay_mode in ('same_turn', 'required_for_tool_continuation')) else ''
             eff_finish = finish_reason or ('tool_calls' if tool_calls else 'stop')
             norm_res = _build_normalized_response(
                 content=content_final,
@@ -386,6 +433,8 @@ class AgentStreamOrchestratorMixin:
                 total_tokens=seen_usage.total_tokens,
                 tool_calls=tool_calls,
                 reasoning_content=reasoning_final,
+                reasoning_opaque=opaque_final,
+                cached_prompt_tokens=seen_usage.cached_prompt_tokens,
             )
             turn_res = measured(_usage or nested_usage.get(), self._settle_and_finalize_turn,
                                 ctx, res=norm_res, hb_fenced=hb_fenced)
@@ -408,8 +457,12 @@ class AgentStreamOrchestratorMixin:
                     'run_id': eff_run_id,
                     'turn_result': turn_res,
                     'stream_mode': observed_stream_mode,
-                    'reasoning_content': reasoning_final if compat.expose_reasoning_to_client else '',
-                    'internal_reasoning_content': reasoning_final if compat.capture_reasoning else '',
+                    'reasoning_content': reasoning_final if (eff_capture and eff_expose) else '',
+                    'internal_reasoning_content': reasoning_final if eff_capture else '',
+                    'internal_reasoning_opaque': opaque_final,
+                    'internal_reasoning_replay_mode': eff_replay_mode,
+                    'internal_reasoning_provider_id': provider_id_out,
+                    'internal_reasoning_model_id': model_out,
                 },
             )
         except BaseException as exc:
@@ -522,7 +575,8 @@ class AgentStreamOrchestratorMixin:
         model: str,
         user_message: str,
         max_tokens: int = 256,
-        temperature: float = 0.0,
+        temperature: Optional[float] = 0.0,
+        reasoning_effort: str = '',
         tools: Tuple[LlmToolDefinition, ...] = (),
         allowed_tools: Optional[Iterable[str]] = None,
         tool_executor: Optional[Callable[[str, dict], dict]] = None,
@@ -536,6 +590,7 @@ class AgentStreamOrchestratorMixin:
         checkpoint_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
         use_llm_compaction: bool = True,
         runtime_context: Optional[str] = None,
+        ephemeral_user_prefix: Optional[str] = None,
     ) -> Iterator[AgentEvent]:
         """Streaming multi-turn / tool-loop session turn with CAS branch barrier and run cancel."""
         c_tenant = _validate_id(caller_tenant_id, 'tenant_id')
@@ -638,14 +693,22 @@ class AgentStreamOrchestratorMixin:
                         for tc in raw_tcs
                     )
                     wire_reasoning = ''
+                    wire_r_prov = ''
+                    wire_r_model = ''
+                    row_prov = str(row.get('provider_id') or '').strip()
+                    row_mod = str(row.get('model') or '').strip()
                     if (
                         unclosed_cont_start != -1
                         and idx >= unclosed_cont_start
                         and row.get('role') == 'assistant'
                         and bool(raw_tcs)
-                        and (row.get('model') or '') == model
+                        and row_prov
+                        and row_mod == model
                     ):
                         wire_reasoning = row.get('reasoning_content', '') or ''
+                        if wire_reasoning:
+                            wire_r_prov = row_prov
+                            wire_r_model = row_mod
                     history.append(
                         LlmMessage(
                             role=row['role'],
@@ -653,9 +716,16 @@ class AgentStreamOrchestratorMixin:
                             tool_call_id=row.get('tool_call_id', ''),
                             tool_calls=parsed_tcs,
                             reasoning_content=wire_reasoning,
+                            reasoning_provider_id=wire_r_prov,
+                            reasoning_model_id=wire_r_model,
                         )
                     )
-                history.append(LlmMessage(role='user', content=user_message))
+                llm_user_content = (
+                    f'{ephemeral_user_prefix}\n\n{user_message}'
+                    if (ephemeral_user_prefix and isinstance(user_message, str))
+                    else user_message
+                )
+                history.append(LlmMessage(role='user', content=llm_user_content))
                 trace.pending(history, 0)
         except BaseException:
             if slot_acquired:
@@ -677,17 +747,23 @@ class AgentStreamOrchestratorMixin:
             raise
 
         declared_names = {t.name for t in tools}
+        has_explicit_allowed = allowed_tools is not None
         allowed_set = declared_names
-        if allowed_tools is not None and tools:
+        if allowed_tools is not None:
             allowed_set = {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
 
         new_entries: list[dict] = [{'role': 'user', 'content': user_message, 'tool_call_id': '', 'tool_calls': []}]
         seq = 1
         final_turn_res: Optional[dict] = None
         last_internal_reasoning = ''
+        last_internal_opaque = ''
+        last_internal_replay_mode = 'disabled'
+        last_internal_provider_id = ''
+        last_internal_model_id = ''
         aborted = False
         sess_committed = False
         soft_landing_nudged_limit = 0
+        urgent_landing_nudged_limit = 0
         ran_sandbox_mutation = False
         asked_clarification = False
         waiting_clarification = False
@@ -702,6 +778,12 @@ class AgentStreamOrchestratorMixin:
             invalid_tc_recoveries = 0
             length_recoveries = 0
             overflow_recoveries = 0
+            completion_gate_nudges = 0
+            undeclared_tool_recoveries = 0
+            stream_prompt_tokens = 0
+            stream_cached_prompt_tokens = 0
+            stream_completion_tokens = 0
+            stream_total_tokens = 0
             calibration_ratio = 1.0
             last_prompt_tokens: Optional[int] = None
             compaction_rev = int((branch_checkpoint or {}).get('revision') or 0) if checkpoint_applied else 0
@@ -733,13 +815,16 @@ class AgentStreamOrchestratorMixin:
                     aborted = True
                     return
 
+                cur_tools, cur_declared_names, cur_allowed_set = _merge_active_deferred_tools(
+                    tools, declared_names, allowed_set, tool_executor, explicit_allowed=has_explicit_allowed
+                )
                 cur_plan = active_plan_getter() if callable(active_plan_getter) else None
                 c_out = compact_history_tiered(
                     history,
                     model=model,
                     context_window=context_window,
                     max_output_tokens=max_tokens,
-                    tools=tools,
+                    tools=cur_tools,
                     actual_prompt_tokens=last_prompt_tokens,
                     calibration_ratio=calibration_ratio,
                     active_plan=cur_plan,
@@ -796,6 +881,7 @@ class AgentStreamOrchestratorMixin:
                 cur_step_limit = guard.step_limit(steps_limit)
                 is_final_wrapup = bool(tools) and steps_limit >= 4 and step_idx == cur_step_limit and step_idx > 1
                 remaining_tool_steps = cur_step_limit - step_idx
+                soft_window = 5 if cur_step_limit >= 24 else 3
                 is_delivery_nudge = (
                     bool(tools)
                     and not guard.handoff_required
@@ -803,21 +889,59 @@ class AgentStreamOrchestratorMixin:
                     and soft_landing_nudged_limit != cur_step_limit
                     and steps_limit >= 6
                     and step_idx > 1
+                    and 1 <= remaining_tool_steps <= soft_window
+                )
+                is_urgent_nudge = (
+                    bool(tools)
+                    and not guard.handoff_required
+                    and not is_final_wrapup
+                    and not is_delivery_nudge
+                    and urgent_landing_nudged_limit != cur_step_limit
+                    and cur_step_limit >= 24
+                    and step_idx > 1
                     and 1 <= remaining_tool_steps <= 3
                 )
-                step_tools = () if guard.handoff_required or is_final_wrapup else tools
+                delivery_tools = tuple(t for t in cur_tools if t.name in _DELIVERY_FINALIZATION_TOOL_NAMES)
+                force_delivery_phase = (
+                    bool(tools)
+                    and not guard.handoff_required
+                    and not is_final_wrapup
+                    and cur_step_limit >= 24
+                    and 1 <= remaining_tool_steps <= 3
+                    and bool(delivery_tools)
+                    and any(t.name == 'present_files' for t in delivery_tools)
+                    and ran_sandbox_mutation
+                    and not _has_accepted_present_files_in_entries(new_entries)
+                )
+                step_tools = (
+                    ()
+                    if guard.handoff_required or is_final_wrapup
+                    else (delivery_tools if force_delivery_phase else cur_tools)
+                )
+                step_declared_names = frozenset(t.name for t in step_tools)
                 if is_delivery_nudge:
                     soft_landing_nudged_limit = cur_step_limit
                     nudge_note = (
                         f'[System] Tool budget soft-landing: only {remaining_tool_steps} tool step(s) remain in this turn. '
-                        'STOP further exploration, package installs, or retries immediately. '
-                        'Finalize deliverable(s) into /mnt/user-data/outputs/, call present_files to publish them, '
-                        'mark completed steps done via update_plan, and prepare your concise final summary.'
+                        'STOP further exploration, rewrites, or package installs immediately. '
+                        'Finalize deliverable(s) into /mnt/user-data/outputs/, verify with sandbox_verify_artifact, '
+                        'call present_files to publish them, and mark completed steps done via update_plan '
+                        '(you may batch present_files and update_plan together).'
                     )
                     if history and history[-1].role == 'user':
                         history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{nudge_note}')
                     else:
                         history.append(LlmMessage(role='user', content=nudge_note))
+                elif is_urgent_nudge:
+                    urgent_landing_nudged_limit = cur_step_limit
+                    urgent_note = _build_urgent_delivery_note(
+                        remaining_tool_steps,
+                        force_delivery_phase=force_delivery_phase,
+                    )
+                    if history and history[-1].role == 'user':
+                        history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{urgent_note}')
+                    else:
+                        history.append(LlmMessage(role='user', content=urgent_note))
                 if is_final_wrapup:
                     wrapup_note = (
                         '[System] You have reached the final execution step for this turn. '
@@ -842,6 +966,8 @@ class AgentStreamOrchestratorMixin:
                         tenant_id=c_tenant,
                         work_order_id=wid,
                         tools=step_tools,
+                        reasoning_effort=reasoning_effort,
+                        prompt_cache_key=sid[:128],
                     )
                     step_turn_res = None
                     step_err = None
@@ -873,11 +999,21 @@ class AgentStreamOrchestratorMixin:
                         elif tev.event_type == 'turn_end':
                             step_turn_res = (tev.payload or {}).get('turn_result')
                             last_internal_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
+                            last_internal_opaque = str((tev.payload or {}).get('internal_reasoning_opaque') or '')
+                            last_internal_replay_mode = str(
+                                (tev.payload or {}).get('internal_reasoning_replay_mode') or compat.reasoning_replay
+                            )
+                            last_internal_provider_id = str((tev.payload or {}).get('internal_reasoning_provider_id') or '')
+                            last_internal_model_id = str((tev.payload or {}).get('internal_reasoning_model_id') or '')
                             ev_sm = (tev.payload or {}).get('stream_mode')
                             if ev_sm in ('incremental', 'buffered_fallback', 'unknown'):
                                 last_observed_stream_mode = ev_sm
                             sanitized_payload = dict(tev.payload or {})
                             sanitized_payload.pop('internal_reasoning_content', None)
+                            sanitized_payload.pop('internal_reasoning_opaque', None)
+                            sanitized_payload.pop('internal_reasoning_replay_mode', None)
+                            sanitized_payload.pop('internal_reasoning_provider_id', None)
+                            sanitized_payload.pop('internal_reasoning_model_id', None)
                             if step_turn_res:
                                 sanitized_payload['turn_result'] = _public_turn(step_turn_res)
                                 sanitized_payload['turn_usage'] = usage.snapshot()
@@ -991,11 +1127,16 @@ class AgentStreamOrchestratorMixin:
                                 else:
                                     history.append(LlmMessage(role='user', content=recovery_note))
                                 last_prompt_tokens = None
+                                _rec_reason = (
+                                    'tool_args_too_large'
+                                    if is_tool_args_too_large
+                                    else 'invalid_tool_calls'
+                                )
                                 _emit_observer(event_observer, {
                                     'kind': 'llm.tool_call_recovery',
                                     'step': step_idx,
                                     'recovery_attempt': invalid_tc_recoveries,
-                                    'reason': 'tool_args_too_large' if is_tool_args_too_large else 'invalid_tool_calls',
+                                    'reason': _rec_reason,
                                 })
                                 yield AgentEvent(
                                     event_type='tool_call_recovered',
@@ -1026,7 +1167,12 @@ class AgentStreamOrchestratorMixin:
                     if recovered_overflow:
                         continue
                     if step_turn_res is not None:
-                        pt = ((step_turn_res.get('response') or {}).get('usage') or {}).get('prompt_tokens')
+                        s_usage = (step_turn_res.get('response') or {}).get('usage') or {}
+                        pt = s_usage.get('prompt_tokens')
+                        stream_prompt_tokens += int(pt or 0)
+                        stream_cached_prompt_tokens += int(s_usage.get('cached_prompt_tokens') or 0)
+                        stream_completion_tokens += int(s_usage.get('completion_tokens') or 0)
+                        stream_total_tokens += int(s_usage.get('total_tokens') or 0)
                         if isinstance(pt, int) and pt > 0 and est_before_call > 0:
                             last_prompt_tokens = pt
                             raw_ratio = pt / float(est_before_call)
@@ -1056,14 +1202,7 @@ class AgentStreamOrchestratorMixin:
                     and length_recoveries < 2
                 ):
                     length_recoveries += 1
-                    recovery_note = (
-                        '[System] Your previous response hit max_tokens (finish_reason=length) before finishing '
-                        'its tool call, so the truncated call was dropped and NOT executed. '
-                        'Do NOT generate an entire deck/app/script in one huge tool call! '
-                        'Immediately split the deliverable into compact, modular calls (each under ~200 lines / ~8 KiB) '
-                        'via `sandbox_write_file` (e.g., data/theme module -> compact builder script -> run it -> '
-                        'compact interactive index.html <= 12 KiB), then verify and call `present_files`.'
-                    )
+                    recovery_note = _build_length_recovery_note(force_delivery_phase=force_delivery_phase)
                     if history and history[-1].role == 'user':
                         history[-1] = LlmMessage(role='user', content=f'{history[-1].content}\n\n{recovery_note}')
                     else:
@@ -1089,7 +1228,7 @@ class AgentStreamOrchestratorMixin:
                     )
                     seq += 1
                     continue
-                waiting = _clarification(step_turn_res, raw_tcs, declared_names, allowed_set)
+                waiting = _clarification(step_turn_res, raw_tcs, step_declared_names, cur_allowed_set)
                 if waiting:
                     waiting_clarification = True
                     new_entries.extend(_waiting_entries(waiting, raw_tcs, model))
@@ -1097,6 +1236,71 @@ class AgentStreamOrchestratorMixin:
                     raw_tcs = []
                 if not raw_tcs:
                     content_out = step_turn_res['response'].get('content', '')
+                    if (
+                        not waiting_clarification
+                        and not asked_clarification
+                        and has_tool_activity
+                        and bool(step_tools)
+                        and not guard.handoff_required
+                        and not is_final_wrapup
+                        and step_idx < cur_step_limit
+                        and completion_gate_nudges < 1
+                    ):
+                        probe_entries = list(new_entries)
+                        if content_out and content_out.strip():
+                            probe_entries.append({
+                                'role': 'assistant',
+                                'content': content_out,
+                                'tool_call_id': '',
+                                'tool_calls': [],
+                            })
+                        pre_gate = evaluate_completion_gate(
+                            probe_entries,
+                            active_plan_getter() if callable(active_plan_getter) else None,
+                            asked_clarification=asked_clarification,
+                            waiting_clarification=waiting_clarification,
+                            turn_status=str(step_turn_res.get('status') or 'completed'),
+                            bound_skills=_read_bound_skills(tool_executor),
+                        )
+                        trigger_reasons = set(pre_gate['unmet_reasons']) & {
+                            'unfinished_plan_steps',
+                            'unrepaired_verification_defects',
+                            'stale_verification_evidence',
+                            'unverified_skill_deliverable',
+                        }
+                        if (
+                            'unrepaired_artifact_rejection' in pre_gate['unmet_reasons']
+                            and int((pre_gate.get('artifacts') or {}).get('accepted_count', 0)) == 0
+                        ):
+                            trigger_reasons.add('unrepaired_artifact_rejection')
+                        if trigger_reasons:
+                            completion_gate_nudges += 1
+                            if content_out and content_out.strip():
+                                history.append(LlmMessage(role='assistant', content=content_out.strip()))
+                            history.append(LlmMessage(role='user', content=_build_completion_gate_nudge(pre_gate)))
+                            last_prompt_tokens = None
+                            _emit_observer(event_observer, {
+                                'kind': 'completion.gate.nudge',
+                                'run_id': eff_run_id,
+                                'step': step_idx,
+                                'unmet_reasons': pre_gate['unmet_reasons'],
+                                'unfinished_steps': pre_gate['plan']['unfinished_titles'],
+                            })
+                            yield AgentEvent(
+                                event_type='completion_gate',
+                                turn_id=step_turn_res.get('turn_id', ''),
+                                execution_id=step_turn_res.get('execution_id', ''),
+                                seq=seq,
+                                payload={
+                                    'run_id': eff_run_id,
+                                    'action': 'nudge',
+                                    'passed': bool(pre_gate.get('passed')),
+                                    'step': step_idx,
+                                    'gate': pre_gate,
+                                },
+                            )
+                            seq += 1
+                            continue
                     if content_out and content_out.strip():
                         new_entries.append({
                             'role': 'assistant',
@@ -1104,7 +1308,7 @@ class AgentStreamOrchestratorMixin:
                             'tool_call_id': '',
                             'tool_calls': [],
                             'turn_id': step_turn_res['turn_id'],
-                            'model': model,
+                            'model': last_internal_model_id or model,
                             'reasoning_content': last_internal_reasoning,
                         })
                     elif has_tool_activity and not waiting_clarification:
@@ -1126,18 +1330,46 @@ class AgentStreamOrchestratorMixin:
                     LlmToolCall(call_id=tc['call_id'], name=tc['name'], arguments_json=tc['arguments_json'])
                     for tc in raw_tcs
                 )
+                cur_permitted_names = step_declared_names & cur_allowed_set
                 seen_ids: set = set()
                 validated: list = []
+                undeclared_calls: set[str] = set()
+                locked_delivery_calls: set[str] = set()
                 for tc in parsed_tcs:
                     if tc.call_id in seen_ids:
                         raise ValueError(f'agent-tool-call-duplicate-id:{tc.call_id}')
                     seen_ids.add(tc.call_id)
-                    if tc.name not in declared_names or tc.name not in allowed_set:
-                        raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                    is_locked_delivery_tool = (
+                        force_delivery_phase
+                        and tc.name in cur_declared_names
+                        and tc.name in cur_allowed_set
+                        and tc.name not in step_declared_names
+                    )
+                    if tc.name not in step_declared_names or tc.name not in cur_allowed_set:
+                        can_recover_undeclared = (
+                            (tc.name not in cur_declared_names or is_locked_delivery_tool)
+                            and bool(cur_permitted_names)
+                            and steps_limit >= 2
+                            and undeclared_tool_recoveries < _MAX_UNDECLARED_TOOL_RECOVERIES_PER_TURN
+                        )
+                        if not can_recover_undeclared:
+                            raise PermissionError(f'agent-tool-not-allowed:{tc.name}')
+                        undeclared_tool_recoveries += 1
+                        raw_arg_digest = 'sha256:' + hashlib.sha256(
+                            tc.arguments_json.encode('utf-8', errors='replace')
+                        ).hexdigest()
+                        undeclared_calls.add(tc.call_id)
+                        if is_locked_delivery_tool:
+                            locked_delivery_calls.add(tc.call_id)
+                        validated.append((tc, {'_requested_tool': tc.name[:128]}, raw_arg_digest))
+                        continue
                     args_obj = strict_parse_json_object(tc.arguments_json)
                     validated.append((tc, args_obj, _canonical_digest(args_obj)))
 
-                keep_reasoning = last_internal_reasoning if compat.reasoning_replay in ('same_turn', 'required_for_tool_continuation') else ''
+                allow_stream_replay = last_internal_replay_mode in ('same_turn', 'required_for_tool_continuation')
+                keep_reasoning = last_internal_reasoning if allow_stream_replay else ''
+                keep_opaque = last_internal_opaque if allow_stream_replay else ''
+                has_stream_replayed = bool(keep_reasoning or keep_opaque)
                 last_prompt_tokens = None
                 history.append(
                     LlmMessage(
@@ -1145,6 +1377,9 @@ class AgentStreamOrchestratorMixin:
                         content=step_turn_res['response'].get('content', ''),
                         tool_calls=parsed_tcs,
                         reasoning_content=keep_reasoning,
+                        reasoning_provider_id=last_internal_provider_id if has_stream_replayed else '',
+                        reasoning_model_id=last_internal_model_id if has_stream_replayed else '',
+                        reasoning_opaque=keep_opaque,
                     )
                 )
                 trace.pending(history, len(new_entries))
@@ -1154,7 +1389,7 @@ class AgentStreamOrchestratorMixin:
                     'tool_call_id': '',
                     'tool_calls': [tc.to_dict() for tc in parsed_tcs],
                     'turn_id': step_turn_res['turn_id'],
-                    'model': model,
+                    'model': last_internal_model_id or model,
                     'reasoning_content': last_internal_reasoning,
                 })
 
@@ -1162,7 +1397,494 @@ class AgentStreamOrchestratorMixin:
                 turn_id_claims = step_turn_res['turn_id']
                 exec_id_claims = step_turn_res.get('execution_id') or turn_id_claims
                 step_guard_warnings: List[str] = []
-                for tc, args_obj, args_dig in validated:
+
+                def _complete_stream_claim_safe(call_id_k: str, status_k: str, res_json_k: str = '', err_k: str = '') -> bool:
+                    if not has_claim:
+                        return True
+                    for attempt in range(3):
+                        try:
+                            self._store.complete_tool_call_execution(
+                                tenant_id=self._tenant_id,
+                                turn_id=turn_id_claims,
+                                tool_call_id=call_id_k,
+                                execution_id=exec_id_claims,
+                                status=status_k,
+                                result_json=res_json_k,
+                                error_code=err_k,
+                            )
+                            return True
+                        except Exception:
+                            if attempt < 2:
+                                time.sleep(0.02 * (attempt + 1))
+                    return False
+
+                for call_batch in _partition_tool_call_batches(
+                    validated,
+                    is_readonly_fn=getattr(tool_executor, 'is_readonly_deferred_tool', None),
+                    excluded_call_ids=undeclared_calls,
+                ):
+                    if guard.handoff_required:
+                        for tc, _, _ in call_batch:
+                            skipped = LlmMessage(role='tool', content='{"ok":false,"error":"skipped-for-verification"}',
+                                                 tool_call_id=tc.call_id)
+                            history.append(skipped)
+                            trace.pending(history, len(new_entries))
+                            new_entries.append({'role': 'tool', 'content': skipped.content, 'tool_call_id': tc.call_id,
+                                                'tool_calls': [], 'turn_id': turn_id_claims})
+                        continue
+                    if len(call_batch) > 1:
+                        if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                            yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                            aborted = True
+                            return
+                        cur_grant = self._store.get_grant(gid)
+                        if cur_grant is None or cur_grant['state'] != 'active' or bool(cur_grant.get('budget_frozen', False)):
+                            yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-grant-revoked'})
+                            aborted = True
+                            return
+                        cur_sess = s_store.get_session(sid)
+                        if cur_sess is None or cur_sess['state'] != 'active' or cur_sess.get('deletion_state', 'active') != 'active':
+                            yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-deleted'})
+                            aborted = True
+                            return
+                        if slot_acquired and not s_store.verify_session_turn_slot(
+                            session_id=sid,
+                            execution_id=session_exec_id,
+                            expected_version=expected_version,
+                        ):
+                            yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
+                            aborted = True
+                            return
+
+                        unfinalized_stream_claims: Dict[str, Tuple[Optional[Dict[str, Any]], Optional[BaseException]]] = {}
+                        observed_stream_calls: set[str] = set()
+                        batch_abort_err = 'parallel-batch-aborted'
+                        batch_exc_propagating = False
+                        try:
+                            for tc, args_obj, args_dig in call_batch:
+                                pre_dec = guard.before_dispatch(tc.name, args_obj)
+                                if pre_dec.action == 'blocked':
+                                    batch_abort_err = 'parallel-preflight-blocked'
+                                    _emit_observer(event_observer, {
+                                        'kind': 'loop.blocked',
+                                        'run_id': eff_run_id,
+                                        'step': step_idx,
+                                        'turn_id': turn_id_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': pre_dec.reason,
+                                        'attempts': pre_dec.attempts,
+                                        'guidance': pre_dec.guidance,
+                                    })
+                                    yield AgentEvent(
+                                        event_type='loop_blocked',
+                                        turn_id=turn_id_claims,
+                                        execution_id=exec_id_claims,
+                                        seq=seq,
+                                        payload={
+                                            'run_id': eff_run_id,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'reason': pre_dec.reason,
+                                            'attempts': pre_dec.attempts,
+                                            'guidance': pre_dec.guidance,
+                                        },
+                                    )
+                                    seq += 1
+                                    yield AgentEvent(
+                                        event_type='error',
+                                        turn_id=turn_id_claims,
+                                        execution_id=exec_id_claims,
+                                        seq=seq,
+                                        payload={
+                                            'run_id': eff_run_id,
+                                            'error': f'agent-tool-loop-blocked:{pre_dec.reason}',
+                                            'guidance': pre_dec.guidance,
+                                        },
+                                    )
+                                    aborted = True
+                                    return
+                                if has_claim:
+                                    claim = self._store.claim_tool_call_execution(
+                                        tenant_id=self._tenant_id,
+                                        turn_id=turn_id_claims,
+                                        tool_call_id=tc.call_id,
+                                        tool_name=tc.name,
+                                        args_digest=args_dig,
+                                        execution_id=exec_id_claims,
+                                        session_id=sid,
+                                    )
+                                    if not claim['claimed']:
+                                        batch_abort_err = 'parallel-preflight-aborted'
+                                        raise RuntimeError(f"agent-tool-call-already-claimed:{claim['status']}")
+                                    unfinalized_stream_claims[tc.call_id] = (None, None)
+
+                            for tc, args_obj, _ in call_batch:
+                                safe_args_obj = _sanitize_tool_args_for_telemetry(tc.name, args_obj)
+                                _emit_observer(event_observer, {
+                                    'kind': 'tool.started',
+                                    'run_id': eff_run_id,
+                                    'step': step_idx,
+                                    'turn_id': turn_id_claims,
+                                    'call_id': tc.call_id,
+                                    'tool_name': tc.name,
+                                    'args': safe_args_obj,
+                                    'parallel_batch_size': len(call_batch),
+                                })
+                                yield AgentEvent(
+                                    event_type='tool_call_start',
+                                    turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims,
+                                    seq=seq,
+                                    payload={
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'args_preview': _summarize_tool_call_args(tc.name, safe_args_obj),
+                                        'display_meta': _extract_safe_display_meta(tc.name, safe_args_obj),
+                                        'step': step_idx,
+                                    },
+                                )
+                                seq += 1
+
+                            # R2-H2: Re-verify cancel, grant, session & CAS AFTER yielding tool_call_start
+                            # and BEFORE dispatching any worker thread.
+                            if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                                batch_abort_err = 'agent-turn-cancelled'
+                                yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
+                                aborted = True
+                                return
+                            cur_grant_post = self._store.get_grant(gid)
+                            if cur_grant_post is None or cur_grant_post['state'] != 'active' or bool(cur_grant_post.get('budget_frozen', False)):
+                                batch_abort_err = 'agent-grant-revoked'
+                                yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-grant-revoked'})
+                                aborted = True
+                                return
+                            cur_sess_post = s_store.get_session(sid)
+                            if cur_sess_post is None or cur_sess_post['state'] != 'active' or cur_sess_post.get('deletion_state', 'active') != 'active':
+                                batch_abort_err = 'agent-session-deleted'
+                                yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-deleted'})
+                                aborted = True
+                                return
+                            if slot_acquired and not s_store.verify_session_turn_slot(
+                                session_id=sid, execution_id=session_exec_id, expected_version=expected_version
+                            ):
+                                batch_abort_err = 'agent-session-cas-conflict'
+                                yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
+                                aborted = True
+                                return
+
+                            stream_outcomes: List[Tuple[Optional[Dict[str, Any]], Optional[BaseException]]] = [(None, None)] * len(call_batch)
+                            stream_task_gates: List[Tuple[threading.Event, List[bool]]] = [
+                                (threading.Event(), [False]) for _ in call_batch
+                            ]
+
+                            def _run_stream_ro(idx_k: int, tc_k: LlmToolCall, args_k: Dict[str, Any]) -> Tuple[int, Optional[Dict[str, Any]], Optional[BaseException]]:
+                                gate_ev, gate_allowed = stream_task_gates[idx_k]
+                                gate_ev.wait()
+                                if not gate_allowed[0]:
+                                    return idx_k, None, None
+                                try:
+                                    # Worker-entry re-check before AND after grant/CAS checks
+                                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                                        raise PermissionError('agent-turn-cancelled')
+                                    w_grant = self._store.get_grant(gid)
+                                    if w_grant is None or w_grant['state'] != 'active' or bool(w_grant.get('budget_frozen', False)):
+                                        raise PermissionError('agent-grant-revoked')
+                                    if slot_acquired and not s_store.verify_session_turn_slot(
+                                        session_id=sid, execution_id=session_exec_id, expected_version=expected_version
+                                    ):
+                                        raise ValueError('agent-session-cas-conflict')
+                                    if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                                        raise PermissionError('agent-turn-cancelled')
+                                    res_k = measured(
+                                        usage, _execute_tool, tool_executor, tc_k, args_k, turn_id_claims, exec_id_claims,
+                                        parent_run=eff_run_id, cancel=ev_cancel,
+                                        verify=lambda: slot_acquired and s_store.verify_session_turn_slot(
+                                            session_id=sid, execution_id=session_exec_id, expected_version=expected_version
+                                        ),
+                                    )
+                                    if not isinstance(res_k, dict):
+                                        raise ValueError(f'agent-tool-invalid-result:{tc_k.name}')
+                                    return idx_k, res_k, None
+                                except BaseException as exc_k:
+                                    return idx_k, None, exc_k
+
+                            # Track submitted futures with per-task permit gates so a partially failed
+                            # submit() cannot execute an enqueued task whose future was never registered.
+                            submit_exc: Optional[BaseException] = None
+                            submitted_indices: set[int] = set()
+                            submitted_futs: List[Tuple[int, concurrent.futures.Future]] = []
+                            with concurrent.futures.ThreadPoolExecutor(max_workers=len(call_batch)) as pool:
+                                try:
+                                    for idx_k, (tc_k, args_k, _) in enumerate(call_batch):
+                                        gate_ev, gate_allowed = stream_task_gates[idx_k]
+                                        fut = pool.submit(contextvars.copy_context().run, _run_stream_ro, idx_k, tc_k, args_k)
+                                        submitted_futs.append((idx_k, fut))
+                                        submitted_indices.add(idx_k)
+                                        gate_allowed[0] = True
+                                        gate_ev.set()
+                                except BaseException as s_exc:
+                                    submit_exc = s_exc
+                                    batch_abort_err = 'parallel-submit-aborted'
+                                finally:
+                                    for idx_g, (gate_ev, gate_allowed) in enumerate(stream_task_gates):
+                                        if not gate_ev.is_set():
+                                            gate_allowed[0] = (idx_g in submitted_indices)
+                                            gate_ev.set()
+                                    if submitted_futs:
+                                        concurrent.futures.wait([f for _, f in submitted_futs])
+                                        for idx_k, fut in submitted_futs:
+                                            try:
+                                                r_idx, res_k, exc_k = fut.result()
+                                            except BaseException as fut_exc:
+                                                r_idx, res_k, exc_k = idx_k, None, fut_exc
+                                            stream_outcomes[r_idx] = (res_k, exc_k)
+                                            tc_done = call_batch[r_idx][0]
+                                            if tc_done.call_id in unfinalized_stream_claims:
+                                                unfinalized_stream_claims[tc_done.call_id] = (res_k, exc_k)
+
+                            # Strict JSON serializability (allow_nan=False) BEFORE finalizing claims!
+                            serialized_stream_batch: List[Tuple[Optional[str], Optional[str]]] = [(None, None)] * len(call_batch)
+                            for idx_k, ((tc, _, _), (res_k, exc_k)) in enumerate(zip(call_batch, stream_outcomes, strict=True)):
+                                if exc_k is None and res_k is not None:
+                                    try:
+                                        r_json, r_dig = _serialize_tool_result_strict(res_k)
+                                        serialized_stream_batch[idx_k] = (r_json, r_dig)
+                                    except (TypeError, ValueError) as ser_err:
+                                        stream_outcomes[idx_k] = (None, ser_err)
+                                        if tc.call_id in unfinalized_stream_claims:
+                                            unfinalized_stream_claims[tc.call_id] = (None, ser_err)
+
+                            # Emit idempotent observer receipts AND finalize ALL executed claims
+                            # BEFORE raising submit_exc / first_s_exc, checking CAS, or yielding tool_result events!
+                            first_s_exc: Optional[BaseException] = None
+                            for idx_k, ((tc, args_obj, _), (res_k, exc_k)) in enumerate(zip(call_batch, stream_outcomes, strict=True)):
+                                if idx_k not in submitted_indices:
+                                    if tc.call_id in unfinalized_stream_claims:
+                                        if _complete_stream_claim_safe(tc.call_id, 'cancelled', err_k='parallel-submit-aborted'):
+                                            unfinalized_stream_claims.pop(tc.call_id, None)
+                                    continue
+                                if exc_k is not None:
+                                    err_code_k = classify_run_error_code(exc_k)
+                                    if tc.call_id not in observed_stream_calls:
+                                        observed_stream_calls.add(tc.call_id)
+                                        _emit_observer(event_observer, {
+                                            'kind': 'tool.failed',
+                                            'run_id': eff_run_id,
+                                            'step': step_idx,
+                                            'turn_id': turn_id_claims,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'error': err_code_k,
+                                        })
+                                    if tc.call_id in unfinalized_stream_claims:
+                                        if _complete_stream_claim_safe(tc.call_id, 'failed', err_k=err_code_k):
+                                            unfinalized_stream_claims.pop(tc.call_id, None)
+                                    if first_s_exc is None:
+                                        first_s_exc = exc_k
+                                elif res_k is not None:
+                                    res_json_ok, res_dig_ok = serialized_stream_batch[idx_k]
+                                    assert res_json_ok is not None and res_dig_ok is not None
+                                    if tc.call_id in unfinalized_stream_claims:
+                                        if _complete_stream_claim_safe(tc.call_id, 'completed', res_json_k=res_json_ok):
+                                            unfinalized_stream_claims.pop(tc.call_id, None)
+                                    if tc.call_id not in observed_stream_calls:
+                                        observed_stream_calls.add(tc.call_id)
+                                        _emit_observer(event_observer, {
+                                            'kind': 'tool.completed',
+                                            'run_id': eff_run_id,
+                                            'step': step_idx,
+                                            'turn_id': turn_id_claims,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
+                                            'output': _bound_tool_result_preview(res_k),
+                                            'result_digest': res_dig_ok,
+                                        })
+
+                            if submit_exc is not None:
+                                raise submit_exc
+                            if first_s_exc is not None:
+                                raise first_s_exc
+
+                            if slot_acquired and not s_store.verify_session_turn_slot(
+                                session_id=sid, execution_id=session_exec_id, expected_version=expected_version
+                            ):
+                                yield AgentEvent(event_type='error', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-session-cas-conflict'})
+                                aborted = True
+                                return
+
+                            for (tc, args_obj, _), (tool_res, _), (res_json, res_digest) in zip(
+                                call_batch, stream_outcomes, serialized_stream_batch, strict=True
+                            ):
+                                assert tool_res is not None and res_json is not None and res_digest is not None
+                                bounded_preview = _bound_tool_result_preview(tool_res)
+                                yield AgentEvent(
+                                    event_type='tool_result',
+                                    turn_id=turn_id_claims,
+                                    execution_id=exec_id_claims,
+                                    seq=seq,
+                                    payload={
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'result_digest': res_digest,
+                                        'output': bounded_preview,
+                                        'turn_usage': usage.snapshot(),
+                                        'ok': bool(tool_res.get('ok', True)),
+                                        'step': step_idx,
+                                    },
+                                )
+                                seq += 1
+                                has_tool_activity = True
+                                last_step_turn_id = turn_id_claims or last_step_turn_id
+                                last_step_exec_id = exec_id_claims or last_step_exec_id
+                                model_res_json = _model_tool_output(tc.name, res_json)
+                                history.append(LlmMessage(role='tool', content=model_res_json, tool_call_id=tc.call_id))
+                                trace.pending(history, len(new_entries))
+                                new_entries.append({
+                                    'role': 'tool',
+                                    'content': model_res_json,
+                                    'tool_call_id': tc.call_id,
+                                    'tool_calls': [],
+                                    'turn_id': turn_id_claims,
+                                })
+                                post_dec = guard.after_result(tc.name, args_obj, tool_res)
+                                if post_dec.action == 'warning':
+                                    step_guard_warnings.append(post_dec.guidance)
+                                    _emit_observer(event_observer, {
+                                        'kind': 'loop.warning',
+                                        'run_id': eff_run_id,
+                                        'step': step_idx,
+                                        'turn_id': turn_id_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': post_dec.reason,
+                                        'attempts': post_dec.attempts,
+                                        'guidance': post_dec.guidance,
+                                    })
+                                elif post_dec.action == 'blocked':
+                                    if post_dec.reason == 'no-effective-progress' and not guard.handoff_required:
+                                        if guard.has_progress and step_idx < guard.step_limit(max_steps):
+                                            guard.handoff_required = True
+                                            wrapup_guidance = (
+                                                '[System] Tool progress limit reached. Do NOT invoke any more tools. '
+                                                'Immediately present a clear, complete final Markdown response based strictly '
+                                                'on the verified data already collected above, and transparently note any items '
+                                                'that could not be fetched. Never fabricate missing figures or sources.'
+                                            )
+                                            step_guard_warnings.append(wrapup_guidance)
+                                            _emit_observer(event_observer, {
+                                                'kind': 'loop.warning',
+                                                'run_id': eff_run_id,
+                                                'step': step_idx,
+                                                'turn_id': turn_id_claims,
+                                                'call_id': tc.call_id,
+                                                'tool_name': tc.name,
+                                                'reason': post_dec.reason,
+                                                'attempts': post_dec.attempts,
+                                                'guidance': wrapup_guidance,
+                                            })
+                                            continue
+                                        if has_tool_activity and max_steps >= 4:
+                                            guard.handoff_required = True
+                                            cap_stop_reason = 'no-effective-progress'
+                                            _emit_observer(event_observer, {
+                                                'kind': 'loop.warning',
+                                                'run_id': eff_run_id,
+                                                'step': step_idx,
+                                                'turn_id': turn_id_claims,
+                                                'call_id': tc.call_id,
+                                                'tool_name': tc.name,
+                                                'reason': post_dec.reason,
+                                                'attempts': post_dec.attempts,
+                                                'guidance': post_dec.guidance,
+                                            })
+                                            continue
+                                    _emit_observer(event_observer, {
+                                        'kind': 'loop.blocked',
+                                        'run_id': eff_run_id,
+                                        'step': step_idx,
+                                        'turn_id': turn_id_claims,
+                                        'call_id': tc.call_id,
+                                        'tool_name': tc.name,
+                                        'reason': post_dec.reason,
+                                        'attempts': post_dec.attempts,
+                                        'guidance': post_dec.guidance,
+                                    })
+                                    yield AgentEvent(
+                                        event_type='loop_blocked',
+                                        turn_id=turn_id_claims,
+                                        execution_id=exec_id_claims,
+                                        seq=seq,
+                                        payload={
+                                            'run_id': eff_run_id,
+                                            'call_id': tc.call_id,
+                                            'tool_name': tc.name,
+                                            'reason': post_dec.reason,
+                                            'attempts': post_dec.attempts,
+                                            'guidance': post_dec.guidance,
+                                        },
+                                    )
+                                    seq += 1
+                                    yield AgentEvent(
+                                        event_type='error',
+                                        turn_id=turn_id_claims,
+                                        execution_id=exec_id_claims,
+                                        seq=seq,
+                                        payload={
+                                            'run_id': eff_run_id,
+                                            'error': f'agent-tool-loop-blocked:{post_dec.reason}',
+                                            'guidance': post_dec.guidance,
+                                        },
+                                    )
+                                    aborted = True
+                                    return
+                        except BaseException as batch_exc:
+                            batch_exc_propagating = True
+                            if isinstance(batch_exc, GeneratorExit):
+                                batch_abort_err = 'agent-stream-client-disconnected'
+                            elif batch_abort_err == 'parallel-batch-aborted':
+                                batch_abort_err = classify_run_error_code(batch_exc)
+                            raise
+                        finally:
+                            for cid_rem, (rem_res, rem_exc) in list(unfinalized_stream_claims.items()):
+                                cleaned = False
+                                if rem_exc is not None:
+                                    rem_err_code = (
+                                        'agent-stream-client-disconnected'
+                                        if isinstance(rem_exc, GeneratorExit)
+                                        else classify_run_error_code(rem_exc)
+                                    )
+                                    cleaned = _complete_stream_claim_safe(cid_rem, 'failed', err_k=rem_err_code)
+                                elif rem_res is not None:
+                                    try:
+                                        rem_json, _ = _serialize_tool_result_strict(rem_res)
+                                    except (TypeError, ValueError) as ser_exc:
+                                        cleaned = _complete_stream_claim_safe(
+                                            cid_rem, 'failed', err_k=classify_run_error_code(ser_exc)
+                                        )
+                                    else:
+                                        cleaned = _complete_stream_claim_safe(cid_rem, 'completed', res_json_k=rem_json)
+                                else:
+                                    cleaned = _complete_stream_claim_safe(cid_rem, 'cancelled', err_k=batch_abort_err)
+                                if cleaned:
+                                    unfinalized_stream_claims.pop(cid_rem, None)
+                            if unfinalized_stream_claims:
+                                orphan_ids = sorted(unfinalized_stream_claims.keys())
+                                _emit_observer(event_observer, {
+                                    'kind': 'tool.claim_reconciliation_required',
+                                    'run_id': eff_run_id,
+                                    'step': step_idx,
+                                    'turn_id': turn_id_claims,
+                                    'call_id': orphan_ids[0],
+                                    'reason': 'claim-cleanup-failed',
+                                    'orphan_call_ids': orphan_ids,
+                                })
+                                if not batch_exc_propagating:
+                                    raise RuntimeError(f"agent-tool-claim-cleanup-failed:{','.join(orphan_ids)}")
+                        continue
+
+                    tc, args_obj, args_dig = call_batch[0]
                     if ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
                         yield AgentEvent(event_type='cancelled', seq=seq, payload={'run_id': eff_run_id, 'error': 'agent-turn-cancelled'})
                         aborted = True
@@ -1290,6 +2012,8 @@ class AgentStreamOrchestratorMixin:
                                     expected_version=expected_version,
                                 ):
                                     pre_exec_err = 'agent-session-cas-conflict'
+                                elif ev_cancel.is_set() or self.is_run_cancelled(eff_run_id):
+                                    pre_exec_err = 'agent-turn-cancelled'
                         if pre_exec_err is not None:
                             if has_claim:
                                 try:
@@ -1313,20 +2037,30 @@ class AgentStreamOrchestratorMixin:
                             )
                             aborted = True
                             return
-                        tool_res = measured(usage, _execute_tool, tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
-                            parent_run=eff_run_id, cancel=ev_cancel, verify=lambda: slot_acquired and
-                            s_store.verify_session_turn_slot(session_id=sid, execution_id=session_exec_id,
-                                                             expected_version=expected_version))
-                        if not isinstance(tool_res, dict):
-                            raise ValueError(f'agent-tool-invalid-result:{tc.name}')
-                        plan_update_doc = (
-                            tool_res.pop('_veronica_plan', None)
-                            if tc.name == 'update_plan' and isinstance(tool_res.get('_veronica_plan'), dict)
-                            else None
-                        )
-                        res_json = json.dumps(tool_res, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-                        res_digest = _canonical_digest(tool_res)
+                        if tc.call_id in undeclared_calls:
+                            # Fail-closed non-dispatch recovery: tool_executor is NEVER called for undeclared or delivery-locked tools.
+                            tool_res = _build_undeclared_tool_error_result(
+                                tc.name,
+                                cur_permitted_names,
+                                locked_delivery=(tc.call_id in locked_delivery_calls),
+                            )
+                            plan_update_doc = None
+                        else:
+                            tool_res = measured(usage, _execute_tool, tool_executor, tc, args_obj, turn_id_claims, exec_id_claims,
+                                parent_run=eff_run_id, cancel=ev_cancel, verify=lambda: slot_acquired and
+                                s_store.verify_session_turn_slot(session_id=sid, execution_id=session_exec_id,
+                                                                 expected_version=expected_version))
+                            if not isinstance(tool_res, dict):
+                                raise ValueError(f'agent-tool-invalid-result:{tc.name}')
+                            plan_update_doc = (
+                                tool_res.pop('_veronica_plan', None)
+                                if tc.name == 'update_plan' and isinstance(tool_res.get('_veronica_plan'), dict)
+                                else None
+                            )
+                        res_json, res_digest = _serialize_tool_result_strict(tool_res)
                     except BaseException as exc:
+                        is_gen_exit = isinstance(exc, GeneratorExit)
+                        err_code = 'agent-stream-client-disconnected' if is_gen_exit else classify_run_error_code(exc)
                         _emit_observer(event_observer, {
                             'kind': 'tool.failed',
                             'run_id': eff_run_id,
@@ -1334,10 +2068,9 @@ class AgentStreamOrchestratorMixin:
                             'turn_id': turn_id_claims,
                             'call_id': tc.call_id,
                             'tool_name': tc.name,
-                            'error': str(exc) or type(exc).__name__,
+                            'error': err_code,
                         })
                         if has_claim:
-                            is_gen_exit = isinstance(exc, GeneratorExit)
                             try:
                                 self._store.complete_tool_call_execution(
                                     tenant_id=self._tenant_id,
@@ -1346,19 +2079,21 @@ class AgentStreamOrchestratorMixin:
                                     execution_id=exec_id_claims,
                                     status='cancelled' if is_gen_exit else 'failed',
                                     result_json='',
-                                    error_code='agent-stream-client-disconnected' if is_gen_exit else type(exc).__name__,
+                                    error_code=err_code,
                                 )
                             except Exception:
                                 pass
                         raise
+                    is_undeclared_call = tc.call_id in undeclared_calls
                     if has_claim:
                         self._store.complete_tool_call_execution(
                             tenant_id=self._tenant_id,
                             turn_id=turn_id_claims,
                             tool_call_id=tc.call_id,
                             execution_id=exec_id_claims,
-                            status='completed',
+                            status='failed' if is_undeclared_call else 'completed',
                             result_json=res_json,
+                            error_code='agent-tool-not-declared' if is_undeclared_call else '',
                         )
                     bounded_preview = _bound_tool_result_preview(tool_res)
                     _emit_observer(event_observer, {
@@ -1371,6 +2106,7 @@ class AgentStreamOrchestratorMixin:
                         'args': _sanitize_tool_args_for_telemetry(tc.name, args_obj),
                         'output': bounded_preview,
                         'result_digest': res_digest,
+                        **({'rejected_undeclared': True} if is_undeclared_call else {}),
                     })
                     yield AgentEvent(
                         event_type='tool_result',
@@ -1391,18 +2127,18 @@ class AgentStreamOrchestratorMixin:
                     has_tool_activity = True
                     last_step_turn_id = turn_id_claims or last_step_turn_id
                     last_step_exec_id = exec_id_claims or last_step_exec_id
-                    if tc.name in _SANDBOX_MUTATING_TOOL_NAMES:
+                    if not is_undeclared_call and tc.name in _SANDBOX_MUTATING_TOOL_NAMES:
                         ran_sandbox_mutation = True
-                    if tc.name == 'ask_clarification':
+                    if not is_undeclared_call and tc.name == 'ask_clarification':
                         asked_clarification = True
-                    if tc.name == 'present_files':
+                    if not is_undeclared_call and tc.name == 'present_files':
                         for item in tool_res.get('files', []):
                             if item.get('delivery_id'):
                                 yield AgentEvent(event_type='artifact_published', turn_id=turn_id_claims,
                                     execution_id=exec_id_claims, seq=seq,
                                     payload=dict(item, pending_association=True))
                                 seq += 1
-                    if plan_update_doc is not None:
+                    if not is_undeclared_call and plan_update_doc is not None:
                         _emit_observer(event_observer, {
                             'kind': 'plan.updated',
                             'run_id': eff_run_id,
@@ -1423,8 +2159,10 @@ class AgentStreamOrchestratorMixin:
                     trace.pending(history, len(new_entries))
                     new_entries.append({
                         'role': 'tool',
-                        'content': ('{"guidance":"reload with activate_skill"}'
-                                    if tc.name == 'activate_skill' else model_res_json),
+                        'content': (
+                            _persist_skill_activation_summary(tool_res, args_obj)
+                            if (not is_undeclared_call and tc.name == 'activate_skill') else model_res_json
+                        ),
                         'tool_call_id': tc.call_id,
                         'tool_calls': [],
                         'turn_id': turn_id_claims,
@@ -1703,12 +2441,22 @@ class AgentStreamOrchestratorMixin:
                                 )
                             elif tev.event_type == 'turn_end':
                                 synth_turn_res = (tev.payload or {}).get('turn_result')
+                                if isinstance(synth_turn_res, dict):
+                                    s_u = (synth_turn_res.get('response') or {}).get('usage') or {}
+                                    stream_prompt_tokens += int(s_u.get('prompt_tokens') or 0)
+                                    stream_cached_prompt_tokens += int(s_u.get('cached_prompt_tokens') or 0)
+                                    stream_completion_tokens += int(s_u.get('completion_tokens') or 0)
+                                    stream_total_tokens += int(s_u.get('total_tokens') or 0)
                                 synth_reasoning = str((tev.payload or {}).get('internal_reasoning_content') or '')
                                 ev_sm = (tev.payload or {}).get('stream_mode')
                                 if ev_sm in ('incremental', 'buffered_fallback', 'unknown'):
                                     last_observed_stream_mode = ev_sm
                                 sanitized_payload = dict(tev.payload or {})
                                 sanitized_payload.pop('internal_reasoning_content', None)
+                                sanitized_payload.pop('internal_reasoning_opaque', None)
+                                sanitized_payload.pop('internal_reasoning_replay_mode', None)
+                                sanitized_payload.pop('internal_reasoning_provider_id', None)
+                                sanitized_payload.pop('internal_reasoning_model_id', None)
                                 if synth_turn_res:
                                     sanitized_payload['turn_result'] = _public_turn(synth_turn_res)
                                     sanitized_payload['turn_usage'] = usage.snapshot()
@@ -1871,11 +2619,31 @@ class AgentStreamOrchestratorMixin:
                 checkpoint_active=checkpoint_applied or compaction_rev > 0,
                 checkpoint_revision=compaction_rev,
             )
+            completion_gate_res = evaluate_completion_gate(
+                new_entries,
+                active_plan_getter() if callable(active_plan_getter) else None,
+                asked_clarification=asked_clarification,
+                waiting_clarification=waiting_clarification,
+                turn_status=str(final_turn_res['status']) if final_turn_res else 'partial',
+                cap_stop_reason=cap_stop_reason,
+                harvested_items=harvested_items if not aborted else (),
+                bound_skills=_read_bound_skills(tool_executor),
+                aborted=aborted,
+                cancelled=ev_cancel.is_set(),
+            )
             end_payload: Dict[str, Any] = {
                 'run_id': eff_run_id,
                 'session': sess_meta,
                 'turn_usage': usage.snapshot(),
+                'token_usage_summary': _build_token_usage_summary(
+                    stream_prompt_tokens,
+                    stream_cached_prompt_tokens,
+                    stream_completion_tokens,
+                    stream_total_tokens,
+                ),
                 'status': final_turn_res['status'] if final_turn_res else 'partial',
+                'task_outcome': completion_gate_res['task_outcome'],
+                'completion_gate': completion_gate_res,
                 'turn_result': _public_turn(final_turn_res) if final_turn_res else None,
                 'stream_mode': last_observed_stream_mode,
                 'context_budget': final_ctx_budget.to_dict(),

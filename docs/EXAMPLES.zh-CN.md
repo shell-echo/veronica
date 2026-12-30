@@ -148,17 +148,15 @@ DEMO_PASSED: Governed OTLP/Langfuse v4 trace tree, redaction boundaries, and fai
 
 ---
 
-## 6. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
+## 6. 在免冲突扩展区完成 Web Studio 二次定制（`apps/web/extensions/`）
 
-业务团队无需修改任何 BFF 认证或 Sig v2 签名代码，即可快速定制品牌视觉、插件工具渲染器与 HITL 审批门禁工具列表：
+**请勿直接修改** `apps/web/studio.config.ts` 或 `apps/web/studio.policy.ts`。业务团队应在上游保留为空桩的下游扩展区（`apps/web/extensions/index.ts` 与 `apps/web/extensions/policy.ts`）中定制品牌视觉、自定义插件、`/ext/<slug>` 页面与服务端 HITL 审批门禁工具，无需触碰 BFF 认证、Sig v2 签名或上游核心代码：
 
 ```ts
-// apps/web/studio.config.ts
-import { builtinGovernancePlugin } from './plugins/builtins';
-import { defineStudioConfig } from './plugins/registry';
-import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
+// apps/web/extensions/index.ts
+import { defineStudioExtension } from '../plugins/registry';
 
-export default defineStudioConfig({
+export const studioExtension = defineStudioExtension({
   branding: {
     productName: 'Acme AI 工作台',
     tagline: '受治理的企业级多租户 Agent 平台',
@@ -166,15 +164,23 @@ export default defineStudioConfig({
     accentColor: '#0ea5e9',
     accentMuted: 'rgba(14, 165, 233, 0.14)',
   },
-  navigation: [
-    { id: 'workspace', href: '/workspace', label: '工作区', description: 'Agent 对话', scope: 'workspace' },
-    { id: 'admin', href: '/admin', label: '控制平面', description: '平台与租户治理', scope: 'platform' },
-  ],
-  plugins: [builtinGovernancePlugin],
-  // 同时在服务端 apps/web/app/api/stream/[...path]/route.ts 强制 fail-closed 拦截
-  hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
+  // 无需改动 studio.config.ts 即可按需隐藏指定内置示例技能
+  disabledStarterSkillIds: ['skill.template.deck'],
+  plugins: [/* 自定义 StudioPlugin 列表 */],
+  pages: [/* 可选 /ext/<slug> 扩展页面定义 */],
 });
 ```
+
+```ts
+// apps/web/extensions/policy.ts（严禁引入 React / JSX / 浏览器 DOM 依赖）
+// 在上游 apps/web/studio.policy.ts 的 DEFAULT_HITL_APPROVAL_TOOLS 基础上严格增量叠加，
+// 并同时在 BFF 服务端路由与 Workspace UI 中强制生效。
+export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
+  'custom_write_module',
+];
+```
+
+官方可选插件包在上游默认关闭，可通过构建期环境变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` 按需启用（详见 [官方可选插件包目录](../apps/web/plugins/packs/README.md)）。完整的分层定制架构、BFF/SSE 线协议与上游升级 SOP，请参阅 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) 与 [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)。
 
 如需切换为企业 OIDC 单点登录（Okta、Entra ID、Keycloak、Google Workspace），直接通过环境变量启用即可，无需改代码：
 

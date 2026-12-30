@@ -1,0 +1,372 @@
+<p align="right"><a href="WEB_DEVELOPER_GUIDE.md">English</a> · <a href="WEB_DEVELOPER_GUIDE.zh-CN.md"><strong>简体中文</strong></a></p>
+
+# Veronica Web 应用模板开发指南
+
+本指南面向将 Veronica Web 作为应用模板进行二次开发与定制的工程团队，统一说明分层定制边界、控制平面与上层应用解耦架构、BFF 与 HTTP/SSE 线协议契约、`CAP-01`–`CAP-14` 底座复用规范、UI 设计系统与防抖动布局不变量、部署拓扑及上游升级 SOP。
+
+> **诚实性与实现状态边界**
+>
+> - **当前已实现状态**：Veronica Web 前端与 BFF 位于 [apps/web/](../apps/web/README.md)（Node.js 26 Active LTS、Next.js 16 App Router、React 19、TypeScript 7、Tailwind CSS v4、Radix UI / shadcn）。所有 `apps/web/server/**`、`apps/web/lib/**`、`apps/web/plugins/**` 以及全部 12 个 `apps/web/app/api/**` BFF 路由处理器已完全使用标准 Web Fetch `Request`/`Response` 与 Node.js 标准库实现，**零 `next/*` 导入**。
+> - **规划中的目标演进路线**：文中标注**规划目标架构（Planned）**的章节描述后续向独立 Vite SPA（`apps/control-plane`、`apps/studio-template`、`apps/public-surfaces`）、共享包（`@veronica/bff`、`@veronica/sdk`、`@veronica/ui`、`@veronica/preview-frame`）及极简起步模板（`templates/minimal-app`）拆分的路线图。这些拆分包**尚未**在当前仓库落地，请勿在当前检出中假定其已存在。
+> - **治理与成熟度边界**：平台扩展底座能力（`CAP-01`–`CAP-14`）位于应用层内部原型边界（`application_internal_prototype`；正式内核标志保持 `prototype_only=true`、`production_approved=false`）。所有 JavaScript/TypeScript 依赖严格隔离在 Web 目录内，不污染零外部依赖的 Python 内核（[pyproject.toml](../pyproject.toml)）、Go Witness 离线校验器（[tools/witness_go/go.mod](../tools/witness_go/go.mod)）及内置零 CDN 诊断工作台（`GET /ui`）。
+
+---
+
+## 1. 集成模式决策矩阵
+
+根据团队的定制深度与运维方式选择最合适的集成模式：
+
+| 集成模式 | 当前可用性 | 适用场景 | 业务代码存放位置 | 升级维护成本 |
+| :--- | :--- | :--- | :--- | :--- |
+| **模式 A：在 `apps/web/` 上叠加下游扩展区** | **当前可用** | 定制品牌多租户工作台、垂直业务技能与斜杠命令、自定义制品/工具渲染器、`/ext/<slug>` 全屏工作台、增量 HITL 策略 | `apps/web/extensions/index.ts`、`apps/web/extensions/policy.ts`、`apps/web/extensions/**`、`extensions/modules/**`、外部技能目录（`VERONICA_EXTRA_SKILLS_DIR`） | **最低**：可直接干净执行 `git merge upstream/main` |
+| **模式 B：启用官方可选插件包** | **当前可用** | 按需启用官方维护的可选垂直插件包（例如 `wechat-article` 参考包），无需自写接入胶水 | 构建期白名单 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` + 运行期租户/应用能力授权 | **零合并冲突** |
+| **模式 C：独立前端应用 + 受信任服务端 BFF** | **当前可用** | 自建完全独立的交互体验或接入既有企业门户，仅将 Veronica 作为受治理的 Agent 运行时与控制平面 | 独立前端仓库 + 自建服务端 BFF 签名 `X-Veronica-Sig-Version: 2`（或服务端直调 OpenAI / MCP 协议） | **在 HTTP / Sig v2 契约层完全解耦** |
+| **模式 D：独立 Vite SPA 模板 + `@veronica/*` 共享包** | **规划路线图** | 采用与 `/admin` 控制平面、`/share` 与 `/p` 公开页面彻底解耦的轻量 Vite SPA 应用模板 | 规划中的 `apps/studio-template` 或 `templates/minimal-app` 消费 `@veronica/{sdk,ui,bff}` | **低**：应用模板、SDK 与控制平面可独立升级 |
+
+---
+
+## 2. 定制分层与代码所有权边界
+
+Veronica 严格遵循单向架构权威（`Blueprint -> Contract -> Application -> Module`）与明确的上游/下游文件所有权边界，确保垂直业务逻辑不会反向侵入平台核心。
+
+| 层级 / 路径 | 所有者 | 修改规则 | 自动化门禁 |
+| :--- | :--- | :--- | :--- |
+| `spec/`、`src/veronica/`、`modules/`、`tools/witness_go/` | 上游核心 | 下游**只读**；通用修复通过 PR 回馈上游 | Python + Go 单测与集成回归 |
+| `apps/web/app/`、`apps/web/components/`、`apps/web/lib/`、`apps/web/server/`、`apps/web/studio.config.ts`、`apps/web/studio.policy.ts`、`apps/web/plugins/{builtins,starterTemplates,registry}.ts` | 上游核心 | 下游**只读**；**严禁直接编辑** `studio.config.ts` 或 `studio.policy.ts` | `test_platform_foundation_sync.py` 领域无关与导出符号门禁 |
+| `apps/web/plugins/packs/{selection,catalog}.ts` 与 `apps/web/plugins/<pack>/` | 官方可选插件包 | 上游默认关闭（`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=''`），遇到未知包名 fail-closed；每个插件包必须附带干净的 `README.md` | CI 验证默认构建与插件包构建，并校验插件包 README 卫生 |
+| `apps/web/extensions/index.ts` 与 `apps/web/extensions/policy.ts` | **下游业务开发者** | **上游 CI 强制检查为空桩**（`VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1`）；用于注册品牌、插件、`/ext/<slug>` 页面、主题变量、文案覆盖与增量 HITL 工具名 | `pnpm typecheck` + 启动期 fail-closed 契约校验（`applyStudioExtension`） |
+| `extensions/modules/<module_dir>/` 与外部声明式技能目录 | **下游业务开发者** | 通过 `VERONICA_EXTRA_MODULES_DIR`（SHA-256 准入、反遮蔽）与 `VERONICA_EXTRA_SKILLS_DIR` + 钉扎 `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`）加载 | `GovernedModuleHost` 与 `CAP-08` 摘要/符号链接防护 |
+| 运行期控制平面（`/admin`、`/v1/platform/*`、`/v1/tenants/*`） | 平台 / 租户管理员 | 免改代码动态管理租户、RBAC、模型 Provider、CT42 路由规则、能力授权、预算 Grant、模块准入及预览/沙箱策略 | SQLite / PostgreSQL 18 持久化 + 哈希链审计 |
+
+### 2.1 端到端下游定制实战配方（当前可用）
+
+所有前端定制统一收口在 `apps/web/extensions/` 目录内：
+
+```tsx
+// apps/web/extensions/index.ts
+import { defineStudioExtension } from '../plugins/registry';
+import { domainWorkspacePlugin } from './domainWorkspacePlugin';
+import { DomainStudioPage } from './DomainStudioPage';
+
+export const studioExtension = defineStudioExtension({
+  branding: {
+    productName: 'Acme 受治理工作台',
+    tagline: '企业级多租户受治理 Agent 应用工作区',
+    logoText: 'A',
+    accentColor: '#2563eb',
+    accentMuted: 'rgba(37, 99, 235, 0.14)',
+  },
+  // 保留内置示例技能，或按 ID 精准隐藏/替换单个内置技能
+  includeStarterTemplates: true,
+  disabledStarterSkillIds: ['skill.template.deck'],
+  plugins: [domainWorkspacePlugin],
+  pages: [
+    {
+      slug: 'domain-studio',
+      title: { en: 'Domain Studio', 'zh-CN': '业务工作台' },
+      description: {
+        en: 'Dedicated fullscreen workflow mounted at /ext/domain-studio.',
+        'zh-CN': '挂载在 /ext/domain-studio 的全屏业务工作台。',
+      },
+      // 必填 fail-closed RBAC 权限键，渲染前强制校验
+      permission: 'agent:grant:read',
+      showInNav: true,
+      // 锁定视口高度并隐藏默认外层标题栏，适合全屏创作型/工作流型界面
+      layout: 'fullscreen-studio',
+      // 优先使用已剥离 csrfToken 与 tenantId 的 sessionSummary 与结构化 searchParams
+      render: ({ sessionSummary, searchParams, locale }) => (
+        <DomainStudioPage
+          sessionSummary={sessionSummary}
+          searchParams={searchParams}
+          locale={locale}
+        />
+      ),
+    },
+  ],
+  themeTokens: {
+    '--studio-accent': '#2563eb',
+  },
+  i18nOverrides: {
+    en: { 'shell.subtitle': 'Acme Governed Agent Platform' },
+    'zh-CN': { 'shell.subtitle': 'Acme 受治理 Agent 平台' },
+  },
+});
+```
+
+```ts
+// apps/web/extensions/policy.ts
+// 严禁引入 React、JSX 或浏览器 DOM API，因为服务端 BFF 路由（app/api/stream/...、
+// app/api/tenant/...）与客户端 UI 会同时导入该文件。
+export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
+  'custom_publish_module',
+  'custom_export_module',
+];
+```
+
+由 [registry.ts](../apps/web/plugins/registry.ts) 与 [pluginAuthorization.ts](../apps/web/lib/workspace/pluginAuthorization.ts) 自动强制执行的核心约束：
+
+- **格式与唯一性 fail-closed 校验**：插件 ID、技能 ID、斜杠命令、工具/制品渲染器 ID、侧边检查面板 ID、结构化流语言标签及 `/ext/<slug>` 路由均在启动期执行格式与全局唯一性校验。
+- **集中式 fail-closed UI 授权裁剪（`CAP-01`）**：所有插件技能、右侧面板、制品渲染器与结构化实时流均经过 `resolveAuthorizedStudioCapabilities(...)`。策略处于 `loading`、`error` 或作用域不匹配时，同步隐藏所有未授权插件界面。
+- **作用域隔离的 Host SDK（`CAP-02`）**：右侧面板与制品渲染器消费 `StudioPluginHost`（只读 `view`、安全导航/预填/发起方动作 `actions` 及会话级 CAS `workspace` 客户端）。DTO 严格剥离 `csrfToken`、`tenantId` 与 `approval_token`，对 `keepAlive` 面板强制单调 `scopeEpoch` ABA 防护，并在切换会话、权限变更、登出或擦除时立即卸载。
+- **严格增量叠加的 HITL 策略**：`EXTENSION_HITL_APPROVAL_TOOLS` 与运行期 `STUDIO_HITL_APPROVAL_TOOLS` 只能在 `DEFAULT_HITL_APPROVAL_TOOLS` 基础上累加，永不削弱上游默认保护。
+
+---
+
+## 3. 控制平面与上层应用边界
+
+Veronica 将前端面明确划分为**四类安全姿态与升级节奏不同的界面面**：
+
+```mermaid
+flowchart LR
+    subgraph Browser["浏览器界面层"]
+        APP["上层应用工作区 (/chat, /projects, /capabilities, /library, /ext/*)"]
+        CP["控制平面 (/admin: 平台核心层 + 租户治理层)"]
+        PUB["公开免登录界面 (/share/:token, /p/:token)"]
+    end
+
+    subgraph Edge["受信任服务端边缘 (BFF + 隔离预览)"]
+        BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/share, /api/handoff)"]
+        B2["边界 2 无 Cookie 隔离预览帧 (scripts/preview-server.ts)"]
+    end
+
+    subgraph Runtime["Veronica 核心与隔离执行边界"]
+        CORE["Veronica Python ASGI 内核 (强制 Sig v2、无 CORS、零外部依赖)"]
+        SBX["可组合沙箱与实时画面 (wss:// RFB/终端/WebRTC)"]
+        OFF["边界 4 原生 Office 套件 (Collabora / ONLYOFFICE WOPI)"]
+    end
+
+    APP -->|"HttpOnly Cookie + CSRF"| BFF
+    CP -->|"HttpOnly Cookie + CSRF"| BFF
+    PUB -->|"匿名 / 访客 Cookie"| BFF
+    APP -.->|"跨站 HTTPS postMessage v2"| B2
+    APP -.->|"一次性 connection_ticket"| SBX
+    APP -.->|"WOPI Form POST / 精确源校验 postMessage"| OFF
+    BFF -->|"X-Veronica-Sig-Version: 2 (HMAC / Ed25519)"| CORE
+```
+
+### 3.1 各平面的职责边界对照
+
+| 平面 / 界面面 | 当前对应模块（`apps/web/`） | 对应 API 面 | 所有权与升级特征 |
+| :--- | :--- | :--- | :--- |
+| **平台核心控制平面** | `AdminConsoleClient.tsx`（`platform-*` 页签）、`ModelOfferingsPanel.tsx`（模型角色、Offering、CT42 路由规则与分析）、`CapabilityGovernancePanel.tsx`（`PlatformEntitlementsPanel`） | `/api/platform/*` -> `/v1/platform/*`（`platform:*` RBAC） | 上游平台基础设施，业务团队极少分叉修改 |
+| **租户治理控制平面** | `AdminConsoleClient.tsx`（`tenant-*` 页签）、`CapabilityGovernancePanel.tsx`（`TenantApplicationsPanel`、`TenantSandboxConnectionsPanel`）、`PreviewPolicyCard.tsx`、`SandboxInteractionPolicyCard.tsx`、`StorageConnectionsPanel.tsx`、`ExternalMcpServersPanel.tsx` | `/api/tenant/*` -> `/v1/tenants/{tid}/*`（租户管理 RBAC） | 上游租户治理界面 |
+| **混合界面（规划拆分）**：能力中心（`/capabilities`） | `CapabilityHubClient.tsx`、`CapabilityDetailDialog.tsx`、`TenantCapabilityEditorDialog.tsx` | `/api/tenant/capabilities/*`、`/api/tenant/modules/*`、`/api/tenant/sandbox/connections/*` | 只读能力目录浏览与启动入口归属上层应用；模块准入/吊销、沙箱连接变更与 `TenantCapabilityEditorDialog` 编排归属租户控制平面 |
+| **上层业务应用（终端用户工作区）** | `WorkspaceClient.tsx`、`SandboxPanel.tsx`、`ComputerLiveViewer.tsx`、`VideoReplayPlayer.tsx`、`ArtifactsPanel.tsx`、`ProjectsHubClient.tsx`、`ArtifactsLibraryClient.tsx`、`ExtensionSlugClient.tsx`、`extensions/*` 与可选插件包 | `/api/tenant/agent/*`、`/api/stream/*`、`/api/tenant/projects/*`、`/api/tenant/preview/*`、`/api/tenant/capabilities/catalog` | 开发者核心二次定制区域 |
+| **公开免登录界面** | `PublicShareViewer.tsx`（`/share/[token]`）、`PublicHandoffClient.tsx`（`/p/[token]`） | `/api/share/*`、`/api/handoff/*` | 轻量匿名包，禁止夹带工作台/控制平面重型代码或泄露内部 ID |
+
+### 3.2 现状耦合评估与目标解耦路线（规划目标架构）
+
+当前控制平面与上层工作区共处 `apps/web/` 内，但组件间直接耦合极低（`WorkspaceClient.tsx` 对 `components/admin/` 零导入；`components/admin/` 仅复用了 `ModelIcon.tsx`、`DynamicWatermarkOverlay.tsx` 与 `layoutStorage.ts`）。彻底分离控制平面与可定制应用前，需打破**唯一一处编译期耦合点**：
+
+- **`CapabilityGovernancePanel.tsx` 编译期导入 `studioConfig`**：当前控制平面直接导入 `studioConfig` 来渲染 `allowed_ui_skills` 与 `allowed_ui_extensions` 复选框。
+- **治理安全的两阶段解耦方案**：
+  1. **阶段 1（零改动 `src/veronica/`）**：应用构建产物输出纯 JSON 清单 `ui-capabilities.manifest.json`（技能 ID、显示名、分类与扩展 ID）；独立 BFF 暴露 `GET /api/config/ui-capabilities`（读取挂载清单或运维配置列表），控制平面优先消费该清单并保留手动 ID 输入兜底。
+  2. **阶段 2（可选多应用增强）**：按 [PLATFORM_REQUIREMENT_INTAKE.zh-CN.md](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交领域无关缺口提案，经正式契约/OpenAPI 更新在 `ApplicationCapabilityProfile` 上增加有界、仅作展示用途的 `declared_ui_manifest` 元数据（绝不借此放宽租户授权）。
+- **规划目标 pnpm 工作区结构（路线图，尚未落地）**：
+  - `packages/bff`（`@veronica/bff`）：独立纯 Node 26 Web Fetch BFF（零 Next.js），封装现有零 `next/*` 依赖的 `server/**`、`app/api/**` 与 `studio.policy.ts`，新增 `GET /api/config` 与静态资源/安全响应头分发。
+  - `packages/sdk`（`@veronica/sdk`）：无框架 TypeScript 客户端 SDK（`studioApi`、SSE 消费器、`CAP-01`–`CAP-06`/`CAP-11`/`CAP-14` 原语、强类型 API 客户端）。
+  - `packages/ui`（`@veronica/ui`）：Radix/shadcn 设计系统、OKLCH 主题、结构化防抖动组件（`<ScrollViewport>`、`<AppShell>`、`<PageCanvas>`、`<CardGrid>`、定宽 `<DataTable>`）、可扩展 i18n 与 `./preview` 子路径。
+  - `packages/preview-frame`（`@veronica/preview-frame`）：现有边界 2 无 Cookie HTTPS `/frame` 服务（`scripts/preview-server.ts`）。
+  - `apps/control-plane`、`apps/studio-template`、`apps/public-surfaces` 及 `templates/minimal-app`：基于共享包构建的独立 Vite 8 + React 19 + React Router 8 SPA，完整保留 Radix UI 与全部 `CAP-01`–`CAP-14` 治理不变量。
+
+---
+
+## 4. BFF 架构与 HTTP / SSE 线协议契约
+
+### 4.1 为什么即使纯 SPA 也必须保留服务端 BFF
+
+在任何生产或企业环境中，浏览器前端都**禁止**直连 `src/veronica/`：
+
+1. **纯服务端间 Sig v2 认证**：`src/veronica/adapters/http_boundary.py` 仅接受服务端间 `X-Veronica-Sig-Version: 2` 签名（HMAC-SHA256 共享密钥或 Ed25519 私钥 + 60 秒时间窗 + 防重放 Nonce + 参与签名的 `X-Veronica-Tenant-Id` 与 `X-Veronica-Principal-Id`）。即便 `/v1/public/shares/*` 与 `/v1/public/handoff/*` 也强制要求 `force_v2=True, require_verifier=True`。将签名密钥下发至浏览器会直接导致跨租户身份伪造。
+2. **零 CORS 且禁止浏览器 WebSocket 查询串鉴权**：Veronica 内核对 `OPTIONS` 返回 `405 method-not-allowed`，不输出任何 `Access-Control-*` 响应头；ASGI WebSocket 升级握手同样要求 Sig v2 签名头，并拒绝在查询参数中传递凭据（`ws-query-secrets-forbidden`）。
+3. **零外部依赖 Python 内核红线**：OIDC PKCE + JWKS 验签、`HttpOnly` 会话 Cookie、CSRF 校验、公开分享访客 HMAC 与限流必须留在 Node 26 BFF 边界，确保 `pyproject.toml` 保持零外部依赖。
+4. **边缘安全屏障**：BFF 统一承担有界流式请求体读取（`server/http/boundedBody.ts`）、针对 `CAP-03`/`CAP-14` 路由（`documents`、`actions`、`handoffs`、`bundle.zip`）的原始 UTF-8 JSON 字节直通（避免反序列化吞掉重复键后再透传给后端严格解析器）、`SAFE_INLINE_PREVIEW_MIMES`（阻止 Studio 同源内联执行 HTML/SVG/Office）以及 HITL 策略门禁（`studio.policy.ts`）。
+
+### 4.2 BFF 路由清单（当前已实现）
+
+| 路由组 | 源码位置（`apps/web/app/api/`） | 鉴权与 CSRF 要求 | 核心职责 |
+| :--- | :--- | :--- | :--- |
+| `POST /api/auth/login` | `auth/login/route.ts` | 同源校验（仅本地开发模式） | 签发 HMAC 保护的 `HttpOnly; SameSite=Lax`（生产强制 `Secure`）`veronica_studio_session` Cookie |
+| `POST /api/auth/logout` | `auth/logout/route.ts` | 会话 + CSRF + 同源 | 将会话 ID 写入 BFF 吊销表并清除 Cookie |
+| `GET /api/auth/oidc/start` 与 `GET /api/auth/oidc/callback` | `auth/oidc/{start,callback}/route.ts` | OIDC PKCE (S256) + `node:crypto` JWKS（`RS256`/`ES256`/`EdDSA`） | 校验 Discovery HTTPS/Issuer、`nonce`/`azp`/`alg`/`kty`/`crv` 绑定及 `userinfo.sub === id_token.sub`，签发会话 |
+| `GET /api/auth/session` | `auth/session/route.ts` | 会话 Cookie（可选） | 汇总 `/health`、`/ready`、`/rbac/whoami`、`/v1/platform/whoami`，返回 `csrfToken`、权限、角色、`tenantState`、`policyVersion`、`hitlApprovalTools`；若 RBAC `policy_version` 轮换或租户已归档（`410`）则**立即驱逐会话并清 Cookie**；固定 `Cache-Control: no-store, private` |
+| `* /api/tenant/[...path]` | `tenant/[...path]/route.ts` | 会话 + 写操作 CSRF + 同源 | 严格由已验证会话绑定 `(tenant_id, principal_id)`；补签 Sig v2；`CAP-03`/`CAP-14` 原始 JSON 透传；强制 `SAFE_INLINE_PREVIEW_MIMES`；零缓冲代理 HTTP Range 与 ZIP；执行 `findGatedToolsForTenantRoute` HITL 检查 |
+| `* /api/platform/[...path]` | `platform/[...path]/route.ts` | 会话 + 写操作 CSRF + 同源 | 严格由已验证会话绑定 `principal_id`；补签 Sig v2 转发至 `/v1/platform/*`（Veronica 内核强制 fail-closed `platform:*` RBAC） |
+| `POST /api/stream/[...path]` | `stream/[...path]/route.ts` | 会话 + CSRF + 同源 + HITL | 仅白名单放行 `/agent/sessions/{sid}/turns/stream`、`/openai/v1/chat/completions`、`/openai/v1/responses`；限制 1 MiB 请求体；校验 `X-Veronica-Grant-Id`；零缓冲 `ReadableStream` 透传并向后端联动传播客户端断连 `AbortController` |
+| `* /api/share/[token]/[[...path]]` | `share/[token]/[[...path]]/route.ts` | 匿名 / 口令解锁 Cookie | 使用强制 Sig v2 转发 `/v1/public/shares/*`；签发 `HttpOnly; SameSite=Strict` 访客 SID 与口令 Cookie 及 `X-Veronica-Share-Visitor-Sig`；强制三层 LRU 限流与 `SAFE_INLINE_SHARE_MIMES` |
+| `GET /api/handoff/[token]`、`POST /api/handoff/[token]/prepare`、`GET\|HEAD /api/handoff/media/[cap]/[filename]` | `handoff/**/route.ts` | 匿名能力令牌（`X-Veronica-Handoff-Access: public`） | 使用强制 Sig v2 转发 `/v1/public/handoff/*`；强制 `defaultHandoffRateLimiter` 与 `ALLOWED_HANDOFF_MEDIA_MIMES`（仅验真 PNG/JPEG） |
+
+### 4.3 HITL 工具审批分层策略（`apps/web/studio.policy.ts`）
+
+`/api/stream/[...path]` 与 `/api/tenant/[...path]` 在转发敏感调用前均通过 `resolveHitlApprovalTools(process.env.STUDIO_HITL_APPROVAL_TOOLS)` 计算门禁集合：
+
+- **默认分层（`DEFAULT_HITL_APPROVAL_TOOLS`，始终增量保留）**：`workspace_search_module`、`json_policy_eval_module`、`sandbox_takeover`、`sandbox_web_preview_interact`。
+- **严格沙箱分层（`STRICT_SANDBOX_HITL_TOOLS`，通过 `STUDIO_HITL_APPROVAL_TOOLS=strict` 或显式工具名按需开启）**：`sandbox_exec`、`sandbox_python`、`sandbox_write_file`、`sandbox_str_replace`、`present_files`。
+- **下游增量分层**：来自 `apps/web/extensions/policy.ts` 的 `EXTENSION_HITL_APPROVAL_TOOLS`。
+- **诚实性边界**：当前 BFF 路由门禁校验客户端确认头 `X-Studio-Hitl-Approved: 1`（缺失时返回 `403 {"error": "hitl-approval-required", "gated_tools": [...]}`），同时服务端继续强制校验会话、CSRF 与 Veronica RBAC；后端已实现带 SoD 与一次性密码学 `approval_token` 的服务端审批门禁（`CAP-03`：`VERONICA_REQUIRE_TURN_ACTION_APPROVAL_TOOLS` / `VERONICA_REQUIRE_HANDOFF_ACTION_APPROVAL`），Web UI 向服务端 `action_approval` 弹窗的全面切换作为 `CAP-03`（`partial`）后续验收项继续推进。
+
+### 4.4 客户端 SDK 辅助函数与 SSE 事件目录
+
+浏览器侧通过 [studioApi.ts](../apps/web/lib/studioApi.ts) 的 `apiJson<T>(url, options)` 与 `consumeSseStream(response, onEvent, options)` 访问 BFF：
+
+- `apiJson` 固定携带 `credentials: 'same-origin'`，在非 `GET` 请求自动附加 `X-Studio-Csrf-Token`，准确区分 `204`/`205` 空响应与非法 JSON，并返回结构化 `{ ok, status, data, error, errorKind }`（`'network' | 'abort' | 'http' | 'invalid-json'`）。
+- `consumeSseStream` 以增量流方式解析 UTF-8 `text/event-stream`（默认单事件上限 `maxEventBytes` 为 4 MiB），在 EOF 刷新多字节 UTF-8 尾字节，并在 `AbortSignal` 触发时立即取消 reader，联动后端协同取消与 BP03R1 预算对账。
+
+#### 已核实的 SSE 事件类型（`POST /api/stream/agent/sessions/{session_id}/turns/stream`）
+
+| 事件名（`ev.event`） | 语义阶段 | 关键负载约定 |
+| :--- | :--- | :--- |
+| `agent_start` / `agent_end` | 整轮执行起止边界 | 运行元数据、终态汇总、汇聚后的 `stream_mode` 与用量回执 |
+| `turn_start` / `turn_end` | 单步模型推理起止边界 | `turn_id`、`execution_id`、适配器上报的 `stream_mode`（`incremental` \| `buffered_fallback` \| `unknown`，`CAP-11`） |
+| `text_delta` | 增量文本输出 | 追加至当前消息，并送入 `StructuredStreamParser`（`CAP-04`） |
+| `thinking_delta` | 增量思考流 | 渲染在折叠思考区内（在 OTLP `prod_zero_pii` 模式下严格隔离） |
+| `tool_call_delta` / `tool_call_start` / `tool_call_recovered` / `tool_result` | 工具调用全生命周期 | 调用 ID、工具名、参数与受治理结果。当 `tool_name === 'ask_clarification'` 时，本轮干净停顿并渲染结构化决策问题卡片 |
+| `plan_update` | 规划步骤更新 | 最新规划步骤，实时投影至 `StudioPluginHost.view.planSteps` |
+| `artifact_published` | 回合中临时制品交付 | `delivery_id`、`revision_id`、`pending_association: true`，与后端权威交付表自动对账（`CAP-06`） |
+| `context_compacted` | 分支上下文压缩事件 | 检查点元数据与被压缩消息范围 |
+| `completion_gate` | 回合结束验证门禁 | 制品/交付验收检查摘要 |
+| `loop_warning` / `loop_blocked` | 防死循环熔断 | 重复无进展时的提醒或硬阻断 |
+| `cancelled` / `error` | 协同取消或终态错误 | 稳定错误码（如 `agent-turn-cancelled`、`agent-budget-exceeded`、`agent-grant-revoked`、`agent-session-deleted`、`agent-session-cas-conflict`） |
+
+`CAP-03`（`.../documents`、`.../actions`）与 `CAP-14`（`.../artifacts/bundle.zip`、`/v1/public/handoff/*`）的完整 HTTP Schema 与错误码请查阅 [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)。
+
+---
+
+## 5. 平台底座（`CAP-01`–`CAP-14`）复用规范
+
+依据 [AGENTS.md](../AGENTS.md) 与 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)，定制应用与垂直插件**必须优先复用**平台底座原语，严禁重复造轮子：
+
+| CAP 编号 | 状态 | 应复用的平台底座原语 | 严禁私下重复实现 |
+| :--- | :--- | :--- | :--- |
+| `CAP-01` | `partial` | `plugins/packs/{selection,catalog}.ts`、`pluginAuthorization.ts` | 未经授权检查的私自开关或绕过白名单挂载插件 |
+| `CAP-02` | `partial` | `StudioPluginHost`、`PluginPanelHost`、`InspectorPanelHost`、`/ext/<slug>`（`sessionSummary`、`searchParams`、`layout: 'fullscreen-studio'`） | 向插件透传 `csrfToken`/`tenantId` 或不带 `scopeEpoch` 的手写 `keepAlive` 缓存 |
+| `CAP-03` | `partial` | 会话 CAS 文档（`If-Match`、`expected_revision`、512 KiB / 64 文档）与服务端 Action/HITL 状态机（`approval_token`、SoD） | 绕过 `action_approval` 的插件本地审批框或无版本控制的 JSON 写入 |
+| `CAP-04` | `ready` | `StructuredStreamParser`、`reduceStructuredDocumentSnapshots`、`liveArtifacts`、`inspectorArbitration` | 私有 NDJSON/JSONL 流式解析器或独立 CoW 状态归约器 |
+| `CAP-05` | `ready` | `CompilerOnlyScriptlessFrame`（Track 2 严格 CSP）、`LiveCanvasShell`、`PresentationStageChrome`、`qrSvg`、`LocalQrHandoffModal` | 未隔离的 `dangerouslySetInnerHTML`、第三方二维码 CDN 或自建演示放映壳 |
+| `CAP-06` | `ready` | `ArtifactDelivery` + `liveDeliveries` 临时交付对账 | 未经权威对账的前端自维护下载列表 |
+| `CAP-07` | `ready` | B08 自描述 `manifest.json`（`description`、`input_schema`、`annotations`、`side_effect_level`） | MCP 与 Agent 侧两套不一致的工具 Schema |
+| `CAP-08` | `partial` | `VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`） | monkey-patch 内置技能发现逻辑 |
+| `CAP-09` | `ready` | 三边界 20 格式 `PreviewHost`、边界 2 `/frame`、边界 4 Office 套件、`/share/[token]` | 在 Studio 同源内联渲染不可信 HTML/SVG/Office |
+| `CAP-10` | `partial` | 可组合沙箱能力槽（`coding`/`office`/`full`/`desktop`）、`ComputerLiveViewer`、接管租约 | 未经治理的命令执行或浏览器桥接 |
+| `CAP-11` | `ready` | 通过 `host.view.streamMode` 透出的 `stream_mode`（`incremental` \| `buffered_fallback` \| `unknown`） | 仅靠前端分片时间猜测流式状态 |
+| `CAP-12` | `planned` | 规划中的交互式视觉叠加层 / 页面契约面 | 未提交缺口提案即私自引入跨页面 DOM 叠加契约 |
+| `CAP-13` | `partial` | 零依赖 OTLP 链路核 + Langfuse v3/v4 投影 + BP03R2 导出授权 | 浏览器直接向外部观测 SaaS 上报明文 Prompt 或密钥 |
+| `CAP-14` | `partial` | `POST .../artifacts/bundle.zip` 与隔离的 `/p/[token]` 手机端 PNG/JPEG 交接 | 客户端未验真打包或绕过 `TenantPreviewPolicy` 外发配额 |
+
+发现底座无法覆盖的通用能力缺口时，必须先按 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提炼为领域无关提案并沉淀至底座；严禁向 `src/veronica/`、`apps/web/studio.config.ts` 的 `corePlugins`、`apps/web/lib/workspace/` 或 `apps/web/components/workspace/` 注入垂直行业术语。
+
+---
+
+## 6. UI 设计系统与结构化防抖动布局规范
+
+### 6.1 设计令牌与组件基座
+
+- **OKLCH 亮/暗主题令牌**：统一定义在 [globals.css](../apps/web/app/globals.css)（`:root` 与 `.dark`），通过 Tailwind CSS v4 `@theme inline` 映射为语义颜色与圆角变量（`--background`、`--foreground`、`--card`、`--muted`、`--border`、`--sidebar`、`--radius-*`）。
+- **组件基座**：新页面优先复用 `apps/web/components/ui/` 中的 Radix UI + shadcn 原语（并通过 `extensions/index.ts` 的 `themeTokens` 调整品牌色），保证暗色模式对比度、键盘焦点环与 ARIA 语义一致。
+- **双语词条一致性**：所有面向用户的文本须同时维护在 `apps/web/lib/i18n/en.ts` 与 `apps/web/lib/i18n/zh-CN.ts`（或扩展区的 `i18nOverrides`），并保持编译期与单测键集完全一致。
+
+### 6.2 五项不可违背的布局稳定性不变量
+
+对现有 `apps/web/` 的专项审计定位了一类系统性水平抖动与 CLS 闪烁问题（例如在能力中心、制品库、项目空间或控制平面切换状态筛选条件时，居中 `max-w-6xl` 主体左右跳动，或对话消息超过一屏后相对底部悬浮输入框左偏 3 px）。所有新建页面、扩展页面以及规划中的 `@veronica/ui` 壳层**必须**从结构上满足以下五条不变量：
+
+1. **滚动容器槽位预留（根治滚动条显隐引发的水平偏移）**
+   - **根因机制**：全局样式设置 `*::-webkit-scrollbar { width: 6px; height: 6px; }` 会让 Chromium/Edge/Safari 退出 macOS 原生悬浮滚动条模式，改为仅在发生纵向溢出时临时挤占 6 px 布局宽度（Firefox `scrollbar-width: thin` 为约 8 px）。在居中对齐（`mx-auto max-w-*`）页面中，筛选或异步加载一旦跨过单屏高度阈值，`clientWidth` 立即增减 6–8 px，导致整页内容水平跳动 3–4 px。
+   - **强制规则**：所有页面主体、弹窗、抽屉与右侧检查面板的滚动容器必须显式预留滚动条槽位（`scrollbar-gutter: stable; overflow-y: auto; overflow-x: clip;`）。对于对话流与底部悬浮输入框这类需要严格对齐中轴线的居中阅读列，应使用 `scrollbar-gutter: stable both-edges` 锁定双侧中线。优先采用标准 `scrollbar-width: thin` + `scrollbar-gutter: stable`（或真正的悬浮滚动条组件），避免用全局 `::-webkit-scrollbar` 固定宽度破坏悬浮滚动条。
+
+2. **统一壳层几何令牌与首帧渲染前同步初始化**
+   - 通过单一 CSS 自定义属性契约统一所有页面骨架：一致的顶栏高度（`--shell-header-h: 2.75rem`）、一致的内容宽度档位（`--page-max-w: 72rem`、`--reading-max-w: 48rem`）与一致的同级页面内外边距（禁止不同子页面分别硬编码 `px-3.5`、`px-5` 或外层 `p-4`）。
+   - 首帧前内联脚本写入的 CSS 变量名必须与布局样式实际读取的变量名严格一致（避免诸如脚本写入 `--ws-left-w`/`--ws-right-w` 而 CSS 实际读取 `--resized-width` 的死变量失配）。
+   - 在首帧绘制前同步解析持久化的主题、语言（`en` / `zh-CN`）与桌面端断点，彻底消除中文用户在首帧后的 `en -> zh-CN` 宽度重排及暗色模式图标闪白。认证与数据加载期间保持壳层框架挂载并在槽位内渲染骨架屏，禁止用整页纯文本加载态替换整个视口。
+
+3. **定宽轨道网格、固定列宽表格、稳定筛选栏与等宽数字**
+   - **卡片网格**：统一强制 `grid-template-columns: repeat(N, minmax(0, 1fr))`，并在**每一类**卡片节点上同时设置 `min-w-0 overflow-hidden`，防止超长等宽字体 ID、`canonical_ref` 或 URL 撑破网格轨道。
+   - **数据表格**：凡支持行内编辑（`<Input>`、图标选择器）或筛选的表格一律采用 `table-layout: fixed`（`table-fixed`）并声明显式列宽（`<colgroup>` 或固定宽度操作列），防止点击编辑或筛选行时全表列宽跳动。
+   - **筛选与页签工具栏**：主页签、状态筛选胶囊与搜索框使用固定最小高度槽位（`min-h-9`）；二级筛选条采用预留槽位或紧凑弹层，避免切换页签时内容区纵向跳动。
+   - **动态计数与计时器**：所有徽章计数、预算 Token 读数、延迟数值与每秒跳动的计时器一律启用 `tabular-nums`。
+
+4. **确定性四态异步渲染与脱离文档流的瞬态状态条**
+   - 严格区分 `loading | error | empty | ready` 四态，严禁让 `loading === true` 落入 `empty` 分支（消除目录加载/刷新时的「伪空态高度塌陷 -> 数据返回后滚动条再现」抖动）；后台刷新期间保留上一次有效数据（stale-while-revalidate），不要把区块塌陷为 `null`。
+   - 瞬态执行进度条、上下文压缩提示与未保存警告应放入预留定高顶栏槽位或浮动层，不要条件性地插入到滚动区域上方的普通 flex 文档流中。
+   - 禁止在布局容器与卡片上使用宽泛的 `transition-all`，须改为精确属性（`transition-colors`、`transition-opacity`、`transition-transform`）。
+
+5. **自动化防抖动回归门禁**
+   - 通过静态规则禁止未经 `scrollbar-gutter: stable` 保护的裸 `overflow-y-auto`、缺少 `min-w-0` 约束的网格卡片及布局容器上的 `transition-all`。
+   - 在浏览器端到端测试（Playwright）中断言：在能力中心、制品库、项目空间、控制平面与对话区切换各筛选/页签状态（覆盖溢出与非溢出边界）时，标题、页签栏、筛选栏与网格左右边界的 `getBoundingClientRect().x` 偏移量恒为 `0`，且 `en` / `zh-CN` 冷启动 `CLS === 0`。
+
+---
+
+## 7. 部署拓扑与安全响应头
+
+### 7.1 拓扑一：同源共置部署（推荐默认）
+
+单个 HTTPS 源站同时承载上层工作区（`/`）、控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），同时将边界 2 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
+
+- **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供边界 4 Collabora/ONLYOFFICE 与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及 Docker Compose A3 开箱即用对齐。
+- **必备安全响应头**（当前由 `apps/web/next.config.ts` 与 `apps/web/lib/security/csp.ts` 下发；规划中的独立 SPA/BFF 拓扑必须在静态服务或入口反代继续保留）：
+  - 全局 `/*`：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` 以及 CSP（`frame-ancestors 'none'`）。
+  - 公开媒体交接 `/p/*`（及私有分享令牌页）：`Referrer-Policy: no-referrer`、`Cache-Control: no-store, private`、`X-Robots-Tag: noindex, nofollow`。
+
+### 7.2 拓扑二：企业级分源与网络隔离部署
+
+需要将 `/admin` 与公网彻底隔离，或由单个 Veronica 控制平面服务多个独立定制上层应用时，可拆分为不同源站部署：
+
+| 源站 | 网络可达范围 | 承载界面面 | BFF 边缘策略 |
+| :--- | :--- | :--- | :--- |
+| `https://admin.corp.internal` | 仅限内网 VPN / mTLS | 控制平面（`/admin`）+ BFF | 启用平台管理路由（`/api/platform/*`，后端仍强制 `platform:*` RBAC）；独立 OIDC 回调 |
+| `https://app.corp.example` | 企业内网 / 客户侧边缘 | 定制上层应用 + `/share/*` + `/p/*` + BFF | 在入口/BFF 边缘**硬关闭** `/api/platform/*`；如需跳转控制平面通过显式 `CONTROL_PLANE_URL` 配置；独立 OIDC 回调 |
+| `https://preview.corp-sandbox.example` | 独立无 Cookie HTTPS 源站 | 边界 2 `scripts/preview-server.ts`（`/frame`、`/healthz`） | 设置 `STUDIO_ORIGIN=https://app.corp.example`；不共享 Cookie 或鉴权头 |
+
+### 7.3 跨源契约与多副本运维核查
+
+- **辅助通道精确源站绑定**：
+  - 沙箱实时画面（`ComputerLiveViewer.tsx`）：浏览器持一次性 `connection_ticket` 直连沙箱 `wss://` 网关，应用源站必须精确列入 `[composable.live].allowed_origins`。
+  - 边界 4 Office 套件（`OfficeEngineFrame.tsx`）：应用源站必须与 `STUDIO_SITE_ORIGIN`、`VERONICA_OFFICE_POSTMESSAGE_ORIGIN` 及 Collabora `--o:net.frame_ancestors` 一致。
+  - 边界 2 隔离预览（`IsolatedPreview.tsx` + `lib/security/csp.ts`）：当前构建期环境变量需保持一致（客户端读取 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN`，CSP `frame-src` 读取 `NEXT_PUBLIC_PREVIEW_ORIGIN`——在规划中的运行时 `GET /api/config` 替换构建期注入前，请将两者同时设为相同的边界 2 HTTPS 源站）。
+- **BFF 多副本扩展注意**：当前 `apps/web/server/` 中的会话吊销表（`server/auth/session.ts`）与公开分享/媒体交接限流器（`server/share/rateLimiter.ts`、`server/handoff/rateLimiter.ts`）为进程内内存实现；横向扩展多副本 BFF 前需启用粘性会话或接入共享 Redis/PostgreSQL 存储。
+
+---
+
+## 8. 上游升级 SOP 与合入前验证清单
+
+下游分叉仓库升级到新的 Veronica 上游版本时，按以下可重复步骤执行：
+
+1. **拉取并审阅上游契约变更**：
+   ```bash
+   git fetch upstream
+   git log HEAD..upstream/main --oneline
+   git diff HEAD..upstream/main -- apps/web/plugins/registry.ts apps/web/lib/workspace/studioPluginHost.ts apps/web/studio.policy.ts
+   ```
+2. **在独立升级分支干净合入**：
+   ```bash
+   git checkout -b chore/upgrade-veronica
+   git merge upstream/main
+   ```
+   只要下游改动严格收口在 `apps/web/extensions/**` 与 `extensions/modules/**`，常规升级可避免核心文件冲突。
+3. **运行全链路回归验证**：
+   ```bash
+   # 1. 空白与格式检查
+   git diff --check
+
+   # 2. 平台底座防漂移与集成回归（Python 3.14+ 统一使用 -B）
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests/integration/test_platform_foundation_sync.py
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
+
+   # 3. 独立 Go Witness 离线校验器
+   (cd tools/witness_go && go vet ./... && go test -count=1 ./...)
+
+   # 4. Web Studio 单测、严格 TypeScript 类型检查与生产构建
+   (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
+   ```
+4. **重新准入自定义 B08 模块并验证预发环境**：若更新了 `extensions/modules/` 下的自定义模块，请重新计算 `manifest_digest` 并经 `/admin` 或 `/v1/tenants/{tid}/modules/{module_dir}/admit` 重新准入；在预发环境逐项确认 `/health`、`/ready`、`/workspace`、`/admin`、`/ext/<slug>`、HITL 门禁以及各筛选态零水平抖动后再发布生产。
+
+---
+
+## 9. 关联文档
+
+- [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)：所有权边界表、下游 B08 模块隔离（`VERONICA_EXTRA_MODULES_DIR`）与治理红线
+- [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)（[English](EXTENSION_SDK_GUIDE.md)）：`StudioPluginHost`、`CAP-03` CAS 文档与动作、`CAP-04` CoW 流式归约、`CAP-05` Track 2/放映舞台/二维码、`CAP-07` B08 清单、`CAP-08` 外部技能与 `CAP-14` ZIP/媒体交接完整配方
+- [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)（[English](PLATFORM_EXTENSION_FOUNDATION.md)）：`CAP-01`–`CAP-14` 权威能力状态与验证边界
+- [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)（[English](PLATFORM_REQUIREMENT_INTAKE.md)）：跨团队提交领域无关底座缺口的标准模板与红线
+- [统一双模式浏览器与本地浏览器连接器架构规范](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md)（[English](BROWSER_CONNECTOR_ARCHITECTURE.md)）：模式 1 云端沙箱浏览器与模式 2 本地 MV3 浏览器连接器的架构设计与底座准入提案
+- [实机演示与可运行示例](EXAMPLES.zh-CN.md)（[English](EXAMPLES.md)）：一键启动脚本、零依赖 Python 演示与扩展区定制示例
+- [部署与运维指南](DEPLOYMENT.zh-CN.md)（[English](DEPLOYMENT.md)）：Option A3 Docker Compose、PostgreSQL 18 高可用、Ed25519 轮换与 Kubernetes 清单

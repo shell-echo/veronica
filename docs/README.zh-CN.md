@@ -6,7 +6,9 @@
 
 | 文档 | 内容说明 | English |
 | :--- | :--- | :--- |
-| [实机演示与示例](EXAMPLES.zh-CN.md) | Web Studio 实机截图、零依赖可运行 Python 示例脚本、`studio.config.ts` 定制配方与离线审计示例 | [Live Demos & Examples](EXAMPLES.md) |
+| [实机演示与示例](EXAMPLES.zh-CN.md) | Web Studio 实机截图、零依赖可运行 Python 示例脚本、`apps/web/extensions/` 定制配方与离线审计示例 | [Live Demos & Examples](EXAMPLES.md) |
+| [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) | 将 Veronica Web 作为应用模板进行二次开发的完整手册：定制分层、控制平面与应用解耦、BFF 与 SSE 线协议、`CAP-01`–`CAP-14` 复用、UI 布局稳定性不变量、部署拓扑与上游升级 SOP | [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) |
+| [统一双模式浏览器与本地浏览器连接器架构规范](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md) | 模式 1 云端沙箱浏览器与模式 2 本地 MV3 用户浏览器连接器提案：可选 `/api/connector/*` 与 Native Messaging MCP 拓扑、双门禁 HITL、`outcome_unknown` 围栏及底座需求准入提案 | [Browser Connector Architecture](BROWSER_CONNECTOR_ARCHITECTURE.md) |
 | [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md) | 平台级扩展底座 `CAP-01`–`CAP-14` 唯一事实源，涵盖官方可选插件包、可写 Host SDK、服务端动作与 HITL、CoW 流式画布、Track 2 与通用画布套件、自描述 B08、外部技能目录、OTLP 遥测及受治理 ZIP/媒体交接 | [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) |
 | [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md) | 含 TypeScript/HTTP/JSON 实战配方的开发者参考手册，详述 `StudioPluginHost`、CAS 文档与 HITL 动作（`CAP-03`）、CoW 流式归约、Track 2 与 `PresentationStageChrome`/本地二维码弹窗（`CAP-05`）、B08 模块（`CAP-07`）、外部技能（`CAP-08`）与 ZIP/公开媒体交接（`CAP-14`） | [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) |
 | [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) | 跨团队评估现有能力与提出领域无关平台底座缺口的标准流程与红线约束 | [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) |

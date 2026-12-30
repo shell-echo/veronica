@@ -148,17 +148,15 @@ To also verify live synthetic ingestion and `/api/public/v2/observations` readba
 
 ---
 
-## 6. Customizing Web Studio in 15 Lines (`studio.config.ts`)
+## 6. Customizing Web Studio in the Upgrade-Safe Extension Zone (`apps/web/extensions/`)
 
-Teams can white-label the Web Studio, add custom tool-result cards, and configure HITL-gated tools without touching BFF authentication or Sig v2 signing:
+Do **not** edit `apps/web/studio.config.ts` or `apps/web/studio.policy.ts` directly. Teams can white-label the Web Studio, register custom plugins or `/ext/<slug>` pages, and add server-enforced HITL-gated tools exclusively inside the downstream extension zone (`apps/web/extensions/index.ts` and `apps/web/extensions/policy.ts`) without touching BFF authentication, Sig v2 signing, or upstream core files:
 
 ```ts
-// apps/web/studio.config.ts
-import { builtinGovernancePlugin } from './plugins/builtins';
-import { defineStudioConfig } from './plugins/registry';
-import { DEFAULT_HITL_APPROVAL_TOOLS } from './studio.policy';
+// apps/web/extensions/index.ts
+import { defineStudioExtension } from '../plugins/registry';
 
-export default defineStudioConfig({
+export const studioExtension = defineStudioExtension({
   branding: {
     productName: 'Acme AI Workbench',
     tagline: 'Governed Enterprise Agent Platform',
@@ -166,15 +164,23 @@ export default defineStudioConfig({
     accentColor: '#0ea5e9',
     accentMuted: 'rgba(14, 165, 233, 0.14)',
   },
-  navigation: [
-    { id: 'workspace', href: '/workspace', label: 'Workspace', description: 'Agent Chat', scope: 'workspace' },
-    { id: 'admin', href: '/admin', label: 'Control Plane', description: 'Governance', scope: 'platform' },
-  ],
-  plugins: [builtinGovernancePlugin],
-  // Also enforced fail-closed server-side in apps/web/app/api/stream/[...path]/route.ts
-  hitlApprovalTools: [...DEFAULT_HITL_APPROVAL_TOOLS],
+  // Selectively disable individual built-in starter skills without editing studio.config.ts
+  disabledStarterSkillIds: ['skill.template.deck'],
+  plugins: [/* your custom StudioPlugin instances */],
+  pages: [/* optional /ext/<slug> ExtensionPageDefinition entries */],
 });
 ```
+
+```ts
+// apps/web/extensions/policy.ts (strictly free of React/JSX/DOM imports)
+// Additive over upstream DEFAULT_HITL_APPROVAL_TOOLS in apps/web/studio.policy.ts;
+// enforced in both the BFF route handlers and Workspace UI.
+export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
+  'custom_write_module',
+];
+```
+
+Official optional first-party packs remain default-off upstream and are enabled at build time via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (see [apps/web/plugins/packs/README.md](../apps/web/plugins/packs/README.md)). For the full customization architecture, BFF/SSE wire contract, and upstream upgrade workflow, see [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) and [Business Secondary Development & Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md).
 
 To enable Enterprise OIDC SSO (Okta, Entra ID, Keycloak, Google Workspace), set environment variables on the Web Studio server—no code changes required:
 

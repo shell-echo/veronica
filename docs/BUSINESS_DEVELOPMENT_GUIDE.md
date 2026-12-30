@@ -74,19 +74,28 @@ export const studioExtension = defineStudioExtension({
     accentColor: '#2563eb',
     accentMuted: 'rgba(37, 99, 235, 0.14)',
   },
-  // Set to false to hide upstream's generic starter templates (/brief, /research, /deck, /workflow)
-  includeStarterTemplates: false,
+  // Set to false to hide all upstream starter templates, or use `disabledStarterSkillIds`
+  // (e.g. `['skill.template.deck']`) to replace individual built-in starter skills selectively.
+  includeStarterTemplates: true,
+  disabledStarterSkillIds: ['skill.template.deck'],
   plugins: [customDomainPlugin],
   pages: [
     {
       slug: 'overview',
       title: { en: 'Overview', 'zh-CN': '扩展总览' },
       description: { en: 'Tenant summary and workflow status.', 'zh-CN': '租户摘要与工作流运行状态。' },
-      // Mandatory fail-closed RBAC permission key checked on the server before rendering
+      // Mandatory fail-closed RBAC permission key checked before rendering
       permission: 'agent:grant:read',
       showInNav: true,
-      render: ({ sessionInfo, locale }) => (
-        <CustomExtensionView sessionInfo={sessionInfo} locale={locale} />
+      // Optional: use `'fullscreen-studio'` to lock viewport height and remove the default outer header
+      layout: 'fullscreen-studio',
+      // Prefer the sanitized `sessionSummary` DTO (strips `csrfToken` and `tenantId`) + typed `searchParams`
+      render: ({ sessionSummary, searchParams, locale }) => (
+        <CustomExtensionView
+          sessionSummary={sessionSummary}
+          searchParams={searchParams}
+          locale={locale}
+        />
       ),
     },
   ],
@@ -103,7 +112,7 @@ export const studioExtension = defineStudioExtension({
 #### Automatic Validation & Fail-Closed Rules
 
 - **Compile-Time & Startup Contract Validation**: `defineStudioExtension` and `applyStudioExtension` leverage TypeScript typechecking (`pnpm typecheck`) plus fail-closed startup validation so any incompatible field or schema change fails fast during build or startup.
-- **Server-Gated Custom Pages (`/ext/<slug>`)**: Every entry in `pages` is automatically mounted at `/ext/<slug>`. The Next.js Server Component (`apps/web/app/ext/[slug]/page.tsx`) verifies the signed session cookie and live Veronica Sig v2 `/rbac/whoami` + `/v1/platform/whoami` permissions on the server before rendering the client extension wrapper (`ExtensionSlugClient` with an isolated `ExtensionPageErrorBoundary`). Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, must be unique, and **must declare a non-empty `permission`**. Note: never embed secrets or static confidential data in client component bundles; all sensitive data must still be fetched through authorized backend APIs.
+- **Server-Gated Custom Pages (`/ext/<slug>`)**: Every entry in `pages` is automatically mounted at `/ext/<slug>`. The server route (`apps/web/app/ext/[slug]/page.tsx`) verifies the signed session cookie and live Veronica Sig v2 `/rbac/whoami` + `/v1/platform/whoami` permissions before rendering the client extension wrapper (`ExtensionSlugClient` with an isolated `ExtensionPageErrorBoundary`). Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, must be unique, and **must declare a non-empty `permission`**. Extension pages should consume `sessionSummary` (`StudioPageSessionSummary`, which strips `csrfToken` and `tenantId`) and `searchParams` (`sessionId`, `branchLeafId`, `artifactId`, `raw`); legacy `sessionInfo` remains passed solely for backward compatibility. Note: never embed secrets or static confidential data in client component bundles; all sensitive data must still be fetched through authorized backend APIs.
 - **Plugin Uniqueness**: Plugin IDs, skill IDs, slash commands, artifact renderer IDs, tool renderer IDs, and inspector panel IDs are validated fail-closed for safe formats and global uniqueness.
 
 ### 3.2 Server-Enforced HITL Tool Policy (`apps/web/extensions/policy.ts`)
@@ -117,7 +126,16 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/app/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/app/api/tenant/[...path]/route.ts` for `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/sandbox/exec`, and `/sandbox/files`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`. Upstream default HITL tools (`workspace_search_module`, `json_policy_eval_module`, `sandbox_exec`, `sandbox_python`, `sandbox_write_file`) are always preserved additively — even when `STUDIO_HITL_APPROVAL_TOOLS` is set at runtime.
+Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/app/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/app/api/tenant/[...path]/route.ts` covering `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/mcp`, `/sandbox/exec`, `/sandbox/files`, `/uploads`, `/sandbox/capabilities/{cap}/ensure` and `/sandbox/grants` with `access_mode: 'control'`, and `/computer/connections`, `/computer/connections/{cid}/mode`, and `/computer/control`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`.
+
+Upstream `apps/web/studio.policy.ts` separates tiered defaults from the optional strict sandbox profile:
+
+- **`DEFAULT_HITL_APPROVAL_TOOLS` (always preserved additively)**: `workspace_search_module`, `json_policy_eval_module`, `sandbox_takeover`, `sandbox_web_preview_interact`.
+- **`STRICT_SANDBOX_HITL_TOOLS` (opt-in via `STUDIO_HITL_APPROVAL_TOOLS=strict` or individual tool names)**: `sandbox_exec`, `sandbox_python`, `sandbox_write_file`, `sandbox_str_replace`, `present_files`.
+
+Even when `STUDIO_HITL_APPROVAL_TOOLS` is set at runtime, `DEFAULT_HITL_APPROVAL_TOOLS` and `EXTENSION_HITL_APPROVAL_TOOLS` are always merged additively.
+
+> **Honesty Boundary**: The current BFF HITL route gate checks the `X-Studio-Hitl-Approved: 1` client confirmation header alongside server-enforced session auth, CSRF, and Veronica RBAC. Server-issued single-use cryptographic `approval_token` enforcement with SoD is implemented at the backend (`CAP-03`, `VERONICA_REQUIRE_TURN_ACTION_APPROVAL_TOOLS` / `VERONICA_REQUIRE_HANDOFF_ACTION_APPROVAL`), while full Web UI cutover from the BFF confirmation header to server `action_approval` dialogs remains an open qualification item (see [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md)).
 
 ---
 
@@ -208,6 +226,10 @@ Downstream customizations **must never** violate Veronica's core authority and g
 
 ## Related Guides
 
+- [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) ([简体中文](WEB_DEVELOPER_GUIDE.zh-CN.md)) — complete developer manual for customizing Veronica Web as an application template, Control Plane vs. App boundaries, BFF + SSE wire protocol, UI layout stability invariants, and co-hosted vs. split-origin deployment.
+- [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — TypeScript/HTTP/JSON recipes for `StudioPluginHost` (`CAP-02`), CAS documents & server HITL actions (`CAP-03`), CoW streaming (`CAP-04`), Track 2 & QR primitives (`CAP-05`), B08 modules (`CAP-07`), external skills (`CAP-08`), and ZIP/media handoff (`CAP-14`).
+- [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) ([简体中文](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)) — authoritative ledger of `CAP-01`–`CAP-14` platform capabilities and verification scope.
+- [Unified Two-Mode Browser & Local Browser Connector Architecture](BROWSER_CONNECTOR_ARCHITECTURE.md) ([简体中文](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md)) — architecture specification and platform intake proposal for Mode 1 cloud sandbox browsing vs. Mode 2 local MV3 user-browser connector.
 - [Extensible Workspace Plugins & Security Sandbox Guide](PLUGIN_AND_SANDBOX_GUIDE.md) — `StudioPlugin` authoring, `veronica-followup` protocol, `shell-echo/sandbox` integration, and autonomous sandbox tool loops.
 - [Architecture](ARCHITECTURE.md) — System layers, RBAC permission matrix, and persistence boundaries.
 - [Deployment & Operations](DEPLOYMENT.md) — Option A3 containers, PostgreSQL 18 HA, Ed25519 key rotation, and Kubernetes manifests.

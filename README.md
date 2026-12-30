@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`, `office_and_preview_studio_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
+See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`, `office_and_preview_studio_demo.py`, `governed_otlp_langfuse_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
 
 ---
 
@@ -75,6 +75,7 @@ See [Architecture](docs/ARCHITECTURE.md) for the full layer model, execution & r
   - Hard post-call circuit breaking, split-commit crash reconciliation (`BP03R1` usage ledger vs `BP01` pending turn receipt), atomic tool-call deduplication (`AgentToolCallClaimPort`), and cooperative run cancellation (`POST .../agent/runs/{run_id}/cancel`).
   - Branching tree sessions (`agent_session_entries`, `version` CAS, `active_leaf_id`, `POST .../branch`) with `BP03R2` v2 full-tree erasure tombstones (`sqlite-secure-delete-and-wal-checkpoint` with `erasure_proof_version` and pending recovery on blocked WAL checkpoints; `postgresql-logical-delete-tombstone` on PostgreSQL) and strict tri-split isolation of `reasoning_content`.
 - **OpenAI, Streaming & MCP Compatibility**: Governed OpenAI Chat Completions (`/v1/tenants/{tenant}/openai/v1/chat/completions`, sync & SSE), OpenAI Responses API (`/v1/tenants/{tenant}/openai/v1/responses`, sync, SSE, and ASGI WebSocket), `/v1/tenants/{tenant}/agent/ws` ASGI WebSocket, plus MCP JSON-RPC over HTTP and `stdio` supporting protocol revisions `2025-11-25` through `2024-11-05`.
+- **Zero-Dependency OTLP Tracing & Optional Langfuse v4 Integration (`CAP-13`, `partial`)**: Pure-stdlib internal trace pipeline (`src/veronica/telemetry/`) with per-stream isolated ContextVars, closed-domain `prod_zero_pii` / redacted `dev_whitebox` profiles, fail-closed export authorization, explicit `standard` / `langfuse_v3` / `langfuse_v4` OTLP/HTTP JSON projectors, optional local Compose overlay (`deploy/compose/observability.langfuse.yaml`), and backend-free external OTLP/Langfuse Cloud overlay (`deploy/compose/observability.otlp.yaml`) — see [OTLP Telemetry & Langfuse Integration](docs/OBSERVABILITY_OTLP_LANGFUSE.md).
 - **Production Operations & HA**: Option A3 non-root read-only containers (`Dockerfile` target `a3`, `compose.yaml`), PostgreSQL 18 shared CAS state with `pg_advisory_lock` fencing and WAL-logged replay nonces (verified eagerly at signed startup and `/ready`), `X-Veronica-Sig-Version: 2` canonical request signing for streaming/tree/cancel/WS routes, bounded stream backpressure (`429`) with `RUNNING -> DRAINING -> CLOSED` shutdown draining, Kubernetes manifests (`deploy/k8s/`), zero-downtime 3-phase Ed25519 key rotation, and zero-PII Prometheus metrics (`GET /metrics?format=prometheus`).
 
 > **Supported Scope & Honesty Boundary**<br/>
@@ -144,7 +145,7 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
 | `apps/web/` | Decoupled, developer-customizable Web Studio & Enterprise Control Plane template (Node.js 26 Active LTS, Next.js 16, React 19, TypeScript 7, **shadcn/ui** + Radix UI Light/Dark theme, server-side Sig v2 BFF, OIDC PKCE + pure-Node JWKS, `/workspace`, `/admin`, plugin & HITL policy) |
-| `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain, and Office Studio theming + on-demand `office` sandbox plugin + governed share isolation) |
+| `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain, Office Studio theming + on-demand `office` sandbox plugin + governed share isolation, and OTLP/Langfuse v4 trace tree + redaction & fail-closed authorization) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `extensions/` | Built-in declarative skills (`extensions/skills/`) and upgrade-safe downstream extension zones (`extensions/modules/` via `VERONICA_EXTRA_MODULES_DIR`, plus external governed skill catalogs via `VERONICA_EXTRA_SKILLS_DIR`; see [extensions/README.md](extensions/README.md)) |
 | `deploy/` | Deployment manifests: root `compose.yaml` (Option A3 default), specialized Compose files (`deploy/compose/`), native Collabora Office Studio theme package (`deploy/office/`), on-demand sandbox capability plugins (`deploy/sandbox/plugins/office/`), and hardened Kubernetes baselines (`deploy/k8s/`) |
@@ -166,7 +167,8 @@ On a fresh clone, hydrate the 9 locked contract artifacts first (`tools/contract
 # Restore SHA-256 locked contract artifacts (required on a clean checkout)
 python3 -B tools/contract/setup.py --download-artifacts-only
 
-# Dual-version Python integration suite (zero mandatory external deps)
+# Dual-version Python unit & integration suites (zero mandatory external deps)
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.unit.test_telemetry_otlp tests.unit.test_skills
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
 # Zero-dependency Go Witness verification

@@ -13,10 +13,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import dataclass
+import errno
 import http.client
 import ipaddress
 import json
+import os
 import re
+import selectors
 import socket
 import ssl
 import threading
@@ -222,6 +225,113 @@ class SafeEgressPolicy:
         )
 
 
+def _connect_pinned_tcp_socket(
+    conn: Any,
+    pinned_ip: str,
+    port: int,
+    connect_timeout: float,
+    deadline_monotonic: Optional[float] = None,
+) -> socket.socket:
+    """Create, register, and non-blocking-dial a TCP socket so drain aborts interrupt TCP connect (P2-07)."""
+    if getattr(conn, '_aborted', False):
+        raise TimeoutError('egress-connection-aborted')
+    eff_timeout = max(0.01, float(connect_timeout))
+    connect_dl = time.monotonic() + eff_timeout
+    if deadline_monotonic is not None:
+        connect_dl = min(connect_dl, float(deadline_monotonic))
+        if connect_dl <= time.monotonic():
+            raise TimeoutError('egress-deadline-exceeded')
+    addr_obj = ipaddress.ip_address(pinned_ip)
+    family = socket.AF_INET6 if addr_obj.version == 6 else socket.AF_INET
+    raw_sock = socket.socket(family, socket.SOCK_STREAM)
+    conn._raw_sock = raw_sock
+    conn.sock = raw_sock
+    try:
+        if getattr(conn, '_aborted', False):
+            raise TimeoutError('egress-connection-aborted')
+        sockaddr = (pinned_ip, port, 0, 0) if family == socket.AF_INET6 else (pinned_ip, port)
+        raw_sock.setblocking(False)
+        err = raw_sock.connect_ex(sockaddr)
+        if err not in (0, errno.EINPROGRESS, errno.EALREADY, errno.EWOULDBLOCK):
+            raise OSError(err, os.strerror(err))
+        if err != 0:
+            with selectors.DefaultSelector() as sel:
+                sel.register(raw_sock, selectors.EVENT_WRITE)
+                while True:
+                    if getattr(conn, '_aborted', False):
+                        raise TimeoutError('egress-connection-aborted')
+                    rem = connect_dl - time.monotonic()
+                    if rem <= 0.0:
+                        raise TimeoutError('egress-connect-timeout')
+                    if sel.select(timeout=min(0.05, rem)):
+                        so_err = raw_sock.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                        if so_err != 0:
+                            raise OSError(so_err, os.strerror(so_err))
+                        break
+        if getattr(conn, '_aborted', False):
+            raise TimeoutError('egress-connection-aborted')
+        rem_after = connect_dl - time.monotonic()
+        if rem_after <= 0.0:
+            raise TimeoutError('egress-deadline-exceeded')
+        raw_sock.settimeout(max(0.01, rem_after))
+        return raw_sock
+    except Exception:
+        try:
+            raw_sock.close()
+        except Exception:
+            pass
+        conn._raw_sock = None
+        conn.sock = None
+        raise
+
+
+def _do_tls_handshake_interruptible(
+    conn: Any,
+    wrapped: ssl.SSLSocket,
+    hs_timeout: float,
+    deadline_monotonic: Optional[float] = None,
+) -> None:
+    """Run non-blocking TLS handshake via selector so abort/drain terminates deterministically (P1-8/P2-07)."""
+    hs_dl = time.monotonic() + max(0.01, float(hs_timeout))
+    if deadline_monotonic is not None:
+        hs_dl = min(hs_dl, float(deadline_monotonic))
+    if hs_dl <= time.monotonic():
+        raise TimeoutError('egress-deadline-exceeded')
+    # Fallback cleanly if a test passes a mock SSL socket without an OS file descriptor.
+    try:
+        fd = wrapped.fileno()
+    except Exception:
+        fd = -1
+    if fd < 0:
+        wrapped.settimeout(max(0.01, hs_dl - time.monotonic()))
+        wrapped.do_handshake()
+        return
+
+    wrapped.setblocking(False)
+    with selectors.DefaultSelector() as sel:
+        while True:
+            if getattr(conn, '_aborted', False):
+                raise TimeoutError('egress-connection-aborted')
+            rem = hs_dl - time.monotonic()
+            if rem <= 0.0:
+                raise TimeoutError('egress-tls-handshake-timeout')
+            try:
+                wrapped.do_handshake()
+                return
+            except ssl.SSLWantReadError:
+                key = sel.register(wrapped, selectors.EVENT_READ)
+                try:
+                    sel.select(timeout=min(0.05, rem))
+                finally:
+                    sel.unregister(key.fileobj)
+            except ssl.SSLWantWriteError:
+                key = sel.register(wrapped, selectors.EVENT_WRITE)
+                try:
+                    sel.select(timeout=min(0.05, rem))
+                finally:
+                    sel.unregister(key.fileobj)
+
+
 class _PinnedHTTPSConnection(http.client.HTTPSConnection):
     """HTTPS connection that dials an exact pinned IP with separate connect & read timeouts and preserved SNI."""
 
@@ -234,21 +344,25 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
         connect_timeout: float,
         read_timeout: float,
         context: ssl.SSLContext,
+        deadline_monotonic: Optional[float] = None,
     ) -> None:
         super().__init__(host, port=port, timeout=read_timeout, context=context)
         self._pinned_ip = pinned_ip
         self._sni_host = host
         self._connect_timeout = float(connect_timeout)
         self._read_timeout = float(read_timeout)
+        self._deadline_monotonic = float(deadline_monotonic) if deadline_monotonic is not None else None
         self._raw_sock: Optional[socket.socket] = None
         self._aborted: bool = False
 
     def connect(self) -> None:
-        if self._aborted:
-            raise TimeoutError('egress-connection-aborted')
-        raw_sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
-        self._raw_sock = raw_sock
-        self.sock = raw_sock
+        raw_sock = _connect_pinned_tcp_socket(
+            self,
+            self._pinned_ip,
+            self.port,
+            self._connect_timeout,
+            self._deadline_monotonic,
+        )
         try:
             wrapped = self._context.wrap_socket(
                 raw_sock,
@@ -259,9 +373,21 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             self.sock = wrapped
             if self._aborted:
                 raise TimeoutError('egress-connection-aborted')
-            wrapped.settimeout(self._connect_timeout)
-            wrapped.do_handshake()
-            wrapped.settimeout(self._read_timeout)
+            _do_tls_handshake_interruptible(
+                self,
+                wrapped,
+                self._connect_timeout,
+                self._deadline_monotonic,
+            )
+            if self._aborted:
+                raise TimeoutError('egress-connection-aborted')
+            r_timeout = self._read_timeout
+            if self._deadline_monotonic is not None:
+                rem_r = self._deadline_monotonic - time.monotonic()
+                if rem_r <= 0.0:
+                    raise TimeoutError('egress-deadline-exceeded')
+                r_timeout = min(r_timeout, rem_r)
+            wrapped.settimeout(max(0.01, r_timeout))
         except Exception:
             for s in (self.sock, raw_sock):
                 if s is not None:
@@ -285,26 +411,34 @@ class _PinnedHTTPConnection(http.client.HTTPConnection):
         pinned_ip: str,
         connect_timeout: float,
         read_timeout: float,
+        deadline_monotonic: Optional[float] = None,
     ) -> None:
         super().__init__(host, port=port, timeout=read_timeout)
         self._pinned_ip = pinned_ip
         self._connect_timeout = float(connect_timeout)
         self._read_timeout = float(read_timeout)
+        self._deadline_monotonic = float(deadline_monotonic) if deadline_monotonic is not None else None
         self._raw_sock: Optional[socket.socket] = None
         self._aborted: bool = False
 
     def connect(self) -> None:
-        if self._aborted:
-            raise TimeoutError('egress-connection-aborted')
-        raw_sock = socket.create_connection((self._pinned_ip, self.port), self._connect_timeout)
-        self._raw_sock = raw_sock
-        self.sock = raw_sock
-        if self._aborted:
-            raw_sock.close()
-            self._raw_sock = None
-            self.sock = None
-            raise TimeoutError('egress-connection-aborted')
-        self.sock.settimeout(self._read_timeout)
+        raw_sock = _connect_pinned_tcp_socket(
+            self,
+            self._pinned_ip,
+            self.port,
+            self._connect_timeout,
+            self._deadline_monotonic,
+        )
+        r_timeout = self._read_timeout
+        if self._deadline_monotonic is not None:
+            rem_r = self._deadline_monotonic - time.monotonic()
+            if rem_r <= 0.0:
+                raw_sock.close()
+                self._raw_sock = None
+                self.sock = None
+                raise TimeoutError('egress-deadline-exceeded')
+            r_timeout = min(r_timeout, rem_r)
+        self.sock.settimeout(max(0.01, r_timeout))
 
 
 class PinnedEgressHttpClient:
@@ -494,8 +628,13 @@ class PinnedEgressHttpClient:
         deadline_monotonic: Optional[float] = None,
         on_conn_open: Optional[Callable[[http.client.HTTPConnection], None]] = None,
         on_conn_close: Optional[Callable[[http.client.HTTPConnection], None]] = None,
+        before_send: Optional[Callable[[], None]] = None,
     ) -> Tuple[int, Dict[str, str], bytes]:
-        """Dial an already validated & DNS-pinned `ResolvedEgressTarget` with absolute deadline enforcement."""
+        """Dial an already validated & DNS-pinned `ResolvedEgressTarget` with absolute deadline enforcement.
+
+        When `before_send` is supplied, TCP + TLS handshake completes first and `before_send()`
+        is invoked BEFORE writing any HTTP request line, headers, or body bytes (P1-02).
+        """
         base_timeout = float(timeout) if timeout is not None else self._policy.read_timeout_seconds
         eff_deadline = (
             float(deadline_monotonic)
@@ -534,6 +673,7 @@ class PinnedEgressHttpClient:
                 connect_timeout=connect_timeout,
                 read_timeout=read_timeout,
                 context=self._ssl_context,
+                deadline_monotonic=eff_deadline,
             )
         else:
             conn = _PinnedHTTPConnection(
@@ -542,10 +682,22 @@ class PinnedEgressHttpClient:
                 pinned_ip=target.pinned_ip,
                 connect_timeout=connect_timeout,
                 read_timeout=read_timeout,
+                deadline_monotonic=eff_deadline,
             )
         if on_conn_open is not None:
             on_conn_open(conn)
         try:
+            if before_send is not None:
+                conn.connect()
+                rem_after_connect = eff_deadline - time.monotonic()
+                if rem_after_connect <= 0.0:
+                    raise TimeoutError('egress-deadline-exceeded')
+                before_send()
+                rem_after_check = eff_deadline - time.monotonic()
+                if rem_after_check <= 0.0:
+                    raise TimeoutError('egress-deadline-exceeded')
+                if conn.sock is not None:
+                    conn.sock.settimeout(max(0.01, rem_after_check))
             conn.request(method.upper(), target.path_and_query, body=body, headers=req_headers)
             rem_resp = eff_deadline - time.monotonic()
             if rem_resp <= 0.0:

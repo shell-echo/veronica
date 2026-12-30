@@ -119,7 +119,36 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/office_and_previe
 
 ---
 
-## 5. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
+## 5. 可运行示例四：零依赖 OTLP 链路追踪与 Langfuse v4 隐私/授权边界
+
+无需启动容器或连接外部服务，纯 Python 3.14+ 演示 Veronica 内部链路追踪与 OTLP 导出管线（`CAP-13`）：验证未注入 BP03R2 授权器时对接外部 Langfuse Cloud 默认 fail-closed 拦截（`DenyAllExportAuthorizer`）、向进程内回环 Collector 导出完整的 Langfuse v4 因果链路树（`x-langfuse-ingestion-version: 4`、Basic Auth、Token 统计与白名单模型），并在最终线协议字节上验证 `prod_zero_pii` 闭集隔离与 `dev_whitebox` 的 URL 凭据剥离及 `reasoning_content` 阻断：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_langfuse_demo.py
+```
+
+源码路径：[examples/governed_otlp_langfuse_demo.py](../examples/governed_otlp_langfuse_demo.py)
+
+预期终端输出：
+
+```text
+=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without BP03R2 Authorizer) ===
+  Verified fail-closed external runtime export: enabled=1 authorizer_configured=0 auth_denied_total=1 exported=0
+
+=== 2. Offline Loopback Langfuse v4 Trace Tree (`prod_zero_pii`) ===
+  Exported trace_id=... spans=6 header(x-langfuse-ingestion-version)=4 model=veronica-stub-v1 tokens=200 exported_total=6
+
+=== 3. `dev_whitebox` URL Credential Stripping & Reasoning Isolation ===
+  Exported redacted dev_whitebox trace_id=... verified URL credentials stripped ([REDACTED_QUERY]) and zero secret/reasoning leaks.
+
+DEMO_PASSED: Governed OTLP/Langfuse v4 trace tree, redaction boundaries, and fail-closed authorization verified.
+```
+
+如需同时针对运行中的本地或私网 VPC Langfuse v4 实例验证实时合成链路写入与 `/api/public/v2/observations` 回读，可附加 `--live` 并设置 `VERONICA_DEMO_LANGFUSE_URL`、`VERONICA_DEMO_LANGFUSE_PUBLIC_KEY` 与 `VERONICA_DEMO_LANGFUSE_SECRET_KEY`（详见 [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)）。
+
+---
+
+## 6. 15 行代码完成 Web Studio 二次定制（`studio.config.ts`）
 
 业务团队无需修改任何 BFF 认证或 Sig v2 签名代码，即可快速定制品牌视觉、插件工具渲染器与 HITL 审批门禁工具列表：
 
@@ -159,7 +188,7 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 6. Python + Go 跨语言离线审计验真示例
+## 7. Python + Go 跨语言离线审计验真示例
 
 通过 `/ui`、`/admin` 或 `GET /v1/tenants/{tenant}/agent/audit` 导出任意租户审计快照后，可在完全断网环境下使用双语言独立复核：
 

@@ -1,0 +1,50 @@
+# Optional backend-free external OTLP / Langfuse overlay for `deploy/compose/multitenant.yaml`.
+#
+# Use this overlay when pointing Veronica at an external Langfuse Cloud endpoint
+# (e.g. `https://cloud.langfuse.com/api/public/otel/v1/traces` or
+# `https://us.cloud.langfuse.com/api/public/otel/v1/traces`), a remote self-hosted Langfuse
+# v4/v3 deployment, or any standard OTLP/HTTP JSON collector without spinning up local Langfuse
+# backing containers.
+#
+# Honesty & security boundary:
+# - Application-layer prototype (`application_internal_prototype`); non-authoritative telemetry.
+# - Ordinary `runtime:` business traffic stays FAIL-CLOSED (`DenyAllExportAuthorizer`) until an
+#   authoritative BP03R2 `TelemetryExportAuthorizer` is injected in runtime composition.
+# - `VERONICA_OTLP_PROFILE` defaults to `prod_zero_pii`; remote `dev_whitebox` is blocked unless
+#   explicitly authorized and opted in via `VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX=true`.
+#
+# Usage:
+#   docker compose -f deploy/compose/multitenant.yaml \
+#                  -f deploy/compose/observability.otlp.yaml up -d --build
+
+services:
+  multitenant:
+    environment:
+      VERONICA_OTLP_EXPORT_ENABLED: ${VERONICA_OTLP_EXPORT_ENABLED:-false}
+      VERONICA_OTLP_ENDPOINT: ${VERONICA_OTLP_ENDPOINT:-}
+      VERONICA_OTLP_PROJECTION: ${VERONICA_OTLP_PROJECTION:-langfuse_v4}
+      VERONICA_OTLP_PROFILE: ${VERONICA_OTLP_PROFILE:-prod_zero_pii}
+      VERONICA_OTLP_DESTINATION_ID: ${VERONICA_OTLP_DESTINATION_ID:-otlp_external}
+      VERONICA_OTLP_POLICY_VERSION: ${VERONICA_OTLP_POLICY_VERSION:-v1}
+      VERONICA_OTLP_SERVICE_NAME: ${VERONICA_OTLP_SERVICE_NAME:-veronica-runtime}
+      VERONICA_OTLP_ENVIRONMENT: ${VERONICA_OTLP_ENVIRONMENT:-staging}
+      # Leave empty by default so runtime auto-derives `scheme == https and not allowed_private_cidrs`:
+      # public HTTPS is allowed for Cloud URLs when no private CIDR is configured, and automatically
+      # disabled when `VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS` scopes egress to a private VPC subnet.
+      VERONICA_OTLP_ALLOW_PUBLIC_HTTPS: ${VERONICA_OTLP_ALLOW_PUBLIC_HTTPS:-}
+      VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP: ${VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP:-false}
+      VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS: ${VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS:-}
+      VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX: ${VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX:-false}
+      VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN: ${VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN:-false}
+      VERONICA_OTLP_KNOWN_SAFE_MODELS: ${VERONICA_OTLP_KNOWN_SAFE_MODELS:-}
+      VERONICA_OTLP_KNOWN_SAFE_PROVIDERS: ${VERONICA_OTLP_KNOWN_SAFE_PROVIDERS:-}
+      VERONICA_OTLP_KNOWN_SAFE_OFFERINGS: ${VERONICA_OTLP_KNOWN_SAFE_OFFERINGS:-}
+      VERONICA_OTLP_BASIC_USER: ${VERONICA_OTLP_BASIC_USER:-}
+      VERONICA_OTLP_BASIC_PASSWORD: ${VERONICA_OTLP_BASIC_PASSWORD:-}
+      VERONICA_OTLP_BEARER_TOKEN: ${VERONICA_OTLP_BEARER_TOKEN:-}
+      VERONICA_OTLP_EXTRA_HEADERS: ${VERONICA_OTLP_EXTRA_HEADERS:-}
+      VERONICA_LANGFUSE_PUBLIC_KEY: ${VERONICA_LANGFUSE_PUBLIC_KEY:-}
+      VERONICA_LANGFUSE_SECRET_KEY: ${VERONICA_LANGFUSE_SECRET_KEY:-}
+      # Left empty by default: `langfuse_v4` automatically attaches `x-langfuse-ingestion-version: 4`,
+      # while `langfuse_v3` omits it unless explicitly overridden to `3`.
+      VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-}

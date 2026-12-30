@@ -49,6 +49,13 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 
 完整的 Go Witness 13 个子命令说明与编译方式请参阅 [Go Witness 工具手册](../tools/witness_go/README.zh-CN.md)。
 
+## 可观测性与 Langfuse 分层验证（`CAP-13`）
+
+链路遥测验证严格划分为两层，避免将离线模拟测试误判为真实后端兼容性证明：
+
+1. **离线 CI 门禁（Python 3.14 & 3.15）**：`tests/unit/test_telemetry_otlp.py` 与 `tests/integration/test_telemetry_trace_e2e.py` 在 `main` 分支 push 与 PR 的 CI 中执行，覆盖 OTLP 线协议编码、`langfuse_v3`/`langfuse_v4` 投影头、`prod_zero_pii` 闭集投影、`dev_whitebox` URL 与凭据脱敏、TLS 后写入前授权复核、出站 IP 分类与 fail-open 排水生命周期。
+2. **可选实时 Langfuse v4 资格门禁**：`tests/integration/test_langfuse_live_smoke.py` 面向运行中的本地或私网 VPC Langfuse `4.107.0` 实例验证真实 OTLP v4 摄入（`x-langfuse-ingestion-version: 4`）与 `/api/public/v2/observations` 回读（详见 [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)）。
+
 ## 诚实边界说明
 
 - **自检不替代审批**：代码内建验证器生成的 JSON 证据仅证明当前工作区或导出快照在技术上满足既定结构、安全与一致性约束，其内置诚实标志（例如 `prototype_only`、`production_approved`）不会因测试通过而自动翻转。

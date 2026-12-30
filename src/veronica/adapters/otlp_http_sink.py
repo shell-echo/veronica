@@ -72,6 +72,8 @@ from veronica.telemetry.policy import (
     ExportAuthRequest,
     PrototypeDeploymentExportAuthorizer,
     TelemetryExportAuthorizer,
+    authorize_export_bounded,
+    read_revocation_version_bounded,
     verify_and_rebind_auth_request,
 )
 from veronica.telemetry.ports import NoopTelemetrySink
@@ -97,6 +99,29 @@ _RESERVED_HEADERS_LOWER = frozenset((
     'x-langfuse-ingestion-version',
 ))
 _SAFE_HEADER_NAME_RE = re.compile(r'^[A-Za-z][A-Za-z0-9-]{0,63}\Z')
+
+
+class _OtlpAuthRevokedBeforeWrite(Exception):
+    """Internal control-flow signal raised post-TLS / pre-write when batch auth expired or revoked (P1-02)."""
+
+    def __init__(self, surviving: List['_QueuedItem']) -> None:
+        super().__init__('otlp-auth-revoked-before-write')
+        self.surviving = surviving
+
+
+def _validate_positive_int(name: str, value: Any, *, min_value: int = 1) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < min_value:
+        raise ValueError(f'otlp-invalid-config-{name}')
+    return value
+
+
+def _validate_positive_finite_float(name: str, value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f'otlp-invalid-config-{name}')
+    fval = float(value)
+    if not math.isfinite(fval) or fval <= 0.0:
+        raise ValueError(f'otlp-invalid-config-{name}')
+    return fval
 
 
 class OtlpEgressError(RuntimeError):
@@ -199,9 +224,9 @@ class OtlpEgressPolicy:
         self.allow_insecure_local_http = bool(allow_insecure_local_http)
         self.allowed_private_cidrs = parsed_cidrs
         self.allow_public_https = bool(allow_public_https)
-        self.connect_timeout_seconds = max(0.05, float(connect_timeout_seconds))
-        self.read_timeout_seconds = max(0.05, float(read_timeout_seconds))
-        self.max_response_bytes = max(4096, int(max_response_bytes))
+        self.connect_timeout_seconds = max(0.05, _validate_positive_finite_float('connect_timeout_seconds', connect_timeout_seconds))
+        self.read_timeout_seconds = max(0.05, _validate_positive_finite_float('read_timeout_seconds', read_timeout_seconds))
+        self.max_response_bytes = max(4096, _validate_positive_int('max_response_bytes', max_response_bytes, min_value=1))
 
     @property
     def is_local_or_private_only(self) -> bool:
@@ -212,12 +237,12 @@ class OtlpEgressPolicy:
             addr = addr.ipv4_mapped
         return any(addr in net for net in self.allowed_private_cidrs)
 
-    def _validate_resolved_ips(
+    def _validate_resolved_ips_all(
         self,
         *,
         scheme: str,
         ips: Sequence[str],
-    ) -> str:
+    ) -> Tuple[str, ...]:
         if not ips:
             raise OtlpEgressError('otlp-dns-empty')
         parsed_addrs: List[ipaddress._BaseAddress] = []
@@ -234,29 +259,39 @@ class OtlpEgressPolicy:
                 raise OtlpEgressError('otlp-ip-reserved-blocked')
             parsed_addrs.append(addr)
 
-        # Reject mixed public + private DNS results consistently for BOTH http and https (P0-5).
+        # Reject mixed globally-routable + non-global DNS results consistently for BOTH http and https (P0-5 / P1-07).
         if len(parsed_addrs) > 1:
-            priv_flags = {(a.is_private or a.is_loopback) for a in parsed_addrs}
-            if len(priv_flags) > 1:
+            global_flags = {bool(a.is_global) for a in parsed_addrs}
+            if len(global_flags) > 1:
                 raise OtlpEgressError('otlp-dns-mixed-public-private-blocked')
 
         validated: List[str] = []
         for addr in parsed_addrs:
-            is_priv_or_loop = bool(addr.is_private or addr.is_loopback)
-            in_private = is_priv_or_loop and self._ip_in_allowed_private_cidrs(addr)
+            is_global = bool(addr.is_global)
+            in_private = (not is_global) and self._ip_in_allowed_private_cidrs(addr)
             if scheme == 'http':
-                if not self.allow_insecure_local_http or not is_priv_or_loop or not in_private:
+                if not self.allow_insecure_local_http or is_global or not in_private:
                     raise OtlpEgressError('otlp-http-non-private-ip-blocked')
             else:
-                if is_priv_or_loop:
-                    if not in_private:
-                        raise OtlpEgressError('otlp-https-private-ip-not-allowlisted')
-                else:
+                if is_global:
                     if not self.allow_public_https:
                         raise OtlpEgressError('otlp-https-public-ip-blocked')
+                else:
+                    # Strictly require explicit private CIDR allowlisting for ALL non-global IPs
+                    # (RFC1918, loopback, ULA, CGNAT 100.64.0.0/10, benchmarking, documentation, etc.) (P1-07).
+                    if not in_private:
+                        raise OtlpEgressError('otlp-https-private-ip-not-allowlisted')
             if str(addr) not in validated:
                 validated.append(str(addr))
-        return validated[0]
+        return tuple(validated)
+
+    def _validate_resolved_ips(
+        self,
+        *,
+        scheme: str,
+        ips: Sequence[str],
+    ) -> str:
+        return self._validate_resolved_ips_all(scheme=scheme, ips=ips)[0]
 
     def parse_and_validate_url(self, url: str) -> Tuple[str, str, int, str]:
         if not isinstance(url, str) or not url.strip():
@@ -292,17 +327,31 @@ class OtlpEgressPolicy:
             raise OtlpEgressError('otlp-path-mismatch')
         return scheme, host, port, path
 
-    def resolve_with_ips(self, url: str, ips: Sequence[str]) -> ResolvedEgressTarget:
+    def resolve_all_with_ips(
+        self,
+        url: str,
+        ips: Sequence[str],
+        *,
+        max_candidates: int = 4,
+    ) -> Tuple[ResolvedEgressTarget, ...]:
         scheme, host, port, path = self.parse_and_validate_url(url)
-        pinned = self._validate_resolved_ips(scheme=scheme, ips=ips)
-        return ResolvedEgressTarget(
-            url=url.strip(),
-            scheme=scheme,
-            host=host,
-            port=port,
-            pinned_ip=pinned,
-            path_and_query=path,
+        validated_ips = self._validate_resolved_ips_all(scheme=scheme, ips=ips)
+        cap = max(1, int(max_candidates))
+        clean_url = url.strip()
+        return tuple(
+            ResolvedEgressTarget(
+                url=clean_url,
+                scheme=scheme,
+                host=host,
+                port=port,
+                pinned_ip=ip_s,
+                path_and_query=path,
+            )
+            for ip_s in validated_ips[:cap]
         )
+
+    def resolve_with_ips(self, url: str, ips: Sequence[str]) -> ResolvedEgressTarget:
+        return self.resolve_all_with_ips(url, ips, max_candidates=1)[0]
 
     def to_base_safe_policy(self) -> SafeEgressPolicy:
         return SafeEgressPolicy(
@@ -392,8 +441,31 @@ class OtlpHttpSinkConfig:
     breaker_auth_cooldown_seconds: float = 300.0
     max_retry_after_seconds: float = 60.0
     dns_concurrency_limit: int = 2
+    auth_timeout_seconds: float = 0.15
 
     def __post_init__(self) -> None:
+        # Strict resource & timeout bounds validation (P2-08).
+        _validate_positive_int('max_queue_spans', self.max_queue_spans, min_value=1)
+        _validate_positive_int('max_queue_bytes', self.max_queue_bytes, min_value=256)
+        _validate_positive_int('root_reserved_spans', self.root_reserved_spans, min_value=0)
+        _validate_positive_int('root_reserved_bytes', self.root_reserved_bytes, min_value=0)
+        _validate_positive_int('max_queued_spans_per_tenant', self.max_queued_spans_per_tenant, min_value=1)
+        _validate_positive_int('max_queued_bytes_per_tenant', self.max_queued_bytes_per_tenant, min_value=256)
+        _validate_positive_int('max_span_bytes', self.max_span_bytes, min_value=256)
+        _validate_positive_int('max_batch_spans', self.max_batch_spans, min_value=1)
+        _validate_positive_int('max_batch_bytes', self.max_batch_bytes, min_value=256)
+        _validate_positive_int('breaker_failure_threshold', self.breaker_failure_threshold, min_value=1)
+        _validate_positive_int('dns_concurrency_limit', self.dns_concurrency_limit, min_value=1)
+        base_bo = _validate_positive_finite_float('breaker_base_backoff_seconds', self.breaker_base_backoff_seconds)
+        max_bo = _validate_positive_finite_float('breaker_max_backoff_seconds', self.breaker_max_backoff_seconds)
+        if max_bo < base_bo:
+            raise ValueError('otlp-invalid-config-breaker_backoff_range')
+        _validate_positive_finite_float('flush_interval_seconds', self.flush_interval_seconds)
+        _validate_positive_finite_float('shutdown_drain_budget_seconds', self.shutdown_drain_budget_seconds)
+        _validate_positive_finite_float('breaker_auth_cooldown_seconds', self.breaker_auth_cooldown_seconds)
+        _validate_positive_finite_float('max_retry_after_seconds', self.max_retry_after_seconds)
+        _validate_positive_finite_float('auth_timeout_seconds', self.auth_timeout_seconds)
+
         has_basic = bool(self.basic_user or self.basic_password)
         has_bearer = bool(self.bearer_token)
         if has_basic and has_bearer:
@@ -416,11 +488,8 @@ class OtlpHttpSinkConfig:
         if self.langfuse_ingestion_version:
             if not is_langfuse_projection(projector.dialect_name):
                 raise ValueError('otlp-langfuse-ingestion-version-requires-langfuse-projection')
-            if not (
-                self.langfuse_ingestion_version.isascii()
-                and self.langfuse_ingestion_version.isdigit()
-                and int(self.langfuse_ingestion_version) >= 1
-            ):
+            allowed_versions = {'langfuse_v4': ('4',), 'langfuse_v3': ('3',)}.get(projector.dialect_name, ())
+            if self.langfuse_ingestion_version not in allowed_versions:
                 raise ValueError('otlp-invalid-langfuse-ingestion-version')
 
 
@@ -482,8 +551,10 @@ class OtlpHttpJsonSink:
         self._flush_gen = 0
         self._flushed_gen = 0
 
-        # Bounded non-blocking DNS probe concurrency semaphore.
+        # Bounded non-blocking DNS & custom-authorizer probe concurrency semaphores (P1-05).
         self._dns_sem = threading.Semaphore(max(1, int(config.dns_concurrency_limit)))
+        self._auth_sem = threading.Semaphore(1)
+        self._drain_abort_event = threading.Event()
 
         # Circuit breaker state: 'CLOSED' | 'OPEN' | 'HALF_OPEN'
         self._cb_state = 'CLOSED'
@@ -557,6 +628,7 @@ class OtlpHttpJsonSink:
         old_timer: Optional[threading.Timer] = None
         with self._cond:
             self._stopping = True
+            self._drain_abort_event.set()
             now = time.monotonic()
             if self._drain_deadline is None:
                 self._drain_deadline = now + max(0.05, self._cfg.shutdown_drain_budget_seconds)
@@ -644,7 +716,14 @@ class OtlpHttpJsonSink:
                     self._dropped_total += 1
                 return False
 
-            dec = self._authorizer.authorize_export(bound_req)
+            dec = authorize_export_bounded(
+                self._authorizer,
+                bound_req,
+                sem=self._auth_sem,
+                timeout_seconds=self._cfg.auth_timeout_seconds,
+                abort_event=self._drain_abort_event,
+                deadline_getter=self._get_drain_deadline,
+            )
             if not dec.is_currently_valid(
                 expected_policy_version=self._cfg.policy_version,
                 expected_source_id=bound_req.source_id,
@@ -916,25 +995,45 @@ class OtlpHttpJsonSink:
                 self._cb_state = 'OPEN'
                 self._cb_open_until = now + backoff + jitter
 
-    def _authorizer_epoch(self) -> Any:
-        fn = getattr(self._authorizer, 'revocation_version', None)
-        if callable(fn):
-            try:
-                return fn()
-            except Exception:
-                return None
-        return None
+    def _get_drain_deadline(self) -> Optional[float]:
+        with self._cond:
+            return self._drain_deadline
 
-    def _filter_authorized_items(
+    def _authorizer_epoch(self, *, deadline_monotonic: Optional[float] = None) -> Tuple[bool, Any]:
+        return read_revocation_version_bounded(
+            self._authorizer,
+            sem=self._auth_sem,
+            timeout_seconds=self._cfg.auth_timeout_seconds,
+            deadline_monotonic=deadline_monotonic,
+            abort_event=self._drain_abort_event,
+            deadline_getter=self._get_drain_deadline,
+        )
+
+    def _filter_authorized_items_with_meta(
         self,
         items: Sequence[_QueuedItem],
         *,
         mark_revoked: bool = True,
-    ) -> List[_QueuedItem]:
-        """Re-validate EVERY item's full sink binding, earliest expiry, and revocation epoch (P0-3)."""
+        deadline_monotonic: Optional[float] = None,
+    ) -> Tuple[List[_QueuedItem], Optional[float], Any]:
+        """Re-validate EVERY item's full sink binding, earliest expiry, and revocation epoch (P0-3 / P1-02 / P1-05)."""
         current_items = list(items)
+        with self._cond:
+            eff_dl = self._drain_deadline
+        if deadline_monotonic is not None:
+            eff_dl = deadline_monotonic if eff_dl is None else min(eff_dl, deadline_monotonic)
+
         for _attempt in range(3):
-            epoch_before = self._authorizer_epoch()
+            epoch_ok_before, epoch_before = self._authorizer_epoch(deadline_monotonic=eff_dl)
+            if not epoch_ok_before:
+                # Fail-closed when reading revocation_version raises, blocks, or times out (P1-05).
+                if current_items:
+                    with self._cond:
+                        self._auth_denied_total += len(current_items)
+                        if mark_revoked:
+                            self._dropped_auth_revoked_total += len(current_items)
+                        self._dropped_total += len(current_items)
+                return [], None, None
             allowed: List[_QueuedItem] = []
             denied_count = 0
             earliest_exp: Optional[float] = None
@@ -954,7 +1053,15 @@ class OtlpHttpJsonSink:
                         ok = False
                         dec_exp = None
                     else:
-                        dec = self._authorizer.authorize_export(bound)
+                        dec = authorize_export_bounded(
+                            self._authorizer,
+                            bound,
+                            sem=self._auth_sem,
+                            timeout_seconds=self._cfg.auth_timeout_seconds,
+                            deadline_monotonic=eff_dl,
+                            abort_event=self._drain_abort_event,
+                            deadline_getter=self._get_drain_deadline,
+                        )
                         ok = dec.is_currently_valid(
                             expected_policy_version=self._cfg.policy_version,
                             expected_source_id=bound.source_id,
@@ -984,13 +1091,20 @@ class OtlpHttpJsonSink:
                         self._dropped_auth_revoked_total += denied_count
                     self._dropped_total += denied_count
             if not allowed:
-                return []
+                return [], None, None
             # Verify neither earliest TTL expired nor revocation epoch advanced during batch check (P0-3).
-            epoch_after = self._authorizer_epoch()
+            epoch_ok_after, epoch_after = self._authorizer_epoch(deadline_monotonic=eff_dl)
+            if not epoch_ok_after:
+                with self._cond:
+                    self._auth_denied_total += len(allowed)
+                    if mark_revoked:
+                        self._dropped_auth_revoked_total += len(allowed)
+                    self._dropped_total += len(allowed)
+                return [], None, None
             expired_mid_loop = (earliest_exp is not None and time.monotonic() >= earliest_exp)
             epoch_changed = (epoch_before is not None and epoch_after != epoch_before)
             if not expired_mid_loop and not epoch_changed:
-                return allowed
+                return allowed, earliest_exp, epoch_after
             current_items = allowed
         # Still expiring/changing after bounded retries -> fail-closed drop remaining items.
         if current_items:
@@ -999,7 +1113,16 @@ class OtlpHttpJsonSink:
                 if mark_revoked:
                     self._dropped_auth_revoked_total += len(current_items)
                 self._dropped_total += len(current_items)
-        return []
+        return [], None, None
+
+    def _filter_authorized_items(
+        self,
+        items: Sequence[_QueuedItem],
+        *,
+        mark_revoked: bool = True,
+    ) -> List[_QueuedItem]:
+        allowed, _exp, _ep = self._filter_authorized_items_with_meta(items, mark_revoked=mark_revoked)
+        return allowed
 
     def _encode_batch_payload(self, items: Sequence[_QueuedItem]) -> Tuple[bytes, int, int]:
         pairs = [(it.span, it.extra_attrs) for it in items]
@@ -1045,12 +1168,12 @@ class OtlpHttpJsonSink:
                 self._dropped_total += encoded_count
             return
 
-        # 4. Single bounded DNS resolution (interruptible by _signal_drain).
+        # 4. Single bounded DNS resolution (interruptible by _signal_drain) returning all validated targets (P2-13).
         _scheme, host, port, _path = self._cfg.egress_policy.parse_and_validate_url(self._cfg.endpoint)
         dns_deadline = time.monotonic() + self._cfg.egress_policy.connect_timeout_seconds
         try:
             ips = self._resolve_dns_bounded(host, port, dns_deadline)
-            target = self._cfg.egress_policy.resolve_with_ips(self._cfg.endpoint, ips)
+            targets = self._cfg.egress_policy.resolve_all_with_ips(self._cfg.endpoint, ips, max_candidates=4)
         except OtlpEgressError as exc:
             with self._cond:
                 if exc.code in ('otlp-dns-timeout', 'otlp-dns-busy'):
@@ -1076,8 +1199,12 @@ class OtlpHttpJsonSink:
                 http_deadline = base_http_deadline
         headers = self._build_request_headers()
 
-        # 6. FINAL Post-DNS / Post-Encode / Pre-Dial authorization check right at socket boundary (P0-3).
-        final_auth = self._filter_authorized_items(authorized, mark_revoked=True)
+        # 6. FINAL Post-DNS / Post-Encode / Pre-Dial authorization check right at socket boundary (P0-3 / P1-02).
+        final_auth, pre_dial_earliest_exp, pre_dial_epoch = self._filter_authorized_items_with_meta(
+            authorized,
+            mark_revoked=True,
+            deadline_monotonic=http_deadline,
+        )
         if not final_auth:
             self._release_half_open_probe_if_needed()
             return
@@ -1087,7 +1214,11 @@ class OtlpHttpJsonSink:
             if encoded_count <= 0:
                 self._release_half_open_probe_if_needed()
                 return
-            surviving = self._filter_authorized_items(final_auth, mark_revoked=True)
+            surviving, pre_dial_earliest_exp, pre_dial_epoch = self._filter_authorized_items_with_meta(
+                final_auth,
+                mark_revoked=True,
+                deadline_monotonic=http_deadline,
+            )
             if len(surviving) != len(final_auth):
                 # Concurrent second revocation while rebuilding -> abort safely with zero bytes sent.
                 if surviving:
@@ -1098,6 +1229,18 @@ class OtlpHttpJsonSink:
                 self._release_half_open_probe_if_needed()
                 return
             authorized = surviving
+
+        # Clamp effective request deadline by earliest authorization expiry while keeping transport deadline distinct (P1-02 / P1-C).
+        transport_deadline = http_deadline
+        if pre_dial_earliest_exp is not None:
+            if pre_dial_earliest_exp <= time.monotonic():
+                with self._cond:
+                    self._dropped_auth_revoked_total += len(authorized)
+                    self._auth_denied_total += len(authorized)
+                    self._dropped_total += len(authorized)
+                self._release_half_open_probe_if_needed()
+                return
+            http_deadline = min(transport_deadline, pre_dial_earliest_exp)
 
         def _on_conn_open(conn: http.client.HTTPConnection) -> None:
             timer_to_start: Optional[threading.Timer] = None
@@ -1147,28 +1290,97 @@ class OtlpHttpJsonSink:
                 except Exception:
                     pass
 
-        # Start drain-watchdog abort if drain fires mid-request.
-        try:
-            status, resp_headers, resp_body = self._http_client.request_resolved_bytes(
-                'POST',
-                target,
-                body=payload_bytes,
-                headers=headers,
-                timeout=max(0.05, http_deadline - time.monotonic()),
-                deadline_monotonic=http_deadline,
-                on_conn_open=_on_conn_open,
-                on_conn_close=_on_conn_close,
-            )
-        except (SandboxEgressError, OSError, TimeoutError) as exc:
+        # Start drain-watchdog abort & post-TLS / pre-write authorization check across validated IPs (P1-02 / P2-13).
+        status = 0
+        resp_headers: Dict[str, str] = {}
+        resp_body = b''
+        last_transport_exc: Optional[BaseException] = None
+        for idx, target in enumerate(targets):
+            bytes_dispatched = False
+
+            def _verify_auth_before_write() -> None:
+                nonlocal bytes_dispatched
+                post_auth, post_exp, post_epoch = self._filter_authorized_items_with_meta(
+                    authorized,
+                    mark_revoked=True,
+                    deadline_monotonic=http_deadline,
+                )
+                expired_now = (post_exp is not None and time.monotonic() >= post_exp)
+                epoch_changed = (pre_dial_epoch is not None and post_epoch != pre_dial_epoch)
+                if len(post_auth) != len(authorized) or expired_now or epoch_changed:
+                    surviving_after = post_auth if (not expired_now and not epoch_changed) else []
+                    if surviving_after != post_auth:
+                        with self._cond:
+                            self._dropped_auth_revoked_total += len(post_auth)
+                            self._auth_denied_total += len(post_auth)
+                            self._dropped_total += len(post_auth)
+                    raise _OtlpAuthRevokedBeforeWrite(surviving_after)
+                bytes_dispatched = True
+
+            try:
+                status, resp_headers, resp_body = self._http_client.request_resolved_bytes(
+                    'POST',
+                    target,
+                    body=payload_bytes,
+                    headers=headers,
+                    timeout=max(0.05, http_deadline - time.monotonic()),
+                    deadline_monotonic=http_deadline,
+                    on_conn_open=_on_conn_open,
+                    on_conn_close=_on_conn_close,
+                    before_send=_verify_auth_before_write,
+                )
+                last_transport_exc = None
+                break
+            except _OtlpAuthRevokedBeforeWrite as rev_exc:
+                # Zero HTTP bytes written; release probe without tripping network circuit breaker (P1-02).
+                self._release_half_open_probe_if_needed()
+                if rev_exc.surviving and split_depth < 4 and (http_deadline - time.monotonic()) > 0.05:
+                    self._send_batch_recursive(rev_exc.surviving, split_depth=split_depth + 1)
+                elif rev_exc.surviving:
+                    with self._cond:
+                        self._dropped_auth_revoked_total += len(rev_exc.surviving)
+                        self._auth_denied_total += len(rev_exc.surviving)
+                        self._dropped_total += len(rev_exc.surviving)
+                return
+            except (SandboxEgressError, OSError, TimeoutError) as exc:
+                now_err = time.monotonic()
+                # Distinguish pre-write auth expiry and shutdown drain from network failures (P1-C):
+                # if auth TTL expired before a single HTTP byte was written, drop as auth_revoked without
+                # tripping the network circuit breaker or incrementing export_timeouts_total.
+                if not bytes_dispatched and pre_dial_earliest_exp is not None and now_err >= pre_dial_earliest_exp:
+                    with self._cond:
+                        self._dropped_auth_revoked_total += encoded_count
+                        self._auth_denied_total += encoded_count
+                        self._dropped_total += encoded_count
+                    self._release_half_open_probe_if_needed()
+                    return
+                with self._cond:
+                    stopping_now = self._stopping
+                    drain_dl_now = self._drain_deadline
+                if not bytes_dispatched and stopping_now and drain_dl_now is not None and now_err >= drain_dl_now:
+                    with self._cond:
+                        self._dropped_shutdown_total += encoded_count
+                        self._dropped_total += encoded_count
+                    self._release_half_open_probe_if_needed()
+                    return
+                last_transport_exc = exc
+                if (
+                    not bytes_dispatched
+                    and not stopping_now
+                    and (idx + 1) < len(targets)
+                    and (http_deadline - now_err) > 0.05
+                ):
+                    # Pre-write connect failure (e.g. unreachable IPv6) -> try next validated IP (P2-13).
+                    continue
+                break
+            except Exception as exc:
+                last_transport_exc = exc
+                break
+
+        if last_transport_exc is not None:
             with self._cond:
-                if isinstance(exc, TimeoutError):
+                if isinstance(last_transport_exc, TimeoutError):
                     self._export_timeouts_total += 1
-                self._export_failures_total += 1
-                self._dropped_total += encoded_count
-            self._breaker_record_failure()
-            return
-        except Exception:
-            with self._cond:
                 self._export_failures_total += 1
                 self._dropped_total += encoded_count
             self._breaker_record_failure()
@@ -1336,12 +1548,13 @@ class OtlpHttpJsonSink:
                 'partial_rejected_total': self._partial_rejected_total,
                 'queue_bytes': self._queue_bytes,
                 'circuit_open': 1 if self._cb_state == 'OPEN' else 0,
+                'authorizer_configured': 0 if type(self._authorizer) is DenyAllExportAuthorizer else 1,
             }
 
 
 def _env_truthy(name: str, default: bool = False) -> bool:
     raw = os.environ.get(name)
-    if raw is None:
+    if raw is None or not raw.strip():
         return default
     return raw.strip().lower() in ('1', 'true', 'yes', 'on')
 
@@ -1353,11 +1566,20 @@ def _parse_extra_headers_env(raw: str) -> Tuple[Tuple[str, _RedactedSecret], ...
     pairs: List[Tuple[str, str]] = []
     for pair in s.split(','):
         part = pair.strip()
-        if not part or '=' not in part:
+        if not part:
             continue
+        if '=' not in part:
+            raise ValueError('otlp-invalid-extra-header')
         k, v = part.split('=', 1)
         pairs.append((k.strip(), v.strip()))
     return _validate_extra_headers(pairs)
+
+
+def _parse_csv_allowlist_env(name: str) -> FrozenSet[str]:
+    raw = os.environ.get(name, '').strip()
+    if not raw:
+        return frozenset()
+    return frozenset(part.strip() for part in raw.split(',') if part.strip())
 
 
 def build_telemetry_pipeline_from_env(
@@ -1370,10 +1592,11 @@ def build_telemetry_pipeline_from_env(
 ) -> TelemetryPipeline:
     """Composition helper constructing a disabled-by-default or governed OTLP `TelemetryPipeline` from env.
 
-    Security invariants (P0-1 / P1-10):
+    Security invariants (P0-1 / P1-10 / P2-03):
     - NEVER rewrites ordinary runtime `source_prefix` (`runtime:`) into a synthetic prototype prefix
       and NEVER auto-mints BP03R2 governance refs for normal business runs.
-    - NEVER inherits Langfuse API keys unless `VERONICA_OTLP_PROJECTION` is `langfuse_v3` or `langfuse_v4`.
+    - NEVER inherits Langfuse API keys unless `VERONICA_OTLP_PROJECTION` is `langfuse_v3` or `langfuse_v4`,
+      and NEVER mixes half of an explicit `VERONICA_OTLP_BASIC_*` pair with `VERONICA_LANGFUSE_*`.
     - `PrototypeDeploymentExportAuthorizer` enforces BOTH synthetic source prefix AND private/loopback
       destination; ordinary runtime business traffic always requires injecting an authoritative BP03R2
       export authorizer.
@@ -1383,7 +1606,7 @@ def build_telemetry_pipeline_from_env(
 
     endpoint = os.environ.get('VERONICA_OTLP_ENDPOINT', '').strip()
     if not endpoint:
-        return TelemetryPipeline(config=TelemetryConfig(enabled=False), sink=NoopTelemetrySink())
+        raise ValueError('otlp-endpoint-required-when-enabled')
 
     parsed = urlparse.urlsplit(endpoint)
     scheme = parsed.scheme.lower()
@@ -1413,15 +1636,17 @@ def build_telemetry_pipeline_from_env(
         allow_public_https=_env_truthy('VERONICA_OTLP_ALLOW_PUBLIC_HTTPS', scheme == 'https' and not cidrs),
     )
 
-    # Strict credential binding (P1-10): ONLY inherit Langfuse keys for explicit Langfuse projections.
-    basic_user = os.environ.get('VERONICA_OTLP_BASIC_USER', '').strip()
-    basic_pass = os.environ.get('VERONICA_OTLP_BASIC_PASSWORD', '').strip()
+    # Atomic credential pair selection (P1-10 / P2-03): never mix explicit OTLP Basic Auth with Langfuse keys.
+    explicit_user = os.environ.get('VERONICA_OTLP_BASIC_USER', '').strip()
+    explicit_pass = os.environ.get('VERONICA_OTLP_BASIC_PASSWORD', '').strip()
     is_lf = is_langfuse_projection(projection)
-    if is_lf:
-        if not basic_user:
-            basic_user = os.environ.get('VERONICA_LANGFUSE_PUBLIC_KEY', '').strip()
-        if not basic_pass:
-            basic_pass = os.environ.get('VERONICA_LANGFUSE_SECRET_KEY', '').strip()
+    if explicit_user or explicit_pass:
+        basic_user, basic_pass = explicit_user, explicit_pass
+    elif is_lf:
+        basic_user = os.environ.get('VERONICA_LANGFUSE_PUBLIC_KEY', '').strip()
+        basic_pass = os.environ.get('VERONICA_LANGFUSE_SECRET_KEY', '').strip()
+    else:
+        basic_user, basic_pass = '', ''
     bearer = os.environ.get('VERONICA_OTLP_BEARER_TOKEN', '').strip()
     raw_lf_ver = os.environ.get('VERONICA_LANGFUSE_INGESTION_VERSION', '').strip()
     eff_lf_ver = (raw_lf_ver or ('4' if projection == 'langfuse_v4' else '')) if is_lf else ''
@@ -1456,6 +1681,10 @@ def build_telemetry_pipeline_from_env(
     else:
         eff_authorizer = DenyAllExportAuthorizer()
 
+    eff_safe_models = frozenset(known_safe_models) | _parse_csv_allowlist_env('VERONICA_OTLP_KNOWN_SAFE_MODELS')
+    eff_safe_offerings = frozenset(known_safe_offerings) | _parse_csv_allowlist_env('VERONICA_OTLP_KNOWN_SAFE_OFFERINGS')
+    eff_safe_providers = frozenset(known_safe_providers) | _parse_csv_allowlist_env('VERONICA_OTLP_KNOWN_SAFE_PROVIDERS')
+
     sink = OtlpHttpJsonSink(sink_cfg, authorizer=eff_authorizer, lifecycle=lifecycle)
     tcfg = TelemetryConfig(
         enabled=True,
@@ -1463,9 +1692,9 @@ def build_telemetry_pipeline_from_env(
         service_name=sink_cfg.service_name,
         environment=sink_cfg.environment,
         policy_version=policy_version,
-        known_safe_models=known_safe_models,
-        known_safe_offerings=known_safe_offerings,
-        known_safe_providers=known_safe_providers,
+        known_safe_models=eff_safe_models,
+        known_safe_offerings=eff_safe_offerings,
+        known_safe_providers=eff_safe_providers,
     )
     # Ordinary runtime runs ALWAYS keep `runtime:` source_prefix & require real governance refs (P0-1).
     return TelemetryPipeline(

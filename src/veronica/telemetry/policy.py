@@ -13,12 +13,14 @@ from __future__ import annotations
 
 import ast
 from dataclasses import dataclass
+import inspect
 import json
 import math
 import re
+import threading
 import time
 import unicodedata
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+from typing import Any, Callable, Dict, FrozenSet, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.context_compaction import redact_sensitive_text
 from veronica.telemetry.model import (
@@ -192,8 +194,16 @@ _AWS_KEY_RE = re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b')
 _GOOGLE_KEY_RE = re.compile(r'\bAIza[0-9A-Za-z_-]{20,}\b')
 _PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}\b')
 _AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
-_DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
-_QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
+_DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s"<>]+):([^@/\s"<>]+)@')
+_URL_USERINFO_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^@/\s"<>]+)@')
+_URL_QUERY_OR_FRAG_RE = re.compile(r'(?i)\b([a-z][a-z0-9+.-]{1,15}://[^\s"<>?#]+)([?#][^\s"<>]+)')
+_URL_RESIDUAL_CHECK_RE = re.compile(r'(?i)\b[a-z][a-z0-9+.-]{1,15}://[^\s"<>]+')
+_QUERY_SECRET_RE = re.compile(
+    r'(?i)([?&](?:token|api[_-]?key|x[_-]?api[_-]?key|apikey|key|secret|client[_-]?secret|'
+    r'webhook[_-]?secret|signing[_-]?secret|secret[_-]?key|access[_-]?key|private[_-]?key|'
+    r'sig|signature|x-amz-signature|x-amz-security-token|password|passwd|pwd|auth|'
+    r'access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|session[_-]?token|session[_-]?id)=)[^&\s#]+'
+)
 # Unanchored high-signal token patterns used ONLY when obfuscation (control/format chars or escapes) is present,
 # preventing control-char removal from defeating leading word-boundary anchors (`prefix\x00sk-...`, `prefix\ngh\tp_...`,
 # `prefix\x00Bea\x00rer ...`).
@@ -212,6 +222,8 @@ _OBFUSCATED_INLINE_SECRET_RES = (
         + r')[\s\x00-\x1f\x7f]+(?:[A-Za-z0-9+/=._-][\x00-\x1f\x7f]*){8,}'
     ),
     _DSN_CRED_RE,
+    _URL_USERINFO_RE,
+    _URL_QUERY_OR_FRAG_RE,
     _QUERY_SECRET_RE,
     _UNCLOSED_PEM_RE,
 )
@@ -515,8 +527,27 @@ def _apply_all_secret_redactions(text: str) -> str:
     out = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', out)
     out = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', out)
     out = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', out)
+    out = _URL_USERINFO_RE.sub(r'\1[REDACTED]@', out)
+    out = _URL_QUERY_OR_FRAG_RE.sub(r'\1?[REDACTED_QUERY]', out)
     out = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', out)
     return out
+
+
+def _has_unredacted_url_sensitive_parts(text: str) -> bool:
+    """Fail-closed check ensuring no URL in redacted output retains unredacted userinfo, query, or fragment (P1-B)."""
+    for match in _URL_RESIDUAL_CHECK_RE.finditer(text):
+        url_tok = match.group(0)
+        after_scheme = url_tok.split('://', 1)[1]
+        # Strip allowed redacted query placeholder before checking for residual '?' or '#'.
+        check_tok = after_scheme.replace('?[REDACTED_QUERY]', '')
+        if '?' in check_tok or '#' in check_tok:
+            return True
+        authority = check_tok.split('/', 1)[0]
+        if '@' in authority:
+            userinfo = authority.rsplit('@', 1)[0]
+            if userinfo not in ('[REDACTED]', '[REDACTED]:[REDACTED]'):
+                return True
+    return False
 
 
 def _contains_any_inline_secret(text: str) -> bool:
@@ -562,8 +593,8 @@ def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool
                 return '', True
 
     text = _apply_all_secret_redactions(clean_raw)
-    # Fail-closed (P0-6): if an unclosed PEM header remains (e.g. END cut off by 8192 cap), drop entire field!
-    if _UNCLOSED_PEM_RE.search(text):
+    # Fail-closed (P0-6 / P1-B): drop entire field if unclosed PEM or unredacted URL userinfo/query/fragment remains!
+    if _UNCLOSED_PEM_RE.search(text) or _has_unredacted_url_sensitive_parts(text):
         return '', True
     # Re-verify no control-stripped form of the redacted output still contains a secret!
     stripped_out = strip_all_control_and_format_chars(text)
@@ -682,10 +713,235 @@ class ExportAuthDecision:
 
 @runtime_checkable
 class TelemetryExportAuthorizer(Protocol):
-    """Port validating current BP03R2 export eligibility, handling, and final authorization."""
+    """Port validating current BP03R2 export eligibility, handling, and final authorization.
+
+    Non-blocking contract:
+    - Implementations MUST evaluate purely from local in-memory policy snapshots with sub-millisecond
+      latency and MUST NOT perform blocking network/database I/O on caller or exporter threads.
+    - Callers wrap untrusted/custom authorizers in `authorize_export_bounded(...)` so stalled or
+      failing implementations fail closed without blocking business execution or lifecycle drain.
+    """
 
     def authorize_export(self, request: ExportAuthRequest) -> ExportAuthDecision:
         ...
+
+
+def authorize_export_bounded(
+    authorizer: TelemetryExportAuthorizer,
+    request: ExportAuthRequest,
+    *,
+    sem: threading.Semaphore,
+    timeout_seconds: float = 0.15,
+    deadline_monotonic: Optional[float] = None,
+    abort_event: Optional[threading.Event] = None,
+    deadline_getter: Optional[Callable[[], Optional[float]]] = None,
+) -> ExportAuthDecision:
+    """Execute `authorizer.authorize_export(request)` fail-closed with bounded latency and concurrency.
+
+    Only EXACT built-in pure-memory stdlib authorizer classes (`DenyAllExportAuthorizer`,
+    `PrototypeDeploymentExportAuthorizer` — never subclasses) take the direct fast path (P1-D).
+    All custom or subclassed authorizers execute under a bounded semaphore + daemon timeout so
+    a hanging policy lookup never blocks request threads or prevents `RuntimeLifecycleManager` drain.
+    """
+    if type(authorizer) in (DenyAllExportAuthorizer, PrototypeDeploymentExportAuthorizer):
+        try:
+            dec = authorizer.authorize_export(request)
+            if isinstance(dec, ExportAuthDecision):
+                return dec
+        except Exception:
+            pass
+        return ExportAuthDecision(
+            allowed=False,
+            outcome='unresolved',
+            reason='authorizer_error',
+            policy_version=request.policy_version,
+        )
+
+    eff_timeout = max(0.005, float(timeout_seconds))
+    eff_dl = float(deadline_monotonic) if deadline_monotonic is not None else None
+    if deadline_getter is not None:
+        dyn_dl = deadline_getter()
+        if dyn_dl is not None:
+            eff_dl = float(dyn_dl) if eff_dl is None else min(eff_dl, float(dyn_dl))
+    if eff_dl is not None:
+        rem = eff_dl - time.monotonic()
+        if rem <= 0.0:
+            return ExportAuthDecision(
+                allowed=False,
+                outcome='unresolved',
+                reason='authorizer_deadline_exceeded',
+                policy_version=request.policy_version,
+            )
+        eff_timeout = min(eff_timeout, rem)
+
+    if not sem.acquire(blocking=False):
+        return ExportAuthDecision(
+            allowed=False,
+            outcome='unresolved',
+            reason='authorizer_busy',
+            policy_version=request.policy_version,
+        )
+
+    done = threading.Event()
+    result_box: List[Any] = []
+
+    def _run() -> None:
+        try:
+            result_box.append(authorizer.authorize_export(request))
+        except Exception:
+            result_box.append(None)
+        finally:
+            done.set()
+            sem.release()
+
+    try:
+        t = threading.Thread(target=_run, name='veronica-otlp-auth', daemon=True)
+        t.start()
+    except Exception:
+        sem.release()
+        return ExportAuthDecision(
+            allowed=False,
+            outcome='unresolved',
+            reason='authorizer_spawn_failed',
+            policy_version=request.policy_version,
+        )
+
+    wait_end = time.monotonic() + eff_timeout
+    while True:
+        if deadline_getter is not None:
+            dyn_dl = deadline_getter()
+            if dyn_dl is not None:
+                wait_end = min(wait_end, float(dyn_dl))
+        rem_w = wait_end - time.monotonic()
+        if rem_w <= 0.0:
+            break
+        step = min(0.02, rem_w) if (abort_event is not None or deadline_getter is not None) else rem_w
+        if done.wait(timeout=step):
+            break
+        if abort_event is not None and abort_event.is_set():
+            dyn_now = deadline_getter() if deadline_getter is not None else eff_dl
+            if dyn_now is None or time.monotonic() >= float(dyn_now):
+                break
+
+    if done.is_set() and result_box and isinstance(result_box[0], ExportAuthDecision):
+        return result_box[0]
+    return ExportAuthDecision(
+        allowed=False,
+        outcome='unresolved',
+        reason='authorizer_timeout' if not done.is_set() else 'authorizer_error',
+        policy_version=request.policy_version,
+    )
+
+
+def read_revocation_version_bounded(
+    authorizer: TelemetryExportAuthorizer,
+    *,
+    sem: threading.Semaphore,
+    timeout_seconds: float = 0.15,
+    deadline_monotonic: Optional[float] = None,
+    abort_event: Optional[threading.Event] = None,
+    deadline_getter: Optional[Callable[[], Optional[float]]] = None,
+) -> Tuple[bool, Any]:
+    """Read optional `authorizer.revocation_version()` fail-closed `(ok, version)`.
+
+    Uses `inspect.getattr_static` on custom/subclassed authorizers so even a blocking `@property`
+    or `__getattr__` on `revocation_version` executes strictly inside the bounded daemon thread (P1-D).
+    Returns `(True, None)` when no `revocation_version` attribute exists.
+    Returns `(False, None)` whenever accessing or invoking `revocation_version` raises, hangs, or times out.
+    """
+    if type(authorizer) in (DenyAllExportAuthorizer, PrototypeDeploymentExportAuthorizer):
+        fn = getattr(authorizer, 'revocation_version', None)
+        if not callable(fn):
+            return True, None
+        try:
+            return True, fn()
+        except Exception:
+            return False, None
+
+    _missing = object()
+    try:
+        static_attr = inspect.getattr_static(authorizer, 'revocation_version', _missing)
+        has_static = static_attr is not _missing
+        has_dynamic_getattr = (
+            inspect.getattr_static(type(authorizer), '__getattr__', _missing) is not _missing
+            or inspect.getattr_static(type(authorizer), '__getattribute__', _missing) is not object.__getattribute__
+        )
+    except Exception:
+        return False, None
+    if not has_static and not has_dynamic_getattr:
+        return True, None
+
+    eff_timeout = max(0.005, float(timeout_seconds))
+    eff_dl = float(deadline_monotonic) if deadline_monotonic is not None else None
+    if deadline_getter is not None:
+        dyn_dl = deadline_getter()
+        if dyn_dl is not None:
+            eff_dl = float(dyn_dl) if eff_dl is None else min(eff_dl, float(dyn_dl))
+    if eff_dl is not None:
+        rem = eff_dl - time.monotonic()
+        if rem <= 0.0:
+            return False, None
+        eff_timeout = min(eff_timeout, rem)
+
+    if not sem.acquire(blocking=False):
+        return False, None
+
+    done = threading.Event()
+    result_box: List[Tuple[bool, Any]] = []
+
+    def _run() -> None:
+        try:
+            # When `revocation_version` is statically declared, resolve via `object.__getattribute__`
+            # (exact Python descriptor protocol: binds class descriptors/methods, leaves instance
+            # callables like `obj.revocation_version = lambda: 7` unbound, and NEVER falls back to
+            # `__getattr__` when a `@property` raises `AttributeError`) (P1-D).
+            if has_static:
+                fn = object.__getattribute__(authorizer, 'revocation_version')
+                if not callable(fn):
+                    result_box.append((False, None))
+                else:
+                    result_box.append((True, fn()))
+            else:
+                fn = getattr(authorizer, 'revocation_version', None)
+                if fn is None:
+                    result_box.append((True, None))
+                elif not callable(fn):
+                    result_box.append((False, None))
+                else:
+                    result_box.append((True, fn()))
+        except Exception:
+            result_box.append((False, None))
+        finally:
+            done.set()
+            sem.release()
+
+    try:
+        t = threading.Thread(target=_run, name='veronica-otlp-auth-epoch', daemon=True)
+        t.start()
+    except Exception:
+        sem.release()
+        return False, None
+
+    wait_end = time.monotonic() + eff_timeout
+    while True:
+        if deadline_getter is not None:
+            dyn_dl = deadline_getter()
+            if dyn_dl is not None:
+                wait_end = min(wait_end, float(dyn_dl))
+        rem_w = wait_end - time.monotonic()
+        if rem_w <= 0.0:
+            break
+        step = min(0.02, rem_w) if (abort_event is not None or deadline_getter is not None) else rem_w
+        if done.wait(timeout=step):
+            break
+        if abort_event is not None and abort_event.is_set():
+            dyn_now = deadline_getter() if deadline_getter is not None else eff_dl
+            if dyn_now is None or time.monotonic() >= float(dyn_now):
+                break
+
+    if done.is_set() and result_box:
+        return result_box[0]
+    return False, None
 
 
 class DenyAllExportAuthorizer:
@@ -1161,6 +1417,8 @@ def verify_and_rebind_auth_request(
     if not isinstance(incoming, ExportAuthRequest):
         return None
     if incoming.source_id != span.source_id or incoming.source_cut != span.source_cut:
+        return None
+    if span.tenant_bucket and incoming.tenant_bucket != span.tenant_bucket:
         return None
     if incoming.tenant_bucket and incoming.tenant_bucket != span.tenant_bucket:
         return None

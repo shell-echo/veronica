@@ -1352,12 +1352,33 @@ class TestPlatformFoundationSync(unittest.TestCase):
             self.assertIn('tests/integration/test_langfuse_live_smoke.py', foundation_text)
         self.assertIn('`CAP-13` (`partial`)', FOUNDATION_DOC_PATH.read_text(encoding='utf-8'))
 
-        obs_doc = (REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md').read_text(encoding='utf-8')
-        self.assertIn('4.107.0', obs_doc)
-        self.assertIn('26.3.87.14', obs_doc)
-        self.assertIn('langfuse_v4', obs_doc)
-        self.assertIn('langfuse_v3', obs_doc)
-        self.assertIn('x-langfuse-ingestion-version: 4', obs_doc)
+        obs_docs = (
+            REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
+            REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md',
+        )
+        for obs_path in obs_docs:
+            self.assertTrue(obs_path.is_file(), msg=f'Missing bilingual observability guide: {obs_path.name}')
+            obs_doc = obs_path.read_text(encoding='utf-8')
+            self.assertIn('4.107.0', obs_doc)
+            self.assertIn('26.3.87.14', obs_doc)
+            self.assertIn('langfuse_v4', obs_doc)
+            self.assertIn('langfuse_v3', obs_doc)
+            self.assertIn('x-langfuse-ingestion-version: 4', obs_doc)
+            self.assertIn('observability.otlp.yaml', obs_doc)
+            self.assertIn('governed_otlp_langfuse_demo.py', obs_doc)
+            self.assertIsNone(_HEX40_OR_64_RE.search(obs_doc), msg=f'Raw SHA hash found in {obs_path.name}')
+            self.assertIsNone(_ABS_PATH_RE.search(obs_doc), msg=f'Local absolute path found in {obs_path.name}')
+            self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(obs_doc), msg=f'Tool name found in {obs_path.name}')
+            for raw_link in _extract_markdown_links(obs_doc) + _extract_html_anchor_hrefs(obs_doc):
+                link = raw_link.strip()
+                if not link or link.startswith(('http://', 'https://', 'mailto:', '#')):
+                    continue
+                target_part = link.split('#', 1)[0]
+                if target_part:
+                    self.assertTrue(
+                        (obs_path.parent / target_part).resolve().exists(),
+                        msg=f'Broken relative link in {obs_path.name}: {raw_link}',
+                    )
 
         compose_text = (REPO_ROOT / 'deploy' / 'compose' / 'observability.langfuse.yaml').read_text(encoding='utf-8')
         self.assertIn('docker.io/langfuse/langfuse:4.107.0', compose_text)
@@ -1366,7 +1387,26 @@ class TestPlatformFoundationSync(unittest.TestCase):
         self.assertIn('VERONICA_OTLP_PROJECTION: ${VERONICA_OTLP_PROJECTION:-langfuse_v4}', compose_text)
         self.assertIn('VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-}', compose_text)
         self.assertNotIn('VERONICA_LANGFUSE_INGESTION_VERSION: ${VERONICA_LANGFUSE_INGESTION_VERSION:-4}', compose_text)
+        self.assertIn(
+            'VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS: ${VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS:-${LANGFUSE_EGRESS_SUBNET:-172.30.240.0/24}}',
+            compose_text,
+        )
         self.assertEqual(compose_text.count('ports:'), 1, msg='Only langfuse-web may publish a host port')
+
+        ext_compose_path = REPO_ROOT / 'deploy' / 'compose' / 'observability.otlp.yaml'
+        self.assertTrue(ext_compose_path.is_file(), msg='Missing backend-free external OTLP overlay')
+        ext_compose_text = ext_compose_path.read_text(encoding='utf-8')
+        self.assertEqual(ext_compose_text.count('ports:'), 0, msg='External OTLP overlay must not publish host ports')
+        self.assertIn('VERONICA_OTLP_ENDPOINT: ${VERONICA_OTLP_ENDPOINT:-}', ext_compose_text)
+        self.assertIn('VERONICA_OTLP_ALLOW_PUBLIC_HTTPS: ${VERONICA_OTLP_ALLOW_PUBLIC_HTTPS:-}', ext_compose_text)
+        self.assertNotIn('VERONICA_OTLP_ALLOW_PUBLIC_HTTPS: ${VERONICA_OTLP_ALLOW_PUBLIC_HTTPS:-true}', ext_compose_text)
+
+        demo_path = REPO_ROOT / 'examples' / 'governed_otlp_langfuse_demo.py'
+        self.assertTrue(demo_path.is_file(), msg='Missing runnable OTLP/Langfuse demo script')
+
+        ci_text = (REPO_ROOT / '.github' / 'workflows' / 'veronica-ci.yml').read_text(encoding='utf-8')
+        self.assertIn('tests.unit.test_telemetry_otlp', ci_text)
+        self.assertIn('tests.integration.test_telemetry_trace_e2e', ci_text)
 
 
 if __name__ == '__main__':

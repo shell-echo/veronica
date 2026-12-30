@@ -44,6 +44,19 @@ from veronica.telemetry.policy import PrototypeDeploymentExportAuthorizer, conta
 _LF_URL = os.environ.get('VERONICA_TEST_LANGFUSE_URL', '').strip().rstrip('/')
 _LF_PK = os.environ.get('VERONICA_TEST_LANGFUSE_PUBLIC_KEY', '').strip()
 _LF_SK = os.environ.get('VERONICA_TEST_LANGFUSE_SECRET_KEY', '').strip()
+_LF_PRIVATE_CIDRS = tuple(
+    c.strip()
+    for c in os.environ.get('VERONICA_TEST_LANGFUSE_ALLOWED_PRIVATE_CIDRS', '').split(',')
+    if c.strip()
+)
+
+
+def _live_smoke_private_cidrs(scheme: str) -> tuple[str, ...]:
+    if _LF_PRIVATE_CIDRS:
+        return _LF_PRIVATE_CIDRS
+    if scheme == 'http':
+        return ('127.0.0.1/32', '::1/128')
+    return ()
 _RETRYABLE_READBACK_4XX = frozenset((408, 425, 429))
 
 
@@ -160,13 +173,14 @@ def _poll_v2_observations(
     timeout_seconds: float = 20.0,
 ) -> list[dict]:
     read_path = '/api/public/v2/observations'
+    private_cidrs = _live_smoke_private_cidrs(scheme)
     read_egress = OtlpEgressPolicy(
         allowed_host=host,
         allowed_port=port,
         allowed_path=read_path,
         allow_insecure_local_http=(scheme == 'http'),
-        allowed_private_cidrs=('127.0.0.1/32', '::1/128') if scheme == 'http' else (),
-        allow_public_https=(scheme == 'https'),
+        allowed_private_cidrs=private_cidrs,
+        allow_public_https=(scheme == 'https' and not private_cidrs),
         connect_timeout_seconds=3.0,
         read_timeout_seconds=5.0,
     )
@@ -320,13 +334,20 @@ class TestLangfuseLiveSmoke(unittest.TestCase):
         host = (parsed.hostname or '127.0.0.1').lower()
         port = parsed.port or (443 if parsed.scheme == 'https' else 80)
 
+        private_cidrs = _live_smoke_private_cidrs(parsed.scheme)
+        if parsed.scheme == 'https' and not private_cidrs:
+            self.fail(
+                'PrototypeDeploymentExportAuthorizer intentionally refuses public HTTPS targets. '
+                'For private/VPC HTTPS Langfuse qualification, set VERONICA_TEST_LANGFUSE_ALLOWED_PRIVATE_CIDRS '
+                'to the target private subnet; public Langfuse Cloud qualification requires an external BP03R2 authorizer.'
+            )
         egress = OtlpEgressPolicy(
             allowed_host=host,
             allowed_port=port,
             allowed_path='/api/public/otel/v1/traces',
             allow_insecure_local_http=(parsed.scheme == 'http'),
-            allowed_private_cidrs=('127.0.0.1/32', '::1/128') if parsed.scheme == 'http' else (),
-            allow_public_https=(parsed.scheme == 'https'),
+            allowed_private_cidrs=private_cidrs,
+            allow_public_https=False,
             connect_timeout_seconds=3.0,
             read_timeout_seconds=5.0,
         )

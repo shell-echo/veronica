@@ -61,9 +61,12 @@ VALID_PROVIDER_KINDS: FrozenSet[str] = frozenset((
 VALID_SURFACES: FrozenSet[str] = frozenset((
     'session_sync',
     'session_sse',
+    'openai_chat_sync',
     'openai_chat_sse',
+    'openai_responses_sync',
     'openai_responses_sse',
     'agent_turn_sync',
+    'agent_tool_loop_sync',
     'delegation',
     'vision',
     'unknown',

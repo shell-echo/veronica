@@ -26,6 +26,7 @@ from veronica.telemetry.model import (
 from veronica.telemetry.policy import (
     DenyAllExportAuthorizer,
     TelemetryExportAuthorizer,
+    authorize_export_bounded,
     build_export_auth_request_for_span,
     contains_normalized_token,
     has_any_control_or_format_char,
@@ -72,6 +73,7 @@ class TelemetryPipeline:
         default_handling_decision_ref: str = '',
         default_operation_auth_ref: str = '',
         source_prefix: str = 'runtime:',
+        auth_timeout_seconds: float = 0.05,
     ) -> None:
         self._config = config or TelemetryConfig(enabled=False)
         self._sink: TelemetrySinkPort = sink if (sink is not None and self._config.enabled) else NoopTelemetrySink()
@@ -80,6 +82,8 @@ class TelemetryPipeline:
         self._default_hand_ref = str(default_handling_decision_ref or '')
         self._default_op_ref = str(default_operation_auth_ref or '')
         self._source_prefix = str(source_prefix or 'runtime:')
+        self._auth_timeout_seconds = max(0.005, float(auth_timeout_seconds))
+        self._auth_sem = threading.Semaphore(1)
         self._bucket_salt = secrets.token_bytes(16)
         self._lock = threading.Lock()
         self._dropped_run_cap = 0
@@ -403,7 +407,12 @@ class TelemetryPipeline:
                 self._sink.emit(span, auth_request=auth_req)
                 return eff_span_id
 
-            dec = self._authorizer.authorize_export(auth_req)
+            dec = authorize_export_bounded(
+                self._authorizer,
+                auth_req,
+                sem=self._auth_sem,
+                timeout_seconds=self._auth_timeout_seconds,
+            )
             if not dec.is_currently_valid(
                 expected_policy_version=self._config.policy_version,
                 expected_source_id=auth_req.source_id,
@@ -557,6 +566,12 @@ class TelemetryPipeline:
             denied_pre = self._auth_denied_pre_enqueue
         sink_stats['spans_dropped_total'] = int(sink_stats.get('spans_dropped_total', 0)) + drop_cap + denied_pre
         sink_stats['auth_denied_total'] = int(sink_stats.get('auth_denied_total', 0)) + denied_pre
+        sink_stats['telemetry_enabled'] = 1 if self._config.enabled else 0
+        if isinstance(self._sink, CompositeTelemetrySink):
+            outer_auth = 0 if type(self._authorizer) is DenyAllExportAuthorizer else 1
+            sink_stats['authorizer_configured'] = max(outer_auth, int(sink_stats.get('authorizer_configured', 0)))
+        else:
+            sink_stats['authorizer_configured'] = 0 if type(self._authorizer) is DenyAllExportAuthorizer else 1
         return sink_stats
 
 

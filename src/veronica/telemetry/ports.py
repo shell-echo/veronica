@@ -13,14 +13,17 @@ Contract invariants for every `TelemetrySinkPort`:
 from __future__ import annotations
 
 from collections import deque
+from dataclasses import replace as dataclass_replace
 import threading
 import time
 from typing import Deque, Dict, List, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.telemetry.model import TelemetrySpan
 from veronica.telemetry.policy import (
+    DenyAllExportAuthorizer,
     ExportAuthRequest,
     TelemetryExportAuthorizer,
+    authorize_export_bounded,
     verify_and_rebind_auth_request,
 )
 
@@ -65,11 +68,21 @@ class NoopTelemetrySink:
             'spans_enqueued_total': 0,
             'spans_exported_total': 0,
             'spans_dropped_total': 0,
+            'dropped_queue_full_total': 0,
+            'dropped_tenant_quota_total': 0,
+            'dropped_oversized_total': 0,
+            'dropped_shutdown_total': 0,
+            'dropped_circuit_open_total': 0,
+            'dropped_auth_revoked_total': 0,
             'export_failures_total': 0,
+            'export_rejected_4xx_total': 0,
+            'export_auth_errors_total': 0,
+            'export_timeouts_total': 0,
             'auth_denied_total': 0,
             'partial_rejected_total': 0,
             'queue_bytes': 0,
             'circuit_open': 0,
+            'authorizer_configured': 0,
         }
 
 
@@ -83,16 +96,21 @@ class InMemoryTelemetrySink:
         max_spans: int = 4096,
         authorizer: Optional[TelemetryExportAuthorizer] = None,
         policy_version: str = 'v1',
+        auth_timeout_seconds: float = 0.05,
     ) -> None:
         self._destination_id = destination_id
         self._max_spans = max(1, int(max_spans))
         self._authorizer = authorizer
         self._policy_version = policy_version
+        self._auth_timeout_seconds = max(0.005, float(auth_timeout_seconds))
+        self._auth_sem = threading.Semaphore(1)
         self._lock = threading.Lock()
         self._spans: Deque[TelemetrySpan] = deque()
         self._closed = False
         self._exported = 0
         self._dropped = 0
+        self._dropped_queue_full = 0
+        self._dropped_shutdown = 0
         self._auth_denied = 0
 
     is_local_or_private_only: bool = True
@@ -116,7 +134,12 @@ class InMemoryTelemetrySink:
                         self._auth_denied += 1
                         self._dropped += 1
                     return False
-                dec = self._authorizer.authorize_export(bound_req)
+                dec = authorize_export_bounded(
+                    self._authorizer,
+                    bound_req,
+                    sem=self._auth_sem,
+                    timeout_seconds=self._auth_timeout_seconds,
+                )
                 if not dec.is_currently_valid(
                     expected_policy_version=self._policy_version,
                     expected_source_id=bound_req.source_id,
@@ -128,9 +151,11 @@ class InMemoryTelemetrySink:
                     return False
             with self._lock:
                 if self._closed:
+                    self._dropped_shutdown += 1
                     self._dropped += 1
                     return False
                 if len(self._spans) >= self._max_spans:
+                    self._dropped_queue_full += 1
                     self._dropped += 1
                     return False
                 self._spans.append(span)
@@ -157,18 +182,22 @@ class InMemoryTelemetrySink:
             self._closed = True
 
     def stats(self) -> Dict[str, int]:
+        base = NoopTelemetrySink().stats()
         with self._lock:
             qbytes = sum(s.estimated_bytes() for s in self._spans)
-            return {
-                'spans_enqueued_total': self._exported,
-                'spans_exported_total': self._exported,
-                'spans_dropped_total': self._dropped,
-                'export_failures_total': 0,
-                'auth_denied_total': self._auth_denied,
-                'partial_rejected_total': 0,
-                'queue_bytes': qbytes,
-                'circuit_open': 0,
-            }
+            base['spans_enqueued_total'] = self._exported
+            base['spans_exported_total'] = self._exported
+            base['spans_dropped_total'] = self._dropped
+            base['dropped_queue_full_total'] = self._dropped_queue_full
+            base['dropped_shutdown_total'] = self._dropped_shutdown
+            base['auth_denied_total'] = self._auth_denied
+            base['queue_bytes'] = qbytes
+            base['authorizer_configured'] = (
+                0
+                if (self._authorizer is None or type(self._authorizer) is DenyAllExportAuthorizer)
+                else 1
+            )
+            return base
 
 
 class CompositeTelemetrySink:
@@ -186,20 +215,9 @@ class CompositeTelemetrySink:
         any_ok = False
         for sink in self._sinks:
             try:
-                per_sink_req = ExportAuthRequest(
-                    source_id=auth_request.source_id,
-                    source_cut=auth_request.source_cut,
-                    field_set_digest=auth_request.field_set_digest,
-                    purpose=auth_request.purpose,
-                    classification_refs=auth_request.classification_refs,
-                    export_eligibility_ref=auth_request.export_eligibility_ref,
-                    handling_decision_ref=auth_request.handling_decision_ref,
-                    operation_auth_ref=auth_request.operation_auth_ref,
-                    representation=auth_request.representation,
-                    profile=auth_request.profile,
+                per_sink_req = dataclass_replace(
+                    auth_request,
                     destination_id=sink.destination_id,
-                    policy_version=auth_request.policy_version,
-                    parent_allowed=auth_request.parent_allowed,
                     destination_is_local_or_private=bool(getattr(sink, 'is_local_or_private_only', False)),
                 )
                 if sink.emit(span, auth_request=per_sink_req):
@@ -231,14 +249,19 @@ class CompositeTelemetrySink:
 
     def stats(self) -> Dict[str, int]:
         agg = NoopTelemetrySink().stats()
+        max_keys = frozenset(('circuit_open', 'authorizer_configured'))
         for sink in self._sinks:
             try:
                 st = sink.stats()
             except Exception:
                 continue
-            for k in agg:
-                if k == 'circuit_open':
-                    agg[k] = max(agg[k], int(st.get(k, 0)))
+            for k, v in st.items():
+                try:
+                    iv = int(v)
+                except (TypeError, ValueError):
+                    continue
+                if k in max_keys:
+                    agg[k] = max(agg.get(k, 0), iv)
                 else:
-                    agg[k] += int(st.get(k, 0))
+                    agg[k] = agg.get(k, 0) + iv
         return agg

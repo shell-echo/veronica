@@ -440,6 +440,7 @@ class MultiTenantPlatformRuntime(
         sandbox_idle_hibernate_seconds: Optional[float] = None,
         trusted_slot_profiles: Optional[Mapping[str, Sequence[str]]] = None,
         telemetry_pipeline: Optional[Any] = None,
+        telemetry_authorizer: Optional[Any] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -578,6 +579,8 @@ class MultiTenantPlatformRuntime(
         self._delivery_rules = delivery_rules
         self._delivery_task_rules = dict(delivery_task_rules or {})
         self._lifecycle = RuntimeLifecycleManager(finalizer=self._finalize_all_resources)
+        self._telemetry_config_valid: bool = True
+        self._telemetry_config_errors_total: int = 0
         if telemetry_pipeline is not None:
             self._telemetry_pipeline: Any = telemetry_pipeline
             self._owns_telemetry_pipeline: bool = False
@@ -588,9 +591,15 @@ class MultiTenantPlatformRuntime(
             from veronica.telemetry.ports import NoopTelemetrySink
 
             try:
-                self._telemetry_pipeline = build_telemetry_pipeline_from_env(lifecycle=self._lifecycle)
+                self._telemetry_pipeline = build_telemetry_pipeline_from_env(
+                    lifecycle=self._lifecycle,
+                    authorizer=telemetry_authorizer,
+                )
             except Exception:
-                # Fail-open: misconfigured telemetry env MUST NEVER prevent runtime startup.
+                # Fail-open: misconfigured telemetry env MUST NEVER prevent runtime startup,
+                # while exposing zero-PII config health indicators on /metrics (P2-02).
+                self._telemetry_config_valid = False
+                self._telemetry_config_errors_total = 1
                 self._telemetry_pipeline = TelemetryPipeline(
                     config=TelemetryConfig(enabled=False),
                     sink=NoopTelemetrySink(),
@@ -2235,6 +2244,137 @@ class MultiTenantPlatformRuntime(
             )
         return {**res, 'maturity': _honest_maturity()}
 
+    @staticmethod
+    def _normalize_telemetry_outcome(raw_outcome: Any) -> str:
+        norm = str(raw_outcome or 'completed').strip().lower()
+        if norm == 'waiting_for_clarification':
+            return 'needs_clarification'
+        if norm == 'interrupted':
+            return 'aborted'
+        return norm or 'unknown'
+
+    @staticmethod
+    def _classify_telemetry_outcome(norm_outcome: str) -> Tuple[str, str]:
+        if norm_outcome in ('completed', 'needs_clarification'):
+            return 'ok', 'DEFAULT'
+        if norm_outcome == 'cancelled':
+            return 'error', 'WARNING'
+        return 'error', 'ERROR'
+
+    @staticmethod
+    def _extract_result_total_tokens(res: Any) -> int:
+        if not isinstance(res, Mapping):
+            return 0
+        raw_loop = res.get('total_tokens_used_in_loop')
+        if isinstance(raw_loop, int) and not isinstance(raw_loop, bool) and raw_loop > 0:
+            return raw_loop
+        candidates = (
+            res.get('usage'),
+            res.get('token_usage'),
+            (res.get('response') or {}).get('usage') if isinstance(res.get('response'), Mapping) else None,
+        )
+        for u in candidates:
+            if not isinstance(u, Mapping):
+                continue
+            for key in ('total_tokens', 'total'):
+                val = u.get(key)
+                if isinstance(val, int) and not isinstance(val, bool) and val > 0:
+                    return val
+            inp = u.get('prompt_tokens') if 'prompt_tokens' in u else u.get('input_tokens')
+            outp = u.get('completion_tokens') if 'completion_tokens' in u else u.get('output_tokens')
+            tot = 0
+            if isinstance(inp, int) and not isinstance(inp, bool) and inp > 0:
+                tot += inp
+            if isinstance(outp, int) and not isinstance(outp, bool) and outp > 0:
+                tot += outp
+            if tot > 0:
+                return tot
+        return 0
+
+    @contextlib.contextmanager
+    def _sync_telemetry_turn_scope(
+        self,
+        *,
+        tenant_id: str,
+        surface: str,
+        resolved_model: Optional[str],
+        pinned_route: Any,
+        tools_exposed_count: int = 0,
+        session_id: Optional[str] = None,
+    ) -> Iterator[Dict[str, Any]]:
+        """Fail-open root trace scope for synchronous execution surfaces (reuses active upstream trace if present)."""
+        state: Dict[str, Any] = {'outcome': 'completed', 'total_tokens': 0, 'status_message': ''}
+        tel = self._telemetry_pipeline
+        th = None
+        owns_trace = False
+        try:
+            from veronica.telemetry.context import bind_telemetry_context, current_trace_handle
+
+            if current_trace_handle() is None and tel is not None and getattr(tel, 'enabled', False):
+                th = tel.start_run(
+                    run_id=f'run-{secrets.token_hex(8)}',
+                    tenant_id=tenant_id,
+                    session_id=session_id,
+                    surface=surface,
+                )
+                if th is not None:
+                    owns_trace = True
+                    _now_ing = th.now_unix_nano()
+                    tel.record_span(
+                        th,
+                        name='veronica.ingress.route_and_policy',
+                        stage='ingress.route_and_policy',
+                        start_time_unix_nano=_now_ing,
+                        end_time_unix_nano=_now_ing,
+                        anchor_key='ingress.route_and_policy',
+                        attrs={
+                            'gen_ai.request.model': str(resolved_model or ''),
+                            'veronica.capability.tools_exposed_count': int(tools_exposed_count),
+                            'veronica.routing.fallback_count': len(pinned_route.fallbacks) if pinned_route else 0,
+                        },
+                    )
+        except Exception:
+            th = None
+            owns_trace = False
+
+        if not owns_trace or th is None:
+            yield state
+            return
+
+        from veronica.telemetry.context import bind_telemetry_context
+
+        trace_status = 'ok'
+        trace_level = 'DEFAULT'
+        trace_msg = ''
+        try:
+            with bind_telemetry_context(tel, th):
+                yield state
+            norm_out = self._normalize_telemetry_outcome(state.get('outcome'))
+            trace_status, trace_level = self._classify_telemetry_outcome(norm_out)
+            if trace_status != 'ok':
+                trace_msg = str(state.get('status_message') or norm_out)
+        except BaseException as exc:
+            state['outcome'] = 'failed'
+            trace_status = 'error'
+            trace_level = 'ERROR'
+            trace_msg = str(exc) or type(exc).__name__
+            raise
+        finally:
+            try:
+                norm_out_fin = self._normalize_telemetry_outcome(state.get('outcome'))
+                tel.finish_run(
+                    th,
+                    status_code=trace_status,
+                    level=trace_level,
+                    status_message=trace_msg,
+                    attrs={
+                        'veronica.harvest.task_outcome': norm_out_fin,
+                        'veronica.harvest.total_tokens': int(state.get('total_tokens') or 0),
+                    },
+                )
+            except Exception:
+                pass
+
     def execute_agent_turn(
         self,
         caller_tenant_id: str,
@@ -2293,13 +2433,21 @@ class MultiTenantPlatformRuntime(
                 ),
             )
             with self._pin_route_for_runner(runner, pinned_route):
-                res = runner.execute_turn(
-                    caller_tenant_id=caller_tenant_id,
-                    caller_principal_id=caller_principal_id,
-                    grant_id=grant_id,  # type: ignore[arg-type]
-                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                    request=req,
-                )
+                with self._sync_telemetry_turn_scope(
+                    tenant_id=target_tenant_id,
+                    surface='agent_turn_sync',
+                    resolved_model=resolved_model,
+                    pinned_route=pinned_route,
+                ) as trace_state:
+                    res = runner.execute_turn(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        grant_id=grant_id,  # type: ignore[arg-type]
+                        work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                        request=req,
+                    )
+                    trace_state['outcome'] = res.get('task_outcome') or res.get('status') or 'completed'
+                    trace_state['total_tokens'] = self._extract_result_total_tokens(res)
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = {**res, 'maturity': _honest_maturity()}
         if resolution_meta is not None:
@@ -2451,13 +2599,22 @@ class MultiTenantPlatformRuntime(
             if stream_requested:
                 raise ValueError('openai-gateway-use-stream-handler')
             with self._pin_route_for_runner(runner, pinned_route):
-                res = runner.execute_turn(
-                    caller_tenant_id=caller_tenant_id,
-                    caller_principal_id=caller_principal_id,
-                    grant_id=grant_id,
-                    work_order_id=work_order_id,
-                    request=req,
-                )
+                with self._sync_telemetry_turn_scope(
+                    tenant_id=target_tenant_id,
+                    surface='openai_chat_sync',
+                    resolved_model=resolved_model,
+                    pinned_route=pinned_route,
+                    tools_exposed_count=len(payload.get('tools') or ()) if isinstance(payload, dict) and isinstance(payload.get('tools'), list) else 0,
+                ) as trace_state:
+                    res = runner.execute_turn(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        grant_id=grant_id,
+                        work_order_id=work_order_id,
+                        request=req,
+                    )
+                    trace_state['outcome'] = res.get('task_outcome') or res.get('status') or 'completed'
+                    trace_state['total_tokens'] = self._extract_result_total_tokens(res)
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = format_openai_chat_completions_response(res, maturity=_honest_maturity())
         if resolution_meta is not None and isinstance(out.get('x_veronica'), dict):
@@ -2682,11 +2839,13 @@ class MultiTenantPlatformRuntime(
                     ok = False
                     lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
                     msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else 'aborted')
+                norm_biz = self._normalize_telemetry_outcome(biz)
                 chat_tel.finish_run(
                     chat_th,
                     status_code='ok' if ok else 'error',
                     level=lvl,
                     status_message=msg,
+                    attrs={'veronica.harvest.task_outcome': norm_biz},
                 )
             except Exception:
                 pass
@@ -2745,13 +2904,22 @@ class MultiTenantPlatformRuntime(
             if stream_requested:
                 raise ValueError('openai-gateway-use-stream-handler')
             with self._pin_route_for_runner(runner, pinned_route):
-                res = runner.execute_turn(
-                    caller_tenant_id=caller_tenant_id,
-                    caller_principal_id=caller_principal_id,
-                    grant_id=grant_id,
-                    work_order_id=work_order_id,
-                    request=req,
-                )
+                with self._sync_telemetry_turn_scope(
+                    tenant_id=target_tenant_id,
+                    surface='openai_responses_sync',
+                    resolved_model=resolved_model,
+                    pinned_route=pinned_route,
+                    tools_exposed_count=len(payload.get('tools') or ()) if isinstance(payload, dict) and isinstance(payload.get('tools'), list) else 0,
+                ) as trace_state:
+                    res = runner.execute_turn(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        grant_id=grant_id,
+                        work_order_id=work_order_id,
+                        request=req,
+                    )
+                    trace_state['outcome'] = res.get('task_outcome') or res.get('status') or 'completed'
+                    trace_state['total_tokens'] = self._extract_result_total_tokens(res)
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = format_openai_responses_response(res, maturity=_honest_maturity())
         if resolution_meta is not None and isinstance(out.get('x_veronica'), dict):
@@ -3047,11 +3215,13 @@ class MultiTenantPlatformRuntime(
                     ok = False
                     lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
                     msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else 'aborted')
+                norm_biz = self._normalize_telemetry_outcome(biz)
                 resp_tel.finish_run(
                     resp_th,
                     status_code='ok' if ok else 'error',
                     level=lvl,
                     status_message=msg,
+                    attrs={'veronica.harvest.task_outcome': norm_biz},
                 )
             except Exception:
                 pass
@@ -3287,26 +3457,35 @@ class MultiTenantPlatformRuntime(
                 max_latency_ms=payload.get('max_latency_ms'),
             )
             with self._pin_route_for_runner(runner, pinned_route):
-                res = runner.execute_tool_loop(
-                    caller_tenant_id=caller_tenant_id,
-                    caller_principal_id=caller_principal_id,
-                    grant_id=grant_id,  # type: ignore[arg-type]
-                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                    model=resolved_model,
-                    messages=tuple(msgs),
-                    tools=tuple(tool_defs),
-                    tool_executor=lambda name, args: self.invoke_module(
-                        caller_tenant_id,
-                        caller_principal_id,
-                        target_tenant_id,
-                        name,
-                        args,
-                    ),
-                    allowed_tools=allowed_tools,
-                    max_steps=max_steps,
-                    max_tokens=max_tokens,
-                    temperature=float(temperature),
-                )
+                with self._sync_telemetry_turn_scope(
+                    tenant_id=target_tenant_id,
+                    surface='agent_tool_loop_sync',
+                    resolved_model=resolved_model,
+                    pinned_route=pinned_route,
+                    tools_exposed_count=len(tool_defs),
+                ) as trace_state:
+                    res = runner.execute_tool_loop(
+                        caller_tenant_id=caller_tenant_id,
+                        caller_principal_id=caller_principal_id,
+                        grant_id=grant_id,  # type: ignore[arg-type]
+                        work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                        model=resolved_model,
+                        messages=tuple(msgs),
+                        tools=tuple(tool_defs),
+                        tool_executor=lambda name, args: self.invoke_module(
+                            caller_tenant_id,
+                            caller_principal_id,
+                            target_tenant_id,
+                            name,
+                            args,
+                        ),
+                        allowed_tools=allowed_tools,
+                        max_steps=max_steps,
+                        max_tokens=max_tokens,
+                        temperature=float(temperature),
+                    )
+                    trace_state['outcome'] = res.get('task_outcome') or res.get('status') or 'completed'
+                    trace_state['total_tokens'] = self._extract_result_total_tokens(res)
                 resolution_meta = self._merge_execution_receipt(runner, resolution_meta)
         out = {**res, 'maturity': _honest_maturity()}
         if resolution_meta is not None:
@@ -5357,15 +5536,19 @@ class MultiTenantPlatformRuntime(
                                         checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
                                         runtime_context=runtime_turn_ctx,
                                     )
-                            res_outcome_norm = str(res.get('task_outcome') or res.get('status') or 'completed').strip().lower()
+                            res_outcome_raw = str(res.get('task_outcome') or res.get('status') or 'completed').strip().lower()
+                            res_outcome_tel = self._normalize_telemetry_outcome(res_outcome_raw)
                             sync_trace_attrs = {
-                                'veronica.harvest.task_outcome': res_outcome_norm,
-                                'veronica.harvest.total_tokens': int(res.get('total_tokens_used_in_loop') or 0),
+                                'veronica.harvest.task_outcome': res_outcome_tel,
+                                'veronica.harvest.total_tokens': self._extract_result_total_tokens(res),
                             }
-                            if res_outcome_norm in ('completed', 'waiting_for_clarification'):
+                            sync_trace_status, sync_trace_level = self._classify_telemetry_outcome(res_outcome_tel)
+                            if sync_trace_status != 'ok':
+                                sync_trace_msg = str(res.get('error') or res_outcome_tel)
+                            if res_outcome_raw in ('completed', 'waiting_for_clarification'):
                                 turn_succeeded = True
                             else:
-                                turn_fail_code = f'turn-outcome:{res_outcome_norm or "unknown"}'
+                                turn_fail_code = f'turn-outcome:{res_outcome_raw or "unknown"}'
                                 self._record_consumed_action_execution_failure(
                                     tenant_id=target_tenant_id,
                                     session_id=session_id,
@@ -5843,19 +6026,19 @@ class MultiTenantPlatformRuntime(
             if stream_tel is None or stream_th is None:
                 return
             try:
-                t_out = str(stream_trace_summary.get('task_outcome') or 'aborted')
+                t_out_raw = str(stream_trace_summary.get('task_outcome') or 'aborted')
+                t_out = self._normalize_telemetry_outcome(t_out_raw)
                 term_sent = bool(stream_trace_summary.get('terminal_sent', False))
                 if term_sent:
-                    ok = (t_out not in ('failed', 'aborted', 'cancelled'))
-                    lvl = 'DEFAULT' if ok else ('WARNING' if t_out == 'cancelled' else 'ERROR')
-                    msg = '' if ok else (str(stream_trace_summary.get('last_error') or t_out))
+                    status_code, lvl = self._classify_telemetry_outcome(t_out)
+                    msg = '' if status_code == 'ok' else (str(stream_trace_summary.get('last_error') or t_out))
                 else:
-                    ok = False
+                    status_code = 'error'
                     lvl = 'WARNING' if st in ('cancelled', 'closed') else 'ERROR'
                     msg = str(err) if err else ('cancelled' if st in ('cancelled', 'closed') else t_out)
                 stream_tel.finish_run(
                     stream_th,
-                    status_code='ok' if ok else 'error',
+                    status_code=status_code,
                     level=lvl,
                     status_message=msg,
                     attrs={
@@ -6385,11 +6568,23 @@ class _MultiTenantMetrics:
                 'routing_failovers_total': counts.get('routing_failovers_total', 0),
                 'routing_auto_routed_total': counts.get('routing_auto_routed_total', 0),
                 'routing_rule_rejections_total': counts.get('routing_rule_rejections_total', 0),
+                'telemetry_enabled': counts.get('telemetry_enabled', 0),
+                'telemetry_config_valid': counts.get('telemetry_config_valid', 1),
+                'telemetry_authorizer_configured': counts.get('telemetry_authorizer_configured', 0),
+                'telemetry_config_errors_total': counts.get('telemetry_config_errors_total', 0),
                 'telemetry_spans_exported_total': counts.get('telemetry_spans_exported_total', 0),
                 'telemetry_spans_dropped_total': counts.get('telemetry_spans_dropped_total', 0),
                 'telemetry_export_failures_total': counts.get('telemetry_export_failures_total', 0),
+                'telemetry_export_auth_errors_total': counts.get('telemetry_export_auth_errors_total', 0),
+                'telemetry_export_timeouts_total': counts.get('telemetry_export_timeouts_total', 0),
+                'telemetry_export_rejected_4xx_total': counts.get('telemetry_export_rejected_4xx_total', 0),
                 'telemetry_auth_denied_total': counts.get('telemetry_auth_denied_total', 0),
                 'telemetry_partial_rejected_total': counts.get('telemetry_partial_rejected_total', 0),
+                'telemetry_dropped_queue_full_total': counts.get('telemetry_dropped_queue_full_total', 0),
+                'telemetry_dropped_tenant_quota_total': counts.get('telemetry_dropped_tenant_quota_total', 0),
+                'telemetry_dropped_shutdown_total': counts.get('telemetry_dropped_shutdown_total', 0),
+                'telemetry_dropped_auth_revoked_total': counts.get('telemetry_dropped_auth_revoked_total', 0),
+                'telemetry_dropped_circuit_open_total': counts.get('telemetry_dropped_circuit_open_total', 0),
                 'telemetry_queue_bytes': counts.get('telemetry_queue_bytes', 0),
                 'telemetry_circuit_open': counts.get('telemetry_circuit_open', 0),
                 'requests_total': self._requests_total,
@@ -6491,6 +6686,18 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_routing_rule_rejections_total Total auto-route requests rejected fail-closed by routing rules or guardrails.',
         '# TYPE veronica_routing_rule_rejections_total counter',
         f"veronica_routing_rule_rejections_total {int(snapshot.get('routing_rule_rejections_total', 0))}",
+        '# HELP veronica_telemetry_enabled Whether non-authoritative telemetry collection is enabled (1=enabled, 0=disabled).',
+        '# TYPE veronica_telemetry_enabled gauge',
+        f"veronica_telemetry_enabled {int(snapshot.get('telemetry_enabled', 0))}",
+        '# HELP veronica_telemetry_config_valid Whether telemetry environment configuration parsed cleanly (1=valid, 0=error).',
+        '# TYPE veronica_telemetry_config_valid gauge',
+        f"veronica_telemetry_config_valid {int(snapshot.get('telemetry_config_valid', 1))}",
+        '# HELP veronica_telemetry_authorizer_configured Whether a non-default telemetry export authorizer is configured (1=yes, 0=deny-all).',
+        '# TYPE veronica_telemetry_authorizer_configured gauge',
+        f"veronica_telemetry_authorizer_configured {int(snapshot.get('telemetry_authorizer_configured', 0))}",
+        '# HELP veronica_telemetry_config_errors_total Total telemetry startup configuration errors recovered fail-open.',
+        '# TYPE veronica_telemetry_config_errors_total counter',
+        f"veronica_telemetry_config_errors_total {int(snapshot.get('telemetry_config_errors_total', 0))}",
         '# HELP veronica_telemetry_spans_exported_total Total non-authoritative telemetry spans exported.',
         '# TYPE veronica_telemetry_spans_exported_total counter',
         f"veronica_telemetry_spans_exported_total {int(snapshot.get('telemetry_spans_exported_total', 0))}",
@@ -6500,12 +6707,36 @@ def render_prometheus_metrics(snapshot: dict) -> str:
         '# HELP veronica_telemetry_export_failures_total Total OTLP export batch failures.',
         '# TYPE veronica_telemetry_export_failures_total counter',
         f"veronica_telemetry_export_failures_total {int(snapshot.get('telemetry_export_failures_total', 0))}",
+        '# HELP veronica_telemetry_export_auth_errors_total Total OTLP HTTP 401/403 endpoint credential failures.',
+        '# TYPE veronica_telemetry_export_auth_errors_total counter',
+        f"veronica_telemetry_export_auth_errors_total {int(snapshot.get('telemetry_export_auth_errors_total', 0))}",
+        '# HELP veronica_telemetry_export_timeouts_total Total OTLP DNS/connect/HTTP export timeouts.',
+        '# TYPE veronica_telemetry_export_timeouts_total counter',
+        f"veronica_telemetry_export_timeouts_total {int(snapshot.get('telemetry_export_timeouts_total', 0))}",
+        '# HELP veronica_telemetry_export_rejected_4xx_total Total spans rejected by OTLP collector with non-auth 4xx.',
+        '# TYPE veronica_telemetry_export_rejected_4xx_total counter',
+        f"veronica_telemetry_export_rejected_4xx_total {int(snapshot.get('telemetry_export_rejected_4xx_total', 0))}",
         '# HELP veronica_telemetry_auth_denied_total Total telemetry spans withheld by fail-closed export authorization.',
         '# TYPE veronica_telemetry_auth_denied_total counter',
         f"veronica_telemetry_auth_denied_total {int(snapshot.get('telemetry_auth_denied_total', 0))}",
         '# HELP veronica_telemetry_partial_rejected_total Total spans reported rejected in OTLP partialSuccess responses.',
         '# TYPE veronica_telemetry_partial_rejected_total counter',
         f"veronica_telemetry_partial_rejected_total {int(snapshot.get('telemetry_partial_rejected_total', 0))}",
+        '# HELP veronica_telemetry_dropped_queue_full_total Total spans dropped due to OTLP exporter queue ceiling.',
+        '# TYPE veronica_telemetry_dropped_queue_full_total counter',
+        f"veronica_telemetry_dropped_queue_full_total {int(snapshot.get('telemetry_dropped_queue_full_total', 0))}",
+        '# HELP veronica_telemetry_dropped_tenant_quota_total Total spans dropped due to per-tenant OTLP queue quota.',
+        '# TYPE veronica_telemetry_dropped_tenant_quota_total counter',
+        f"veronica_telemetry_dropped_tenant_quota_total {int(snapshot.get('telemetry_dropped_tenant_quota_total', 0))}",
+        '# HELP veronica_telemetry_dropped_shutdown_total Total spans dropped during OTLP exporter shutdown drain.',
+        '# TYPE veronica_telemetry_dropped_shutdown_total counter',
+        f"veronica_telemetry_dropped_shutdown_total {int(snapshot.get('telemetry_dropped_shutdown_total', 0))}",
+        '# HELP veronica_telemetry_dropped_auth_revoked_total Total spans dropped due to post-enqueue auth revocation or expiry.',
+        '# TYPE veronica_telemetry_dropped_auth_revoked_total counter',
+        f"veronica_telemetry_dropped_auth_revoked_total {int(snapshot.get('telemetry_dropped_auth_revoked_total', 0))}",
+        '# HELP veronica_telemetry_dropped_circuit_open_total Total spans dropped while OTLP exporter circuit breaker was open.',
+        '# TYPE veronica_telemetry_dropped_circuit_open_total counter',
+        f"veronica_telemetry_dropped_circuit_open_total {int(snapshot.get('telemetry_dropped_circuit_open_total', 0))}",
         '# HELP veronica_telemetry_queue_bytes Approximate queued bytes waiting in OTLP exporter.',
         '# TYPE veronica_telemetry_queue_bytes gauge',
         f"veronica_telemetry_queue_bytes {int(snapshot.get('telemetry_queue_bytes', 0))}",

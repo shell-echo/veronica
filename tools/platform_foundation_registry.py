@@ -372,19 +372,26 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         owner_scope='application_internal_prototype',
         summary=(
             'Pure-stdlib internal trace pipeline (`src/veronica/telemetry/`), per-stream isolated ContextVar '
-            'execution for non-LIFO SSE interleaving, fail-closed BP03R2 export authorization hooks, strict '
-            '`prod_zero_pii` closed-domain projection, governed async OTLP/HTTP JSON exporter over '
-            '`PinnedEgressHttpClient`, explicit `standard` / `langfuse_v3` / `langfuse_v4` projectors, and optional self-hosted '
-            'Langfuse v4 Compose overlay.'
+            'execution for non-LIFO SSE interleaving, fail-closed BP03R2 export authorization hooks with '
+            'post-TLS pre-write verification, strict `prod_zero_pii` closed-domain projection, governed async '
+            'OTLP/HTTP JSON exporter over `PinnedEgressHttpClient`, explicit `standard` / `langfuse_v3` / '
+            '`langfuse_v4` projectors, optional self-hosted Langfuse v4 Compose overlay, backend-free external '
+            'OTLP overlay, and zero-dependency runnable demo.'
         ),
         code_refs=(
             'src/veronica/telemetry/model.py',
             'src/veronica/telemetry/context.py',
             'src/veronica/telemetry/policy.py',
+            'src/veronica/telemetry/ports.py',
             'src/veronica/telemetry/pipeline.py',
+            'src/veronica/telemetry/observers.py',
             'src/veronica/adapters/otlp_codec.py',
             'src/veronica/adapters/langfuse_projection.py',
             'src/veronica/adapters/otlp_http_sink.py',
+            'src/veronica/tenant_runtime.py',
+            'deploy/compose/observability.langfuse.yaml',
+            'deploy/compose/observability.otlp.yaml',
+            'examples/governed_otlp_langfuse_demo.py',
         ),
         rbac_refs=('agent:turn:execute',),
         verification_refs=(

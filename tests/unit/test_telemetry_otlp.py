@@ -2157,6 +2157,814 @@ class TestOtlpEgressPolicyAndSink(unittest.TestCase):
             srv.server_close()
             t.join(timeout=2.0)
 
+    def test_post_tls_before_send_auth_expiry_blocks_write_with_zero_bytes(self) -> None:
+        """Regression for P1-02: authorization expiring during connect/TLS handshake writes ZERO HTTP bytes."""
+        written_bytes: List[bytes] = []
+
+        class _SlowConnectClient:
+            def request_resolved_bytes(
+                self,
+                method: str,
+                target: Any,
+                *,
+                body: Optional[bytes] = None,
+                headers: Optional[Dict[str, str]] = None,
+                timeout: Optional[float] = None,
+                deadline_monotonic: Optional[float] = None,
+                on_conn_open: Any = None,
+                on_conn_close: Any = None,
+                before_send: Any = None,
+            ) -> Tuple[int, Dict[str, str], bytes]:
+                # Simulate slow TCP + TLS handshake outliving the 50ms auth TTL.
+                time.sleep(0.08)
+                if before_send is not None:
+                    before_send()
+                written_bytes.append(body or b'')
+                return 200, {}, b'{}'
+
+        class _ShortTtlAuthorizer:
+            def __init__(self) -> None:
+                self._exp = time.monotonic() + 0.055
+
+            def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                now = time.monotonic()
+                if now >= self._exp:
+                    return ExportAuthDecision(False, 'denied', 'expired', req.policy_version)
+                return ExportAuthDecision(
+                    allowed=True,
+                    outcome='eligible_and_allowed',
+                    reason='ok',
+                    policy_version=req.policy_version,
+                    expires_at_monotonic=self._exp,
+                    bound_source_id=req.source_id,
+                    bound_tenant_id=req.tenant_id,
+                )
+
+        auth = _ShortTtlAuthorizer()
+        cfg = _make_local_sink_cfg(
+            'http://127.0.0.1:4318/api/public/otel/v1/traces',
+            port=4318,
+            projection='langfuse_v4',
+            flush_interval_seconds=0.01,
+        )
+        sink = OtlpHttpJsonSink(cfg, authorizer=auth, http_client=_SlowConnectClient())  # type: ignore[arg-type]
+        pipe = TelemetryPipeline(
+            config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+            sink=sink,
+            authorizer=auth,
+            default_export_eligibility_ref='proto:elig:1',
+            default_handling_decision_ref='proto:hand:1',
+            default_operation_auth_ref='proto:oad:1',
+            source_prefix='test:',
+        )
+        try:
+            h = pipe.start_run(run_id='p1-02-run', tenant_id='tenant-p102')
+            pipe.finish_run(h)
+            pipe.flush(timeout_seconds=1.5)
+            self.assertEqual(written_bytes, [], msg='No HTTP bytes may be written once auth expires during TLS handshake')
+            st = sink.stats()
+            self.assertEqual(st['spans_exported_total'], 0)
+            self.assertGreaterEqual(st['dropped_auth_revoked_total'], 1)
+            self.assertEqual(st['circuit_open'], 0, msg='Auth revocation must not trip network circuit breaker')
+        finally:
+            pipe.close(timeout_seconds=1.0)
+
+    def test_composite_sink_preserves_tenant_identity_and_rebind_rejects_missing_bucket(self) -> None:
+        """Regression for P1-03: CompositeTelemetrySink must preserve tenant_id and tenant_bucket."""
+        seen: List[Tuple[str, str, str]] = []
+
+        class _CaptureAuthSink:
+            def __init__(self, dest: str) -> None:
+                self._dest = dest
+                self.is_local_or_private_only = True
+
+            @property
+            def destination_id(self) -> str:
+                return self._dest
+
+            def emit(self, span: TelemetrySpan, *, auth_request: ExportAuthRequest) -> bool:
+                seen.append((self._dest, auth_request.tenant_id, auth_request.tenant_bucket))
+                return True
+
+            def flush(self, timeout_seconds: float = 1.0) -> bool:
+                return True
+
+            def close(self, timeout_seconds: float = 0.5) -> None:
+                return None
+
+            def stats(self) -> Dict[str, int]:
+                return NoopTelemetrySink().stats()
+
+        s1, s2 = _CaptureAuthSink('dest_a'), _CaptureAuthSink('dest_b')
+        comp = CompositeTelemetrySink((s1, s2))
+        pipe = TelemetryPipeline(
+            config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+            sink=comp,
+            default_export_eligibility_ref='proto:elig:1',
+            default_handling_decision_ref='proto:hand:1',
+            default_operation_auth_ref='proto:oad:1',
+            source_prefix='test:',
+        )
+        h = pipe.start_run(run_id='comp-tid-1', tenant_id='tenant-composite-real')
+        pipe.finish_run(h)
+        self.assertEqual(len(seen), 2)
+        for dest, tid, tb in seen:
+            self.assertIn(dest, ('dest_a', 'dest_b'))
+            self.assertEqual(tid, 'tenant-composite-real')
+            self.assertTrue(tb)
+
+        # Defense-in-depth: verify_and_rebind_auth_request rejects stripped empty tenant_bucket.
+        span = _make_sample_span(tenant_bucket='tb_nonempty')
+        req = build_export_auth_request_for_span(
+            span,
+            destination_id='dest_a',
+            policy_version='v1',
+            export_eligibility_ref='proto:elig:e2e',
+            handling_decision_ref='proto:hand:e2e',
+            operation_auth_ref='proto:oad:e2e',
+            parent_allowed=True,
+            destination_is_local_or_private=True,
+            tenant_id='tenant-composite-real',
+        )
+        from dataclasses import replace as dc_replace
+        from veronica.telemetry.policy import verify_and_rebind_auth_request
+        stripped = dc_replace(req, tenant_bucket='')
+        self.assertIsNone(
+            verify_and_rebind_auth_request(
+                span,
+                stripped,
+                expected_destination_id='dest_a',
+                expected_policy_version='v1',
+                destination_is_local_or_private=True,
+            )
+        )
+
+    def test_dev_whitebox_strips_url_credentials_and_all_query_params_on_wire(self) -> None:
+        """Regression for P1-04: URL userinfo and arbitrary query params (e.g. client_secret) never reach wire JSON."""
+        leaked_canaries = (
+            'CS_CANARY_987654321',
+            'XAPI_CANARY_112233',
+            'USERINFO_CANARY_4455',
+            'CUSTOM_PARAM_CANARY_7788',
+        )
+        raw_err = (
+            'upstream failed calling https://svc:USERINFO_CANARY_4455@oauth.example.test/token'
+            '?client_secret=CS_CANARY_987654321&x-api-key=XAPI_CANARY_112233&custom=CUSTOM_PARAM_CANARY_7788#frag'
+        )
+        collector = _MockOtlpCollector()
+        try:
+            cfg = _make_local_sink_cfg(
+                collector.url,
+                port=collector.port,
+                profile='dev_whitebox',
+                projection='langfuse_v4',
+                flush_interval_seconds=0.02,
+            )
+            auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+                allow_dev_whitebox=True,
+                allowed_eligibility_refs=('proto:elig:1',),
+                allowed_handling_refs=('proto:hand:1',),
+                allowed_operation_auth_refs=('proto:oad:1',),
+            )
+            sink = OtlpHttpJsonSink(cfg, authorizer=auth)
+            pipe = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='dev_whitebox'),
+                sink=sink,
+                authorizer=auth,
+                default_export_eligibility_ref='proto:elig:1',
+                default_handling_decision_ref='proto:hand:1',
+                default_operation_auth_ref='proto:oad:1',
+                source_prefix='test:',
+            )
+            try:
+                h = pipe.start_run(run_id='p1-04-run', tenant_id='tenant-p104')
+                now = h.now_unix_nano()
+                pipe.record_span(
+                    h,
+                    name='veronica.tool.exec',
+                    stage='tool.exec',
+                    start_time_unix_nano=now,
+                    end_time_unix_nano=now + 1000,
+                    status_code='error',
+                    level='ERROR',
+                    status_message=raw_err,
+                    attrs={'veronica.diagnostic.input_summary': raw_err},
+                )
+                pipe.finish_run(h)
+                pipe.flush(timeout_seconds=2.0)
+            finally:
+                pipe.close(timeout_seconds=1.0)
+            self.assertGreaterEqual(len(collector.requests), 1, msg='Expected exported spans before leak check')
+            wire = b''.join(r['body'] for r in collector.requests).decode('utf-8')
+            self.assertIn('[REDACTED_QUERY]', wire)
+            for canary in leaked_canaries:
+                self.assertNotIn(canary, wire)
+        finally:
+            collector.close()
+
+    def test_blocking_and_raising_authorizer_never_hangs_business_or_lifecycle_drain(self) -> None:
+        """Regression for P1-05: hanging custom authorizer or raising revocation_version fails closed & releases lease."""
+        gate = threading.Event()
+
+        class _HangingAuthorizer:
+            def __init__(self, *, hang_on_call: int = 2) -> None:
+                self._n = 0
+                self._hang_on = hang_on_call
+
+            def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                self._n += 1
+                if self._n >= self._hang_on:
+                    gate.wait(timeout=5.0)
+                return ExportAuthDecision(
+                    allowed=True,
+                    outcome='eligible_and_allowed',
+                    reason='ok',
+                    policy_version=req.policy_version,
+                    bound_source_id=req.source_id,
+                    bound_tenant_id=req.tenant_id,
+                )
+
+        # 1. Hanging worker authorizer during lifecycle drain -> closes promptly with active_leases == 0.
+        lc = RuntimeLifecycleManager(finalizer=lambda: None)
+        auth_hang = _HangingAuthorizer(hang_on_call=2)
+        cfg = _make_local_sink_cfg(
+            'http://127.0.0.1:4318/api/public/otel/v1/traces',
+            port=4318,
+            flush_interval_seconds=0.01,
+            shutdown_drain_budget_seconds=0.12,
+            auth_timeout_seconds=0.06,
+        )
+        sink = OtlpHttpJsonSink(cfg, authorizer=auth_hang, lifecycle=lc)
+        span = _make_sample_span()
+        req = build_export_auth_request_for_span(
+            span,
+            destination_id=cfg.destination_id,
+            policy_version='v1',
+            export_eligibility_ref='proto:elig:e2e',
+            handling_decision_ref='proto:hand:e2e',
+            operation_auth_ref='proto:oad:e2e',
+            parent_allowed=True,
+            destination_is_local_or_private=True,
+            tenant_id='tenant-hang',
+        )
+        try:
+            self.assertTrue(sink.emit(span, auth_request=req))
+            time.sleep(0.03)
+            t0 = time.monotonic()
+            lc.close(drain_timeout_seconds=0.6)
+            elapsed = time.monotonic() - t0
+            self.assertEqual(lc.state(), 'CLOSED')
+            self.assertEqual(lc.active_lease_count(), 0)
+            self.assertLess(elapsed, 0.55)
+        finally:
+            gate.set()
+            sink.close(timeout_seconds=0.5)
+
+        # 2. Raising revocation_version() fails closed with 0 bytes exported.
+        class _RaisingEpochAuthorizer:
+            def revocation_version(self) -> int:
+                raise RuntimeError('epoch-store-unavailable')
+
+            def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                return ExportAuthDecision(
+                    allowed=True,
+                    outcome='eligible_and_allowed',
+                    reason='ok',
+                    policy_version=req.policy_version,
+                    bound_source_id=req.source_id,
+                    bound_tenant_id=req.tenant_id,
+                )
+
+        collector = _MockOtlpCollector()
+        try:
+            cfg2 = _make_local_sink_cfg(collector.url, port=collector.port, flush_interval_seconds=0.01)
+            sink2 = OtlpHttpJsonSink(cfg2, authorizer=_RaisingEpochAuthorizer())
+            try:
+                self.assertTrue(sink2.emit(span, auth_request=req))
+                sink2.flush(timeout_seconds=1.0)
+                self.assertEqual(len(collector.requests), 0)
+                self.assertGreaterEqual(sink2.stats()['dropped_auth_revoked_total'], 1)
+            finally:
+                sink2.close(timeout_seconds=0.5)
+        finally:
+            collector.close()
+
+    def test_public_https_rejects_non_global_special_use_ips_and_supports_multi_ip_failover(self) -> None:
+        """Regressions for P1-07 (non-global CGNAT/benchmarking/doc IPs) and P2-13 (multi-IP failover)."""
+        from veronica.adapters.sandbox_egress_boundary import PinnedEgressHttpClient
+
+        pol_pub = OtlpEgressPolicy(
+            allowed_host='cloud.langfuse.com',
+            allowed_port=443,
+            allowed_path='/api/public/otel/v1/traces',
+            allow_insecure_local_http=False,
+            allowed_private_cidrs=(),
+            allow_public_https=True,
+        )
+        for bad_ip in ('100.64.0.1', '198.18.0.1', '192.0.2.1', '::ffff:100.64.0.1'):
+            with self.assertRaises(OtlpEgressError):
+                pol_pub.resolve_with_ips('https://cloud.langfuse.com/api/public/otel/v1/traces', [bad_ip])
+        with self.assertRaises(OtlpEgressError) as ctx_mix:
+            pol_pub.resolve_with_ips('https://cloud.langfuse.com/api/public/otel/v1/traces', ['93.184.216.34', '100.64.0.1'])
+        self.assertEqual(ctx_mix.exception.code, 'otlp-dns-mixed-public-private-blocked')
+
+        # P2-13: multi-IP failover when first validated IP fails pre-write TCP connect -> second IP succeeds.
+        collector = _MockOtlpCollector()
+        try:
+            attempts: List[str] = []
+
+            def _multi_resolver(host: str, port: int, *args: Any, **kwargs: Any) -> list:
+                return [
+                    (socket.AF_INET6, socket.SOCK_STREAM, 6, '', ('::1', port, 0, 0)),
+                    (socket.AF_INET, socket.SOCK_STREAM, 6, '', ('127.0.0.1', port)),
+                ]
+
+            cfg = _make_local_sink_cfg(
+                f'http://dualstack.local:{collector.port}/api/public/otel/v1/traces',
+                host='dualstack.local',
+                port=collector.port,
+                flush_interval_seconds=0.02,
+            )
+            auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+                allowed_eligibility_refs=('proto:elig:1',),
+                allowed_handling_refs=('proto:hand:1',),
+                allowed_operation_auth_refs=('proto:oad:1',),
+            )
+            real_client = PinnedEgressHttpClient(cfg.egress_policy.to_base_safe_policy())
+
+            class _FailFirstIpClient:
+                def request_resolved_bytes(self, method: str, target: Any, **kwargs: Any) -> Tuple[int, Dict[str, str], bytes]:
+                    attempts.append(target.pinned_ip)
+                    if target.pinned_ip == '::1':
+                        raise OSError('simulated-ipv6-unreachable')
+                    return real_client.request_resolved_bytes(method, target, **kwargs)
+
+            sink = OtlpHttpJsonSink(cfg, authorizer=auth, resolver=_multi_resolver, http_client=_FailFirstIpClient())  # type: ignore[arg-type]
+            pipe = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+                sink=sink,
+                authorizer=auth,
+                default_export_eligibility_ref='proto:elig:1',
+                default_handling_decision_ref='proto:hand:1',
+                default_operation_auth_ref='proto:oad:1',
+                source_prefix='test:',
+            )
+            try:
+                h = pipe.start_run(run_id='multi-ip-1', tenant_id='tenant-multi-ip')
+                pipe.finish_run(h)
+                pipe.flush(timeout_seconds=2.0)
+                self.assertEqual(attempts, ['::1', '127.0.0.1'])
+                self.assertEqual(len(collector.requests), 1)
+            finally:
+                pipe.close(timeout_seconds=1.0)
+        finally:
+            collector.close()
+
+    def test_config_validation_atomic_basic_auth_and_strict_ascii_partial_success(self) -> None:
+        """Regressions for P2-01, P2-03, P2-08, and P2-12."""
+        # P2-12 / P2-B: reject Unicode digits, non-ASCII whitespace (\u00a0), and > INT64_MAX in partialSuccess.rejectedSpans.
+        for bad_val in ('²', '١', '４２', '\u00a01\u00a0', str((1 << 63)), (1 << 63)):
+            body = json.dumps({'partialSuccess': {'rejectedSpans': bad_val}}).encode('utf-8')
+            _rej, _msg, valid = parse_otlp_partial_success_strict(body)
+            self.assertFalse(valid, msg=f'Should reject non-ASCII or >INT64_MAX rejectedSpans={bad_val!r}')
+
+        otlp_url = 'http://127.0.0.1:4318/api/public/otel/v1/traces'
+        # P2-08: reject zero/negative/bool/NaN resource limits and mismatched backoff ranges.
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(otlp_url, port=4318, max_batch_spans=0)
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(otlp_url, port=4318, max_batch_spans=True)  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(otlp_url, port=4318, flush_interval_seconds=float('nan'))
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(
+                otlp_url,
+                port=4318,
+                breaker_base_backoff_seconds=10.0,
+                breaker_max_backoff_seconds=5.0,
+            )
+
+        # P2-03: incompatible projection/version rejected; half OTLP Basic Auth NEVER mixes with Langfuse keys; malformed extra header rejected.
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(otlp_url, port=4318, projection='langfuse_v4', langfuse_ingestion_version='3')
+        with self.assertRaises(ValueError):
+            _make_local_sink_cfg(otlp_url, port=4318, projection='langfuse_v3', langfuse_ingestion_version='4')
+        env_half_mix = {
+            'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+            'VERONICA_OTLP_ENDPOINT': 'http://127.0.0.1:4318/api/public/otel/v1/traces',
+            'VERONICA_OTLP_PROJECTION': 'langfuse_v4',
+            'VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP': 'true',
+            'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
+            'VERONICA_OTLP_BASIC_USER': 'explicit-only-user',
+            'VERONICA_LANGFUSE_PUBLIC_KEY': 'pk-lf-ignored',
+            'VERONICA_LANGFUSE_SECRET_KEY': 'sk-lf-must-not-mix',
+        }
+        with mock.patch.dict(os.environ, env_half_mix, clear=True):
+            with self.assertRaises(ValueError):
+                build_telemetry_pipeline_from_env()
+
+        env_bad_hdr = {
+            'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+            'VERONICA_OTLP_ENDPOINT': 'http://127.0.0.1:4318/api/public/otel/v1/traces',
+            'VERONICA_OTLP_PROJECTION': 'standard',
+            'VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP': 'true',
+            'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
+            'VERONICA_OTLP_EXTRA_HEADERS': 'malformed_no_equals',
+        }
+        with mock.patch.dict(os.environ, env_bad_hdr, clear=True):
+            with self.assertRaises(ValueError):
+                build_telemetry_pipeline_from_env()
+
+        # P2-01: env-configured known_safe_* allowlists populate TelemetryConfig.
+        env_safe = {
+            'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+            'VERONICA_OTLP_ENDPOINT': 'https://cloud.langfuse.com/api/public/otel/v1/traces',
+            'VERONICA_OTLP_PROJECTION': 'langfuse_v4',
+            'VERONICA_OTLP_KNOWN_SAFE_MODELS': 'gpt-4.1-mini, deepseek-chat',
+            'VERONICA_OTLP_KNOWN_SAFE_PROVIDERS': 'openai_compat,anthropic',
+            'VERONICA_OTLP_KNOWN_SAFE_OFFERINGS': 'off-primary',
+        }
+        with mock.patch.dict(os.environ, env_safe, clear=True):
+            pipe_safe = build_telemetry_pipeline_from_env()
+            try:
+                self.assertIn('gpt-4.1-mini', pipe_safe._config.known_safe_models)
+                self.assertIn('deepseek-chat', pipe_safe._config.known_safe_models)
+                self.assertIn('openai_compat', pipe_safe._config.known_safe_providers)
+                self.assertIn('off-primary', pipe_safe._config.known_safe_offerings)
+                self.assertEqual(pipe_safe.stats()['telemetry_enabled'], 1)
+                self.assertEqual(pipe_safe.stats()['authorizer_configured'], 0)
+            finally:
+                pipe_safe.close(timeout_seconds=0.5)
+
+        # P2-A: empty VERONICA_OTLP_ALLOW_PUBLIC_HTTPS (Compose passthrough) preserves auto-derivation for private VPC CIDRs.
+        env_vpc = {
+            'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+            'VERONICA_OTLP_ENDPOINT': 'https://langfuse.internal.example/api/public/otel/v1/traces',
+            'VERONICA_OTLP_PROJECTION': 'langfuse_v4',
+            'VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS': '10.20.0.0/16',
+            'VERONICA_OTLP_ALLOW_PUBLIC_HTTPS': '',
+        }
+        with mock.patch.dict(os.environ, env_vpc, clear=True):
+            pipe_vpc = build_telemetry_pipeline_from_env()
+            try:
+                self.assertFalse(pipe_vpc.sink._cfg.egress_policy.allow_public_https)  # type: ignore[attr-defined]
+                self.assertTrue(pipe_vpc.sink.is_local_or_private_only)  # type: ignore[attr-defined]
+            finally:
+                pipe_vpc.close(timeout_seconds=0.5)
+
+    def test_round2_regressions_url_parens_long_userinfo_auth_ttl_timeout_subclasses_and_composite_stats(self) -> None:
+        """Regressions for Round 2 P1-B, P1-C, P1-D, and P2-D."""
+        from veronica.telemetry.policy import read_revocation_version_bounded
+
+        # 1. P1-B: URLs with parentheses in path/query, >128-char userinfo, and standalone fragments never leak on wire.
+        long_userinfo = 'u' * 129
+        url_cases = (
+            'err https://example.test/a(b)?custom=LEAK_P1B_1#LEAK_P1B_2',
+            'err https://example.test/?custom=(LEAK_P1B_3)&foo=LEAK_P1B_4',
+            f'err https://{long_userinfo}@host.test/path',
+            'err https://example.test/path#LEAK_P1B_5',
+            "err https://example.test/a'b?state=LEAK_P1B_6",
+            "err https://example.org/a?state=abc'LEAK_P1B_7",
+        )
+        collector = _MockOtlpCollector()
+        try:
+            cfg = _make_local_sink_cfg(
+                collector.url,
+                port=collector.port,
+                profile='dev_whitebox',
+                projection='langfuse_v4',
+                flush_interval_seconds=0.02,
+            )
+            auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+                allow_dev_whitebox=True,
+                allowed_eligibility_refs=('proto:elig:1',),
+                allowed_handling_refs=('proto:hand:1',),
+                allowed_operation_auth_refs=('proto:oad:1',),
+            )
+            sink = OtlpHttpJsonSink(cfg, authorizer=auth)
+            pipe = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='dev_whitebox'),
+                sink=sink,
+                authorizer=auth,
+                default_export_eligibility_ref='proto:elig:1',
+                default_handling_decision_ref='proto:hand:1',
+                default_operation_auth_ref='proto:oad:1',
+                source_prefix='test:',
+            )
+            try:
+                h = pipe.start_run(run_id='p1b-run', tenant_id='tenant-p1b')
+                now = h.now_unix_nano()
+                for idx, raw_msg in enumerate(url_cases):
+                    pipe.record_span(
+                        h,
+                        name='veronica.tool.exec',
+                        stage='tool.exec',
+                        start_time_unix_nano=now + idx * 1000,
+                        end_time_unix_nano=now + idx * 1000 + 500,
+                        status_code='error',
+                        level='ERROR',
+                        status_message=raw_msg,
+                        attrs={'veronica.diagnostic.input_summary': raw_msg},
+                    )
+                pipe.finish_run(h)
+                pipe.flush(timeout_seconds=2.0)
+            finally:
+                pipe.close(timeout_seconds=1.0)
+            self.assertGreaterEqual(len(collector.requests), 1)
+            wire = b''.join(r['body'] for r in collector.requests).decode('utf-8')
+            for forbidden in (
+                'LEAK_P1B_1',
+                'LEAK_P1B_2',
+                'LEAK_P1B_3',
+                'LEAK_P1B_4',
+                'LEAK_P1B_5',
+                'LEAK_P1B_6',
+                'LEAK_P1B_7',
+                long_userinfo,
+            ):
+                self.assertNotIn(forbidden, wire)
+        finally:
+            collector.close()
+
+        # 2. P1-C: Deadline-honoring client timing out at auth TTL BEFORE before_send must NOT trip circuit breaker.
+        http_calls: List[int] = []
+
+        class _DeadlineHonoringSlowConnectClient:
+            def request_resolved_bytes(
+                self,
+                method: str,
+                target: Any,
+                *,
+                body: Optional[bytes] = None,
+                headers: Optional[Dict[str, str]] = None,
+                timeout: Optional[float] = None,
+                deadline_monotonic: Optional[float] = None,
+                on_conn_open: Any = None,
+                on_conn_close: Any = None,
+                before_send: Any = None,
+            ) -> Tuple[int, Dict[str, str], bytes]:
+                connect_end = time.monotonic() + 0.08
+                while time.monotonic() < connect_end:
+                    if deadline_monotonic is not None and time.monotonic() >= deadline_monotonic:
+                        raise TimeoutError('egress-tls-handshake-timeout')
+                    time.sleep(0.005)
+                if before_send is not None:
+                    before_send()
+                http_calls.append(1)
+                return 200, {}, b'{}'
+
+        class _Ttl50msAuthorizer:
+            def __init__(self) -> None:
+                self._exp = time.monotonic() + 0.045
+
+            def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                if time.monotonic() >= self._exp:
+                    return ExportAuthDecision(False, 'denied', 'expired', req.policy_version)
+                return ExportAuthDecision(
+                    allowed=True,
+                    outcome='eligible_and_allowed',
+                    reason='ok',
+                    policy_version=req.policy_version,
+                    expires_at_monotonic=self._exp,
+                    bound_source_id=req.source_id,
+                    bound_tenant_id=req.tenant_id,
+                )
+
+        auth_ttl = _Ttl50msAuthorizer()
+        cfg_ttl = _make_local_sink_cfg(
+            'http://127.0.0.1:4318/api/public/otel/v1/traces',
+            port=4318,
+            flush_interval_seconds=0.01,
+            breaker_failure_threshold=1,
+        )
+        sink_ttl = OtlpHttpJsonSink(cfg_ttl, authorizer=auth_ttl, http_client=_DeadlineHonoringSlowConnectClient())  # type: ignore[arg-type]
+        pipe_ttl = TelemetryPipeline(
+            config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+            sink=sink_ttl,
+            authorizer=auth_ttl,
+            default_export_eligibility_ref='proto:elig:1',
+            default_handling_decision_ref='proto:hand:1',
+            default_operation_auth_ref='proto:oad:1',
+            source_prefix='test:',
+        )
+        try:
+            h_ttl = pipe_ttl.start_run(run_id='p1c-run', tenant_id='tenant-p1c')
+            pipe_ttl.finish_run(h_ttl)
+            pipe_ttl.flush(timeout_seconds=1.5)
+            st_ttl = sink_ttl.stats()
+            self.assertEqual(http_calls, [])
+            self.assertGreaterEqual(st_ttl['dropped_auth_revoked_total'], 1)
+            self.assertEqual(st_ttl['export_timeouts_total'], 0)
+            self.assertEqual(st_ttl['export_failures_total'], 0)
+            self.assertEqual(st_ttl['circuit_open'], 0)
+        finally:
+            pipe_ttl.close(timeout_seconds=0.5)
+
+        # 3. P1-D: Subclass of builtin authorizer + blocking @property revocation_version + InMemorySink under Composite.
+        gate_d = threading.Event()
+
+        class _SlowProtoSubclass(PrototypeDeploymentExportAuthorizer):
+            def revocation_version(self) -> int:
+                gate_d.wait(timeout=2.0)
+                return 1
+
+        class _BlockingPropertyAuthorizer:
+            @property
+            def revocation_version(self) -> Any:
+                gate_d.wait(timeout=2.0)
+                return lambda: 1
+
+            def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                gate_d.wait(timeout=2.0)
+                return ExportAuthDecision(False, 'denied', 'slow', req.policy_version)
+
+        try:
+            sub_auth = _SlowProtoSubclass(allowed_destination_ids=('local_test',), local_dev_prototype_opt_in=True)
+            t0 = time.monotonic()
+            ok_sub, _ = read_revocation_version_bounded(sub_auth, sem=threading.Semaphore(1), timeout_seconds=0.015)
+            self.assertFalse(ok_sub)
+            self.assertLess(time.monotonic() - t0, 0.12)
+
+            prop_auth = _BlockingPropertyAuthorizer()
+            t1 = time.monotonic()
+            ok_prop, _ = read_revocation_version_bounded(prop_auth, sem=threading.Semaphore(1), timeout_seconds=0.015)
+            self.assertFalse(ok_prop)
+            self.assertLess(time.monotonic() - t1, 0.12)
+
+            # Blocking InMemoryTelemetrySink inside CompositeTelemetrySink must not block sibling sink.
+            slow_mem = InMemoryTelemetrySink(destination_id='slow_mem', authorizer=prop_auth, auth_timeout_seconds=0.015)
+            fast_auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('fast_mem',),
+                local_dev_prototype_opt_in=True,
+                allowed_eligibility_refs=('proto:elig:1',),
+                allowed_handling_refs=('proto:hand:1',),
+                allowed_operation_auth_refs=('proto:oad:1',),
+            )
+            fast_mem = InMemoryTelemetrySink(destination_id='fast_mem', authorizer=fast_auth)
+            comp_d = CompositeTelemetrySink((slow_mem, fast_mem))
+            pipe_d = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+                sink=comp_d,
+                default_export_eligibility_ref='proto:elig:1',
+                default_handling_decision_ref='proto:hand:1',
+                default_operation_auth_ref='proto:oad:1',
+                source_prefix='test:',
+            )
+            t2 = time.monotonic()
+            h_d = pipe_d.start_run(run_id='p1d-comp', tenant_id='tenant-p1d')
+            pipe_d.finish_run(h_d)
+            self.assertLess(time.monotonic() - t2, 0.15)
+            self.assertEqual(len(fast_mem.snapshot()), 1)
+            self.assertEqual(len(slow_mem.snapshot()), 0)
+
+            # P1-D: @property raising AttributeError on revocation_version MUST fail closed even when __getattr__ exists.
+            class _AttrErrorWithFallbackAuthorizer(PrototypeDeploymentExportAuthorizer):
+                @property
+                def revocation_version(self) -> Any:
+                    raise AttributeError('epoch unavailable')
+
+                def __getattr__(self, name: str) -> Any:
+                    return None
+
+            attr_err_auth = _AttrErrorWithFallbackAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+                allowed_eligibility_refs=('proto:elig:1',),
+                allowed_handling_refs=('proto:hand:1',),
+                allowed_operation_auth_refs=('proto:oad:1',),
+            )
+            self.assertEqual(
+                read_revocation_version_bounded(attr_err_auth, sem=threading.Semaphore(1), timeout_seconds=0.05),
+                (False, None),
+            )
+
+            # Verify all 5 `revocation_version` authorizer forms end-to-end through OtlpHttpJsonSink:
+            # 1) @property raising AttributeError + __getattr__ fallback -> (False, None) & 0 spans exported
+            # 2) normal method -> (True, 9) & 1 span exported
+            # 3) instance-assigned zero-arg lambda -> (True, 7) & 1 span exported
+            # 4) instance-assigned callable object -> (True, 11) & 1 span exported
+            # 5) authorizer without revocation_version -> (True, None) & 1 span exported
+            class _InstAllowAuthorizer:
+                def authorize_export(self, req: ExportAuthRequest) -> ExportAuthDecision:
+                    return ExportAuthDecision(True, 'eligible_and_allowed', 'ok', req.policy_version)
+
+            class _MethodEpochAuthorizer(_InstAllowAuthorizer):
+                def revocation_version(self) -> int:
+                    return 9
+
+            class _CallableEpochObj:
+                def __call__(self) -> int:
+                    return 11
+
+            inst_lam = _InstAllowAuthorizer()
+            inst_lam.revocation_version = lambda: 7  # type: ignore[attr-defined]
+            inst_obj = _InstAllowAuthorizer()
+            inst_obj.revocation_version = _CallableEpochObj()  # type: ignore[attr-defined]
+
+            epoch_cases = (
+                ('attr_err_fallback', attr_err_auth, (False, None), 0),
+                ('method', _MethodEpochAuthorizer(), (True, 9), 1),
+                ('instance_lambda', inst_lam, (True, 7), 1),
+                ('instance_callable', inst_obj, (True, 11), 1),
+                ('absent', _InstAllowAuthorizer(), (True, None), 1),
+            )
+            for label, auth_case, expected_epoch, expected_exported in epoch_cases:
+                self.assertEqual(
+                    read_revocation_version_bounded(auth_case, sem=threading.Semaphore(1), timeout_seconds=0.05),
+                    expected_epoch,
+                    msg=f'Unexpected revocation_version result for {label}',
+                )
+                collector_ae = _MockOtlpCollector()
+                try:
+                    cfg_ae = _make_local_sink_cfg(collector_ae.url, port=collector_ae.port, flush_interval_seconds=0.02)
+                    sink_ae = OtlpHttpJsonSink(cfg_ae, authorizer=auth_case)
+                    pipe_ae = TelemetryPipeline(
+                        config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+                        sink=sink_ae,
+                        authorizer=auth_case,
+                        default_export_eligibility_ref='proto:elig:1',
+                        default_handling_decision_ref='proto:hand:1',
+                        default_operation_auth_ref='proto:oad:1',
+                        source_prefix='test:',
+                    )
+                    try:
+                        h_ae = pipe_ae.start_run(run_id=f'ae-{label}-1', tenant_id='tenant-ae')
+                        pipe_ae.finish_run(h_ae)
+                        pipe_ae.flush(timeout_seconds=1.0)
+                        st_ae = sink_ae.stats()
+                        self.assertEqual(len(collector_ae.requests), expected_exported, msg=f'requests mismatch for {label}')
+                        self.assertEqual(st_ae['spans_exported_total'], expected_exported, msg=f'exported mismatch for {label}')
+                        if expected_exported == 0:
+                            self.assertGreaterEqual(st_ae['dropped_auth_revoked_total'], 1)
+                        else:
+                            self.assertEqual(st_ae['dropped_auth_revoked_total'], 0)
+                    finally:
+                        pipe_ae.close(timeout_seconds=0.5)
+                finally:
+                    collector_ae.close()
+
+            # P2-D: InMemoryTelemetrySink drop reason counters (queue_full & shutdown) propagate through CompositeTelemetrySink.
+            capped_mem = InMemoryTelemetrySink(destination_id='capped_mem', max_spans=1)
+            comp_cap = CompositeTelemetrySink((capped_mem,))
+            pipe_cap = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='prod_zero_pii'),
+                sink=comp_cap,
+                default_export_eligibility_ref='proto:elig:1',
+                default_handling_decision_ref='proto:hand:1',
+                default_operation_auth_ref='proto:oad:1',
+                source_prefix='test:',
+            )
+            for idx in range(6):
+                hc = pipe_cap.start_run(run_id=f'cap-{idx}', tenant_id='tenant-cap')
+                pipe_cap.finish_run(hc)
+            capped_mem.close()
+            for idx in range(6):
+                hc2 = pipe_cap.start_run(run_id=f'cap-closed-{idx}', tenant_id='tenant-cap')
+                pipe_cap.finish_run(hc2)
+            cap_st = pipe_cap.stats()
+            self.assertEqual(cap_st['spans_exported_total'], 1)
+            self.assertEqual(cap_st['dropped_queue_full_total'], 5)
+            self.assertEqual(cap_st['dropped_shutdown_total'], 6)
+            self.assertEqual(cap_st['spans_dropped_total'], 11)
+
+            # 4. P2-D: CompositeTelemetrySink + TelemetryPipeline aggregate breakdown counters and child authorizer_configured.
+            class _StubBreakdownSink:
+                destination_id = 'stub_bd'
+                is_local_or_private_only = True
+
+                def emit(self, span: TelemetrySpan, *, auth_request: ExportAuthRequest) -> bool:
+                    return True
+
+                def flush(self, timeout_seconds: float = 1.0) -> bool:
+                    return True
+
+                def close(self, timeout_seconds: float = 0.5) -> None:
+                    return None
+
+                def stats(self) -> Dict[str, int]:
+                    st = NoopTelemetrySink().stats()
+                    st['export_auth_errors_total'] = 2
+                    st['export_timeouts_total'] = 3
+                    st['dropped_queue_full_total'] = 4
+                    st['authorizer_configured'] = 1
+                    return st
+
+            comp_bd = CompositeTelemetrySink((_StubBreakdownSink(), fast_mem))
+            pipe_bd = TelemetryPipeline(config=TelemetryConfig(enabled=True), sink=comp_bd)
+            bd_stats = pipe_bd.stats()
+            self.assertEqual(bd_stats['export_auth_errors_total'], 2)
+            self.assertEqual(bd_stats['export_timeouts_total'], 3)
+            self.assertEqual(bd_stats['dropped_queue_full_total'], 4)
+            self.assertEqual(bd_stats['authorizer_configured'], 1)
+        finally:
+            gate_d.set()
+
 
 if __name__ == '__main__':
     unittest.main()

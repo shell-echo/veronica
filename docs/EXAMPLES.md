@@ -119,7 +119,36 @@ Source: [examples/office_and_preview_studio_demo.py](../examples/office_and_prev
 
 ---
 
-## 5. Customizing Web Studio in 15 Lines (`studio.config.ts`)
+## 5. Runnable Example 4: Zero-Dependency OTLP Tracing & Langfuse v4 Governance
+
+Demonstrates Veronica's zero-dependency internal tracing pipeline (`CAP-13`) with no containers or external services required by default: verifies fail-closed default authorization (`DenyAllExportAuthorizer`) for external Langfuse Cloud endpoints, exports a multi-span Langfuse v4 OTLP/HTTP JSON trace tree (`x-langfuse-ingestion-version: 4`, Basic Auth, token usage, catalog-allowlisted model) to an in-process loopback collector in `prod_zero_pii`, and verifies `dev_whitebox` URL credential/query stripping plus `reasoning_content` blocking directly on exported wire JSON bytes:
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_langfuse_demo.py
+```
+
+Source: [examples/governed_otlp_langfuse_demo.py](../examples/governed_otlp_langfuse_demo.py)
+
+Expected terminal output:
+
+```text
+=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without BP03R2 Authorizer) ===
+  Verified fail-closed external runtime export: enabled=1 authorizer_configured=0 auth_denied_total=1 exported=0
+
+=== 2. Offline Loopback Langfuse v4 Trace Tree (`prod_zero_pii`) ===
+  Exported trace_id=... spans=6 header(x-langfuse-ingestion-version)=4 model=veronica-stub-v1 tokens=200 exported_total=6
+
+=== 3. `dev_whitebox` URL Credential Stripping & Reasoning Isolation ===
+  Exported redacted dev_whitebox trace_id=... verified URL credentials stripped ([REDACTED_QUERY]) and zero secret/reasoning leaks.
+
+DEMO_PASSED: Governed OTLP/Langfuse v4 trace tree, redaction boundaries, and fail-closed authorization verified.
+```
+
+To also verify live synthetic ingestion and `/api/public/v2/observations` readback against a running local or private-VPC Langfuse v4 instance, pass `--live` with `VERONICA_DEMO_LANGFUSE_URL`, `VERONICA_DEMO_LANGFUSE_PUBLIC_KEY`, and `VERONICA_DEMO_LANGFUSE_SECRET_KEY` (see [OTLP Trace & Langfuse Integration Guide](OBSERVABILITY_OTLP_LANGFUSE.md)).
+
+---
+
+## 6. Customizing Web Studio in 15 Lines (`studio.config.ts`)
 
 Teams can white-label the Web Studio, add custom tool-result cards, and configure HITL-gated tools without touching BFF authentication or Sig v2 signing:
 
@@ -159,7 +188,7 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 6. Offline Dual-Language Audit Verification (Python + Go)
+## 7. Offline Dual-Language Audit Verification (Python + Go)
 
 Export any tenant audit snapshot (via `/ui`, `/admin`, or `GET /v1/tenants/{tenant}/agent/audit`) and verify it completely offline with both independent implementations:
 

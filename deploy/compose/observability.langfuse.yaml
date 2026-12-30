@@ -7,10 +7,14 @@
 # - Backend data stores (Postgres, ClickHouse, Redis, MinIO) stay isolated on an internal Docker
 #   network with ZERO host-published ports. Only Langfuse Web binds to 127.0.0.1.
 # - Zero hardcoded secrets: set all required secrets in `.env` or shell environment before startup.
+#   Use URL-safe alphanumeric characters for `LANGFUSE_POSTGRES_PASSWORD` (embedded in `DATABASE_URL`).
 #
 # Usage:
 #   docker compose -f deploy/compose/multitenant.yaml \
 #                  -f deploy/compose/observability.langfuse.yaml up -d --build
+#
+# For external Langfuse Cloud, remote self-hosted Langfuse, or an OTel Collector without local
+# backing containers, use `deploy/compose/observability.otlp.yaml` instead.
 
 services:
   multitenant:
@@ -25,8 +29,11 @@ services:
       VERONICA_OTLP_DESTINATION_ID: langfuse_local_compose
       VERONICA_OTLP_POLICY_VERSION: ${VERONICA_OTLP_POLICY_VERSION:-v1}
       VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP: "true"
-      VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS: ${VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS:-172.30.240.0/24}
+      VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS: ${VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS:-${LANGFUSE_EGRESS_SUBNET:-172.30.240.0/24}}
       VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN: ${VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN:-false}
+      VERONICA_OTLP_KNOWN_SAFE_MODELS: ${VERONICA_OTLP_KNOWN_SAFE_MODELS:-}
+      VERONICA_OTLP_KNOWN_SAFE_PROVIDERS: ${VERONICA_OTLP_KNOWN_SAFE_PROVIDERS:-}
+      VERONICA_OTLP_KNOWN_SAFE_OFFERINGS: ${VERONICA_OTLP_KNOWN_SAFE_OFFERINGS:-}
       VERONICA_LANGFUSE_PUBLIC_KEY: ${VERONICA_LANGFUSE_PUBLIC_KEY:-}
       VERONICA_LANGFUSE_SECRET_KEY: ${VERONICA_LANGFUSE_SECRET_KEY:-}
       # Left empty by default: `langfuse_v4` automatically sends `x-langfuse-ingestion-version: 4`,

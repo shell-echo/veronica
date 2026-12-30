@@ -49,6 +49,13 @@ Passing checks return JSON containing `"verified": true` (`verify-agent-audit-sn
 
 See [Go Witness Manual](../tools/witness_go/README.md) for all 13 Go subcommands and build steps.
 
+## Observability & Langfuse Verification Tiers (`CAP-13`)
+
+Telemetry verification is intentionally split into two tiers to avoid confusing offline mock passes with live backend qualification:
+
+1. **Offline CI Gate (Python 3.14 & 3.15)**: `tests/unit/test_telemetry_otlp.py` and `tests/integration/test_telemetry_trace_e2e.py` run in CI on `main` pushes and pull requests, verifying OTLP wire schema, `langfuse_v3` / `langfuse_v4` projection headers, closed-domain `prod_zero_pii`, `dev_whitebox` URL/secret redaction, post-TLS pre-write auth checks, egress IP classification, and fail-open lifecycle drain.
+2. **Optional Live Langfuse v4 Qualification Gate**: `tests/integration/test_langfuse_live_smoke.py` verifies real OTLP v4 ingestion (`x-langfuse-ingestion-version: 4`) and `/api/public/v2/observations` readback against a live local or private-VPC Langfuse `4.107.0` instance (see [OTLP Trace & Langfuse Integration Guide](OBSERVABILITY_OTLP_LANGFUSE.md)).
+
 ## Honesty Boundaries
 
 - **Self-Checks Do Not Replace Approval**: Built-in verifier outputs prove technical structural, security, and consistency invariants over the tested workspace or snapshot; built-in honesty markers (`prototype_only`, `production_approved`) never flip automatically on passing tests.

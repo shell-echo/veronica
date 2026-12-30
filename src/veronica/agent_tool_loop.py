@@ -613,15 +613,24 @@ def _execute_tool(executor, tc, args, turn_id, execution_id, *, parent_run=None,
             return executor(tc.name, args, tool_call_id=tc.call_id)
         return executor(tc.name, args)
 
+    _tp = None
+    _th = None
+    _should_trace = False
     try:
         from veronica.telemetry.context import current_telemetry_pipeline, current_trace_handle
         from veronica.telemetry.pipeline import safe_span_scope
 
         _tp = current_telemetry_pipeline()
         _th = current_trace_handle()
+        _should_trace = bool(
+            _tp is not None
+            and getattr(_tp, 'enabled', False)
+            and _th is not None
+            and getattr(_th, 'sampled', False)
+        )
     except Exception:
-        return _invoke()
-    if _tp is None or not getattr(_tp, 'enabled', False) or _th is None or not getattr(_th, 'sampled', False):
+        _should_trace = False
+    if not _should_trace:
         return _invoke()
     with safe_span_scope(
         _tp,

@@ -248,15 +248,17 @@ def parse_otlp_partial_success_strict(response_body: bytes) -> Tuple[int, str, b
     if isinstance(raw_rej, bool):
         return 0, 'invalid_rejected_spans', False
     if isinstance(raw_rej, int):
-        if raw_rej < 0 or raw_rej > UINT64_MAX:
+        if raw_rej < 0 or raw_rej > INT64_MAX:
             return 0, 'invalid_rejected_spans', False
         rejected = raw_rej
     elif isinstance(raw_rej, str):
+        if not raw_rej.isascii():
+            return 0, 'invalid_rejected_spans', False
         s = raw_rej.strip()
-        if not s or len(s) > 20 or not s.isdigit():
+        if not s or len(s) > 19 or not s.isdigit():
             return 0, 'invalid_rejected_spans', False
         rejected = int(s)
-        if rejected > UINT64_MAX:
+        if rejected < 0 or rejected > INT64_MAX:
             return 0, 'invalid_rejected_spans', False
     else:
         return 0, 'invalid_rejected_spans', False

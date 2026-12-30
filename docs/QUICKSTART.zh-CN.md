@@ -133,7 +133,8 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli serve-mcp 
 # 还原 SHA-256 锁定的契约制品（干净检出前置步骤）
 python3 -B tools/contract/setup.py --download-artifacts-only
 
-# 运行全量集成测试套件
+# 运行核心单元测试与全量集成测试套件（零第三方依赖）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.unit.test_telemetry_otlp tests.unit.test_skills
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
 # 运行独立 Go Witness 离线校验器测试

@@ -55,7 +55,7 @@
   </tr>
 </table>
 
-更多界面说明、可直接运行的零依赖 Python 示例脚本（`governed_openai_sse_demo.py`、`provider_routing_and_rbac_demo.py`、`office_and_preview_studio_demo.py`）与 `studio.config.ts` 二次定制示例，请参阅 [实机演示与可运行示例](docs/EXAMPLES.zh-CN.md) 与 [examples/](examples/README.md)。
+更多界面说明、可直接运行的零依赖 Python 示例脚本（`governed_openai_sse_demo.py`、`provider_routing_and_rbac_demo.py`、`office_and_preview_studio_demo.py`、`governed_otlp_langfuse_demo.py`）与 `studio.config.ts` 二次定制示例，请参阅 [实机演示与可运行示例](docs/EXAMPLES.zh-CN.md) 与 [examples/](examples/README.md)。
 
 ---
 
@@ -75,6 +75,7 @@
   - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账、工具调用幂等声明（`AgentToolCallClaimPort`）与协作式运行取消（`POST .../agent/runs/{run_id}/cancel`）；
   - 支持可分叉树形会话（`agent_session_entries`、`version` CAS、`active_leaf_id` 与 `POST .../branch`）与 `BP03R2` v2 全树擦除墓碑（SQLite `secure_delete` + WAL 校验 + `erasure_proof_version` / PostgreSQL 逻辑删除）及 `reasoning_content` 三重物理与序列化隔离。
 - **OpenAI、实时流式与 MCP 原生接入**：支持带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions`（同步与 SSE 流式）、Responses API（`/v1/tenants/{tenant}/openai/v1/responses`，同步、SSE 与 ASGI WebSocket）、`/v1/tenants/{tenant}/agent/ws` ASGI WebSocket，以及支持 `2025-11-25` 至 `2024-11-05` 协议协商矩阵的 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
+- **零依赖 OTLP 链路追踪与可选 Langfuse v4 集成（`CAP-13`，`partial`）**：纯标准库内部 Trace 管线（`src/veronica/telemetry/`），具备每流隔离 ContextVar、闭集 `prod_zero_pii` 与脱敏 `dev_whitebox` 模式、fail-closed 外部导出授权边界、显式 `standard` / `langfuse_v3` / `langfuse_v4` OTLP/HTTP JSON 投影器，以及可选本地自建（`deploy/compose/observability.langfuse.yaml`）与外部 Langfuse Cloud / 远程 OTLP 无后端覆盖层（`deploy/compose/observability.otlp.yaml`）——详见 [OTLP 遥测与 Langfuse 集成指南](docs/OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)。
 - **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 18 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
@@ -144,7 +145,7 @@ docker compose up --build
 |---|---|
 | `src/veronica/` | 平台核心运行时、企业控制平面、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
 | `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Node.js 26 Active LTS、Next.js 16、React 19、TypeScript 7、**shadcn/ui** + Radix UI 浅/深色主题、服务端 Sig v2 BFF、OIDC PKCE + 原生 JWKS、`/workspace`、`/admin`、插件与 HITL 策略） |
-| `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享） |
+| `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享，以及 OTLP/Langfuse v4 链路树 + 脱敏与 fail-closed 授权边界） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
 | `extensions/` | 内置声明式技能目录（`extensions/skills/`）及面向下游零冲突升级的扩展区（`extensions/modules/` 经 `VERONICA_EXTRA_MODULES_DIR` 加载，外部受治理技能经 `VERONICA_EXTRA_SKILLS_DIR` 加载，详见 [extensions/README.md](extensions/README.md)） |
 | `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）、Collabora 极简 Zinc 主题包（`deploy/office/`）、按需沙箱能力插件（`deploy/sandbox/plugins/office/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
@@ -166,7 +167,8 @@ docker compose up --build
 # 还原 SHA-256 锁定的契约制品（干净检出前置步骤）
 python3 -B tools/contract/setup.py --download-artifacts-only
 
-# 运行全量集成测试（零第三方强制依赖）
+# 运行单元与全量集成测试（零第三方强制依赖）
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.unit.test_telemetry_otlp tests.unit.test_skills
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
 # 运行零依赖 Go Witness 校验测试

@@ -114,6 +114,8 @@ jobs:
           tests.integration.test_autonomous_sandbox_loop
           tests.integration.test_computer_replay_and_guard
           tests.integration.test_platform_foundation_sync
+          tests.integration.test_telemetry_trace_e2e
+          tests.unit.test_telemetry_otlp
           tests.unit.test_skills
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks

@@ -1096,6 +1096,141 @@ class TestTelemetryTraceEndToEnd(unittest.TestCase):
         self.assertEqual(au['gen_ai.usage.total_tokens'], 18)
         self.assertGreaterEqual(au['veronica.ttfe_ms'], 45)
 
+    def test_exploding_pipeline_enabled_never_blocks_serial_or_parallel_tool_execution(self) -> None:
+        """Regression for P1-06: exploding pipeline.enabled must never prevent business tool execution."""
+        from veronica.agent_tool_loop import _execute_tool
+        from veronica.adapters.llm_provider_boundary import LlmToolCall
+        from veronica.telemetry.context import bind_telemetry_context
+
+        class _ExplodingEnabledPipeline:
+            @property
+            def enabled(self) -> bool:
+                raise RuntimeError('custom-pipeline-enabled-boom')
+
+        called: List[str] = []
+        ok_pipe, _ = _make_inmemory_pipeline()
+        fake_h = ok_pipe.start_run(run_id='r-explode', tenant_id='t1', surface='session_sync')
+        tc = LlmToolCall(call_id='c-1', name='echo_tool', arguments_json='{"x": 1}')
+
+        def _exec(name: str, args: dict) -> dict:
+            called.append(name)
+            return {'ok': True, 'echo': args}
+
+        with bind_telemetry_context(_ExplodingEnabledPipeline(), fake_h):
+            out = _execute_tool(_exec, tc, {'x': 1}, 'turn-1', 'exec-1')
+        self.assertEqual(out['ok'], True)
+        self.assertEqual(called, ['echo_tool'])
+
+        # P1-A regression: when telemetry is disabled/absent and business executor raises, it MUST execute strictly ONCE.
+        fail_calls: List[str] = []
+
+        def _raising_exec(name: str, args: dict) -> dict:
+            fail_calls.append(name)
+            raise RuntimeError('business-tool-error-once')
+
+        with self.assertRaisesRegex(RuntimeError, 'business-tool-error-once'):
+            _execute_tool(_raising_exec, tc, {'x': 1}, 'turn-2', 'exec-2')
+        self.assertEqual(fail_calls, ['echo_tool'], msg='Business tool exception must never trigger duplicate execution')
+
+        fail_calls.clear()
+        with bind_telemetry_context(_ExplodingEnabledPipeline(), fake_h):
+            with self.assertRaisesRegex(RuntimeError, 'business-tool-error-once'):
+                _execute_tool(_raising_exec, tc, {'x': 1}, 'turn-3', 'exec-3')
+        self.assertEqual(fail_calls, ['echo_tool'])
+
+    def test_sync_entrypoints_root_traces_tokens_outcomes_and_config_error_metrics(self) -> None:
+        """Regressions for P2-02, P2-09, P2-10, and P2-11."""
+        pipe, mem = _make_inmemory_pipeline(known_safe_models=frozenset(('veronica-stub-v1',)))
+        with TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), telemetry_pipeline=pipe)
+            try:
+                rt.issue_agent_grant('t1', 'p1', 't1', {
+                    'grant_id': 'g-sync',
+                    'allowed_models': ['veronica-stub-v1'],
+                    'budget_token_limit': 8000,
+                })
+
+                # 1. Direct agent turn sync -> root trace + tokens > 0
+                mem.clear()
+                res_turn = rt.execute_agent_turn('t1', 'p1', 't1', {
+                    'grant_id': 'g-sync',
+                    'work_order_id': 'wo-direct',
+                    'model': 'veronica-stub-v1',
+                    'messages': [{'role': 'user', 'content': 'direct sync hello'}],
+                })
+                self.assertIn('turn_id', res_turn)
+                roots_direct = [s for s in mem.snapshot() if s.name == 'veronica.agent.run']
+                self.assertEqual(len(roots_direct), 1)
+                attrs_direct = dict(roots_direct[0].attributes)
+                self.assertEqual(attrs_direct.get('veronica.surface'), 'agent_turn_sync')
+                self.assertGreater(attrs_direct.get('veronica.harvest.total_tokens', 0), 0)
+
+                # 2. OpenAI Chat Completions sync -> root trace
+                mem.clear()
+                res_chat = rt.execute_openai_chat_completions('t1', 'p1', 't1', {
+                    'model': 'veronica-stub-v1',
+                    'messages': [{'role': 'user', 'content': 'openai chat sync'}],
+                    'stream': False,
+                }, headers={'X-Veronica-Grant-Id': 'g-sync', 'X-Veronica-Work-Order-Id': 'wo-chat'})
+                self.assertIn('choices', res_chat)
+                roots_chat = [s for s in mem.snapshot() if s.name == 'veronica.agent.run']
+                self.assertEqual(len(roots_chat), 1)
+                self.assertEqual(dict(roots_chat[0].attributes).get('veronica.surface'), 'openai_chat_sync')
+
+                # 3. OpenAI Responses sync -> root trace
+                mem.clear()
+                res_resp = rt.execute_openai_responses('t1', 'p1', 't1', {
+                    'model': 'veronica-stub-v1',
+                    'input': 'openai responses sync',
+                    'stream': False,
+                }, headers={'X-Veronica-Grant-Id': 'g-sync', 'X-Veronica-Work-Order-Id': 'wo-resp'})
+                self.assertIn('output', res_resp)
+                roots_resp = [s for s in mem.snapshot() if s.name == 'veronica.agent.run']
+                self.assertEqual(len(roots_resp), 1)
+                self.assertEqual(dict(roots_resp[0].attributes).get('veronica.surface'), 'openai_responses_sync')
+
+                # 4. Sync session turn without tool loop -> fallback token extraction > 0
+                mem.clear()
+                sess = rt.create_agent_session('t1', 'p1', 't1', {'session_id': 's-notool', 'grant_id': 'g-sync'})
+                res_s = rt.execute_agent_session_turn('t1', 'p1', 't1', sess['session_id'], {
+                    'work_order_id': 'wo-s-notool',
+                    'model': 'veronica-stub-v1',
+                    'message': 'no-tool session turn',
+                })
+                self.assertEqual(res_s['status'], 'completed')
+                roots_sess = [s for s in mem.snapshot() if s.name == 'veronica.agent.run']
+                self.assertEqual(len(roots_sess), 1)
+                self.assertGreater(dict(roots_sess[0].attributes).get('veronica.harvest.total_tokens', 0), 0)
+
+                # 5. Outcome normalization consistency (P2-10)
+                self.assertEqual(rt._normalize_telemetry_outcome('waiting_for_clarification'), 'needs_clarification')
+                self.assertEqual(rt._classify_telemetry_outcome('needs_clarification'), ('ok', 'DEFAULT'))
+                self.assertEqual(rt._classify_telemetry_outcome('partial'), ('error', 'ERROR'))
+                self.assertEqual(rt._classify_telemetry_outcome('cancelled'), ('error', 'WARNING'))
+            finally:
+                rt.close()
+
+        # 6. P2-02: Misconfigured telemetry env starts fail-open AND surfaces config_valid=0 + config_errors_total=1 on /metrics.
+        from veronica.tenant_runtime import _MultiTenantMetrics, render_prometheus_metrics
+        bad_env = {
+            'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+            'VERONICA_OTLP_ENDPOINT': '',
+        }
+        with mock.patch.dict(os.environ, bad_env, clear=True):
+            with TemporaryDirectory() as td_bad:
+                rt_bad = MultiTenantPlatformRuntime(Path(td_bad))
+                try:
+                    snap = _MultiTenantMetrics().snapshot(rt_bad, hmac_required=False)
+                    prom = render_prometheus_metrics(snap)
+                    self.assertIn('veronica_telemetry_enabled 0', prom)
+                    self.assertIn('veronica_telemetry_config_valid 0', prom)
+                    self.assertIn('veronica_telemetry_config_errors_total 1', prom)
+                    self.assertIn('veronica_telemetry_authorizer_configured 0', prom)
+                    self.assertIn('veronica_telemetry_export_auth_errors_total 0', prom)
+                    self.assertIn('veronica_telemetry_dropped_auth_revoked_total 0', prom)
+                finally:
+                    rt_bad.close()
+
 
 if __name__ == '__main__':
     unittest.main()

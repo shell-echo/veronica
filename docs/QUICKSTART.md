@@ -133,7 +133,8 @@ On a clean checkout without cached `tools/contract/artifacts/`, restore the 9 SH
 # Restore SHA-256 locked contract artifacts (required on a fresh clone)
 python3 -B tools/contract/setup.py --download-artifacts-only
 
-# Full Python integration suite (zero third-party deps)
+# Core Python unit & full integration suites (zero third-party deps)
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.unit.test_telemetry_otlp tests.unit.test_skills
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest discover -s tests/integration -p "test_*.py"
 
 # Zero-dependency Go Witness test suite

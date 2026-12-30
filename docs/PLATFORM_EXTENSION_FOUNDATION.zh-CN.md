@@ -24,7 +24,7 @@
 | `CAP-10` | 可组合多能力沙箱与桌面/浏览器观测 | `partial` | cross_stack | [sandbox_contract.py](../src/veronica/sandbox_contract.py), [sandbox_boundary.py](../src/veronica/adapters/sandbox_boundary.py), [sandbox_tools.py](../src/veronica/adapters/sandbox_tools.py), [postgres_computer_store.py](../src/veronica/adapters/postgres_computer_store.py) |
 | `CAP-11` | 适配器原生流式模式观测（`stream_mode`） | `ready` | cross_stack | [llm_provider_boundary.py](../src/veronica/adapters/llm_provider_boundary.py), [agent_stream_orchestrator.py](../src/veronica/agent_stream_orchestrator.py), [WorkspaceClient.tsx](../apps/web/components/workspace/WorkspaceClient.tsx) |
 | `CAP-12` | 交互式视觉叠加层与页面契约面 | `planned` | frontend | 待具体消费方明确运行时契约后再立项 |
-| `CAP-13` | 零外部依赖内部 Trace 核心与受控 OTLP 导出 | `partial` | backend | [pipeline.py](../src/veronica/telemetry/pipeline.py), [policy.py](../src/veronica/telemetry/policy.py), [otlp_codec.py](../src/veronica/adapters/otlp_codec.py), [otlp_http_sink.py](../src/veronica/adapters/otlp_http_sink.py), [OBSERVABILITY_OTLP_LANGFUSE.md](OBSERVABILITY_OTLP_LANGFUSE.md) |
+| `CAP-13` | 零外部依赖内部 Trace 核心与受控 OTLP 导出 | `partial` | backend | [pipeline.py](../src/veronica/telemetry/pipeline.py), [policy.py](../src/veronica/telemetry/policy.py), [ports.py](../src/veronica/telemetry/ports.py), [observers.py](../src/veronica/telemetry/observers.py), [otlp_codec.py](../src/veronica/adapters/otlp_codec.py), [otlp_http_sink.py](../src/veronica/adapters/otlp_http_sink.py), [OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md) |
 | `CAP-14` | 受控多产物 ZIP 打包与隔离公开外发媒体交接 | `partial` | cross_stack | [artifact_bundle.py](../src/veronica/artifact_bundle.py), [media_handoff.py](../src/veronica/media_handoff.py), [media_handoff_store.py](../src/veronica/adapters/media_handoff_store.py), [handoff_http_router.py](../src/veronica/handoff_http_router.py), [page.tsx](../apps/web/app/p/[token]/page.tsx) |
 
 ## 架构边界与不可妥协不变量
@@ -52,4 +52,4 @@
 - [微信公众号交互排版插件包说明](../apps/web/plugins/wechat/README.zh-CN.md)（[English](../apps/web/plugins/wechat/README.md)）—— 基于 `CAP-01`/`02`/`04`/`05` 的官方可选插件包参考范例
 - [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md) —— 下游零冲突目录布局与上游升级 SOP
 - [工作台插件与安全沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md) —— `StudioPlugin` 与可组合沙箱基础说明
-- [零依赖 OTLP 链路追踪与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.md) —— 内部 Trace 采集与受控导出策略
+- [零依赖 OTLP 链路追踪与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)（[English](OBSERVABILITY_OTLP_LANGFUSE.md)）—— 内部 Trace 采集、本地自建与外部 Langfuse 接入及受控导出策略

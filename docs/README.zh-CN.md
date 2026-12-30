@@ -12,7 +12,7 @@
 | [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) | 跨团队评估现有能力与提出领域无关平台底座缺口的标准流程与红线约束 | [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) |
 | [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md) | 零冲突业务扩展架构（`apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR`）、`/ext/<slug>` 扩展页面、服务端 HITL 扩展策略与上游升级 SOP | [Business Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) |
 | [工作台插件与安全沙箱指南](PLUGIN_AND_SANDBOX_GUIDE.md) | `StudioPlugin` 技能与制品渲染器协议、`shell-echo/sandbox` 集成与自主沙箱执行闭环 | [Workspace Plugins & Security Sandbox](PLUGIN_AND_SANDBOX_GUIDE.md) |
-| [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.md) | 零依赖 OTLP/HTTP 链路采集、fail-closed 导出授权、Langfuse 投影与非权威观测边界（`CAP-13`） | [OTLP Telemetry & Langfuse Integration](OBSERVABILITY_OTLP_LANGFUSE.md) |
+| [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md) | 零依赖 OTLP/HTTP 链路采集、fail-closed 导出授权、Langfuse v4/v3 投影、外部 Langfuse Cloud / 远程自建接入与非权威观测边界（`CAP-13`） | [OTLP Telemetry & Langfuse Integration](OBSERVABILITY_OTLP_LANGFUSE.md) |
 | [独立预览与原生 Office 架构指南](PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md) | 三信任边界 20 格式预览服务、Collabora Online Office Studio、流式摄入、动态水印与受控对外分享 | — |
 | [能力中心与意图驱动侧边栏](CAPABILITY_HUB.zh-CN.md) | 能力中心（`/capabilities`）与意图驱动保活侧边栏架构设计 | — |
 | [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) | 设计提案，涵盖第三方沙箱接入、会话绑定、兼容迁移与验收 | — |

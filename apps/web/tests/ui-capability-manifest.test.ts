@@ -1,0 +1,243 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+import {
+  UI_CAPABILITY_MANIFEST_MAX_BYTES,
+  UI_CAPABILITY_MANIFEST_MAX_ITEMS,
+  buildUiCapabilityManifestFromCatalog,
+  createEmptyUiCapabilityManifest,
+  fetchUiCapabilityManifest,
+  isValidCapabilityId,
+  parseUiCapabilityManifestJson,
+  resolveManifestLocalizedText,
+  serializeUiCapabilityManifest,
+  validateUiCapabilityManifest,
+} from '../lib/capabilities/uiCapabilityManifest.ts';
+
+test('UiCapabilityManifestV1 validates, serializes, and resolves localized text cleanly', () => {
+  const manifest = buildUiCapabilityManifestFromCatalog({
+    appId: 'studio-enterprise',
+    generatedAt: '2026-12-30T00:00:00Z',
+    skills: [
+      {
+        id: 'skill.governance.audit',
+        name: { en: 'Compliance Audit', 'zh-CN': '合规审计' },
+        category: 'governance',
+        description: { en: 'Audit tenant policies', 'zh-CN': '审计租户策略' },
+        slashCommand: '/audit',
+        pluginId: 'builtin.governance',
+      },
+      {
+        id: 'skill.custom.brief',
+        name: 'Brief Builder',
+      },
+    ],
+    plugins: [
+      { id: 'builtin.governance', name: 'Built-in Governance', description: 'Core renderers' },
+    ],
+    extensionPages: [
+      { slug: 'analytics', title: { en: 'Analytics', 'zh-CN': '分析看板' } },
+    ],
+  });
+
+  assert.equal(manifest.version, 1);
+  assert.equal(manifest.app_id, 'studio-enterprise');
+  assert.equal(manifest.ui_skills.length, 2);
+  assert.equal(manifest.ui_extensions.length, 2);
+  assert.equal(manifest.ui_extensions[1]?.id, 'ext.analytics');
+  assert.equal(manifest.ui_extensions[1]?.slug, 'analytics');
+
+  assert.equal(resolveManifestLocalizedText(manifest.ui_skills[0]?.name, 'en'), 'Compliance Audit');
+  assert.equal(resolveManifestLocalizedText(manifest.ui_skills[0]?.name, 'zh-CN'), '合规审计');
+  assert.equal(resolveManifestLocalizedText(manifest.ui_skills[1]?.name, 'zh-CN'), 'Brief Builder');
+
+  const json = serializeUiCapabilityManifest(manifest);
+  const reparsed = parseUiCapabilityManifestJson(json);
+  assert.equal(reparsed.ok, true);
+  if (reparsed.ok) {
+    assert.deepEqual(reparsed.manifest, manifest);
+  }
+});
+
+test('UiCapabilityManifestV1 rejects malformed inputs, bad IDs, duplicates, secret fields, and oversized payloads', () => {
+  // Unsupported version
+  assert.equal(
+    validateUiCapabilityManifest({ version: 2, app_id: 'demo', ui_skills: [], ui_extensions: [] }).ok,
+    false,
+  );
+
+  // Invalid app_id
+  assert.equal(
+    validateUiCapabilityManifest({ version: 1, app_id: '../evil', ui_skills: [], ui_extensions: [] }).ok,
+    false,
+  );
+
+  // Unexpected/secret top-level or nested fields rejected fail-closed
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      api_token: 'secret-value',
+      ui_skills: [],
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [{ id: 'skill.ok', name: 'Ok', secret: 'nope' }],
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+
+  // Invalid skill ID (uppercase, spaces, traversal)
+  assert.equal(isValidCapabilityId('skill.valid_1-a'), true);
+  assert.equal(isValidCapabilityId('Skill.Uppercase'), false);
+  assert.equal(isValidCapabilityId('../escape'), false);
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [{ id: 'Bad ID!', name: 'Bad' }],
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+
+  // Duplicate skill / extension IDs rejected
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [
+        { id: 'skill.dup', name: 'A' },
+        { id: 'skill.dup', name: 'B' },
+      ],
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [],
+      ui_extensions: [
+        { id: 'ext.dup', name: 'A' },
+        { id: 'ext.dup', name: 'B' },
+      ],
+    }).ok,
+    false,
+  );
+
+  // Invalid slash command and slug rejected
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [{ id: 'skill.a', name: 'A', slash_command: 'missing-slash' }],
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: [],
+      ui_extensions: [{ id: 'ext.a', name: 'A', slug: '../bad' }],
+    }).ok,
+    false,
+  );
+
+  // Bounded item count & byte cap
+  const tooManySkills = Array.from({ length: UI_CAPABILITY_MANIFEST_MAX_ITEMS + 1 }, (_, i) => ({
+    id: `skill.n${i}`,
+    name: `Skill ${i}`,
+  }));
+  assert.equal(
+    validateUiCapabilityManifest({
+      version: 1,
+      app_id: 'demo',
+      ui_skills: tooManySkills,
+      ui_extensions: [],
+    }).ok,
+    false,
+  );
+
+  const oversizedJson = JSON.stringify({
+    version: 1,
+    app_id: 'demo',
+    ui_skills: [{ id: 'skill.big', name: 'x'.repeat(UI_CAPABILITY_MANIFEST_MAX_BYTES) }],
+    ui_extensions: [],
+  });
+  const bigRes = parseUiCapabilityManifestJson(oversizedJson);
+  assert.equal(bigRes.ok, false);
+  if (!bigRes.ok) {
+    assert.equal(bigRes.error, 'manifest-payload-too-large');
+  }
+});
+
+test('fetchUiCapabilityManifest parses valid responses and falls back cleanly on errors', async () => {
+  const validManifest = {
+    version: 1 as const,
+    app_id: 'app-one',
+    ui_skills: [{ id: 'skill.alpha', name: 'Alpha' }],
+    ui_extensions: [{ id: 'plugin.alpha', name: 'Alpha Ext' }],
+  };
+
+  const okRes = await fetchUiCapabilityManifest({
+    fetchImpl: (async () => Response.json(validManifest, { status: 200 })) as typeof fetch,
+  });
+  assert.equal(okRes.ok, true);
+  assert.deepEqual(okRes.manifest, validManifest);
+
+  const errRes = await fetchUiCapabilityManifest({
+    fetchImpl: (async () => Response.json({ error: 'unavailable' }, { status: 500 })) as typeof fetch,
+  });
+  assert.equal(errRes.ok, false);
+  assert.deepEqual(errRes.manifest, createEmptyUiCapabilityManifest());
+
+  const corruptRes = await fetchUiCapabilityManifest({
+    fetchImpl: (async () =>
+      Response.json({ version: 1, app_id: 'bad', secret: 'leak', ui_skills: [], ui_extensions: [] })) as typeof fetch,
+  });
+  assert.equal(corruptRes.ok, false);
+  assert.deepEqual(corruptRes.manifest, createEmptyUiCapabilityManifest());
+});
+
+test('Control Plane CapabilityGovernancePanel has zero compile-time import of studio.config and preserves UI stability', () => {
+  const webRoot = resolve(import.meta.dirname, '..');
+  const panelSrc = readFileSync(resolve(webRoot, 'components/admin/CapabilityGovernancePanel.tsx'), 'utf8');
+  const manifestLibSrc = readFileSync(resolve(webRoot, 'lib/capabilities/uiCapabilityManifest.ts'), 'utf8');
+
+  // Zero compile-time coupling to studio.config or plugins/registry in Control Plane
+  assert.equal(/studio\.config/.test(panelSrc), false, 'CapabilityGovernancePanel must NOT import studio.config');
+  assert.equal(/\bstudioConfig\b/.test(panelSrc), false, 'CapabilityGovernancePanel must NOT reference studioConfig');
+  assert.equal(
+    /from\s+['"]@\/plugins\/registry['"]/.test(panelSrc),
+    false,
+    'CapabilityGovernancePanel must NOT import @/plugins/registry',
+  );
+
+  // Consumes pure-JSON manifest loader + manual ID fallback
+  assert.ok(panelSrc.includes("from '@/lib/capabilities/uiCapabilityManifest'"));
+  assert.ok(panelSrc.includes('fetchUiCapabilityManifest'));
+  assert.ok(panelSrc.includes('parseManualIdTokens'));
+
+  // Checkbox grid labels include min-w-0 for layout stability
+  const checkboxLabelMatches = panelSrc.match(/<label[\s\S]*?className="[^"]*cursor-pointer[^"]*"/g) ?? [];
+  assert.ok(checkboxLabelMatches.length >= 8, 'expected checkbox grid labels');
+  for (const labelSnippet of checkboxLabelMatches) {
+    assert.ok(labelSnippet.includes('min-w-0'), `checkbox grid label missing min-w-0: ${labelSnippet}`);
+  }
+
+  // uiCapabilityManifest.ts stays 100% zero-React and zero-Next
+  assert.equal(/from\s+['"]react['"]/.test(manifestLibSrc), false, 'uiCapabilityManifest must not import react');
+  assert.equal(/from\s+['"]next(?:\/[^'"]*)?['"]/.test(manifestLibSrc), false, 'uiCapabilityManifest must not import next/*');
+});

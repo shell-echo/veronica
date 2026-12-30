@@ -7,6 +7,9 @@ import { areCrossSiteHosts } from '@/scripts/siteNormalization';
 
 const HANDSHAKE_TIMEOUT_MS = 3000;
 
+let runtimePreviewOriginCache: string | null = null;
+let runtimePreviewOriginPromise: Promise<string> | null = null;
+
 function contentFingerprint(text: string): string {
   // Deterministic 64-bit split FNV-1a fingerprint so equal-length edits ALWAYS produce a fresh mount key
   let h1 = 0x811c9dc5;
@@ -19,15 +22,21 @@ function contentFingerprint(text: string): string {
   return `${(h1 >>> 0).toString(16)}_${(h2 >>> 0).toString(16)}_${text.length}`;
 }
 
-export function getDedicatedPreviewOrigin(): string {
-  if (typeof window === 'undefined') return '';
+/**
+ * Validate a candidate Boundary-2 isolated preview origin against the current host.
+ * Enforces HTTPS, exact origin (no path/query/hash/userinfo), and strict cross-site PSL separation.
+ */
+export function validateDedicatedPreviewOrigin(rawOrigin: string | undefined | null, currentHostname?: string): string {
+  if (typeof rawOrigin !== 'string' || !rawOrigin.trim()) return '';
+  const host = currentHostname ?? (typeof window !== 'undefined' ? window.location.hostname : '');
+  if (!host) return '';
   try {
-    const site = new URL(process.env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '');
+    const site = new URL(rawOrigin.trim());
     if (
       site.protocol !== 'https:' ||
       site.username ||
       site.password ||
-      !areCrossSiteHosts(site.hostname, window.location.hostname) ||
+      !areCrossSiteHosts(site.hostname, host) ||
       site.search ||
       site.hash ||
       site.pathname !== '/'
@@ -38,6 +47,91 @@ export function getDedicatedPreviewOrigin(): string {
   } catch {
     return '';
   }
+}
+
+/**
+ * Set or reset the cached runtime isolated preview origin obtained from `GET /api/config`.
+ */
+export function setRuntimeIsolatedPreviewOrigin(origin: string | null): void {
+  runtimePreviewOriginCache = origin === null ? null : origin.trim();
+  runtimePreviewOriginPromise = null;
+}
+
+/**
+ * Resolve the dedicated cross-site HTTPS preview origin.
+ *
+ * Precedence:
+ * 1. Explicit `overrideOrigin` argument
+ * 2. Runtime `GET /api/config` `isolatedPreviewOrigin` cache (when non-empty)
+ * 3. Build-time `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` (with backward-compatible fallback to `NEXT_PUBLIC_PREVIEW_ORIGIN`)
+ */
+export function getDedicatedPreviewOrigin(overrideOrigin?: string): string {
+  if (typeof window === 'undefined') return '';
+  const candidates = [
+    overrideOrigin,
+    runtimePreviewOriginCache ?? '',
+    process.env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '',
+    process.env.NEXT_PUBLIC_PREVIEW_ORIGIN || '',
+  ];
+  for (const candidate of candidates) {
+    const validated = validateDedicatedPreviewOrigin(candidate, window.location.hostname);
+    if (validated) return validated;
+  }
+  return '';
+}
+
+/**
+ * Load runtime `isolatedPreviewOrigin` from `GET /api/config` (single-flight cached) so
+ * container images do not require build-time origin baking.
+ */
+export async function loadRuntimeIsolatedPreviewOrigin(options?: {
+  force?: boolean;
+  fetchImpl?: typeof fetch;
+  signal?: AbortSignal;
+}): Promise<string> {
+  if (typeof window === 'undefined') return '';
+  if (!options?.force && runtimePreviewOriginCache !== null) {
+    return getDedicatedPreviewOrigin();
+  }
+  if (!options?.force && runtimePreviewOriginPromise) {
+    return runtimePreviewOriginPromise;
+  }
+  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
+  if (typeof fetchFn !== 'function') {
+    return getDedicatedPreviewOrigin();
+  }
+
+  const pending = (async () => {
+    try {
+      const res = await fetchFn('/api/config', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        signal: options?.signal,
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { isolatedPreviewOrigin?: unknown } | null;
+        if (data && typeof data.isolatedPreviewOrigin === 'string') {
+          runtimePreviewOriginCache = data.isolatedPreviewOrigin.trim();
+        } else {
+          runtimePreviewOriginCache = '';
+        }
+      }
+    } catch {
+      // Keep build-time fallback when runtime /api/config is unreachable
+    }
+    return getDedicatedPreviewOrigin();
+  })();
+
+  if (!options?.force) {
+    runtimePreviewOriginPromise = pending;
+    void pending.finally(() => {
+      if (runtimePreviewOriginPromise === pending) {
+        runtimePreviewOriginPromise = null;
+      }
+    });
+  }
+  return pending;
 }
 
 export function supportsCredentiallessIframe(): boolean {
@@ -82,6 +176,26 @@ export function IsolatedPreview({
   const [frameSrc, setFrameSrc] = useState('');
   const [ready, setReady] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
+  const [dedicatedOrigin, setDedicatedOrigin] = useState<string>(() =>
+    permitted ? getDedicatedPreviewOrigin() : '',
+  );
+
+  useEffect(() => {
+    if (!permitted) {
+      setDedicatedOrigin('');
+      return undefined;
+    }
+    let cancelled = false;
+    setDedicatedOrigin(getDedicatedPreviewOrigin());
+    void loadRuntimeIsolatedPreviewOrigin().then((resolved) => {
+      if (!cancelled) {
+        setDedicatedOrigin(resolved);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [permitted]);
 
   const safe = useMemo(() => {
     if (!transparentCanvas) return buildSandboxedPreviewDoc(html);
@@ -96,8 +210,8 @@ export function IsolatedPreview({
     return buildSandboxedPreviewDoc(doc);
   }, [html, transparentCanvas, checkerboard]);
   const mountKey = useMemo(
-    () => `${scopeKey}:${permitted ? 'int' : 'static'}:${contentFingerprint(safe)}`,
-    [scopeKey, permitted, safe],
+    () => `${scopeKey}:${permitted ? 'int' : 'static'}:${dedicatedOrigin}:${contentFingerprint(safe)}`,
+    [scopeKey, permitted, dedicatedOrigin, safe],
   );
 
   useEffect(() => {
@@ -105,7 +219,7 @@ export function IsolatedPreview({
     setTimedOut(false);
     setFrameSrc('');
 
-    const site = permitted ? getDedicatedPreviewOrigin() : '';
+    const site = permitted ? dedicatedOrigin || getDedicatedPreviewOrigin() : '';
     if (!site || !supportsCredentiallessIframe()) {
       return undefined;
     }
@@ -204,7 +318,7 @@ export function IsolatedPreview({
       setReady(false);
       setFrameSrc('');
     };
-  }, [mountKey, permitted, safe]);
+  }, [mountKey, permitted, safe, dedicatedOrigin]);
 
   return (
     <>

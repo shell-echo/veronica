@@ -1,0 +1,502 @@
+import {
+  buildRuntimeConfigResponse,
+  buildUiCapabilitiesManifestResponse,
+  isPlatformApiEnabled,
+} from './runtimeConfig.ts';
+import { applySecurityHeaders, type SecurityHeaderOptions } from './securityHeaders.ts';
+import { ensureWebTsAliasHooks } from './tsAliasLoader.ts';
+
+type NoParamHandler = (request: Request) => Promise<Response> | Response;
+type ParamHandler<P> = (request: Request, context: { params: Promise<P> }) => Promise<Response> | Response;
+
+export interface RouteHandlerModule<P = Record<string, never>> {
+  GET?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+  HEAD?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+  POST?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+  PUT?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+  PATCH?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+  DELETE?: P extends Record<string, never> ? NoParamHandler : ParamHandler<P>;
+}
+
+export interface StandaloneBffRouteHandlers {
+  authLogin: RouteHandlerModule;
+  authLogout: RouteHandlerModule;
+  authSession: RouteHandlerModule;
+  authOidcStart: RouteHandlerModule;
+  authOidcCallback: RouteHandlerModule;
+  platform: RouteHandlerModule<{ path: string[] }>;
+  tenant: RouteHandlerModule<{ path: string[] }>;
+  stream: RouteHandlerModule<{ path: string[] }>;
+  share: RouteHandlerModule<{ token: string; path?: string[] }>;
+  handoffToken: RouteHandlerModule<{ token: string }>;
+  handoffPrepare: RouteHandlerModule<{ token: string }>;
+  handoffMedia: RouteHandlerModule<{ cap: string; filename: string }>;
+  config?: RouteHandlerModule;
+  uiCapabilities?: RouteHandlerModule;
+}
+
+export interface StandaloneBffRouterOptions {
+  /** Override environment lookup (defaults to `process.env`). */
+  env?: Record<string, string | undefined>;
+  /**
+   * Enterprise split-origin security gate (`BFF_ENABLE_PLATFORM_API`, default `true`).
+   * When `false`, `/api/platform` and `/api/platform/*` are hard-blocked at the edge with 403.
+   */
+  platformApiEnabled?: boolean;
+  /** Optional explicit path to pure-JSON `ui-capabilities.manifest.json`. */
+  uiCapabilitiesManifestPath?: string;
+  /** Optional explicit inline JSON string for `ui-capabilities.manifest.json`. */
+  uiCapabilitiesManifestJson?: string;
+  /** Optional security header customization. */
+  securityHeaders?: SecurityHeaderOptions;
+  /** Optional injected handlers (defaults to lazy-loading all 12 real `app/api/**` handlers). */
+  handlers?: Partial<StandaloneBffRouteHandlers>;
+  /**
+   * Optional fallback handler for non-API routes (e.g. static SPA serving).
+   * When omitted, unmatched non-API paths return 404 JSON.
+   */
+  fallbackHandler?: (request: Request, pathname: string) => Promise<Response> | Response;
+}
+
+export type WebFetchHandler = (request: Request) => Promise<Response>;
+
+const NO_STORE_HEADERS = {
+  'Cache-Control': 'no-store, private',
+  'X-Content-Type-Options': 'nosniff',
+};
+
+let defaultHandlersPromise: Promise<StandaloneBffRouteHandlers> | null = null;
+
+/**
+ * Dynamically load all 12 Next-free `app/api/**` route handlers plus the new `/api/config*` handlers
+ * using native Node 26 TypeScript execution and `tsAliasLoader`.
+ */
+export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteHandlers> {
+  if (!defaultHandlersPromise) {
+    defaultHandlersPromise = (async () => {
+      ensureWebTsAliasHooks();
+      const [
+        authLogin,
+        authLogout,
+        authSession,
+        authOidcStart,
+        authOidcCallback,
+        platform,
+        tenant,
+        stream,
+        share,
+        handoffToken,
+        handoffPrepare,
+        handoffMedia,
+        config,
+        uiCapabilities,
+      ] = await Promise.all([
+        import('../../app/api/auth/login/route.ts'),
+        import('../../app/api/auth/logout/route.ts'),
+        import('../../app/api/auth/session/route.ts'),
+        import('../../app/api/auth/oidc/start/route.ts'),
+        import('../../app/api/auth/oidc/callback/route.ts'),
+        import('../../app/api/platform/[...path]/route.ts'),
+        import('../../app/api/tenant/[...path]/route.ts'),
+        import('../../app/api/stream/[...path]/route.ts'),
+        import('../../app/api/share/[token]/[[...path]]/route.ts'),
+        import('../../app/api/handoff/[token]/route.ts'),
+        import('../../app/api/handoff/[token]/prepare/route.ts'),
+        import('../../app/api/handoff/media/[cap]/[filename]/route.ts'),
+        import('../../app/api/config/route.ts'),
+        import('../../app/api/config/ui-capabilities/route.ts'),
+      ]);
+      return {
+        authLogin: authLogin as RouteHandlerModule,
+        authLogout: authLogout as RouteHandlerModule,
+        authSession: authSession as RouteHandlerModule,
+        authOidcStart: authOidcStart as RouteHandlerModule,
+        authOidcCallback: authOidcCallback as RouteHandlerModule,
+        platform: platform as RouteHandlerModule<{ path: string[] }>,
+        tenant: tenant as RouteHandlerModule<{ path: string[] }>,
+        stream: stream as RouteHandlerModule<{ path: string[] }>,
+        share: share as RouteHandlerModule<{ token: string; path?: string[] }>,
+        handoffToken: handoffToken as RouteHandlerModule<{ token: string }>,
+        handoffPrepare: handoffPrepare as RouteHandlerModule<{ token: string }>,
+        handoffMedia: handoffMedia as RouteHandlerModule<{ cap: string; filename: string }>,
+        config: config as RouteHandlerModule,
+        uiCapabilities: uiCapabilities as RouteHandlerModule,
+      };
+    })();
+    defaultHandlersPromise.catch(() => {
+      defaultHandlersPromise = null;
+    });
+  }
+  return defaultHandlersPromise;
+}
+
+/**
+ * Inspect raw URL path (before or after URL parsing) for traversal attempts, encoded slashes,
+ * backslashes, NUL bytes, or malformed percent-encoding.
+ */
+export function hasUnsafePathEncoding(rawPath: string): boolean {
+  if (!rawPath || rawPath.includes('\0') || rawPath.includes('\\')) return true;
+  if (/%00|%5c/i.test(rawPath)) return true;
+
+  const rawSegments = rawPath.split('/');
+  for (const seg of rawSegments) {
+    if (seg === '.' || seg === '..') return true;
+    let decoded = seg;
+    for (let pass = 0; pass < 2; pass += 1) {
+      let next: string;
+      try {
+        next = decodeURIComponent(decoded);
+      } catch {
+        return true;
+      }
+      if (next === '.' || next === '..' || next.includes('/') || next.includes('\\') || next.includes('\0')) {
+        return true;
+      }
+      if (next === decoded) break;
+      decoded = next;
+    }
+  }
+  return false;
+}
+
+function decodePathSegments(pathname: string): { ok: true; segments: string[] } | { ok: false } {
+  const rawSegments = pathname.split('/').filter((s) => s.length > 0);
+  const decoded: string[] = [];
+  for (const seg of rawSegments) {
+    let val: string;
+    try {
+      val = decodeURIComponent(seg);
+    } catch {
+      return { ok: false };
+    }
+    if (!val || val === '.' || val === '..' || val.includes('/') || val.includes('\\') || val.includes('\0')) {
+      return { ok: false };
+    }
+    decoded.push(val);
+  }
+  return { ok: true, segments: decoded };
+}
+
+function methodNotAllowedResponse(allowed: readonly string[]): Response {
+  return Response.json(
+    { error: 'method-not-allowed' },
+    {
+      status: 405,
+      headers: {
+        ...NO_STORE_HEADERS,
+        Allow: allowed.join(', '),
+      },
+    },
+  );
+}
+
+async function dispatchNoParamRoute(
+  request: Request,
+  mod: RouteHandlerModule,
+  allowedMethods: readonly ('GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE')[],
+): Promise<Response> {
+  const method = request.method.toUpperCase() as 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  if (!allowedMethods.includes(method)) {
+    return methodNotAllowedResponse(allowedMethods);
+  }
+  if (method === 'HEAD' && !mod.HEAD && mod.GET) {
+    const res = await mod.GET(request);
+    try {
+      await res.body?.cancel();
+    } catch {
+      // ignore cancel errors
+    }
+    return new Response(null, { status: res.status, headers: res.headers });
+  }
+  const fn = mod[method];
+  if (!fn) {
+    return methodNotAllowedResponse(allowedMethods);
+  }
+  return await fn(request);
+}
+
+async function dispatchParamRoute<P>(
+  request: Request,
+  mod: RouteHandlerModule<P>,
+  params: P,
+  allowedMethods: readonly ('GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE')[],
+): Promise<Response> {
+  const method = request.method.toUpperCase() as 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  if (!allowedMethods.includes(method)) {
+    return methodNotAllowedResponse(allowedMethods);
+  }
+  const fn = mod[method];
+  if (!fn) {
+    return methodNotAllowedResponse(allowedMethods);
+  }
+  return await fn(request, { params: Promise.resolve(params) });
+}
+
+/**
+ * Create a pure Web Fetch `(request: Request) => Promise<Response>` router for the standalone
+ * Veronica BFF. Mounts all 12 existing Next-free route handlers plus `/api/config`,
+ * `/api/config/ui-capabilities`, and `/healthz`, enforces the `BFF_ENABLE_PLATFORM_API` gate,
+ * preserves raw streaming bodies and SSE cancellation signals, and applies security headers.
+ */
+export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions): WebFetchHandler {
+  const resolveHandlers = async (): Promise<StandaloneBffRouteHandlers> => {
+    const defaults = await loadDefaultBffRouteHandlers();
+    if (!options?.handlers) return defaults;
+    return { ...defaults, ...options.handlers };
+  };
+
+  return async function handleRequest(request: Request): Promise<Response> {
+    let url: URL;
+    try {
+      url = new URL(request.url);
+    } catch {
+      return applySecurityHeaders(
+        Response.json({ error: 'invalid-request-url' }, { status: 400, headers: NO_STORE_HEADERS }),
+        '/',
+        options?.securityHeaders,
+      );
+    }
+
+    const pathname = url.pathname;
+    if (hasUnsafePathEncoding(pathname)) {
+      return applySecurityHeaders(
+        Response.json({ error: 'invalid-path' }, { status: 400, headers: NO_STORE_HEADERS }),
+        pathname,
+        options?.securityHeaders,
+      );
+    }
+
+    const method = request.method.toUpperCase();
+    const env = options?.env ?? process.env;
+    const platformEnabled =
+      options?.platformApiEnabled !== undefined ? options.platformApiEnabled : isPlatformApiEnabled(env);
+
+    const finalize = (res: Response): Response =>
+      applySecurityHeaders(res, pathname, {
+        env,
+        ...options?.securityHeaders,
+      });
+
+    // 1. Standalone BFF liveness probe: GET / HEAD /healthz
+    if (pathname === '/healthz') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
+      }
+      if (method === 'HEAD') {
+        return finalize(
+          new Response(null, {
+            status: 200,
+            headers: {
+              ...NO_STORE_HEADERS,
+              'Content-Type': 'application/json; charset=utf-8',
+            },
+          }),
+        );
+      }
+      return finalize(
+        Response.json(
+          { ok: true, service: 'veronica-bff', platformApiEnabled: platformEnabled },
+          { status: 200, headers: NO_STORE_HEADERS },
+        ),
+      );
+    }
+
+    // 2. Runtime non-secret config: GET / HEAD /api/config
+    if (pathname === '/api/config') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
+      }
+      const hasOverrides =
+        options?.env !== undefined || options?.platformApiEnabled !== undefined;
+      let res: Response;
+      if (hasOverrides || !options?.handlers?.config) {
+        res = buildRuntimeConfigResponse({
+          env,
+          platformApiEnabled: platformEnabled,
+        });
+      } else {
+        res = await dispatchNoParamRoute(request, options.handlers.config, ['GET', 'HEAD']);
+      }
+      if (method === 'HEAD') {
+        try {
+          await res.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return finalize(new Response(null, { status: res.status, headers: res.headers }));
+      }
+      return finalize(res);
+    }
+
+    // 3. App UI Capability Manifest: GET / HEAD /api/config/ui-capabilities
+    if (pathname === '/api/config/ui-capabilities') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
+      }
+      const hasOverrides =
+        options?.env !== undefined ||
+        options?.uiCapabilitiesManifestPath !== undefined ||
+        options?.uiCapabilitiesManifestJson !== undefined;
+      let res: Response;
+      if (hasOverrides || !options?.handlers?.uiCapabilities) {
+        res = buildUiCapabilitiesManifestResponse({
+          env,
+          manifestPath: options?.uiCapabilitiesManifestPath,
+          manifestJson: options?.uiCapabilitiesManifestJson,
+        });
+      } else {
+        res = await dispatchNoParamRoute(request, options.handlers.uiCapabilities, ['GET', 'HEAD']);
+      }
+      if (method === 'HEAD') {
+        try {
+          await res.body?.cancel();
+        } catch {
+          // ignore
+        }
+        return finalize(new Response(null, { status: res.status, headers: res.headers }));
+      }
+      return finalize(res);
+    }
+
+    // 4. Enterprise Split-Origin Security Gate: hard-block /api/platform/* at edge when disabled
+    if (pathname === '/api/platform' || pathname.startsWith('/api/platform/')) {
+      if (!platformEnabled) {
+        return finalize(
+          Response.json(
+            { error: 'platform-api-disabled' },
+            { status: 403, headers: NO_STORE_HEADERS },
+          ),
+        );
+      }
+    }
+
+    // 5. All `/api/*` routes (never fall through to SPA index.html)
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      const decoded = decodePathSegments(pathname);
+      if (!decoded.ok) {
+        return finalize(
+          Response.json({ error: 'invalid-path' }, { status: 400, headers: NO_STORE_HEADERS }),
+        );
+      }
+      const segs = decoded.segments; // starts with 'api'
+      const handlers = await resolveHandlers();
+
+      // /api/auth/*
+      if (segs[1] === 'auth') {
+        if (segs.length === 3 && segs[2] === 'login') {
+          return finalize(await dispatchNoParamRoute(request, handlers.authLogin, ['POST']));
+        }
+        if (segs.length === 3 && segs[2] === 'logout') {
+          return finalize(await dispatchNoParamRoute(request, handlers.authLogout, ['POST']));
+        }
+        if (segs.length === 3 && segs[2] === 'session') {
+          return finalize(await dispatchNoParamRoute(request, handlers.authSession, ['GET']));
+        }
+        if (segs.length === 4 && segs[2] === 'oidc' && segs[3] === 'start') {
+          return finalize(await dispatchNoParamRoute(request, handlers.authOidcStart, ['GET']));
+        }
+        if (segs.length === 4 && segs[2] === 'oidc' && segs[3] === 'callback') {
+          return finalize(await dispatchNoParamRoute(request, handlers.authOidcCallback, ['GET']));
+        }
+        return finalize(
+          Response.json({ error: 'api-route-not-found' }, { status: 404, headers: NO_STORE_HEADERS }),
+        );
+      }
+
+      // /api/platform/[...path]
+      if (segs[1] === 'platform' && segs.length >= 3) {
+        return finalize(
+          await dispatchParamRoute(
+            request,
+            handlers.platform,
+            { path: segs.slice(2) },
+            ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+          ),
+        );
+      }
+
+      // /api/tenant/[...path] (raw streaming request body preserved untouched)
+      if (segs[1] === 'tenant' && segs.length >= 3) {
+        return finalize(
+          await dispatchParamRoute(
+            request,
+            handlers.tenant,
+            { path: segs.slice(2) },
+            ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
+          ),
+        );
+      }
+
+      // /api/stream/[...path] (zero-buffer SSE ReadableStream + AbortSignal propagation)
+      if (segs[1] === 'stream' && segs.length >= 3) {
+        return finalize(
+          await dispatchParamRoute(
+            request,
+            handlers.stream,
+            { path: segs.slice(2) },
+            ['POST'],
+          ),
+        );
+      }
+
+      // /api/share/[token]/[[...path]]
+      if (segs[1] === 'share' && segs.length >= 3) {
+        return finalize(
+          await dispatchParamRoute(
+            request,
+            handlers.share,
+            { token: segs[2], path: segs.slice(3) },
+            ['GET', 'HEAD', 'POST'],
+          ),
+        );
+      }
+
+      // /api/handoff/* (match /media/[cap]/[filename] BEFORE /[token]!)
+      if (segs[1] === 'handoff') {
+        if (segs.length === 5 && segs[2] === 'media') {
+          return finalize(
+            await dispatchParamRoute(
+              request,
+              handlers.handoffMedia,
+              { cap: segs[3], filename: segs[4] },
+              ['GET', 'HEAD'],
+            ),
+          );
+        }
+        if (segs.length === 4 && segs[3] === 'prepare') {
+          return finalize(
+            await dispatchParamRoute(
+              request,
+              handlers.handoffPrepare,
+              { token: segs[2] },
+              ['POST'],
+            ),
+          );
+        }
+        if (segs.length === 3) {
+          return finalize(
+            await dispatchParamRoute(
+              request,
+              handlers.handoffToken,
+              { token: segs[2] },
+              ['GET'],
+            ),
+          );
+        }
+      }
+
+      return finalize(
+        Response.json({ error: 'api-route-not-found' }, { status: 404, headers: NO_STORE_HEADERS }),
+      );
+    }
+
+    // 6. Non-API routes -> delegate to SPA/static fallback if configured
+    if (options?.fallbackHandler) {
+      return finalize(await options.fallbackHandler(request, pathname));
+    }
+
+    return finalize(
+      Response.json({ error: 'not-found' }, { status: 404, headers: NO_STORE_HEADERS }),
+    );
+  };
+}

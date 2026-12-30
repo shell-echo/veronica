@@ -1,4 +1,4 @@
-function normalizeCspOrigin(raw: string): string | null {
+export function normalizeCspOrigin(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed || /[\s;,'"]/.test(trimmed)) return null;
   try {
@@ -11,17 +11,64 @@ function normalizeCspOrigin(raw: string): string | null {
   }
 }
 
-function collectDefaultExtraOrigins(): string[] {
+/**
+ * Normalize an exact origin-only URL (`scheme://host[:port]` with no path/query/hash/userinfo).
+ */
+export function normalizeStrictOrigin(raw: string | undefined | null): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s;,'"\u0000-\u001f\u007f]/.test(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
+    if (parsed.username || parsed.password) return '';
+    if (parsed.pathname !== '/' || parsed.search || parsed.hash) return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Resolve the configured isolated preview origin from environment variables.
+ *
+ * Precedence:
+ * 1. `VERONICA_ISOLATED_PREVIEW_ORIGIN` (server/runtime override)
+ * 2. `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` (canonical public env var)
+ * 3. `NEXT_PUBLIC_PREVIEW_ORIGIN` (legacy backward-compatible fallback)
+ */
+export function resolveConfiguredIsolatedPreviewOrigin(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const candidates = [
+    env.VERONICA_ISOLATED_PREVIEW_ORIGIN,
+    env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN,
+    env.NEXT_PUBLIC_PREVIEW_ORIGIN,
+  ];
+  for (const candidate of candidates) {
+    const normalized = normalizeStrictOrigin(candidate);
+    if (normalized) return normalized;
+  }
+  return '';
+}
+
+function collectDefaultExtraOrigins(env: Record<string, string | undefined> = process.env): string[] {
   const rawList: string[] = [];
-  const csv = process.env.STUDIO_CSP_EXTRA_ORIGINS ?? '';
+  const csv = env.STUDIO_CSP_EXTRA_ORIGINS ?? '';
   if (csv) {
     rawList.push(...csv.split(','));
   }
-  if (process.env.VERONICA_OFFICE_PUBLIC_ORIGIN) {
-    rawList.push(process.env.VERONICA_OFFICE_PUBLIC_ORIGIN);
+  if (env.VERONICA_OFFICE_PUBLIC_ORIGIN) {
+    rawList.push(env.VERONICA_OFFICE_PUBLIC_ORIGIN);
   }
-  if (process.env.NEXT_PUBLIC_PREVIEW_ORIGIN) {
-    rawList.push(process.env.NEXT_PUBLIC_PREVIEW_ORIGIN);
+  if (env.VERONICA_ISOLATED_PREVIEW_ORIGIN) {
+    rawList.push(env.VERONICA_ISOLATED_PREVIEW_ORIGIN);
+  }
+  if (env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN) {
+    rawList.push(env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN);
+  }
+  if (env.NEXT_PUBLIC_PREVIEW_ORIGIN) {
+    rawList.push(env.NEXT_PUBLIC_PREVIEW_ORIGIN);
   }
   return rawList;
 }
@@ -37,9 +84,14 @@ function collectDefaultExtraOrigins(): string[] {
  * - Local ObjectURL media/page caches (`img-src blob:`, `media-src blob:`)
  * - Strict anti-clickjacking & plugin blocking (`frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`)
  */
-export function buildStudioCspReportOnly(options?: { isDev?: boolean; extraOrigins?: string[] }): string {
-  const isDev = options?.isDev ?? process.env.NODE_ENV !== 'production';
-  const candidateOrigins = options?.extraOrigins ?? collectDefaultExtraOrigins();
+export function buildStudioCspReportOnly(options?: {
+  isDev?: boolean;
+  extraOrigins?: string[];
+  env?: Record<string, string | undefined>;
+}): string {
+  const env = options?.env ?? process.env;
+  const isDev = options?.isDev ?? env.NODE_ENV !== 'production';
+  const candidateOrigins = options?.extraOrigins ?? collectDefaultExtraOrigins(env);
   const extra = Array.from(
     new Set(
       candidateOrigins

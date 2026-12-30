@@ -11,8 +11,13 @@ import {
   ShieldCheck,
   Sliders,
 } from 'lucide-react';
-import studioConfig from '@/studio.config';
-import { resolveLocalizedText } from '@/plugins/registry';
+import {
+  createEmptyUiCapabilityManifest,
+  fetchUiCapabilityManifest,
+  isValidCapabilityId,
+  resolveManifestLocalizedText,
+  type UiCapabilityManifestV1,
+} from '@/lib/capabilities/uiCapabilityManifest';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -111,6 +116,45 @@ function toggleInList(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
 }
 
+function parseManualIdTokens(rawInput: string): { valid: string[]; invalid: string[] } {
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  const seen = new Set<string>();
+  for (const part of rawInput.split(/[,\s]+/)) {
+    const token = part.trim().toLowerCase();
+    if (!token) continue;
+    if (!isValidCapabilityId(token)) {
+      invalid.push(token);
+      continue;
+    }
+    if (!seen.has(token)) {
+      seen.add(token);
+      valid.push(token);
+    }
+  }
+  return { valid, invalid };
+}
+
+function useUiCapabilityManifest(): UiCapabilityManifestV1 {
+  const [manifest, setManifest] = useState<UiCapabilityManifestV1>(() =>
+    createEmptyUiCapabilityManifest(),
+  );
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void fetchUiCapabilityManifest({ signal: ctrl.signal }).then((res) => {
+      if (!ctrl.signal.aborted && res.ok) {
+        setManifest(res.manifest);
+      }
+    });
+    return () => {
+      safeAbort(ctrl);
+    };
+  }, []);
+
+  return manifest;
+}
+
 export function PlatformEntitlementsPanel({
   csrf,
   canWrite,
@@ -153,7 +197,10 @@ export function PlatformEntitlementsPanel({
   const [maxCustomExtensions, setMaxCustomExtensions] = useState('20');
   const [allowedUiSkills, setAllowedUiSkills] = useState<string[]>([]);
   const [allowedUiExtensions, setAllowedUiExtensions] = useState<string[]>([]);
+  const [manualUiSkillInput, setManualUiSkillInput] = useState('');
+  const [manualUiExtInput, setManualUiExtInput] = useState('');
   const [reason, setReason] = useState('');
+  const uiManifest = useUiCapabilityManifest();
 
   useEffect(() => {
     if (!selectedTenant && tenantOptions.length > 0) {
@@ -282,8 +329,64 @@ export function PlatformEntitlementsPanel({
     await loadEntitlement(target);
   };
 
-  const allUiSkillIds = useMemo(() => studioConfig.skills.map((s) => s.id), []);
-  const allUiExtIds = useMemo(() => studioConfig.plugins.map((p) => p.id), []);
+  const uiSkillEntries = useMemo(() => {
+    const byId = new Map(uiManifest.ui_skills.map((sk) => [sk.id, sk]));
+    const merged = [...uiManifest.ui_skills];
+    for (const id of allowedUiSkills) {
+      if (!byId.has(id)) {
+        merged.push({ id, name: id });
+      }
+    }
+    return merged;
+  }, [uiManifest.ui_skills, allowedUiSkills]);
+
+  const uiExtensionEntries = useMemo(() => {
+    const byId = new Map(uiManifest.ui_extensions.map((pl) => [pl.id, pl]));
+    const merged = [...uiManifest.ui_extensions];
+    for (const id of allowedUiExtensions) {
+      if (!byId.has(id)) {
+        merged.push({ id, name: id });
+      }
+    }
+    return merged;
+  }, [uiManifest.ui_extensions, allowedUiExtensions]);
+
+  const allUiSkillIds = useMemo(() => uiSkillEntries.map((s) => s.id), [uiSkillEntries]);
+  const allUiExtIds = useMemo(() => uiExtensionEntries.map((p) => p.id), [uiExtensionEntries]);
+
+  const handleAddManualUiSkills = () => {
+    if (!canWrite || !manualUiSkillInput.trim()) return;
+    const { valid, invalid } = parseManualIdTokens(manualUiSkillInput);
+    if (invalid.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `技能 ID 格式无效：${invalid.join(', ')}`
+          : `Invalid UI skill ID format: ${invalid.join(', ')}`,
+      );
+      return;
+    }
+    if (valid.length > 0) {
+      setAllowedUiSkills((prev) => Array.from(new Set([...prev, ...valid])));
+      setManualUiSkillInput('');
+    }
+  };
+
+  const handleAddManualUiExtensions = () => {
+    if (!canWrite || !manualUiExtInput.trim()) return;
+    const { valid, invalid } = parseManualIdTokens(manualUiExtInput);
+    if (invalid.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `扩展 ID 格式无效：${invalid.join(', ')}`
+          : `Invalid UI extension ID format: ${invalid.join(', ')}`,
+      );
+      return;
+    }
+    if (valid.length > 0) {
+      setAllowedUiExtensions((prev) => Array.from(new Set([...prev, ...valid])));
+      setManualUiExtInput('');
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -406,7 +509,7 @@ export function PlatformEntitlementsPanel({
                     return (
                       <label
                         key={prof.canonical_ref}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
                       >
                         <input
                           type="checkbox"
@@ -524,7 +627,7 @@ export function PlatformEntitlementsPanel({
                     {catalog.module_ids.map((mid) => (
                       <label
                         key={mid}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
                       >
                         <input
                           type="checkbox"
@@ -562,7 +665,7 @@ export function PlatformEntitlementsPanel({
                     {catalog.skill_packages.map((pkg) => (
                       <label
                         key={pkg}
-                        className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
                       >
                         <input
                           type="checkbox"
@@ -599,22 +702,55 @@ export function PlatformEntitlementsPanel({
                 )}
               </div>
             </CardHeader>
-            <CardContent className="grid gap-1.5 sm:grid-cols-2">
-              {studioConfig.skills.map((sk) => (
-                <label
-                  key={sk.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
-                >
-                  <input
-                    type="checkbox"
-                    disabled={!canWrite}
-                    checked={allowedUiSkills.includes(sk.id)}
-                    onChange={() => setAllowedUiSkills((prev) => toggleInList(prev, sk.id))}
+            <CardContent className="space-y-2.5">
+              {uiSkillEntries.length > 0 ? (
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {uiSkillEntries.map((sk) => (
+                    <label
+                      key={sk.id}
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!canWrite}
+                        checked={allowedUiSkills.includes(sk.id)}
+                        onChange={() => setAllowedUiSkills((prev) => toggleInList(prev, sk.id))}
+                      />
+                      <span className="truncate">{resolveManifestLocalizedText(sk.name, locale)}</span>
+                      {sk.slash_command && (
+                        <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                          {sk.slash_command}
+                        </span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
+              )}
+              {canWrite && (
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Input
+                    value={manualUiSkillInput}
+                    onChange={(e) => setManualUiSkillInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddManualUiSkills();
+                      }
+                    }}
+                    placeholder={
+                      locale === 'zh-CN'
+                        ? '手动输入 UI 技能 ID（支持逗号分隔，如 skill.custom.brief）'
+                        : 'Add UI skill IDs (comma-separated, e.g. skill.custom.brief)'
+                    }
+                    className="h-7 flex-1 font-mono text-xs"
                   />
-                  <span className="truncate">{resolveLocalizedText(sk.name, locale)}</span>
-                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{sk.slashCommand}</span>
-                </label>
-              ))}
+                  <Button type="button" size="xs" variant="outline" onClick={handleAddManualUiSkills}>
+                    <Plus className="size-3" />
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 
@@ -627,28 +763,62 @@ export function PlatformEntitlementsPanel({
                   <CardDescription className="text-xs">{t('admin.capabilities.uiExtensionsDesc')}</CardDescription>
                 </div>
                 {canWrite && (
-                  <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiExtensions(allUiExtIds)}>
-                    {t('admin.capabilities.selectAll')}
-                  </Button>
+                  <div className="flex gap-1">
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiExtensions(allUiExtIds)}>
+                      {t('admin.capabilities.selectAll')}
+                    </Button>
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiExtensions([])}>
+                      {t('admin.capabilities.clearAll')}
+                    </Button>
+                  </div>
                 )}
               </div>
             </CardHeader>
-            <CardContent className="grid gap-1.5">
-              {studioConfig.plugins.map((pl) => (
-                <label
-                  key={pl.id}
-                  className="flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
-                >
-                  <input
-                    type="checkbox"
-                    disabled={!canWrite}
-                    checked={allowedUiExtensions.includes(pl.id)}
-                    onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
+            <CardContent className="space-y-2.5">
+              {uiExtensionEntries.length > 0 ? (
+                <div className="grid gap-1.5">
+                  {uiExtensionEntries.map((pl) => (
+                    <label
+                      key={pl.id}
+                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                    >
+                      <input
+                        type="checkbox"
+                        disabled={!canWrite}
+                        checked={allowedUiExtensions.includes(pl.id)}
+                        onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                      />
+                      <span className="truncate font-medium">{pl.name}</span>
+                      <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{pl.id}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
+              )}
+              {canWrite && (
+                <div className="flex items-center gap-1.5 pt-1">
+                  <Input
+                    value={manualUiExtInput}
+                    onChange={(e) => setManualUiExtInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleAddManualUiExtensions();
+                      }
+                    }}
+                    placeholder={
+                      locale === 'zh-CN'
+                        ? '手动输入 UI 扩展 ID（支持逗号分隔，如 plugin.custom-app）'
+                        : 'Add UI extension IDs (comma-separated, e.g. plugin.custom-app)'
+                    }
+                    className="h-7 flex-1 font-mono text-xs"
                   />
-                  <span className="font-medium">{pl.name}</span>
-                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{pl.id}</span>
-                </label>
-              ))}
+                  <Button type="button" size="xs" variant="outline" onClick={handleAddManualUiExtensions}>
+                    <Plus className="size-3" />
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -706,6 +876,9 @@ export function TenantApplicationsPanel({
   const [selectedTenantSkills, setSelectedTenantSkills] = useState<string[]>([]);
   const [defaultTenantSkill, setDefaultTenantSkill] = useState('');
   const [selectedTenantExtensions, setSelectedTenantExtensions] = useState<string[]>([]);
+  const [manualAppSkillInput, setManualAppSkillInput] = useState('');
+  const [manualAppExtInput, setManualAppExtInput] = useState('');
+  const uiManifest = useUiCapabilityManifest();
 
   const loadApplications = useCallback(async () => {
     setLoading(true);
@@ -865,12 +1038,92 @@ export function TenantApplicationsPanel({
 
   const ent = data?.tenant_entitlement;
   const entitledProfiles = ent?.allowed_sandbox_profiles ?? [];
-  const entitledUiSkills = studioConfig.skills.filter(
-    (s) => !ent?.enforced || ent.allowed_ui_skills.includes(s.id),
-  );
-  const entitledUiExts = studioConfig.plugins.filter(
-    (p) => !ent?.enforced || ent.allowed_ui_extensions.includes(p.id),
-  );
+
+  const entitledUiSkills = useMemo(() => {
+    const manifestMap = new Map(uiManifest.ui_skills.map((s) => [s.id, s]));
+    if (ent?.enforced) {
+      const ids = Array.from(new Set(ent.allowed_ui_skills ?? []));
+      return ids.map((id) => manifestMap.get(id) ?? { id, name: id });
+    }
+    const ids = Array.from(
+      new Set([
+        ...uiManifest.ui_skills.map((s) => s.id),
+        ...(ent?.allowed_ui_skills ?? []),
+        ...selectedUiSkills,
+      ]),
+    );
+    return ids.map((id) => manifestMap.get(id) ?? { id, name: id });
+  }, [uiManifest.ui_skills, ent?.enforced, ent?.allowed_ui_skills, selectedUiSkills]);
+
+  const entitledUiExts = useMemo(() => {
+    const manifestMap = new Map(uiManifest.ui_extensions.map((p) => [p.id, p]));
+    if (ent?.enforced) {
+      const ids = Array.from(new Set(ent.allowed_ui_extensions ?? []));
+      return ids.map((id) => manifestMap.get(id) ?? { id, name: id });
+    }
+    const ids = Array.from(
+      new Set([
+        ...uiManifest.ui_extensions.map((p) => p.id),
+        ...(ent?.allowed_ui_extensions ?? []),
+        ...selectedUiExtensions,
+      ]),
+    );
+    return ids.map((id) => manifestMap.get(id) ?? { id, name: id });
+  }, [uiManifest.ui_extensions, ent?.enforced, ent?.allowed_ui_extensions, selectedUiExtensions]);
+
+  const handleAddManualAppSkills = () => {
+    if (!canManage || !manualAppSkillInput.trim()) return;
+    const { valid, invalid } = parseManualIdTokens(manualAppSkillInput);
+    if (invalid.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `技能 ID 格式无效：${invalid.join(', ')}`
+          : `Invalid UI skill ID format: ${invalid.join(', ')}`,
+      );
+      return;
+    }
+    const allowedSet = ent?.enforced ? new Set(ent.allowed_ui_skills ?? []) : null;
+    const permitted = allowedSet ? valid.filter((id) => allowedSet.has(id)) : valid;
+    const blocked = allowedSet ? valid.filter((id) => !allowedSet.has(id)) : [];
+    if (blocked.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `超出租户能力上限：${blocked.join(', ')}`
+          : `Exceeds tenant entitlement ceiling: ${blocked.join(', ')}`,
+      );
+    }
+    if (permitted.length > 0) {
+      setSelectedUiSkills((prev) => Array.from(new Set([...prev, ...permitted])));
+      setManualAppSkillInput('');
+    }
+  };
+
+  const handleAddManualAppExtensions = () => {
+    if (!canManage || !manualAppExtInput.trim()) return;
+    const { valid, invalid } = parseManualIdTokens(manualAppExtInput);
+    if (invalid.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `扩展 ID 格式无效：${invalid.join(', ')}`
+          : `Invalid UI extension ID format: ${invalid.join(', ')}`,
+      );
+      return;
+    }
+    const allowedSet = ent?.enforced ? new Set(ent.allowed_ui_extensions ?? []) : null;
+    const permitted = allowedSet ? valid.filter((id) => allowedSet.has(id)) : valid;
+    const blocked = allowedSet ? valid.filter((id) => !allowedSet.has(id)) : [];
+    if (blocked.length > 0) {
+      toast.error(
+        locale === 'zh-CN'
+          ? `超出租户能力上限：${blocked.join(', ')}`
+          : `Exceeds tenant entitlement ceiling: ${blocked.join(', ')}`,
+      );
+    }
+    if (permitted.length > 0) {
+      setSelectedUiExtensions((prev) => Array.from(new Set([...prev, ...permitted])));
+      setManualAppExtInput('');
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -1026,7 +1279,7 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.sandboxProfiles')}</span>
                     <div className="grid gap-1">
                       {entitledProfiles.map((p) => (
-                        <label key={p} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={p} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
                           <input
                             type="checkbox"
                             checked={selectedProfiles.includes(p)}
@@ -1039,21 +1292,46 @@ export function TenantApplicationsPanel({
                   </div>
                 )}
 
-                {entitledUiSkills.length > 0 && (
+                {(entitledUiSkills.length > 0 || !ent?.enforced) && (
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">{t('admin.capabilities.uiSkillsSection')}</span>
-                    <div className="grid gap-1">
-                      {entitledUiSkills.map((sk) => (
-                        <label key={sk.id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={selectedUiSkills.includes(sk.id)}
-                            onChange={() => setSelectedUiSkills((prev) => toggleInList(prev, sk.id))}
-                          />
-                          <span className="truncate">{resolveLocalizedText(sk.name, locale)}</span>
-                        </label>
-                      ))}
-                    </div>
+                    {entitledUiSkills.length > 0 && (
+                      <div className="grid gap-1">
+                        {entitledUiSkills.map((sk) => (
+                          <label key={sk.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={selectedUiSkills.includes(sk.id)}
+                              onChange={() => setSelectedUiSkills((prev) => toggleInList(prev, sk.id))}
+                            />
+                            <span className="truncate">{resolveManifestLocalizedText(sk.name, locale)}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {!ent?.enforced && (
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          value={manualAppSkillInput}
+                          onChange={(e) => setManualAppSkillInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddManualAppSkills();
+                            }
+                          }}
+                          placeholder={
+                            locale === 'zh-CN'
+                              ? '手动添加 UI 技能 ID'
+                              : 'Add UI skill ID'
+                          }
+                          className="h-7 flex-1 font-mono text-xs"
+                        />
+                        <Button type="button" size="xs" variant="outline" onClick={handleAddManualAppSkills}>
+                          <Plus className="size-3" />
+                        </Button>
+                      </div>
+                    )}
                     {selectedUiSkills.length > 0 && (
                       <div className="pt-1">
                         <NativeSelect
@@ -1078,7 +1356,7 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.allowedModules')}</span>
                     <div className="grid gap-1">
                       {catalogModules.map((m) => (
-                        <label key={m} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={m} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
                           <input
                             type="checkbox"
                             checked={selectedModules.includes(m)}
@@ -1091,21 +1369,46 @@ export function TenantApplicationsPanel({
                   </div>
                 )}
 
-                {entitledUiExts.length > 0 && (
+                {(entitledUiExts.length > 0 || !ent?.enforced) && (
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">{t('admin.capabilities.uiExtensionsSection')}</span>
-                    <div className="grid gap-1">
-                      {entitledUiExts.map((pl) => (
-                        <label key={pl.id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={selectedUiExtensions.includes(pl.id)}
-                            onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
-                          />
-                          <span className="truncate">{pl.name}</span>
-                        </label>
-                      ))}
-                    </div>
+                    {entitledUiExts.length > 0 && (
+                      <div className="grid gap-1">
+                        {entitledUiExts.map((pl) => (
+                          <label key={pl.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                            <input
+                              type="checkbox"
+                              checked={selectedUiExtensions.includes(pl.id)}
+                              onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                            />
+                            <span className="truncate">{pl.name}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                    {!ent?.enforced && (
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          value={manualAppExtInput}
+                          onChange={(e) => setManualAppExtInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleAddManualAppExtensions();
+                            }
+                          }}
+                          placeholder={
+                            locale === 'zh-CN'
+                              ? '手动添加 UI 扩展 ID'
+                              : 'Add UI extension ID'
+                          }
+                          className="h-7 flex-1 font-mono text-xs"
+                        />
+                        <Button type="button" size="xs" variant="outline" onClick={handleAddManualAppExtensions}>
+                          <Plus className="size-3" />
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -1114,7 +1417,7 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.backendSkills')}</span>
                     <div className="grid gap-1">
                       {catalogSkills.map((sk) => (
-                        <label key={sk} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={sk} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
                           <input
                             type="checkbox"
                             checked={selectedSkills.includes(sk)}
@@ -1132,7 +1435,7 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.applications.tenantSkillsHeading')}</span>
                     <div className="grid gap-1">
                       {tenantSkillDefs.map((sk) => (
-                        <label key={sk.resource_id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={sk.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
                           <input
                             type="checkbox"
                             checked={selectedTenantSkills.includes(sk.resource_id)}
@@ -1140,7 +1443,7 @@ export function TenantApplicationsPanel({
                           />
                           <span className="truncate font-mono text-[11px]">{sk.resource_id}</span>
                           {sk.slash_command && (
-                            <span className="ml-auto font-mono text-[10px] text-muted-foreground">{sk.slash_command}</span>
+                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{sk.slash_command}</span>
                           )}
                         </label>
                       ))}
@@ -1169,7 +1472,7 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.applications.tenantExtensionsHeading')}</span>
                     <div className="grid gap-1">
                       {tenantExtDefs.map((ext) => (
-                        <label key={ext.resource_id} className="flex cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={ext.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
                           <input
                             type="checkbox"
                             checked={selectedTenantExtensions.includes(ext.resource_id)}

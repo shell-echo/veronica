@@ -480,12 +480,20 @@ export function stitchContinuationChunk(
   );
   if (trimmedOverlap > 0) {
     const remainder = incomingTrimmedStart.slice(trimmedOverlap);
+    if (remainder.length === 0) {
+      return {
+        stitched: existingText,
+        overlapChars: trimmedOverlap,
+        matchedOverlap: true,
+        removedDuplicateFenceHeader,
+        repairedPartialJsonLine: false,
+      };
+    }
     const needsNewline =
       existingText.endsWith('\n') &&
       remainder.length > 0 &&
       !remainder.startsWith('\n') &&
-      !existingTrimmedEnd.endsWith('\n') &&
-      incomingTrimmedStart.length === trimmedOverlap;
+      !remainder.startsWith('\r');
     return {
       stitched: existingTrimmedEnd + (needsNewline ? '\n' : '') + remainder,
       overlapChars: trimmedOverlap,

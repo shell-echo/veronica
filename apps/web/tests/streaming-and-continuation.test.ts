@@ -254,6 +254,23 @@ test('stitchContinuationChunk deduplicates overlap, strips reopened fences, and 
     res4.stitched,
     '```structured-doc\n{"op":"begin","docId":"d2"}\n{"op":"commit","expectedBlocks":0}\n```',
   );
+
+  // 5. Trailing-newline seam preserved when incoming repeats anchor without newline before next record/line
+  const seamExisting = '```structured-doc\n{"op":"begin","docId":"d3"}\n{"op":"insert","id":"blk-1"}\n';
+  const seamIncoming = '{"op":"insert","id":"blk-1"}{"op":"commit","expectedBlocks":1}\n```';
+  const res5 = stitchContinuationChunk(seamExisting, seamIncoming, {
+    structuredLanguages: new Set(['structured-doc']),
+  });
+  assert.equal(res5.matchedOverlap, true);
+  assert.equal(
+    res5.stitched,
+    '```structured-doc\n{"op":"begin","docId":"d3"}\n{"op":"insert","id":"blk-1"}\n{"op":"commit","expectedBlocks":1}\n```',
+  );
+
+  // 6. Exact duplicate tail without new content preserves original trailing newline cleanly
+  const dupRes = stitchContinuationChunk('const alphaBetaGamma = 42;\n', 'const alphaBetaGamma = 42;');
+  assert.equal(dupRes.matchedOverlap, true);
+  assert.equal(dupRes.stitched, 'const alphaBetaGamma = 42;\n');
 });
 
 test('coalesceContinuedMessages stitches seamless continuation turns into the same assistant message', () => {
@@ -610,4 +627,10 @@ test('platform helpers and workspace components obey domain-neutrality, pure-TS 
   assert.match(wcSrc, /resolveEffectiveTurnModel\(/);
   assert.match(wcSrc, /shouldApplySkillAutoRouteOnActivate\(/);
   assert.match(wcSrc, /live-code::/);
+  // Regression guards for continuation retry bar durability & stale work-order cleanup
+  assert.match(
+    wcSrc,
+    /const stillTruncatedAfterRun =\s*accepted &&\s*\(lastStatusWasPartial \|\| \(!completedCleanly && Boolean\(stitchedBaseText\.trim\(\)\)\)\);/,
+  );
+  assert.match(wcSrc, /else if \(completedCleanly\) \{\s*delete continuationsRef\.current\[targetSessionId\];/);
 });

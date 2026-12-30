@@ -4431,12 +4431,6 @@ export function WorkspaceClient({
         setPreview(null);
         setSettlingTurn(null);
       }
-      setTruncatedTurnBySession((prev) => {
-        if (!(targetSessionId in prev)) return prev;
-        const next = { ...prev };
-        delete next[targetSessionId];
-        return next;
-      });
       setAutoContinueStatusBySession((prev) => {
         if (!(targetSessionId in prev)) return prev;
         const next = { ...prev };
@@ -4815,6 +4809,12 @@ export function WorkspaceClient({
               targetSessionId,
               savedContinuationOrder,
             );
+            setTruncatedTurnBySession((prev) => {
+              if (!(targetSessionId in prev)) return prev;
+              const next = { ...prev };
+              delete next[targetSessionId];
+              return next;
+            });
             setSsePendingClarifications((prev) => {
               if (!(targetSessionId in prev)) return prev;
               const next = { ...prev };
@@ -5301,12 +5301,6 @@ export function WorkspaceClient({
                 return next;
               });
             }
-            if (payload.status === 'partial') {
-              continuationsRef.current[targetSessionId] = order;
-              lastStatusWasPartial = true;
-              finalStage = 'idle';
-              patchRun((cur) => ({ ...cur, stage: 'idle' }));
-            }
           } else if (event === 'error') {
             attemptErrored = true;
             if (!lockTerminalOutcome('error')) return;
@@ -5444,17 +5438,17 @@ export function WorkspaceClient({
         }
         const stillTruncatedAfterRun =
           accepted &&
-          (lastStatusWasPartial ||
-            (autoContinueAttempts > 0 && ac.signal.aborted && Boolean(stitchedBaseText.trim())));
+          (lastStatusWasPartial || (!completedCleanly && Boolean(stitchedBaseText.trim())));
         if (stillTruncatedAfterRun) {
           continuationsRef.current[targetSessionId] = order;
           const preservedContent = rawText || stitchedBaseText;
+          const preservedLeafId = committedLeafFromEvent ?? continuationOpts?.continuingLeafEntryId ?? null;
           setTruncatedTurnBySession((prev) => ({
             ...prev,
             [targetSessionId]: {
               sessionId: targetSessionId,
-              messageKey: committedLeafFromEvent || `partial-${runId}`,
-              leafEntryId: committedLeafFromEvent,
+              messageKey: preservedLeafId || `partial-${runId}`,
+              leafEntryId: preservedLeafId,
               workOrderId: order,
               attemptsUsed: autoContinueAttempts,
               maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
@@ -5467,6 +5461,7 @@ export function WorkspaceClient({
             },
           }));
         } else if (completedCleanly) {
+          delete continuationsRef.current[targetSessionId];
           setTruncatedTurnBySession((prev) => {
             if (!(targetSessionId in prev)) return prev;
             const next = { ...prev };

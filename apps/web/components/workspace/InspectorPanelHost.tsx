@@ -16,6 +16,7 @@ import { formatToolResultHuman, getToolDisplayName } from '@/lib/workspace/toolP
 import { cn } from '@/lib/utils';
 import {
   buildInspectorKeepAliveKey,
+  resolveLocalizedText,
   resolveToolResultRenderer,
   type StudioConfig,
   type StudioLocale,
@@ -94,7 +95,7 @@ export function InspectorPanelHost({
   return (
     <>
       {effectiveInspectorTab === 'tools' && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
           <div className="space-y-2">
             {displayToolCards.length === 0 ? (
               <div className="rounded-lg border border-dashed p-5 text-center text-xs text-muted-foreground">
@@ -204,12 +205,36 @@ export function InspectorPanelHost({
             panelId: panel.id,
           });
           if (!keepAliveEntry || currentSessionErased || keepAliveEntry.keepAliveKey !== expectedScopePrefix) {
+            if (isActive && !currentSessionErased && !selectedSessionId) {
+              const panelTitle = resolveLocalizedText(panel.label, locale);
+              return (
+                <div
+                  key={`no-session:${panel.id}`}
+                  data-testid={`plugin-panel-no-session-${panel.id}`}
+                  className="app-scroll-viewport flex min-h-0 flex-1 items-center justify-center overflow-y-auto overflow-x-hidden p-6"
+                >
+                  <div className="max-w-xs min-w-0 rounded-xl border border-dashed border-border/80 bg-card/50 px-5 py-6 text-center">
+                    <p className="text-xs font-medium text-foreground">
+                      {locale === 'zh-CN' ? `${panelTitle}已就绪` : `${panelTitle} Ready`}
+                    </p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
+                      {locale === 'zh-CN'
+                        ? '请先在左侧新建或选择一个会话并发送指令，生成内容后将在此处实时预览。'
+                        : 'Start or select a conversation on the left to activate live preview in this panel.'}
+                    </p>
+                  </div>
+                </div>
+              );
+            }
             return null;
           }
           return (
             <div
               key={keepAliveEntry.keepAliveKey}
-              className={cn('min-h-0 flex-1 overflow-y-auto p-3', !isActive && 'hidden')}
+              className={cn(
+                'app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3',
+                !isActive && 'hidden',
+              )}
             >
               <PluginPanelErrorBoundary
                 panelId={panel.id}
@@ -223,7 +248,7 @@ export function InspectorPanelHost({
         }
         const ephemKey = `${appId || '__tenant__'}:${selectedSessionId}:${currentBindingRev}:${authGen}:${panel.id}`;
         return isActive && !currentSessionErased ? (
-          <div key={ephemKey} className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div key={ephemKey} className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
             <PluginPanelErrorBoundary
               panelId={panel.id}
               resetKey={ephemKey}

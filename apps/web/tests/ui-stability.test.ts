@@ -210,3 +210,22 @@ test('Dynamic counters/timers enforce tabular-nums and owned views eliminate bro
     );
   }
 });
+
+test('InspectorPanelHost renders a no-session guidance card instead of a blank body and uses app-scroll-viewport', () => {
+  const inspectorSrc = readWebFile('components/workspace/InspectorPanelHost.tsx');
+  assert.match(
+    inspectorSrc,
+    /if \(isActive && !currentSessionErased && !selectedSessionId\)/,
+    'InspectorPanelHost must render a guidance placeholder when an active keepAlive panel has no selected session yet',
+  );
+  assert.match(
+    inspectorSrc,
+    /data-testid=\{`plugin-panel-no-session-\$\{panel\.id\}`\}/,
+    'InspectorPanelHost must expose stable testid on the no-session guidance state without mounting panel.render',
+  );
+  const scrollMatches = inspectorSrc.match(/app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/g) ?? [];
+  assert.ok(
+    scrollMatches.length >= 3,
+    `InspectorPanelHost scroll containers must apply app-scroll-viewport + overflow-x-hidden (found ${scrollMatches.length})`,
+  );
+});

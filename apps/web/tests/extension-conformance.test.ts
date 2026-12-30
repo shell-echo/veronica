@@ -242,7 +242,7 @@ function makeFixtureConfig() {
 
 describe('CAP-01: Official Optional Plugin Packs & Centralized Studio Authorization', () => {
   it('defaults to zero optional packs, allows whitelisted packs, and fails closed on unknown tokens', () => {
-    assert.deepEqual(OFFICIAL_PLUGIN_PACK_IDS, ['wechat-article']);
+    assert.deepEqual(OFFICIAL_PLUGIN_PACK_IDS, ['wechat-article', 'xiaohongshu-note']);
     assert.deepEqual(resolveEnabledOfficialPluginPackIds(''), []);
     assert.deepEqual(resolveEnabledOfficialPluginPackIds(null), []);
     assert.deepEqual(

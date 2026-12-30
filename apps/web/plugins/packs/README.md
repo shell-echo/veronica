@@ -17,11 +17,12 @@ This directory registers **opt-in first-party vertical plugin packs** outside `c
 | Pack ID | Directory & Docs | Description |
 | :--- | :--- | :--- |
 | `wechat-article` | [apps/web/plugins/wechat/README.md](../wechat/README.md) ([简体中文](../wechat/README.zh-CN.md)) | Governed WeChat Official Account SVG/HTML layout & live CoW preview studio built on `CAP-01`/`02`/`04`/`05` |
+| `xiaohongshu-note` | [apps/web/plugins/xiaohongshu/README.md](../xiaohongshu/README.md) ([简体中文](../xiaohongshu/README.zh-CN.md)) | Xiaohongshu 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, zero-script SVG export, and local QR/ZIP handoff built on `CAP-01`/`02`/`04`/`05`/`14` |
 
 Example build-time opt-in:
 
 ```bash
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
+NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
 ```
 
 ## Requirements for Adding a New Official Pack

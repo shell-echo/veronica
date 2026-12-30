@@ -9,7 +9,7 @@
  * - Unknown or malformed pack IDs are rejected fail-closed.
  */
 
-export const OFFICIAL_PLUGIN_PACK_IDS = ['wechat-article'] as const;
+export const OFFICIAL_PLUGIN_PACK_IDS = ['wechat-article', 'xiaohongshu-note'] as const;
 
 export type OfficialPluginPackId = (typeof OFFICIAL_PLUGIN_PACK_IDS)[number];
 

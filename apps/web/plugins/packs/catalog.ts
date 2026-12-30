@@ -1,5 +1,6 @@
 import type { StudioPlugin } from '../registry';
 import { wechatArticlePlugin } from '../wechat/plugin';
+import { xiaohongshuNotePlugin } from '../xiaohongshu/plugin';
 import {
   resolveEnabledOfficialPluginPackIds,
   type OfficialPluginPackId,
@@ -14,6 +15,7 @@ import {
  */
 export const OFFICIAL_PLUGIN_PACK_CATALOG: Readonly<Record<OfficialPluginPackId, StudioPlugin>> = {
   'wechat-article': wechatArticlePlugin,
+  'xiaohongshu-note': xiaohongshuNotePlugin,
 };
 
 export function resolveEnabledOfficialPluginPacks(

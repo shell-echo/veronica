@@ -332,7 +332,10 @@ function incomingMessageToWebRequest(
 ): Request {
   const origin = resolveRequestOrigin(req, env);
   const rawUrl = req.url || '/';
-  const fullUrl = new URL(rawUrl, origin).toString();
+  if (!rawUrl.startsWith('/') || rawUrl.startsWith('//')) {
+    throw new Error('invalid-request-path');
+  }
+  const fullUrl = new URL(`${origin}${rawUrl}`).toString();
   const method = (req.method || 'GET').toUpperCase();
 
   const headers = new Headers();
@@ -496,8 +499,8 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
     const endIdx = qIdx === -1 ? (hIdx === -1 ? rawUrl.length : hIdx) : hIdx === -1 ? qIdx : Math.min(qIdx, hIdx);
     const rawPath = rawUrl.slice(0, endIdx);
 
-    // Check raw wire path BEFORE WHATWG URL normalization collapses `/../` segments
-    if (!rawPath.startsWith('/') || hasUnsafePathEncoding(rawPath)) {
+    // Check raw wire path BEFORE WHATWG URL normalization collapses `/../` or protocol-relative `//host`
+    if (!rawPath.startsWith('/') || rawPath.startsWith('//') || hasUnsafePathEncoding(rawPath)) {
       const badRes = applySecurityHeaders(
         Response.json(
           { error: 'invalid-path-traversal' },

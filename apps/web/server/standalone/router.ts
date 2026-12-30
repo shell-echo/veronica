@@ -131,11 +131,20 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
 }
 
 /**
- * Inspect raw URL path (before or after URL parsing) for traversal attempts, encoded slashes,
- * backslashes, NUL bytes, or malformed percent-encoding.
+ * Inspect raw URL path (before or after URL parsing) for traversal attempts, repeated slashes,
+ * encoded slashes, backslashes, NUL/control bytes, or malformed percent-encoding.
  */
 export function hasUnsafePathEncoding(rawPath: string): boolean {
-  if (!rawPath || rawPath.includes('\0') || rawPath.includes('\\')) return true;
+  if (
+    !rawPath ||
+    rawPath.startsWith('//') ||
+    rawPath.includes('//') ||
+    rawPath.includes('\0') ||
+    rawPath.includes('\\') ||
+    /[\u0000-\u001f\u007f]/.test(rawPath)
+  ) {
+    return true;
+  }
   if (/%00|%5c/i.test(rawPath)) return true;
 
   const rawSegments = rawPath.split('/');
@@ -160,9 +169,17 @@ export function hasUnsafePathEncoding(rawPath: string): boolean {
 }
 
 function decodePathSegments(pathname: string): { ok: true; segments: string[] } | { ok: false } {
-  const rawSegments = pathname.split('/').filter((s) => s.length > 0);
+  if (!pathname.startsWith('/') || pathname.includes('//')) {
+    return { ok: false };
+  }
+  const trimmed = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(1, -1) : pathname.slice(1);
+  if (!trimmed) {
+    return { ok: true, segments: [] };
+  }
+  const rawSegments = trimmed.split('/');
   const decoded: string[] = [];
   for (const seg of rawSegments) {
+    if (!seg) return { ok: false };
     let val: string;
     try {
       val = decodeURIComponent(seg);
@@ -403,16 +420,26 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
         );
       }
 
-      // /api/platform/[...path]
-      if (segs[1] === 'platform' && segs.length >= 3) {
-        return finalize(
-          await dispatchParamRoute(
-            request,
-            handlers.platform,
-            { path: segs.slice(2) },
-            ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
-          ),
-        );
+      // /api/platform/[...path] (defense-in-depth gate checked on parsed segment too)
+      if (segs[1] === 'platform') {
+        if (!platformEnabled) {
+          return finalize(
+            Response.json(
+              { error: 'platform-api-disabled' },
+              { status: 403, headers: NO_STORE_HEADERS },
+            ),
+          );
+        }
+        if (segs.length >= 3) {
+          return finalize(
+            await dispatchParamRoute(
+              request,
+              handlers.platform,
+              { path: segs.slice(2) },
+              ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'],
+            ),
+          );
+        }
       }
 
       // /api/tenant/[...path] (raw streaming request body preserved untouched)

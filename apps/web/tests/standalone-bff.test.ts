@@ -25,6 +25,7 @@ import {
 } from '../server/auth/session.ts';
 import {
   buildStandaloneRuntimeConfig,
+  createStandaloneBffRouter,
   loadUiCapabilityManifest,
   startStandaloneBffServer,
 } from '../server/standalone/index.ts';
@@ -236,12 +237,31 @@ test('Standalone BFF: /healthz, /api/config, /api/config/ui-capabilities, multi-
   }
 });
 
-test('Standalone BFF: BFF_ENABLE_PLATFORM_API=0 hard-blocks /api/platform/* at the edge fail-closed', async () => {
+test('Standalone BFF: BFF_ENABLE_PLATFORM_API=0 hard-blocks /api/platform/* and rejects double-slash & protocol-relative host overrides', async () => {
+  let platformHandlerCalls = 0;
+  const spyPlatformHandler = {
+    GET: async () => {
+      platformHandlerCalls += 1;
+      return Response.json({ leaked: true }, { status: 200 });
+    },
+    POST: async () => {
+      platformHandlerCalls += 1;
+      return Response.json({ leaked: true }, { status: 200 });
+    },
+    DELETE: async () => {
+      platformHandlerCalls += 1;
+      return Response.json({ leaked: true }, { status: 200 });
+    },
+  };
+
   const bff = await startStandaloneBffServer({
     host: '127.0.0.1',
     port: 0,
     env: {
       BFF_ENABLE_PLATFORM_API: '0',
+    },
+    handlers: {
+      platform: spyPlatformHandler,
     },
   });
 
@@ -262,6 +282,33 @@ test('Standalone BFF: BFF_ENABLE_PLATFORM_API=0 hard-blocks /api/platform/* at t
       assert.equal(res.status, 403, `${method} ${path} must be hard-blocked with 403`);
       assert.deepEqual(await res.json(), { error: 'platform-api-disabled' });
     }
+
+    // Live HTTP regression: double-slash /api//platform/tenants MUST NOT bypass BFF_ENABLE_PLATFORM_API=0
+    const doubleSlashLive = await sendRawHttpGet(bff.port, '/api//platform/tenants');
+    assert.ok([400, 403].includes(doubleSlashLive.status), `expected 400/403, got ${doubleSlashLive.status}`);
+    assert.ok(!doubleSlashLive.body.includes('leaked'));
+
+    // Live HTTP regression: protocol-relative //evil.com/... MUST fail closed and never hijack origin or reach handlers
+    const protoRelHealth = await sendRawHttpGet(bff.port, '//evil.com/healthz');
+    assert.equal(protoRelHealth.status, 400);
+    assert.ok(!protoRelHealth.body.includes('veronica-bff'));
+
+    const protoRelPlatform = await sendRawHttpGet(bff.port, '//evil.com/api/platform/tenants');
+    assert.equal(protoRelPlatform.status, 400);
+    assert.ok(!protoRelPlatform.body.includes('leaked'));
+
+    // Direct Web Fetch router regression (without HTTP adapter): /api//platform/tenants fails closed
+    const directRouter = createStandaloneBffRouter({
+      env: { BFF_ENABLE_PLATFORM_API: '0' },
+      handlers: { platform: spyPlatformHandler },
+    });
+    const directDoubleSlash = await directRouter(new Request('http://127.0.0.1/api//platform/tenants'));
+    assert.ok([400, 403].includes(directDoubleSlash.status));
+    const directPlatform = await directRouter(new Request('http://127.0.0.1/api/platform/tenants'));
+    assert.equal(directPlatform.status, 403);
+    assert.deepEqual(await directPlatform.json(), { error: 'platform-api-disabled' });
+
+    assert.equal(platformHandlerCalls, 0, 'platform handler must NEVER be invoked when BFF_ENABLE_PLATFORM_API=0');
   } finally {
     await bff.close();
   }

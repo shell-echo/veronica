@@ -1,0 +1,92 @@
+<p align="right"><a href="README.md">English</a> · <a href="README.zh-CN.md"><strong>简体中文</strong></a></p>
+
+# 微信公众号互动推文工作室插件包（`wechat-article`）
+
+Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、合规预览、安全校验与一键复制导出微信公众号（服务号/订阅号）互动图文。
+
+本插件严格遵循**薄领域插件原则**，独立位于 `corePlugins` 与 `src/veronica/` 之外；所有通用流解析、CoW 状态归约、无脚本安全预览帧、只读宿主联动与集中权限门禁均直接消费 Veronica 平台扩展底座（见 [PLATFORM_EXTENSION_FOUNDATION.md](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.md)）。
+
+## 基本信息
+
+| 属性 | 取值 |
+| :--- | :--- |
+| 官方可选包 ID | `wechat-article`（[selection.ts](../packs/selection.ts)、[catalog.ts](../packs/catalog.ts)） |
+| 插件 ID | `plugin.wechat-article`（[plugin.tsx](plugin.tsx)） |
+| 工作台技能 / 斜杠指令 | `skill.wechat.article`（`/wechat`） |
+| 右侧工作区面板 | `wechat.live-studio`（`permission: "agent:grant:read"`，`keepAlive: true`） |
+| 制品渲染器 | `wechat.article-renderer` |
+| 结构化流语言标识 | `wechat-article`（围栏 NDJSON/JSONL） |
+| 上游默认状态 | **默认关闭**（需构建期显式启用） |
+
+## 消费的平台底座能力
+
+| 能力编号 | 复用的平台基础设施 |
+| :--- | :--- |
+| `CAP-01` | 官方可选插件包注册机制（[catalog.ts](../packs/catalog.ts)）与集中 fail-closed 权限解析（[pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)） |
+| `CAP-02` | 只读 `StudioPluginHost`（`host.view` 会话/分支作用域与 `host.actions.prefillComposer`），支持模块级一键填入改稿提示 |
+| `CAP-04` | 增量结构化流解析器（[structuredStream.ts](../../lib/workspace/structuredStream.ts)）、通用 CoW 归约器（[structuredDocumentReducer.ts](../../lib/workspace/structuredDocumentReducer.ts)）与多会话/分支隔离存储（[liveArtifacts.ts](../../lib/workspace/liveArtifacts.ts)） |
+| `CAP-05` | 编译器作用域 Track 2 无脚本安全帧（[CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)）、`CompilerOutputPolicy.validateElement` 单调校验钩子、`LiveCanvasShell` 画布壳与双 MIME 剪贴板/安全 HTML 下载工具 |
+
+## 启用方式与权限治理
+
+1. **构建期按需启用**：上游默认不注册该插件包；在构建或启动 `apps/web` 时设置 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article` 即可启用。未知或非法包名在解析阶段严格 fail-closed 抛错。
+2. **运行期权限判定**（见 [pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)）：
+   - 当 `capabilityUiPolicy` 处于加载中、错误或结构非法状态时，技能、面板、渲染器与结构化流一律 fail-closed 隐藏。
+   - 当 `capabilityUiPolicy.enforced === true` 时：技能 `skill.wechat.article` 须同时命中 `allowed_ui_skills` 与所属插件 `allowed_ui_extensions`；右栏面板 `wechat.live-studio` 须命中 `allowed_ui_extensions` 且在启用 RBAC 时具备 `agent:grant:read`；制品渲染器与结构化流语言须命中 `allowed_ui_extensions`。
+   - 当 `capabilityUiPolicy.enforced === false` 时：技能、渲染器与结构化流开放，右栏面板 `wechat.live-studio` 在启用 RBAC 时仍受 `agent:grant:read` 校验。
+
+## 目录与模块说明
+
+| 文件 | 职责 |
+| :--- | :--- |
+| [plugin.tsx](plugin.tsx) | `StudioPlugin` 装配入口，注册 `/wechat` 技能、`wechat.live-studio` 面板、`wechat.article-renderer` 与消息内摘要卡片 |
+| [articleSchema.ts](articleSchema.ts) | 封闭推文 AST Schema（`WECHAT_LIMITS`）、4 套视觉主题、图表/问答严格数据校验与共享条形比例计算 |
+| [reducer.ts](reducer.ts) | 基于 `reduceStructuredDocumentSnapshots` 的薄适配层，以及复用权威归约器的 `computeWeChatArticleScopeKey` 文章谱系作用域隔离 |
+| [svgTextLayout.ts](svgTextLayout.ts) | 移动端 SVG 排版引擎：Unicode 字素簇安全截断、中文避头尾禁则与动态胶囊徽章宽度计算 |
+| [compiler.ts](compiler.ts) | 确定性 HTML + SVG/SMIL 编译器、WCAG AA 深浅色图表样式、超长互动模块无损静态降级与剪贴板纯文本 Markdown 触发净化 |
+| [validator.ts](validator.ts) | 微信规范 Tier-1 校验器（`#1.3 line-height`、SMIL 安全、孤立代理对检测、渐变容器标签栈检测）与 Track-2 全链路导出门禁 |
+| [WeChatArticleStudio.tsx](WeChatArticleStudio.tsx) | 实时互动预览工作室（375px / 677px 视口、浅/暗模式模拟、与 SMIL 语义对齐的交互、主按钮「复制互动富文本」与模块级改稿回填） |
+| [WeChatSmilPreview.tsx](WeChatSmilPreview.tsx) | 基于 `CompilerOnlyScriptlessFrame` 与 `WECHAT_TRACK2_POLICY` 的 SMIL 隔离预览帧 |
+| [wechat-live-studio.test.ts](../../tests/wechat-live-studio.test.ts) | 排版、Unicode、问答/图表、对比度、导出门禁与文章作用域隔离专项回归测试 |
+
+## 声明式流协议（`wechat-article`）
+
+模型通过 ```` ```wechat-article ```` 围栏输出 NDJSON 增量操作流（禁止输出裸 HTML/CSS/SVG/JS）：
+
+- **生命周期操作**：`begin`（`schema: 1`、`articleId`、`baseRevision`、`theme`）、`meta`（`title`、`author`、`digest`、`issueLabel`）、`insert`、`replace`、`appendText`、`remove`、`move` 与终结 `commit`（`expectedBlocks`）。
+- **支持的 13 类内容模块**：`hero`、`heading`、`paragraph`、`callout`、`stat_grid`、`svg_chart`、`flip_card`、`expand_drawer`、`quiz_card`、`swipe_deck`、`timeline`、`divider`、`cta`。
+- **内置 4 套主题**：`editorial-indigo`（编辑部靛蓝）、`minimal-paper`（极简白纸）、`tech-obsidian`（科技极客）、`warm-magazine`（人文暖刊）。
+
+## 微信公众平台合规与安全不变量
+
+- **杜绝 `#1.3 line-height` 异常**：不在 `<svg>` 或 `<br/>` 外层使用 `line-height:0` 包裹，并由 `spec.1.3.line_height` 规则兜底拦截。
+- **经实测验证的线性 SMIL 基线**：点击交互模块输出双触发 `begin="touchstart; click"` 透明度动画并配合 `<set attributeName="visibility" to="hidden" begin="touchstart+<dur>; click+<dur>" fill="freeze"/>`（`flip_card` 为 `0.45s`、`expand_drawer` 为 `0.4s`、`quiz_card` 为 `0.3s`），确保粘贴到新版公众号后台并保存草稿后保留真实点击翻卡/展开交互。
+- **消除“检测到 markdown 语法”误报**：仅在剪贴板 `text/plain` 层净化行首 Markdown 触发符（`- `、`---`、`# `、`1. `、代码围栏），`text/html` 正文内容 100% 原样保留。
+- **超长互动模块无损降级**：超出 SVG 视口承载上限的 `flip_card`、`expand_drawer`、`quiz_card`、`svg_chart` 自动降级为静态 HTML 卡片，完整保留标题、正文与实质性多行自定义提示。
+- **仅已提交状态允许导出**：所有复制与 HTML 下载动作均严格要求无冲突 `committed` 状态并通过 Track-2 结构/DOM 与 Unicode 完好性门禁；其中双 MIME 富文本复制（`interactive_rich_copy`、`static_copy`）额外检测 `ClipboardItem` 与 `navigator.clipboard.write` 能力（纯 HTML 源码复制与 `.html` 文件下载不依赖 `ClipboardItem`）。
+
+## 本地验证命令与诚实边界
+
+在 `apps/web/` 目录下运行默认关闭与启用插件包双模式回归与构建：
+
+```bash
+VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 pnpm test
+pnpm typecheck
+NEXT_PUBLIC_VERONICA_PLUGIN_PACKS= pnpm build
+VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm test
+NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
+```
+
+在仓库根目录运行平台底座与插件文档同步门禁：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_platform_foundation_sync
+```
+
+**验证边界**：自动化测试覆盖 Schema 完整性、Unicode 与中文排版、对比度计算、Track-2 结构/DOM 门禁、文章作用域隔离与双模式构建；涉及编译模板视觉调整时，仍需在公众号后台草稿箱及微信 iOS/Android 真机深浅色模式下做最终人工验收。
+
+## 相关文档
+
+- [Veronica 平台扩展底座能力台账](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.md)
+- [扩展开发 SDK 指南](../../../../docs/EXTENSION_SDK_GUIDE.md)
+- [平台底座需求准入与协同协议](../../../../docs/PLATFORM_REQUIREMENT_INTAKE.md)

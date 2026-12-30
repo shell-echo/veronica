@@ -43,5 +43,6 @@ The status column below is verified automatically in CI against [platform_founda
 
 - [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) — concrete recipes for building thin vertical plugins, B08 modules, structured live canvases, and `/ext/<slug>` studios
 - [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) — how new vertical domains request missing platform primitives instead of building private infrastructure
+- [WeChat Interactive Article Pack README](../apps/web/plugins/wechat/README.md) ([中文](../apps/web/plugins/wechat/README.zh-CN.md)) — reference official optional plugin pack built on `CAP-01`/`02`/`04`/`05`
 - [Business Secondary Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) — downstream zero-conflict extension layout and upstream merge SOP
 - [Workspace Plugins & Security Sandbox Guide](PLUGIN_AND_SANDBOX_GUIDE.md) — `StudioPlugin` and sandbox execution basics

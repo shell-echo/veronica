@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import fields as dataclass_fields
+from html.parser import HTMLParser
 import importlib.util
 from pathlib import Path
 import re
@@ -24,11 +25,34 @@ _CAP_ID_RE = re.compile(r'^CAP-\d{2}\Z')
 _DOC_CAP_ROW_RE = re.compile(r'^\|\s*`(CAP-\d{2})`\s*\|\s*[^|]+\|\s*`([a-z_]+)`\s*\|', re.MULTILINE)
 _MD_LINK_RE = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
 _HEX64_RE = re.compile(r'\b(?:sha256:)?[0-9a-f]{64}\b', re.IGNORECASE)
+_HEX40_OR_64_RE = re.compile(r'\b(?:sha256:)?(?:[0-9a-f]{64}|[0-9a-f]{40})\b', re.IGNORECASE)
 _ABS_PATH_RE = re.compile(r'(?:/Users/|/home/|[A-Za-z]:\\Users\\)')
 _DISALLOWED_TOOL_NAMES_RE = re.compile(
-    r'\b(?:' + '|'.join(('antigravity', 'claude', 'codex', 'cursor', 'copilot', 'windsurf', 'aider', 'cline')) + r')\b',
-    re.IGNORECASE,
+    r'(?i:\b(?:'
+    + '|'.join(('antigravity', 'claude', 'codex', 'copilot', 'windsurf', 'aider', 'cline'))
+    + r')\b|\bcursor(?:\s+(?:ide|editor|ai|agent|composer|rules)|\.sh|\.com)\b)'
+    + r'|(?<![a-z0-9_-])Cursor(?![a-z0-9_-])',
 )
+
+
+class _AnchorHrefExtractor(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.hrefs: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() != 'a':
+            return
+        for key, val in attrs:
+            if key.lower() == 'href' and val:
+                self.hrefs.append(val)
+
+
+def _extract_html_anchor_hrefs(text: str) -> list[str]:
+    parser = _AnchorHrefExtractor()
+    parser.feed(text)
+    parser.close()
+    return parser.hrefs
 
 
 def _load_registry_module():
@@ -202,6 +226,163 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'CONSERVATIVE_SCRIPTLESS_POLICY',
         ):
             self.assertIn(real_symbol, sdk_text, msg=f'SDK doc missing real exported symbol: {real_symbol}')
+
+    def test_official_plugin_packs_require_clean_readme_docs(self) -> None:
+        plugins_root = REPO_ROOT / 'apps' / 'web' / 'plugins'
+        selection_src = (plugins_root / 'packs' / 'selection.ts').read_text(encoding='utf-8')
+        catalog_src = (plugins_root / 'packs' / 'catalog.ts').read_text(encoding='utf-8')
+
+        ids_match = re.search(
+            r'OFFICIAL_PLUGIN_PACK_IDS\s*=\s*\[([^\]]*)\]\s*as\s+const',
+            selection_src,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(ids_match, msg='Could not parse OFFICIAL_PLUGIN_PACK_IDS in selection.ts')
+        ids_body = re.sub(r'//[^\n]*|/\*.*?\*/', '', ids_match.group(1), flags=re.DOTALL).strip()
+        declared_pack_ids = set(re.findall(r"['\"]([a-z0-9][a-z0-9._-]*)['\"]", ids_body))
+        if ids_body:
+            # Fail closed on unparsed tokens (e.g. template literals or computed expressions)
+            self.assertTrue(
+                declared_pack_ids,
+                msg='OFFICIAL_PLUGIN_PACK_IDS body is non-empty but contains no literal pack IDs',
+            )
+            remaining_ids = re.sub(r"['\"][a-z0-9][a-z0-9._-]*['\"]|,|\s+", '', ids_body)
+            self.assertEqual(
+                remaining_ids,
+                '',
+                msg=f'Unrecognized syntax in OFFICIAL_PLUGIN_PACK_IDS: {remaining_ids!r}',
+            )
+
+        catalog_obj_match = re.search(
+            r'OFFICIAL_PLUGIN_PACK_CATALOG[^=]*=\s*\{([^}]*)\}',
+            catalog_src,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(catalog_obj_match, msg='Could not parse OFFICIAL_PLUGIN_PACK_CATALOG in catalog.ts')
+        catalog_body = re.sub(r'//[^\n]*|/\*.*?\*/', '', catalog_obj_match.group(1), flags=re.DOTALL).strip()
+        catalog_entries = re.findall(
+            r"['\"]([a-z0-9][a-z0-9._-]*)['\"]\s*:\s*([A-Za-z_$][A-Za-z0-9_$]*)",
+            catalog_body,
+        )
+        if catalog_body:
+            self.assertTrue(
+                catalog_entries,
+                msg='OFFICIAL_PLUGIN_PACK_CATALOG body is non-empty but contains no static key:symbol entries',
+            )
+            remaining_catalog = re.sub(
+                r"['\"][a-z0-9][a-z0-9._-]*['\"]\s*:\s*[A-Za-z_$][A-Za-z0-9_$]*|,|\s+",
+                '',
+                catalog_body,
+            )
+            self.assertEqual(
+                remaining_catalog,
+                '',
+                msg=f'Unrecognized syntax in OFFICIAL_PLUGIN_PACK_CATALOG: {remaining_catalog!r}',
+            )
+        self.assertEqual(
+            {pack_id for pack_id, _ in catalog_entries},
+            declared_pack_ids,
+            msg='OFFICIAL_PLUGIN_PACK_CATALOG keys must match OFFICIAL_PLUGIN_PACK_IDS exactly',
+        )
+
+        # Support named imports (single/multi-line), default imports, and namespace imports
+        # without ever crossing statement boundaries or earlier `from` clauses
+        imported_dir_by_symbol: dict[str, str] = {}
+        for m in re.finditer(
+            r"(?m)^\s*import\s+(?!type\b)((?:(?!\bfrom\b)[^;])+?)\s+from\s+['\"]\.\./([a-zA-Z0-9_-]+)/[^'\"]+['\"]",
+            catalog_src,
+            re.DOTALL,
+        ):
+            clause = m.group(1).strip()
+            pack_dir_name = m.group(2)
+            # Named import braces `{ a, b as c }`
+            named_match = re.search(r'\{([^}]+)\}', clause)
+            if named_match:
+                for raw_sym in named_match.group(1).split(','):
+                    clean = re.sub(r'^type\s+', '', raw_sym.strip())
+                    if not clean:
+                        continue
+                    sym = clean.split()[-1]
+                    imported_dir_by_symbol[sym] = pack_dir_name
+            # Namespace import `* as ns`
+            ns_match = re.search(r'\*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)', clause)
+            if ns_match:
+                imported_dir_by_symbol[ns_match.group(1)] = pack_dir_name
+            # Default import `foo` or `foo, { ... }`
+            default_part = re.sub(r'\{[^}]*\}|\*\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*', '', clause).strip(' ,')
+            if default_part and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', default_part):
+                imported_dir_by_symbol[default_part] = pack_dir_name
+
+        catalog_plugin_dirs: set[str] = set()
+        for pack_id, sym in catalog_entries:
+            self.assertIn(
+                sym,
+                imported_dir_by_symbol,
+                msg=f'Catalog pack {pack_id!r} symbol {sym!r} must be imported from its own apps/web/plugins/<pack>/ directory',
+            )
+            catalog_plugin_dirs.add(imported_dir_by_symbol[sym])
+
+        # Recursively check every subdirectory under apps/web/plugins/ (other than packs/)
+        # containing .ts/.tsx modules at any depth so nested `src/plugin.ts` cannot bypass README checks
+        discovered_plugin_dirs = {
+            d.name
+            for d in plugins_root.iterdir()
+            if d.is_dir()
+            and d.name != 'packs'
+            and any(
+                f.is_file() and f.suffix in ('.ts', '.tsx')
+                for f in d.rglob('*')
+            )
+        }
+        for pack_dir_name in sorted(catalog_plugin_dirs | discovered_plugin_dirs):
+            pack_dir = plugins_root / pack_dir_name
+            readme_en = pack_dir / 'README.md'
+            self.assertTrue(
+                readme_en.is_file(),
+                msg=f'Official plugin pack directory apps/web/plugins/{pack_dir_name}/ is missing required README.md',
+            )
+            docs_to_validate = [readme_en]
+            readme_zh = pack_dir / 'README.zh-CN.md'
+            if readme_zh.is_file():
+                docs_to_validate.append(readme_zh)
+
+            for doc_path in docs_to_validate:
+                text = doc_path.read_text(encoding='utf-8')
+                rel = doc_path.relative_to(REPO_ROOT)
+                self.assertRegex(text, r'(?m)^#[ \t]+\S', msg=f'Plugin README missing top-level heading: {rel}')
+                section_headings = re.findall(r'(?m)^##[ \t]+\S', text)
+                self.assertGreaterEqual(
+                    len(section_headings),
+                    2,
+                    msg=f'Plugin README must include at least 2 level-2 sections (## ...): {rel}',
+                )
+                body_lines = [
+                    ln.strip()
+                    for ln in text.splitlines()
+                    if ln.strip() and not ln.strip().startswith(('#', '<p '))
+                ]
+                self.assertGreaterEqual(
+                    len(body_lines),
+                    5,
+                    msg=f'Plugin README body is too sparse/boilerplate: {rel}',
+                )
+                self.assertIsNone(_HEX40_OR_64_RE.search(text), msg=f'Raw 40/64-hex SHA hash found in {rel}')
+                self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
+                self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
+
+                all_links = list(_MD_LINK_RE.findall(text)) + _extract_html_anchor_hrefs(text)
+                for raw_link in all_links:
+                    link = raw_link.strip()
+                    if not link or link.startswith(('http://', 'https://', 'mailto:', '#')):
+                        continue
+                    target_part = link.split('#', 1)[0]
+                    if not target_part:
+                        continue
+                    resolved = (doc_path.parent / target_part).resolve()
+                    self.assertTrue(
+                        resolved.exists(),
+                        msg=f'Broken relative link in {rel}: {raw_link}',
+                    )
 
 
 if __name__ == '__main__':

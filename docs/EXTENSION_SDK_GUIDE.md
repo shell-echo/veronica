@@ -135,3 +135,16 @@ A governed B08 module under `modules/<module_dir>/` or `VERONICA_EXTRA_MODULES_D
 
 - **Provisional Deliveries (`CAP-06`)**: In-turn `artifact_published` and `artifact_status_changed` SSE events update `liveDeliveries.ts` (`published_pending -> awaiting_catalog -> confirmed | unavailable -> removed`), scoped by `(tenantId, principalId, sessionId, appId, branchLeafId, bindingRev, authGen)` and `runId`, so panels show mid-turn delivery progress without bypassing `artifacts.ts` `currentDeliveries()` catalog verification.
 - **Stream Mode (`CAP-11`)**: `turn_start`, `turn_end`, and `agent_end` expose real adapter-reported `stream_mode` (`'incremental'`, `'buffered_fallback'`, or `'unknown'`), stored per session and surfaced to plugins via `host.view.streamMode`.
+
+---
+
+## 7. Required Companion `README.md` for Official Plugin Packs
+
+Every official optional plugin pack under `apps/web/plugins/<pack>/` (registered in `apps/web/plugins/packs/catalog.ts`) **must** include a companion `README.md` (and optional `README.zh-CN.md`) covering:
+
+1. **Pack / Plugin Identity & Enablement**: pack ID, skill/panel/renderer IDs, build-time `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` opt-in, and runtime RBAC / `capabilityUiPolicy` gating.
+2. **Consumed Platform Capabilities**: explicit `CAP-*` list proving the plugin reuses platform primitives instead of duplicating infrastructure.
+3. **Directory Layout & Protocol**: file map, structured stream / AST schema overview, and domain safety invariants.
+4. **Verification Commands & Honest Boundaries**: exact automated test/build commands plus any manual operator QA boundaries.
+
+Reference example: [apps/web/plugins/wechat/README.md](../apps/web/plugins/wechat/README.md) ([中文](../apps/web/plugins/wechat/README.zh-CN.md)). Compliance (presence, relative link resolution, and human-doc hygiene) is enforced automatically in CI by [test_platform_foundation_sync.py](../tests/integration/test_platform_foundation_sync.py).

@@ -98,6 +98,7 @@ from veronica.sandbox_contract import (
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
+from veronica.sandbox_maintenance import SandboxMaintenanceCoordinator
 from veronica.sandbox_interaction import (
     SandboxInteractionPolicy,
     TENANT_DEFAULT_SCOPE_KEY,
@@ -207,6 +208,7 @@ from veronica.artifact_acceptance import AcceptanceRules
 from veronica.adapters.sandbox_file_ops import execute_file_op
 from veronica.adapters.sandbox_tools import (
     build_autonomous_tool_dispatcher,
+    builtin_neutral_sandbox_tool_definitions,
     builtin_planner_tool_definitions,
     builtin_sandbox_tool_definitions,
 )
@@ -407,6 +409,9 @@ class MultiTenantPlatformRuntime(
         delivery_batch_limit: int = 16,
         delivery_rules: AcceptanceRules = AcceptanceRules(),
         delivery_task_rules: Optional[Dict[Tuple[str, str, str], AcceptanceRules]] = None,
+        sandbox_maintenance_interval_seconds: Optional[float] = None,
+        sandbox_idle_hibernate_seconds: Optional[float] = None,
+        trusted_slot_profiles: Optional[Mapping[str, Sequence[str]]] = None,
         telemetry_pipeline: Optional[Any] = None,
     ) -> None:
         self.data_dir = Path(data_dir).resolve()
@@ -443,8 +448,32 @@ class MultiTenantPlatformRuntime(
         self._sandbox_bound_sessions: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self._sandbox_session_network_policies: Dict[Tuple[str, str], str] = {}
         self._sandbox_env_cache_lock = threading.Lock()
-        self._sandbox_env_cache: OrderedDict[str, Tuple[float, Dict[str, Any]]] = OrderedDict()
-        self._sandbox_env_cache_gen: Dict[str, int] = {}
+        self._sandbox_env_cache: OrderedDict[str, Tuple[float, Dict[str, Any], Tuple[int, int]]] = OrderedDict()
+        self._sandbox_env_cache_gen: OrderedDict[str, int] = OrderedDict()
+        self._sandbox_cap_cache_lock = threading.Lock()
+        self._sandbox_cap_cache: OrderedDict[Tuple[Any, ...], Tuple[float, List[Dict[str, Any]], set[str]]] = OrderedDict()
+        self._sandbox_cap_cache_inflight: Dict[Tuple[Any, ...], threading.Event] = {}
+        self._default_trusted_slot_profiles: Dict[str, Tuple[str, ...]] = {
+            str(k).strip(): tuple(str(p) for p in v)
+            for k, v in (trusted_slot_profiles or {}).items()
+            if isinstance(k, str) and k.strip()
+        }
+        if sandbox_idle_hibernate_seconds is not None:
+            self._sandbox_idle_hibernate_seconds = max(0.0, float(sandbox_idle_hibernate_seconds))
+        else:
+            raw_idle_hib = os.environ.get('VERONICA_SANDBOX_IDLE_HIBERNATE_SECONDS', '').strip()
+            try:
+                self._sandbox_idle_hibernate_seconds = max(0.0, float(raw_idle_hib)) if raw_idle_hib else 0.0
+            except ValueError:
+                self._sandbox_idle_hibernate_seconds = 0.0
+        if sandbox_maintenance_interval_seconds is not None:
+            self._sandbox_maintenance_interval_seconds = max(0.0, float(sandbox_maintenance_interval_seconds))
+        else:
+            raw_maint_iv = os.environ.get('VERONICA_SANDBOX_MAINTENANCE_INTERVAL_SECONDS', '').strip()
+            try:
+                self._sandbox_maintenance_interval_seconds = max(0.0, float(raw_maint_iv)) if raw_maint_iv else 0.0
+            except ValueError:
+                self._sandbox_maintenance_interval_seconds = 0.0
         self._sandbox_state_lock = threading.Lock()
         self._sandbox_state_db_path = self.data_dir / 'sandbox_state.sqlite'
         if sandbox_state_store is not None:
@@ -694,7 +723,13 @@ class MultiTenantPlatformRuntime(
         self._agent_runners: OrderedDict[str, GovernedAgentLlmRunner] = OrderedDict()
         self._agent_runner_inflight: Dict[GovernedAgentLlmRunner, int] = {}
         self._agent_runners_deferred_close: set[GovernedAgentLlmRunner] = set()
+        self._sandbox_maintenance = SandboxMaintenanceCoordinator(self)
         self._discover_existing()
+        if self._sandbox_maintenance_interval_seconds > 0.0:
+            self._sandbox_maintenance.start_background_worker(
+                interval_seconds=self._sandbox_maintenance_interval_seconds,
+                idle_hibernate_seconds=self._sandbox_idle_hibernate_seconds,
+            )
 
     def _resolve_model_provider_for_tenant(self, tenant_id: str, model: str) -> Optional[dict]:
         cp = self._get_control_plane_store(create=False)
@@ -2047,9 +2082,12 @@ class MultiTenantPlatformRuntime(
                     if owned is not None:
                         owned.pop(str(sg.get('grant_id') or ''), None)
 
+        compensation_enqueue_errors: List[str] = []
+
         def _record_comp(sid: str, target_kind: str, target_id: str, err_msg: str) -> None:
             nonlocal compensations
             compensations += 1
+            persisted_any = False
             if sbx_store is not None and hasattr(sbx_store, 'record_grant_compensation'):
                 try:
                     sbx_store.record_grant_compensation(
@@ -2060,18 +2098,29 @@ class MultiTenantPlatformRuntime(
                         target_id=target_id,
                         last_error=err_msg,
                     )
-                except Exception:
-                    pass
+                    persisted_any = True
+                except Exception as c_exc:
+                    compensation_enqueue_errors.append(f'sbx_comp:{target_kind}:{target_id}:{type(c_exc).__name__}')
             if comp_store is not None:
                 try:
                     comp_store.record_erasure_job(
                         session_id=sid,
                         workspace_id=derive_sandbox_workspace_id(t_tenant, sid),
-                        pending_refs=[{'kind': target_kind, 'id': target_id, 'agent_grant_id': gid}],
+                        pending_refs=[{
+                            'kind': target_kind,
+                            'id': target_id,
+                            'agent_grant_id': gid,
+                            'state': 'dispatched_unknown',
+                            'dispatch_attempt_id': f'grant-cascade-{secrets.token_hex(6)}',
+                            'error': err_msg[:120],
+                        }],
                         last_error=f'grant-cascade-{reason}:{err_msg[:120]}',
                     )
-                except Exception:
-                    pass
+                    persisted_any = True
+                except Exception as c_exc:
+                    compensation_enqueue_errors.append(f'erasure_job:{target_kind}:{target_id}:{type(c_exc).__name__}')
+            if not persisted_any:
+                raise RuntimeError(f'sandbox-grant-compensation-persist-failed:{target_kind}:{target_id}')
 
         # 3. Attempt remote Sandbox release for every revoked resource; persist compensation on ANY failure!
         if self._sandbox_provider.is_configured():
@@ -3351,6 +3400,123 @@ class MultiTenantPlatformRuntime(
             out['app_id'] = bound_app
         return out
 
+    def _has_session_cleanup_outbox(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> Optional[bool]:
+        """Return True if outbox exists, False if affirmatively absent, None if store/method unavailable or errored (fail-closed)."""
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is None or not hasattr(store, 'has_session_cleanup_outbox'):
+                    return None
+                if self._agent_postgres_dsn is not None:
+                    return bool(store.has_session_cleanup_outbox(session_id, tenant_id=tenant_id))
+                return bool(store.has_session_cleanup_outbox(session_id))
+        except Exception:
+            return None
+
+    def _claim_session_cleanup_outbox(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        owner: str,
+    ) -> Optional[Dict[str, Any]]:
+        with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+            store = getattr(runner, '_store', None)
+            if store is None or not hasattr(store, 'claim_session_cleanup_outbox'):
+                raise RuntimeError('session-cleanup-outbox-store-unavailable')
+            kw: Dict[str, Any] = dict(
+                session_id=session_id,
+                owner=owner,
+                now=time.time(),
+                lease_seconds=60.0,
+            )
+            if self._agent_postgres_dsn is not None:
+                kw['tenant_id'] = tenant_id
+            return store.claim_session_cleanup_outbox(**kw)
+
+    def _acquire_session_cleanup_outbox_for_sync(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        owner: str,
+    ) -> Tuple[str, Optional[Dict[str, Any]]]:
+        """Fail-closed 4-state sync cleanup gate: 'claimed' | 'no_outbox' | 'claimed_by_other' | 'store_error'."""
+        try:
+            claimed = self._claim_session_cleanup_outbox(tenant_id, principal_id, session_id, owner=owner)
+        except Exception:
+            return 'store_error', None
+        if claimed is not None:
+            return 'claimed', claimed
+        has_ob = self._has_session_cleanup_outbox(tenant_id, principal_id, session_id)
+        if has_ob is True:
+            return 'claimed_by_other', None
+        if has_ob is False:
+            return 'no_outbox', None
+        return 'store_error', None
+
+    def _mark_session_cleanup_outbox_completed(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+    ) -> None:
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is not None and hasattr(store, 'update_cleanup_outbox'):
+                    kw: Dict[str, Any] = dict(
+                        session_id=session_id,
+                        status='completed',
+                        now=time.time(),
+                        claim_owner=claim_owner,
+                        claim_epoch=claim_epoch,
+                    )
+                    if self._agent_postgres_dsn is not None:
+                        kw['tenant_id'] = tenant_id
+                    store.update_cleanup_outbox(**kw)
+        except Exception:
+            pass
+
+    def _mark_session_cleanup_outbox_pending(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        last_error: str,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+    ) -> None:
+        try:
+            with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
+                store = getattr(runner, '_store', None)
+                if store is not None and hasattr(store, 'update_cleanup_outbox'):
+                    kw: Dict[str, Any] = dict(
+                        session_id=session_id,
+                        status='pending',
+                        last_error=last_error[:256],
+                        next_retry_at=time.time() + 15.0,
+                        now=time.time(),
+                        claim_owner=claim_owner,
+                        claim_epoch=claim_epoch,
+                    )
+                    if self._agent_postgres_dsn is not None:
+                        kw['tenant_id'] = tenant_id
+                    store.update_cleanup_outbox(**kw)
+        except Exception:
+            pass
+
     def delete_agent_session(
         self,
         caller_tenant_id: str,
@@ -3386,8 +3552,60 @@ class MultiTenantPlatformRuntime(
                 reason=reason,
                 allow_tenant_admin_override=admin_override,
             )
-        sandbox_teardown = self._teardown_session_sandbox_best_effort(t_tenant, session_id)
-        self._delete_session_context_checkpoint(t_tenant, session_id)
+        # Claim shared outbox owner/epoch BEFORE teardown; if another owner holds the claim
+        # OR if the outbox store query errors (fail-closed!), NEVER run concurrent sync teardown!
+        sync_outbox_owner = f'sync-delete-{os.getpid()}-{secrets.token_hex(4)}'
+        claim_status, claimed_ob = self._acquire_session_cleanup_outbox_for_sync(
+            t_tenant, c_principal, session_id, owner=sync_outbox_owner
+        )
+        ob_owner = str(claimed_ob['claim_owner']) if claimed_ob is not None else None
+        ob_epoch = int(claimed_ob['claim_epoch']) if claimed_ob is not None else None
+        if claim_status in ('claimed_by_other', 'store_error'):
+            sandbox_teardown = (
+                'cleanup_claimed_by_other_owner'
+                if claim_status == 'claimed_by_other'
+                else 'cleanup_deferred_outbox_unavailable'
+            )
+            handoff_id = ''
+            ckpt_ok = True
+            ckpt_err = ''
+        else:
+            try:
+                sandbox_teardown, handoff_id = self._teardown_session_sandbox_with_handoff(t_tenant, session_id)
+            except Exception as exc:
+                sandbox_teardown, handoff_id = f'sandbox_teardown_failed:{type(exc).__name__}', ''
+            ckpt_ok = True
+            ckpt_err = ''
+            try:
+                self._delete_session_context_checkpoint(t_tenant, session_id)
+            except Exception as ck_exc:
+                ckpt_ok = False
+                ckpt_err = f'context_checkpoint_failed:{type(ck_exc).__name__}'
+        sandbox_done = (
+            sandbox_teardown in ('destroyed', 'not_found', 'not_configured')
+            or (sandbox_teardown == 'deferred_erasure_job' and bool(handoff_id))
+        )
+        if sandbox_done and ckpt_ok:
+            if claimed_ob is not None:
+                self._mark_session_cleanup_outbox_completed(
+                    t_tenant, c_principal, session_id, claim_owner=ob_owner, claim_epoch=ob_epoch
+                )
+        elif claimed_ob is not None:
+            err_parts = [
+                p for p in (
+                    '' if sandbox_done else f'sandbox_teardown:{sandbox_teardown}',
+                    ckpt_err,
+                )
+                if p
+            ]
+            self._mark_session_cleanup_outbox_pending(
+                t_tenant,
+                c_principal,
+                session_id,
+                last_error=';'.join(err_parts) or 'cleanup_incomplete',
+                claim_owner=ob_owner,
+                claim_epoch=ob_epoch,
+            )
         return {**res, 'sandbox_teardown': sandbox_teardown, 'maturity': _honest_maturity()}
 
     def _resolve_session_turn_message_and_skill(
@@ -4015,6 +4233,11 @@ class MultiTenantPlatformRuntime(
         if raw_tools is not None:
             if not isinstance(raw_tools, list):
                 raise ValueError('agent-tool-loop-invalid-tools')
+            for t_item in raw_tools:
+                if isinstance(t_item, dict):
+                    raw_tname = t_item.get('name')
+                    if isinstance(raw_tname, str) and raw_tname.strip() in reserved_builtin_names:
+                        raise ValueError('reserved-delivery-tool')
             active_modules_by_dir = (
                 self._active_entitled_module_descriptors(
                     caller_tenant_id,
@@ -4051,27 +4274,92 @@ class MultiTenantPlatformRuntime(
         sid_for_policy = _validate_identifier(session_id, 'session_id')
         eff_policy = self._resolve_effective_capability_policy(t_tenant_for_policy, session_id=sid_for_policy)
 
+        neutral_conn: Optional[Dict[str, Any]] = None
+        neutral_admitted = False
+        neutral_resolution_failed = False
+        if enable_sandbox and (not eff_policy.enforced or eff_policy.sandbox_enabled):
+            raw_default_conn = getattr(eff_policy, 'default_sandbox_connection_id', None)
+            req_conn_id = raw_default_conn.strip() if isinstance(raw_default_conn, str) and raw_default_conn.strip() else None
+            try:
+                neutral_conn = self._resolve_session_neutral_connection(
+                    t_tenant_for_policy,
+                    sid_for_policy,
+                    requested_connection_id=req_conn_id,
+                    for_execution=True,
+                )
+                neutral_admitted = neutral_conn is not None
+            except Exception:
+                # Fail closed — NEVER fall back to legacy `_sandbox_provider` when neutral resolution fails!
+                neutral_conn = None
+                neutral_admitted = False
+                neutral_resolution_failed = True
+
         eff_sandbox_enabled = (
             enable_sandbox
-            and self._sandbox_provider.is_configured()
+            and not neutral_resolution_failed
+            and (self._sandbox_provider.is_configured() or neutral_admitted)
             and (not eff_policy.enforced or eff_policy.sandbox_enabled)
         )
         if eff_sandbox_enabled:
-            for td in builtin_sandbox_tool_definitions(self._delivery_limit):
-                if eff_policy.enforced:
-                    if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
+            if neutral_conn is not None:
+                approved_set = set(neutral_conn.get('approved_profiles') or ())
+                neutral_dyn_ready = self._neutral_extension_ready(
+                    t_tenant_for_policy,
+                    neutral_conn,
+                    capability_flag='dynamic_capabilities_supported',
+                    ctk_evidence_flag='attach_capability_fencing_proven',
+                )
+                exec_ref = resolve_capability_ref('exec').canonical_ref
+                allow_neutral_exec = (
+                    exec_ref in approved_set
+                    and (not eff_policy.enforced or eff_policy.allows_sandbox_profile('exec'))
+                )
+                # Minimal Neutral tool schemas carry ZERO legacy `coding`/`office`/`full`/`/mnt/user-data` prose!
+                for td in builtin_neutral_sandbox_tool_definitions(
+                    supports_exec=allow_neutral_exec,
+                    supports_capability_attach=neutral_dyn_ready,
+                    supports_catalog=neutral_dyn_ready,
+                ):
+                    if explicit_allow_set is not None and td.name not in explicit_allow_set:
                         continue
-                    if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
+                    if td.name not in seen_names:
+                        seen_names.add(td.name)
+                        tool_defs.append(td)
+            else:
+                browser_slot_ready = True
+                try:
+                    entitled_sb_caps = self._list_entitled_sandbox_capabilities(
+                        t_tenant_for_policy, session_id=sid_for_policy
+                    )
+                    cached_raw, _ = self._list_cached_provider_capabilities(tenant_id=t_tenant_for_policy)
+                    if cached_raw:
+                        browser_slot_ready = any(
+                            c.get('id') in ('full', 'browser') for c in entitled_sb_caps
+                        )
+                except Exception:
+                    browser_slot_ready = True
+                for td in builtin_sandbox_tool_definitions(self._delivery_limit):
+                    if eff_policy.enforced:
+                        if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
+                            continue
+                        if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
+                            continue
+                        if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                            continue
+                        if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
+                            continue
+                    # Slim ~1.3K schema tokens when managed `full` browser slot is absent unless explicitly requested.
+                    if (
+                        td.name.startswith('sandbox_browser_')
+                        and not browser_slot_ready
+                        and (explicit_allow_set is None or td.name not in explicit_allow_set)
+                    ):
                         continue
-                    if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                    if explicit_allow_set is not None and td.name not in explicit_allow_set:
                         continue
-                    if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
-                        continue
-                if explicit_allow_set is not None and td.name not in explicit_allow_set:
-                    continue
-                if td.name not in seen_names:
-                    seen_names.add(td.name)
-                    tool_defs.append(td)
+                    if td.name not in seen_names:
+                        seen_names.add(td.name)
+                        tool_defs.append(td)
 
         if enable_planner:
             for td in builtin_planner_tool_definitions():
@@ -4200,7 +4488,7 @@ class MultiTenantPlatformRuntime(
                 )
                 seen_names.add('ask_clarification')
         def research_policy():
-            if not eff_sandbox_enabled or not research or not research[0]:
+            if not eff_sandbox_enabled or neutral_conn is not None or not research or not research[0]:
                 return None
             self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                                               is_write=True, require_active_grant=True)
@@ -4267,7 +4555,7 @@ class MultiTenantPlatformRuntime(
 
             delivery.skill_check = check_skill
 
-        if eff_sandbox_enabled:
+        if eff_sandbox_enabled and neutral_conn is None:
             if delivery is None:
                 delivery = self._delivery(caller_tenant_id, caller_principal_id, t_tenant, sid)
             builtin('artifact_lookup', ['handle'], 'Resolve an exact artifact alias (a1 etc.) or revision. Use latest to list recent aliases.')
@@ -4341,8 +4629,8 @@ class MultiTenantPlatformRuntime(
         def _agent_fenced_exec(**kw: Any) -> dict:
             cmd = kw.get('command')
             raw_cmd = cmd if isinstance(cmd, str) else ''
-            target_cap = str(kw.get('capability') or '').strip() or self._preferred_exec_capability(t_tenant, sid)
-            if raw_cmd.strip():
+            if neutral_conn is None and raw_cmd.strip():
+                target_cap = str(kw.get('capability') or '').strip() or self._preferred_exec_capability(t_tenant, sid)
                 if target_cap == 'coding':
                     kw = dict(kw, command=wrap_sandbox_shell_command_with_tmp_env(raw_cmd))
                 else:
@@ -4358,26 +4646,66 @@ class MultiTenantPlatformRuntime(
         def _file_op(*, req, call_id):
             with self._session_control_lock(t_tenant, sid):
                 self._assert_no_human_control_takeover(t_tenant, sid)
-                self._require_session_for_sandbox(caller_tenant_id, caller_principal_id, t_tenant, sid,
-                                                  is_write=req['operation'] != 'read', require_active_grant=True)
                 with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                     ledger = runner.tool_claim_store() if req['operation'] == 'append' else None
-                    def _slot_exec(**kw: Any) -> dict:
-                        if kw.get('capability') == 'coding':
-                            kw = dict(kw, capability=self._preferred_exec_capability(t_tenant, sid))
-                        return _raw_fenced_exec(**kw)
-                    return execute_file_op(req, _slot_exec, ledger=ledger, session=(t_tenant, sid), call_id=call_id)
+                    return self._execute_session_sandbox_file_request(
+                        caller_tenant_id,
+                        caller_principal_id,
+                        target_tenant_id,
+                        session_id,
+                        req=req,
+                        call_id=call_id,
+                        ledger=ledger,
+                    )
+
+        # Collect server-supplied trusted HITL approval IDs from turn payload ONLY (never from LLM tool args).
+        trusted_hitl_approvals: List[Dict[str, str]] = []
+        raw_single_aid = payload.get('hitl_approval_id') or payload.get('hitl_approval_ref')
+        if isinstance(raw_single_aid, str) and raw_single_aid.strip():
+            trusted_hitl_approvals.append({'approval_id': raw_single_aid.strip(), 'capability': '', 'access_mode': ''})
+        for list_key in ('hitl_approval_ids', 'hitl_approvals'):
+            raw_list = payload.get(list_key)
+            if isinstance(raw_list, (list, tuple)):
+                for item in raw_list:
+                    if isinstance(item, str) and item.strip():
+                        trusted_hitl_approvals.append({'approval_id': item.strip(), 'capability': '', 'access_mode': ''})
+                    elif isinstance(item, Mapping):
+                        aid = str(item.get('approval_id') or item.get('hitl_approval_id') or '').strip()
+                        if aid:
+                            trusted_hitl_approvals.append({
+                                'approval_id': aid,
+                                'capability': str(item.get('capability') or '').strip(),
+                                'access_mode': str(item.get('access_mode') or '').strip(),
+                            })
+        hitl_queue_lock = threading.Lock()
+
+        def _pop_trusted_hitl_approval_id(cap_name: str, mode_name: Optional[str]) -> str:
+            eff_mode = str(mode_name or '').strip()
+            with hitl_queue_lock:
+                for idx, entry in enumerate(trusted_hitl_approvals):
+                    ecap = entry['capability']
+                    emode = entry['access_mode']
+                    if (not ecap or ecap == cap_name) and (not emode or emode == eff_mode):
+                        return trusted_hitl_approvals.pop(idx)['approval_id']
+            return ''
 
         def _fenced_ensure_cap(**kw: Any) -> dict:
             with self._session_control_lock(t_tenant, sid):
                 self._assert_no_human_control_takeover(t_tenant, sid)
+                cap_payload: Dict[str, Any] = {}
+                if kw.get('access_mode'):
+                    cap_payload['access_mode'] = kw.get('access_mode')
+                if kw.get('access_mode') == 'control':
+                    trusted_aid = _pop_trusted_hitl_approval_id(str(kw.get('capability') or ''), kw.get('access_mode'))
+                    if trusted_aid:
+                        cap_payload['hitl_approval_id'] = trusted_aid
                 res = self.ensure_session_sandbox_capability(
                     caller_tenant_id,
                     caller_principal_id,
                     target_tenant_id,
                     session_id,
                     kw['capability'],
-                    {'access_mode': kw.get('access_mode')} if kw.get('access_mode') else {},
+                    cap_payload,
                 )
                 self._assert_no_human_control_takeover(t_tenant, sid)
                 if kw.get('capability') in ('full', 'desktop'):
@@ -4417,8 +4745,8 @@ class MultiTenantPlatformRuntime(
                 def _present_exec(**kw: Any) -> dict:
                     if kw.get('capability') == 'office':
                         eff_cap_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
-                        self._require_sandbox_capability_entitlement(eff_cap_policy, 'office')
-                        avail = self._list_enabled_sandbox_capabilities()
+                        self._require_sandbox_capability_entitlement(eff_cap_policy, 'office', tenant_id=t_tenant, operation_kind='exec')
+                        avail = self._list_entitled_sandbox_capabilities(t_tenant, session_id=sid)
                         if not any(c.get('id') == 'office' for c in avail):
                             raise SandboxBoundaryError(
                                 400,
@@ -4640,14 +4968,33 @@ class MultiTenantPlatformRuntime(
                 return delegate(self, runner, session, payload['work_order_id'], dispatcher, args,
                                 turn, call, parent_run, cancel, verify)
 
+        def _list_caps_for_session(*, force_refresh: bool = False) -> List[Dict[str, Any]]:
+            # Enforce `sandbox:use` RBAC & session ownership on session capability catalog queries!
+            self._require_session_for_sandbox(
+                caller_tenant_id,
+                caller_principal_id,
+                target_tenant_id,
+                session_id,
+                is_write=False,
+                sandbox_permission='sandbox:use',
+            )
+            return self._list_entitled_sandbox_capabilities(
+                t_tenant,
+                session_id=sid,
+                force_refresh=force_refresh,
+                neutral_conn=neutral_conn,
+            )
+
         sandbox_ops = {
             'spawn': spawn,
             'default_capability': lambda: self._preferred_exec_capability(t_tenant, sid),
             'authorize_result': lambda: self._require_session_for_sandbox(
                 caller_tenant_id, caller_principal_id, target_tenant_id, session_id,
                 is_write=False, require_active_grant=True),
-            'list_capabilities': self._sandbox_provider.list_capabilities,
+            'list_capabilities': _list_caps_for_session,
+            'list_entitled_capabilities': _list_caps_for_session,
             'exec': _agent_fenced_exec,
+            'raw_exec': _raw_fenced_exec,
             'python': _fenced_python,
             'list_files': lambda **kw: self.list_session_sandbox_files(
                 caller_tenant_id,
@@ -4883,27 +5230,28 @@ class MultiTenantPlatformRuntime(
                     sync_trace_msg = ''
                     sync_trace_attrs: Dict[str, Any] = {}
                     try:
-                        with bind_telemetry_context(sync_tel, sync_th):
-                            res = runner.execute_session_turn(
-                                caller_tenant_id=caller_tenant_id,
-                                caller_principal_id=caller_principal_id,
-                                session_id=session_id,
-                                work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
-                                model=resolved_model,
-                                user_message=effective_user_message,  # type: ignore[arg-type]
-                                max_tokens=max_tokens,
-                                temperature=float(temperature),
-                                tools=tool_defs,
-                                allowed_tools=allowed_tools,
-                                tool_executor=tool_executor,
-                                max_steps=max_steps,
-                                event_observer=eff_sync_observer,
-                                context_window=eff_ctx_window,
-                                active_plan_getter=getattr(tool_executor, 'current_plan', None),
-                                branch_checkpoint=projection,
-                                checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
-                                runtime_context=runtime_turn_ctx,
-                            )
+                        with self._sandbox_foreground_lease(target_tenant_id, session_id, lease_kind='turn', ttl_seconds=120.0):
+                            with bind_telemetry_context(sync_tel, sync_th):
+                                res = runner.execute_session_turn(
+                                    caller_tenant_id=caller_tenant_id,
+                                    caller_principal_id=caller_principal_id,
+                                    session_id=session_id,
+                                    work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
+                                    model=resolved_model,
+                                    user_message=effective_user_message,  # type: ignore[arg-type]
+                                    max_tokens=max_tokens,
+                                    temperature=float(temperature),
+                                    tools=tool_defs,
+                                    allowed_tools=allowed_tools,
+                                    tool_executor=tool_executor,
+                                    max_steps=max_steps,
+                                    event_observer=eff_sync_observer,
+                                    context_window=eff_ctx_window,
+                                    active_plan_getter=getattr(tool_executor, 'current_plan', None),
+                                    branch_checkpoint=projection,
+                                    checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
+                                    runtime_context=runtime_turn_ctx,
+                                )
                         sync_trace_attrs = {
                             'veronica.harvest.task_outcome': str(res.get('task_outcome') or res.get('status') or 'completed'),
                             'veronica.harvest.total_tokens': int(res.get('total_tokens_used_in_loop') or 0),
@@ -5130,6 +5478,15 @@ class MultiTenantPlatformRuntime(
                 )
                 route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
                 stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
+                stack.enter_context(
+                    self._sandbox_foreground_lease(
+                        target_tenant_id,
+                        session_id,
+                        lease_kind='turn_stream',
+                        ttl_seconds=120.0,
+                        cancel_event=cancel_event,
+                    )
+                )
                 comp_observer = (
                     self._make_computer_event_observer(target_tenant_id, caller_principal_id, session_id)
                     if tool_defs

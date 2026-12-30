@@ -945,6 +945,8 @@ class AutonomousSandboxLoopTest(unittest.TestCase):
                     )
 
             rt._llm_provider = _OfficeExecTurnLlm()
+            for _old_runner in list(rt._agent_runners.values()):
+                _old_runner.close()
             rt._agent_runners.clear()
             sb.exec_calls.clear()
             turn_res = rt.execute_agent_session_turn('acme', 'alice', 'acme', 'sess-ent', {

@@ -608,24 +608,42 @@ class TenantAuthzMixin:
         is_write: bool,
         require_active_grant: bool = False,
         sandbox_permission: Optional[str] = None,
+        sandbox_permissions: Tuple[str, ...] = (),
         required_profile: Optional[str] = None,
+        required_profiles: Tuple[str, ...] = (),
         allow_cleanup_when_disabled: bool = False,
     ) -> Tuple[str, str]:
-        """Authorize tenant/principal RBAC, capability entitlement/profile, session ownership, and active grant."""
+        """Authorize tenant/principal additive RBAC, capability entitlement/profiles, session ownership, and active grant."""
         perm = 'agent:turn:execute' if is_write else 'agent:grant:read'
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, perm)
-        if sandbox_permission is not None and self._effective_tenant_rbac(target_tenant_id) is not None:
-            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, sandbox_permission)
+        all_sbx_perms: List[str] = []
+        if sandbox_permission is not None:
+            all_sbx_perms.append(sandbox_permission)
+        for sp in sandbox_permissions:
+            if sp and sp not in all_sbx_perms:
+                all_sbx_perms.append(sp)
+        if all_sbx_perms and self._effective_tenant_rbac(target_tenant_id) is not None:
+            for sp in all_sbx_perms:
+                self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, sp)
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         sid = _validate_identifier(session_id, 'session_id')
-        # P0-01: Centralized entitlement & canonical profile enforcement across ALL sandbox/computer/files paths!
+        # Centralized additive entitlement & canonical profile enforcement across ALL sandbox/computer/files paths!
         if not allow_cleanup_when_disabled:
             eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
             if eff.enforced:
                 if not eff.sandbox_enabled:
                     raise PermissionError('capability-entitlement-denied:sandbox')
-                if required_profile is not None and not eff.allows_sandbox_profile(required_profile):
-                    raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{required_profile}')
+                all_profiles: List[str] = []
+                if required_profile is not None or required_profiles:
+                    all_profiles.append('workspace')
+                if required_profile is not None and required_profile not in all_profiles:
+                    all_profiles.append(required_profile)
+                for rp in required_profiles:
+                    if rp and rp not in all_profiles:
+                        all_profiles.append(rp)
+                for rp in all_profiles:
+                    if not eff.allows_sandbox_profile(rp):
+                        raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{rp}')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             sess = runner.get_session(
                 caller_tenant_id=caller_tenant_id,

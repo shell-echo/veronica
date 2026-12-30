@@ -87,10 +87,12 @@ from veronica.adapters.sandbox_boundary import (
     validate_sandbox_segment,
 )
 from veronica.sandbox_contract import (
+    NON_EXEC_SANDBOX_SLOTS,
     SANDBOX_CAPABILITY_CATALOG,
     evaluate_sandbox_admission,
     resolve_capability_ref,
 )
+from veronica.sandbox_maintenance import SandboxMaintenanceCoordinator
 from veronica.sandbox_interaction import (
     SandboxInteractionPolicy,
     TENANT_DEFAULT_SCOPE_KEY,
@@ -577,44 +579,56 @@ class ComputerServiceMixin:
             binding = sbx_store.get_binding(tenant_id=t_tenant, session_id=sid) if sbx_store is not None else None
             attached = bool(binding is not None and binding['state'] == 'active' and binding['remote_workspace_id'])
             ws = {'id': binding['remote_workspace_id'], 'status': binding['state']} if binding else None
-            health = {
-                'provider': neutral_conn['connection_id'],
-                'configured': True,
-                'reachable': neutral_conn['health_status'] != 'unhealthy',
-            }
+            try:
+                caps = self._list_entitled_sandbox_capabilities(
+                    t_tenant, session_id=sid, neutral_conn=neutral_conn, raise_on_error=True
+                )
+                health = {
+                    'provider': neutral_conn['connection_id'],
+                    'configured': True,
+                    'reachable': neutral_conn['health_status'] != 'unhealthy',
+                    'capability_count': len(caps),
+                }
+            except Exception as exc:
+                caps = []
+                health = {
+                    'provider': neutral_conn['connection_id'],
+                    'configured': True,
+                    'reachable': False,
+                    'error': getattr(exc, 'error_code', type(exc).__name__),
+                }
         elif not self._sandbox_provider.is_configured():
             health = self._sandbox_provider.health()
         else:
             try:
-                raw_caps = self._sandbox_provider.list_capabilities()
-                try:
-                    eff_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
-                except Exception:
-                    eff_policy = None
-                if eff_policy is not None and eff_policy.enforced and not eff_policy.allows_sandbox_profile('document_render'):
-                    caps = [c for c in raw_caps if not (isinstance(c, dict) and c.get('id') == 'office')]
-                else:
-                    caps = raw_caps
+                caps = self._list_entitled_sandbox_capabilities(t_tenant, session_id=sid, raise_on_error=True)
                 health = {
                     'provider': self._sandbox_provider.provider_name(),
                     'configured': True,
                     'reachable': True,
                     'capability_count': len(caps),
                 }
-            except SandboxBoundaryError as exc:
+            except (SandboxBoundaryError, PermissionError, ValueError) as exc:
+                caps = []
                 health = {
                     'provider': self._sandbox_provider.provider_name(),
                     'configured': True,
                     'reachable': False,
-                    'error': exc.error_code,
+                    'error': getattr(exc, 'error_code', type(exc).__name__),
                 }
             if health.get('reachable'):
-                try:
-                    ws = self._sandbox_provider.inspect_workspace(ws_id)
-                    attached = True
-                except SandboxBoundaryError as exc:
-                    if exc.status_code != 404:
-                        raise
+                sbx_st_comp = self._get_sandbox_state_store(create=False)
+                b_comp = sbx_st_comp.get_binding(tenant_id=t_tenant, session_id=sid) if sbx_st_comp is not None else None
+                if b_comp is not None and b_comp['state'] == 'hibernated':
+                    ws = {'id': ws_id, 'status': 'hibernated', 'hibernation_gen': b_comp.get('hibernation_gen', 0)}
+                    attached = False
+                else:
+                    try:
+                        ws = self._sandbox_provider.inspect_workspace(ws_id)
+                        attached = True
+                    except SandboxBoundaryError as exc:
+                        if exc.status_code != 404:
+                            raise
 
         obs_by_slot: Dict[str, Dict[str, Any]] = {}
         for item in caps:
@@ -684,6 +698,17 @@ class ComputerServiceMixin:
         """Start a slot-level bypass recording on Sandbox if enabled and no human control is active."""
         if slot not in ('full', 'desktop'):
             return
+        try:
+            eff_rec = self._resolve_effective_capability_policy(tenant_id, session_id=session_id)
+            if eff_rec.enforced and (not eff_rec.sandbox_enabled or not eff_rec.allows_sandbox_profile('recording')):
+                return
+        except Exception:
+            return
+        try:
+            if self._resolve_session_neutral_connection(tenant_id, session_id, for_execution=False) is not None:
+                return
+        except Exception:
+            return
         if not self._sandbox_provider.is_configured() or not isinstance(self._sandbox_provider, SandboxRecordingPort):
             return
         store = self._get_computer_store(tenant_id)
@@ -694,15 +719,14 @@ class ComputerServiceMixin:
         op_id = f'recop_{secrets.token_hex(16)}'
         idem = f'vrn-rec-{session_id}-{slot}-{op_id}'
 
-        # P0-03 & P0-06: Persist `starting` op with stable (op_id, idempotency_key, workspace_generation)
-        # BEFORE remote start_slot_recording so concurrent takeover or timeout is durably fenced across replicas!
+        # Record authoritative remote_generation only (never substitute allocation_gen!).
         ws_gen = 0
         try:
             sbx_st = self._get_sandbox_state_store(create=False)
             if sbx_st is not None:
                 b_row = sbx_st.get_binding(tenant_id=tenant_id, session_id=session_id)
                 if b_row is not None:
-                    ws_gen = int(b_row.get('allocation_gen') or 0)
+                    ws_gen = int(b_row.get('remote_generation') or 0)
         except Exception:
             ws_gen = 0
 
@@ -733,29 +757,44 @@ class ComputerServiceMixin:
             }
 
         def _compensate_remote_delete(remote_rid: str) -> None:
+            # Persist pre-dispatch `dispatched_unknown` erasure ref BEFORE remote delete_recording!
+            attempt_id = f'disp_{secrets.token_hex(8)}'
+            comp_ref = {
+                'kind': 'remote_recording',
+                'id': remote_rid,
+                'ref_id': remote_rid,
+                'workspace_id': ws_id,
+                'state': 'dispatched_unknown',
+                'dispatch_attempt_id': attempt_id,
+            }
+            comp_owner = f'rec-comp-{os.getpid()}-{secrets.token_hex(4)}'
+            job_id = store.record_erasure_job(
+                session_id=session_id,
+                workspace_id=ws_id,
+                pending_refs=[comp_ref],
+                last_error='recording-compensation-dispatched',
+            )
             try:
                 self._sandbox_provider.delete_recording(remote_rid)  # type: ignore[union-attr]
-            except SandboxBoundaryError as del_exc:
-                if del_exc.status_code != 404:
-                    try:
-                        store.record_erasure_job(
-                            session_id=session_id,
-                            workspace_id=ws_id,
-                            pending_refs=[{'kind': 'recording', 'id': remote_rid}],
-                            last_error=del_exc.error_code,
+                claimed = store.claim_due_erasure_jobs(owner=comp_owner, now=time.time(), lease_seconds=30.0, limit=32)
+                for cj in claimed:
+                    if str(cj.get('job_id')) == job_id:
+                        pg_mode = getattr(self, '_agent_postgres_dsn', None) is not None
+                        upd_kw: Dict[str, Any] = dict(
+                            job_id=job_id,
+                            claim_owner=cj['claim_owner'],
+                            claim_epoch=int(cj['claim_epoch']),
+                            pending_refs=[],
+                            status='completed',
+                            last_error='',
                         )
-                    except Exception:
-                        pass
-            except Exception as del_exc:
-                try:
-                    store.record_erasure_job(
-                        session_id=session_id,
-                        workspace_id=ws_id,
-                        pending_refs=[{'kind': 'recording', 'id': remote_rid}],
-                        last_error=str(del_exc)[:120] or type(del_exc).__name__,
-                    )
-                except Exception:
-                    pass
+                        if pg_mode:
+                            upd_kw['tenant_id'] = tenant_id
+                        store.update_erasure_job_progress(**upd_kw)
+                        break
+            except Exception:
+                # Job already durably holds `dispatched_unknown` + `dispatch_attempt_id` for read-only recovery!
+                pass
 
         rid = ''
         try:
@@ -1488,9 +1527,12 @@ class ComputerServiceMixin:
             session_id,
             is_write=True,
             require_active_grant=True,
-            sandbox_permission='sandbox:observe',
-            required_profile='observation',
+            sandbox_permissions=('sandbox:use', 'sandbox:observe'),
+            required_profiles=('workspace', 'observation'),
         )
+        # Strict single-provider routing — reject legacy frame capture on Neutral-bound sessions!
+        if self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False) is not None:
+            raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'neutral sandbox connection does not support legacy frame capture')
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support frame capture')
         body = payload if isinstance(payload, dict) else {}
@@ -1638,12 +1680,30 @@ class ComputerServiceMixin:
             raise ValueError('computer-connection-invalid-takeover')
         takeover = raw_takeover
         if self._effective_tenant_rbac(t_tenant) is not None:
-            needed_perm = 'sandbox:takeover' if (access_mode == 'control' or takeover) else 'sandbox:observe'
-            self._authorize(caller_tenant_id, caller_principal_id, t_tenant, needed_perm)
+            self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:use')
+            self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:observe')
+            if access_mode == 'control' or takeover:
+                self._authorize(caller_tenant_id, caller_principal_id, t_tenant, 'sandbox:takeover')
         eff_live = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
-        needed_profile = 'takeover' if (access_mode == 'control' or takeover) else 'observation'
-        if eff_live.enforced and not eff_live.allows_sandbox_profile(needed_profile):
-            raise PermissionError(f'capability-entitlement-denied:sandbox_profile:{needed_profile}')
+        if eff_live.enforced:
+            if not eff_live.allows_sandbox_profile('workspace'):
+                raise PermissionError('capability-entitlement-denied:sandbox_profile:workspace')
+            if not eff_live.allows_sandbox_profile('observation'):
+                raise PermissionError('capability-entitlement-denied:sandbox_profile:observation')
+            if (access_mode == 'control' or takeover) and not eff_live.allows_sandbox_profile('takeover'):
+                raise PermissionError('capability-entitlement-denied:sandbox_profile:takeover')
+        self._require_sandbox_capability_entitlement(
+            eff_live,
+            slot,
+            tenant_id=t_tenant,
+            access_mode=('control' if (access_mode == 'control' or takeover) else access_mode),
+            operation_kind='observation',
+        )
+        # Strict single-provider routing: reject legacy live connections on Neutral-bound sessions!
+        if self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False) is not None:
+            raise SandboxBoundaryError(
+                501, 'sandbox-observation-unsupported', 'neutral sandbox connection does not support legacy live computer connections'
+            )
         auto_attach = payload.get('auto_attach', True)
         if type(auto_attach) is not bool:
             raise ValueError('computer-connection-invalid-auto-attach')
@@ -1682,45 +1742,53 @@ class ComputerServiceMixin:
                         t_tenant, sid, principal_id=caller_principal_id, reason='human_control_connection', keep_takeover_intent=True
                     )
                     takeover_held = True
-                try:
-                    conn = self._sandbox_provider.issue_live_connection(
-                        ws_id,
-                        slot,
-                        protocol_profile=protocol_profile,
-                        access_mode=access_mode,
-                        expected_generation=payload.get('expected_generation'),
-                        expected_slot_generation=payload.get('expected_slot_generation'),
-                        expires_in_seconds=payload.get('expires_in_seconds'),
-                        control_lease_id=req_cl_id,
-                        control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
-                        takeover=takeover,
-                    )
-                    self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
-                except SandboxBoundaryError as exc:
-                    if exc.status_code == 404 and auto_attach:
-                        self._fail_if_session_sandbox_lost(t_tenant, sid, workspace_id=ws_id)
-                        try:
-                            self._sandbox_provider.create_workspace(ws_id, [slot])
-                        except SandboxBoundaryError as create_exc:
-                            if create_exc.status_code == 409:
-                                self._sandbox_provider.ensure_capability(ws_id, slot)
-                            else:
-                                raise
-                        self._mark_session_sandbox_bound(
-                            t_tenant, sid, workspace_id=ws_id, network_policy_ref=self._default_network_policy_ref()
-                        )
+                if auto_attach:
+                    self._ensure_session_workspace_hydrated_if_hibernated(t_tenant, sid, principal_id=caller_principal_id)
+                with self._sandbox_foreground_lease(t_tenant, sid, lease_kind='live_connection', ttl_seconds=60.0) as fg_lease:
+                    try:
                         conn = self._sandbox_provider.issue_live_connection(
                             ws_id,
                             slot,
                             protocol_profile=protocol_profile,
                             access_mode=access_mode,
+                            expected_generation=payload.get('expected_generation'),
+                            expected_slot_generation=payload.get('expected_slot_generation'),
                             expires_in_seconds=payload.get('expires_in_seconds'),
                             control_lease_id=req_cl_id,
                             control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
                             takeover=takeover,
                         )
-                    else:
-                        raise
+                        self._mark_session_sandbox_bound(t_tenant, sid, workspace_id=ws_id)
+                    except SandboxBoundaryError as exc:
+                        if exc.status_code == 404 and auto_attach:
+                            status_404 = self._handle_bound_workspace_404(
+                                t_tenant, sid, workspace_id=ws_id, auto_hydrate=True, raise_on_lost=True,
+                                confirm_missing=True, principal_id=caller_principal_id,
+                            )
+                            if status_404 == 'workspace_alive':
+                                raise
+                            if status_404 != 'hydrated':
+                                # NEVER inject `coding` on observable-only non-exec slots (`browser`/`desktop`)!
+                                if slot == 'full' or slot in NON_EXEC_SANDBOX_SLOTS or (eff_live.enforced and not eff_live.allows_sandbox_profile('exec')):
+                                    init_caps = [slot]
+                                else:
+                                    init_caps = list(dict.fromkeys([*self._default_sandbox_capabilities(), slot]))
+                                self._provision_composable_workspace_idempotent(
+                                    t_tenant, sid, init_caps, principal_id=caller_principal_id
+                                )
+                                fg_lease.ensure_acquired()
+                            conn = self._sandbox_provider.issue_live_connection(
+                                ws_id,
+                                slot,
+                                protocol_profile=protocol_profile,
+                                access_mode=access_mode,
+                                expires_in_seconds=payload.get('expires_in_seconds'),
+                                control_lease_id=req_cl_id,
+                                control_lease_ttl_seconds=payload.get('control_lease_ttl_seconds'),
+                                takeover=takeover,
+                            )
+                        else:
+                            raise
 
                 conn_id = str(conn.get('connection_id') or '').strip()
                 conn_agent_gid = self._get_session_active_grant_id(caller_tenant_id, caller_principal_id, t_tenant, sid)
@@ -1809,6 +1877,16 @@ class ComputerServiceMixin:
         raw_release = payload.get('release_lease', False)
         if type(raw_release) is not bool:
             raise ValueError('computer-connection-invalid-release-lease')
+        mode_perms = (
+            ('sandbox:use', 'sandbox:observe', 'sandbox:takeover')
+            if (access_mode == 'control' or raw_takeover)
+            else ('sandbox:use', 'sandbox:observe')
+        )
+        mode_profiles = (
+            ('workspace', 'observation', 'takeover')
+            if (access_mode == 'control' or raw_takeover)
+            else ('workspace', 'observation')
+        )
         t_tenant, sid = self._require_session_for_sandbox(
             caller_tenant_id,
             caller_principal_id,
@@ -1816,9 +1894,14 @@ class ComputerServiceMixin:
             session_id,
             is_write=True,
             require_active_grant=(access_mode == 'control'),
-            sandbox_permission=('sandbox:takeover' if (access_mode == 'control' or raw_takeover) else 'sandbox:observe'),
-            required_profile=('takeover' if (access_mode == 'control' or raw_takeover) else 'observation'),
+            sandbox_permissions=mode_perms,
+            required_profiles=mode_profiles,
         )
+        # Strict single-provider routing — reject legacy mode transition on Neutral-bound sessions!
+        if self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False) is not None:
+            raise SandboxBoundaryError(
+                501, 'sandbox-observation-unsupported', 'neutral sandbox connection does not support legacy live mode transitions'
+            )
         if not isinstance(self._sandbox_provider, SandboxLiveModeUpdatePort):
             raise SandboxBoundaryError(
                 501,
@@ -2140,9 +2223,14 @@ class ComputerServiceMixin:
             session_id,
             is_write=True,
             require_active_grant=True,
-            sandbox_permission='sandbox:takeover',
-            required_profile='takeover',
+            sandbox_permissions=('sandbox:use', 'sandbox:observe', 'sandbox:takeover'),
+            required_profiles=('workspace', 'observation', 'takeover'),
         )
+        # Strict single-provider routing — reject legacy control leases on Neutral-bound sessions!
+        if self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False) is not None:
+            raise SandboxBoundaryError(
+                501, 'sandbox-observation-unsupported', 'neutral sandbox connection does not support legacy control leases'
+            )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
         body = payload if isinstance(payload, dict) else {}
@@ -2225,9 +2313,14 @@ class ComputerServiceMixin:
             session_id,
             is_write=True,
             require_active_grant=True,
-            sandbox_permission='sandbox:takeover',
-            required_profile='takeover',
+            sandbox_permissions=('sandbox:use', 'sandbox:observe', 'sandbox:takeover'),
+            required_profiles=('workspace', 'observation', 'takeover'),
         )
+        # Strict single-provider routing — reject legacy control leases on Neutral-bound sessions!
+        if self._resolve_session_neutral_connection(t_tenant, sid, for_execution=False) is not None:
+            raise SandboxBoundaryError(
+                501, 'sandbox-observation-unsupported', 'neutral sandbox connection does not support legacy control leases'
+            )
         if not isinstance(self._sandbox_provider, SandboxObservationPort):
             raise SandboxBoundaryError(501, 'sandbox-observation-unsupported', 'sandbox provider does not support control leases')
         lid = validate_sandbox_segment(lease_id, 'sandbox-invalid-control-lease-id')

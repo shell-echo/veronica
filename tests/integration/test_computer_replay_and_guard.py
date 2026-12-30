@@ -944,6 +944,9 @@ class TestComputerReplayAndGuard(unittest.TestCase):
                         },
                     })
                     return
+                if p.endswith('/composable/capabilities'):
+                    self._send_json(200, [{'id': 'coding', 'enabled': True}, {'id': 'full', 'enabled': True}])
+                    return
                 self._send_json(200, {'ok': True})
 
             def do_POST(self) -> None:

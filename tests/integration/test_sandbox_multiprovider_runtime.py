@@ -105,6 +105,8 @@ class TestMultiProviderSandboxRuntimeE2E(unittest.TestCase):
                 sandbox_egress_policy=egress,
             )
             self.addCleanup(rt.close)
+            se_srv.bind_authority_runtime(rt)
+            min_srv.bind_authority_runtime(rt)
 
             # Deployment-admin pre-registers purpose-bound logical secrets
             rt.register_sandbox_secret('se-key', tenant_id='acme', service_identity=se_srv.base_url, purpose='sandbox_api', auth_mode='bearer', secret_value='se-api-tok')

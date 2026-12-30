@@ -26,12 +26,21 @@ from veronica.adapters.sandbox_egress_boundary import (
 )
 from veronica.sandbox_contract import (
     DEFAULT_INLINE_OUTPUT_MAX_BYTES,
+    NeutralSandboxCapabilityPort,
+    NeutralSandboxCleanupReceiptPort,
     NeutralSandboxExecPort,
+    NeutralSandboxLifecyclePort,
     NeutralSandboxWorkspacePort,
     SecretRefPort,
     normalize_bounded_exec_output,
+    parse_uint64_text,
     resolve_capability_ref,
 )
+
+
+def _strict_bool(value: Any, *, default: bool = False) -> bool:
+    """Fail-closed boolean parser: only real Python `bool` is accepted (never truthy strings like 'false')."""
+    return value if type(value) is bool else default
 
 
 _SUPPORTED_ADAPTER_AUTH_MODES = frozenset(('bearer', 'api_key_header'))
@@ -184,6 +193,38 @@ class _BaseNeutralHttpAdapter:
             raise SandboxBoundaryError(status, err_code or default_code, detail)
 
 
+def _strict_exact_str(val: Any) -> str:
+    """Return val iff it is a non-empty exact str without leading/trailing whitespace (rejects bool/int/padded str)."""
+    return val if (type(val) is str and bool(val) and val == val.strip()) else ''
+
+
+def _strict_first_present_str(data: Mapping[str, Any], *keys: str) -> str:
+    """Return strict exact str for the first present non-None key without falling through malformed values."""
+    for k in keys:
+        if k in data and data[k] is not None:
+            return _strict_exact_str(data[k])
+    return ''
+
+
+def _parse_receipt_fields(
+    data: Mapping[str, Any],
+    *,
+    ws_keys: Tuple[str, ...],
+) -> Tuple[str, str, str, str, str, int, int]:
+    receipt_id = _strict_first_present_str(data, 'deletion_receipt_id', 'receipt_id')
+    resp_ws = _strict_first_present_str(data, *ws_keys)
+    resp_op = _strict_first_present_str(data, 'operation_id')
+    resp_cb = _strict_first_present_str(data, 'cleanup_binding_id')
+    resp_exec = _strict_first_present_str(data, 'executor_identity')
+    try:
+        resp_gen = parse_uint64_text(data.get('generation')) if 'generation' in data else 0
+    except ValueError:
+        resp_gen = 0
+    raw_fence = data.get('fencing_token')
+    resp_fence = raw_fence if (type(raw_fence) is int and raw_fence > 0) else 0
+    return receipt_id, resp_ws, resp_op, resp_cb, resp_exec, resp_gen, resp_fence
+
+
 class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
     """Production adapter targeting the `shell-echo/sandbox` Provider API."""
 
@@ -217,7 +258,9 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
             'provider_name': str(data.get('provider_name') or 'shell-echo-provider-v1'),
             'provider_version': str(data.get('provider_version') or data.get('version') or '0.0.0'),
             'guarantee_tier': str(data.get('guarantee_tier') or 'single_dispatch_attempt'),
-            'endpoint_fencing_supported': bool(data.get('endpoint_fencing_supported', False)),
+            'endpoint_fencing_supported': _strict_bool(data.get('endpoint_fencing_supported'), default=False),
+            'dynamic_capabilities_supported': False,
+            'hibernation_supported': False,
             'profiles': profiles,
         }
 
@@ -253,9 +296,15 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         remote_id = str(data.get('sandbox_id') or data.get('workspace_id') or '').strip()
         if not remote_id:
             raise SandboxBoundaryError(502, 'sandbox-missing-remote-workspace-id')
+        try:
+            gen_val = parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation') from exc
+        if gen_val <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation')
         return {
             'remote_workspace_id': remote_id,
-            'generation': int(data.get('generation') or 1),
+            'generation': gen_val,
             'fencing_token': int(data.get('fencing_token') or fencing_token),
             'operation_id': str(data.get('operation_id') or ''),
             'status': str(data.get('status') or 'active'),
@@ -267,9 +316,15 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         self._raise_for_conflict_or_error(status, data, 'sandbox-inspect-failed')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-inspect-response')
+        try:
+            gen_val = parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation') from exc
+        if gen_val <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation')
         return {
             'remote_workspace_id': str(data.get('sandbox_id') or remote_workspace_id),
-            'generation': int(data.get('generation') or 1),
+            'generation': gen_val,
             'fencing_token': int(data.get('fencing_token') or 0),
             'status': str(data.get('status') or 'active'),
         }
@@ -282,34 +337,102 @@ class ShellEchoProviderAdapter(_BaseNeutralHttpAdapter):
         fencing_token: int,
         operation_id: str,
         cleanup_binding_id: str,
+        bp04_admission_ref: str = '',
+        bp03_effect_auth_ref: str = '',
     ) -> Dict[str, Any]:
+        if type(expected_generation) is not int or expected_generation <= 0:
+            raise ValueError('sandbox-destroy-invalid-expected-generation')
+        if type(fencing_token) is not int or fencing_token <= 0:
+            raise ValueError('sandbox-destroy-invalid-fencing-token')
         qid = urlparse.quote(remote_workspace_id, safe='')
+        payload: Dict[str, Any] = {
+            'operation_id': operation_id,
+            'expected_generation': expected_generation,
+            'fencing_token': fencing_token,
+            'cleanup_binding_id': cleanup_binding_id,
+        }
+        if bp04_admission_ref:
+            payload['bp04_admission_ref'] = bp04_admission_ref
+        if bp03_effect_auth_ref:
+            payload['bp03_effect_auth_ref'] = bp03_effect_auth_ref
         status, _, data = self._call_json(
             'POST',
             f'/v1/sandboxes/{qid}:terminate',
             purpose='sandbox_cleanup',
-            payload={
-                'operation_id': operation_id,
-                'expected_generation': int(expected_generation),
-                'fencing_token': int(fencing_token),
-                'cleanup_binding_id': cleanup_binding_id,
-            },
+            payload=payload,
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-destroy-failed')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-destroy-response')
-        # P0-03: Never assume physical deletion on HTTP 202 or missing receipt!
-        receipt_id = str(data.get('deletion_receipt_id') or data.get('receipt_id') or '').strip()
+        # DR-09 strict proof: NEVER fabricate receipt fields or coerce non-str / whitespace-padded IDs!
+        receipt_id, resp_ws, resp_op, resp_cb, resp_exec, resp_gen, resp_fence = _parse_receipt_fields(
+            data, ws_keys=('sandbox_id', 'workspace_id')
+        )
         verified = (
             status in (200, 204)
             and data.get('verified_deleted') is True
             and bool(receipt_id)
+            and resp_ws == remote_workspace_id
+            and resp_op == operation_id
+            and resp_cb == cleanup_binding_id
+            and resp_gen == expected_generation
+            and resp_fence == fencing_token
+            and bool(resp_exec)
+            and resp_exec.lower() == self._service_identity.lower()
         )
         return {
-            'remote_workspace_id': remote_workspace_id,
-            'operation_id': str(data.get('operation_id') or operation_id),
+            'remote_workspace_id': resp_ws,
+            'operation_id': resp_op,
+            'cleanup_binding_id': resp_cb,
             'deletion_receipt_id': receipt_id,
             'verified_deleted': verified,
+            'executor_identity': resp_exec,
+            'remote_generation': resp_gen,
+            'fencing_token': resp_fence,
+            'http_status': status,
+        }
+
+    def get_cleanup_receipt(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        expected_generation: int,
+        cleanup_binding_id: str,
+    ) -> Dict[str, Any]:
+        """Read-only cleanup receipt check (never requests /exec-result or fabricates missing fields)."""
+        qop = urlparse.quote(operation_id, safe='')
+        status, _, data = self._call_json('GET', f'/v1/operations/{qop}', purpose='sandbox_cleanup')
+        if status == 404:
+            return {'verified_deleted': False, 'http_status': 404, 'deletion_receipt_id': '', 'operation_id': ''}
+        self._raise_for_conflict_or_error(status, data, 'sandbox-cleanup-receipt-lookup-failed')
+        if not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-cleanup-receipt')
+        receipt_id, resp_ws, resp_op, resp_cb, resp_exec, gen_val, resp_fence = _parse_receipt_fields(
+            data, ws_keys=('sandbox_id', 'workspace_id')
+        )
+        verified = (
+            status == 200
+            and data.get('verified_deleted') is True
+            and bool(receipt_id)
+            and resp_ws == remote_workspace_id
+            and resp_op == operation_id
+            and resp_cb == cleanup_binding_id
+            and expected_generation > 0
+            and gen_val == expected_generation
+            and resp_fence > 0
+            and bool(resp_exec)
+            and resp_exec.lower() == self._service_identity.lower()
+        )
+        return {
+            'remote_workspace_id': resp_ws,
+            'operation_id': resp_op,
+            'cleanup_binding_id': resp_cb,
+            'deletion_receipt_id': receipt_id,
+            'verified_deleted': verified,
+            'remote_generation': gen_val,
+            'fencing_token': resp_fence,
+            'executor_identity': resp_exec,
             'http_status': status,
         }
 
@@ -437,13 +560,15 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             raise SandboxBoundaryError(502, 'sandbox-invalid-manifest')
         raw_profiles = data.get('profiles') or []
         norm_profiles = [resolve_capability_ref(str(p)).canonical_ref for p in raw_profiles]
-        # P1-10: Fail-closed defaults — never assume durable_dedup_exec or fencing if omitted!
+        # Fail-closed defaults — never assume durable_dedup_exec, fencing, or extensions if omitted/non-bool!
         return {
             'adapter_kind': self.adapter_kind(),
             'provider_name': str(data.get('provider_name') or 'neutral-http-sandbox'),
             'provider_version': str(data.get('provider_version') or data.get('version') or '0.0.0'),
             'guarantee_tier': str(data.get('guarantee_tier') or 'single_dispatch_attempt'),
-            'endpoint_fencing_supported': bool(data.get('endpoint_fencing_supported', False)),
+            'endpoint_fencing_supported': _strict_bool(data.get('endpoint_fencing_supported'), default=False),
+            'dynamic_capabilities_supported': _strict_bool(data.get('dynamic_capabilities_supported'), default=False),
+            'hibernation_supported': _strict_bool(data.get('hibernation_supported'), default=False),
             'profiles': norm_profiles,
         }
 
@@ -479,9 +604,15 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
         remote_id = str(data.get('workspace_id') or '').strip()
         if not remote_id:
             raise SandboxBoundaryError(502, 'sandbox-missing-remote-workspace-id')
+        try:
+            gen_val = parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation') from exc
+        if gen_val <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation')
         return {
             'remote_workspace_id': remote_id,
-            'generation': int(data.get('generation') or 1),
+            'generation': gen_val,
             'fencing_token': int(data.get('fencing_token') or fencing_token),
             'status': str(data.get('status') or 'active'),
         }
@@ -492,9 +623,15 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
         self._raise_for_conflict_or_error(status, data, 'sandbox-inspect-failed')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-inspect-response')
+        try:
+            gen_val = parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation') from exc
+        if gen_val <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-generation')
         return {
             'remote_workspace_id': str(data.get('workspace_id') or remote_workspace_id),
-            'generation': int(data.get('generation') or 1),
+            'generation': gen_val,
             'fencing_token': int(data.get('fencing_token') or 0),
             'status': str(data.get('status') or 'active'),
         }
@@ -507,37 +644,360 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
         fencing_token: int,
         operation_id: str,
         cleanup_binding_id: str,
+        bp04_admission_ref: str = '',
+        bp03_effect_auth_ref: str = '',
     ) -> Dict[str, Any]:
+        if type(expected_generation) is not int or expected_generation <= 0:
+            raise ValueError('sandbox-destroy-invalid-expected-generation')
+        if type(fencing_token) is not int or fencing_token <= 0:
+            raise ValueError('sandbox-destroy-invalid-fencing-token')
         qid = urlparse.quote(remote_workspace_id, safe='')
+        headers: Dict[str, str] = {
+            'X-Veronica-Expected-Generation': str(expected_generation),
+            'X-Veronica-Fencing-Token': str(fencing_token),
+            'X-Veronica-Operation-Id': operation_id,
+            'X-Veronica-Cleanup-Binding-Id': cleanup_binding_id,
+        }
+        if bp04_admission_ref:
+            headers['X-Veronica-Admission-Ref'] = bp04_admission_ref
+        if bp03_effect_auth_ref:
+            headers['X-Veronica-Effect-Auth-Ref'] = bp03_effect_auth_ref
         status, _, data = self._call_json(
             'DELETE',
             f'/v1/workspaces/{qid}',
             purpose='sandbox_cleanup',
-            extra_headers={
-                'X-Veronica-Expected-Generation': str(int(expected_generation)),
-                'X-Veronica-Fencing-Token': str(int(fencing_token)),
-                'X-Veronica-Operation-Id': operation_id,
-                'X-Veronica-Cleanup-Binding-Id': cleanup_binding_id,
-            },
+            extra_headers=headers,
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-destroy-failed')
-        receipt_id = (
-            str(data.get('deletion_receipt_id') or data.get('receipt_id') or '').strip()
-            if isinstance(data, Mapping)
-            else ''
+        # DR-09 strict proof: NEVER fabricate receipt fields from request arguments!
+        if not isinstance(data, Mapping):
+            return {
+                'remote_workspace_id': '',
+                'operation_id': '',
+                'cleanup_binding_id': '',
+                'deletion_receipt_id': '',
+                'verified_deleted': False,
+                'executor_identity': '',
+                'remote_generation': 0,
+                'fencing_token': 0,
+                'http_status': status,
+            }
+        receipt_id, resp_ws, resp_op, resp_cb, resp_exec, resp_gen, resp_fence = _parse_receipt_fields(
+            data, ws_keys=('workspace_id',)
         )
         verified = (
             status in (200, 204)
-            and isinstance(data, Mapping)
             and data.get('verified_deleted') is True
             and bool(receipt_id)
+            and resp_ws == remote_workspace_id
+            and resp_op == operation_id
+            and resp_cb == cleanup_binding_id
+            and resp_gen == expected_generation
+            and resp_fence == fencing_token
+            and bool(resp_exec)
+            and resp_exec.lower() == self._service_identity.lower()
         )
         return {
-            'remote_workspace_id': remote_workspace_id,
-            'operation_id': str(data.get('operation_id') if isinstance(data, Mapping) and data.get('operation_id') else operation_id),
+            'remote_workspace_id': resp_ws,
+            'operation_id': resp_op,
+            'cleanup_binding_id': resp_cb,
             'deletion_receipt_id': receipt_id,
             'verified_deleted': verified,
+            'executor_identity': resp_exec,
+            'remote_generation': resp_gen,
+            'fencing_token': resp_fence,
             'http_status': status,
+        }
+
+    def get_cleanup_receipt(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        expected_generation: int,
+        cleanup_binding_id: str,
+    ) -> Dict[str, Any]:
+        """Read-only cleanup receipt verification without re-dispatching DELETE or fabricating fields."""
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        qop = urlparse.quote(operation_id, safe='')
+        status, _, data = self._call_json(
+            'GET',
+            f'/v1/workspaces/{qid}/cleanup-receipts/{qop}',
+            purpose='sandbox_cleanup',
+        )
+        if status == 404:
+            return {'verified_deleted': False, 'http_status': 404, 'deletion_receipt_id': '', 'operation_id': ''}
+        self._raise_for_conflict_or_error(status, data, 'sandbox-cleanup-receipt-lookup-failed')
+        if not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-cleanup-receipt')
+        receipt_id, resp_ws, resp_op, resp_cb, resp_exec, gen_val, resp_fence = _parse_receipt_fields(
+            data, ws_keys=('workspace_id',)
+        )
+        verified = (
+            status == 200
+            and data.get('verified_deleted') is True
+            and bool(receipt_id)
+            and resp_ws == remote_workspace_id
+            and resp_op == operation_id
+            and resp_cb == cleanup_binding_id
+            and expected_generation > 0
+            and gen_val == expected_generation
+            and resp_fence > 0
+            and bool(resp_exec)
+            and resp_exec.lower() == self._service_identity.lower()
+        )
+        return {
+            'remote_workspace_id': resp_ws,
+            'operation_id': resp_op,
+            'cleanup_binding_id': resp_cb,
+            'deletion_receipt_id': receipt_id,
+            'verified_deleted': verified,
+            'remote_generation': gen_val,
+            'fencing_token': resp_fence,
+            'executor_identity': resp_exec,
+            'http_status': status,
+        }
+
+    def list_capabilities(self) -> List[Dict[str, Any]]:
+        """Optional read-only dynamic capability catalog query for neutral providers (strict schema validation)."""
+        status, _, data = self._call_json('GET', '/v1/capabilities')
+        self._raise_for_conflict_or_error(status, data, 'sandbox-list-capabilities-failed')
+        raw_items: Any
+        if isinstance(data, Mapping):
+            if 'capabilities' not in data or not isinstance(data.get('capabilities'), list):
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-invalid-capabilities-payload',
+                    'neutral capability catalog object must contain a capabilities list',
+                )
+            raw_items = data['capabilities']
+        elif isinstance(data, list):
+            raw_items = data
+        else:
+            raise SandboxBoundaryError(
+                502,
+                'sandbox-invalid-capabilities-payload',
+                'neutral capability catalog must be a list or object with capabilities list',
+            )
+        parsed: List[Dict[str, Any]] = []
+        for item in raw_items:
+            if not isinstance(item, Mapping):
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-invalid-capabilities-payload',
+                    'capability catalog entry must be an object',
+                )
+            cap_id = item.get('id')
+            if type(cap_id) is not str or not cap_id.strip():
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-invalid-capabilities-payload',
+                    'capability catalog entry missing valid id',
+                )
+            if 'enabled' in item and type(item['enabled']) is not bool:
+                raise SandboxBoundaryError(
+                    502,
+                    'sandbox-invalid-capabilities-payload',
+                    f'capability {cap_id!r} has non-bool enabled field',
+                )
+            if 'required_profiles' in item:
+                rp = item['required_profiles']
+                if not isinstance(rp, list) or any(type(p) is not str or not p.strip() for p in rp):
+                    raise SandboxBoundaryError(
+                        502,
+                        'sandbox-invalid-capabilities-payload',
+                        f'capability {cap_id!r} has invalid required_profiles field',
+                    )
+            parsed.append(dict(item))
+        return parsed
+
+    def attach_capability(
+        self,
+        remote_workspace_id: str,
+        *,
+        capability_profile_ref: str,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]:
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        canon_ref = resolve_capability_ref(capability_profile_ref).canonical_ref
+        status, _, data = self._call_json(
+            'POST',
+            f'/v1/workspaces/{qid}/capabilities',
+            payload={
+                'operation_id': operation_id,
+                'idempotency_key': idempotency_key,
+                'profile_ref': canon_ref,
+                'expected_generation': int(expected_generation),
+                'fencing_token': int(fencing_token),
+            },
+            extra_headers={'Idempotency-Key': idempotency_key},
+        )
+        self._raise_for_conflict_or_error(status, data, 'sandbox-attach-capability-failed')
+        if not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-attach-response')
+        if 'generation' in data:
+            try:
+                gen_val = parse_uint64_text(data['generation'])
+            except ValueError as exc:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-attach-response') from exc
+            if gen_val <= 0:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-attach-response')
+        else:
+            gen_val = parse_uint64_text(expected_generation)
+        return {
+            'remote_workspace_id': remote_workspace_id,
+            'profile_ref': canon_ref,
+            'operation_id': str(data.get('operation_id') or operation_id),
+            'attached': bool(data.get('attached', True)),
+            'generation': gen_val,
+        }
+
+    def detach_capability(
+        self,
+        remote_workspace_id: str,
+        *,
+        capability_profile_ref: str,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]:
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        canon_ref = resolve_capability_ref(capability_profile_ref).canonical_ref
+        qprof = urlparse.quote(canon_ref, safe='')
+        status, _, data = self._call_json(
+            'DELETE',
+            f'/v1/workspaces/{qid}/capabilities/{qprof}',
+            extra_headers={
+                'Idempotency-Key': idempotency_key,
+                'X-Veronica-Operation-Id': operation_id,
+                'X-Veronica-Expected-Generation': str(int(expected_generation)),
+                'X-Veronica-Fencing-Token': str(int(fencing_token)),
+            },
+        )
+        self._raise_for_conflict_or_error(status, data, 'sandbox-detach-capability-failed')
+        if not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response')
+        if 'generation' in data:
+            try:
+                gen_val = parse_uint64_text(data['generation'])
+            except ValueError as exc:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response') from exc
+            if gen_val <= 0:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response')
+        else:
+            gen_val = parse_uint64_text(expected_generation)
+        return {
+            'remote_workspace_id': remote_workspace_id,
+            'profile_ref': canon_ref,
+            'operation_id': str(data.get('operation_id') or operation_id),
+            'detached': bool(data.get('detached', True)),
+            'generation': gen_val,
+        }
+
+    def hibernate_workspace(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]:
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        status, _, data = self._call_json(
+            'POST',
+            f'/v1/workspaces/{qid}/hibernate',
+            payload={
+                'operation_id': operation_id,
+                'idempotency_key': idempotency_key,
+                'expected_generation': int(expected_generation),
+                'fencing_token': int(fencing_token),
+            },
+            extra_headers={'Idempotency-Key': idempotency_key},
+        )
+        self._raise_for_conflict_or_error(status, data, 'sandbox-hibernate-failed')
+        if not isinstance(data, Mapping) or data.get('state') != 'HIBERNATED':
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
+        try:
+            hgen = parse_uint64_text(data.get('hibernation_generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response') from exc
+        if hgen <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
+        if 'generation' in data:
+            try:
+                gen_val = parse_uint64_text(data['generation'])
+            except ValueError as exc:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response') from exc
+            if gen_val <= 0:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
+        else:
+            gen_val = parse_uint64_text(expected_generation)
+        return {
+            'remote_workspace_id': remote_workspace_id,
+            'operation_id': str(data.get('operation_id') or operation_id),
+            'state': 'HIBERNATED',
+            'hibernation_generation': hgen,
+            'generation': gen_val,
+        }
+
+    def hydrate_workspace(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        idempotency_key: str,
+        expected_hibernation_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]:
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        status, _, data = self._call_json(
+            'POST',
+            f'/v1/workspaces/{qid}/hydrate',
+            payload={
+                'operation_id': operation_id,
+                'idempotency_key': idempotency_key,
+                'expected_hibernation_generation': int(expected_hibernation_generation),
+                'fencing_token': int(fencing_token),
+            },
+            extra_headers={'Idempotency-Key': idempotency_key},
+        )
+        self._raise_for_conflict_or_error(status, data, 'sandbox-hydrate-failed')
+        if not isinstance(data, Mapping) or data.get('state') not in ('READY', 'ACTIVE'):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hydration-response')
+        try:
+            rgen = parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hydration-response') from exc
+        if rgen <= 0:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hydration-response')
+        return {
+            'remote_workspace_id': remote_workspace_id,
+            'operation_id': str(data.get('operation_id') or operation_id),
+            'state': str(data['state']),
+            'generation': rgen,
+        }
+
+    def get_hibernation_status(self, remote_workspace_id: str) -> Dict[str, Any]:
+        qid = urlparse.quote(remote_workspace_id, safe='')
+        status, _, data = self._call_json('GET', f'/v1/workspaces/{qid}/hibernation')
+        self._raise_for_conflict_or_error(status, data, 'sandbox-hibernation-status-failed')
+        if not isinstance(data, Mapping) or data.get('state') not in ('HIBERNATED', 'HIBERNATING', 'HYDRATING', 'READY', 'ACTIVE', 'NONE', 'FAILED'):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
+        try:
+            hgen_val = 0 if data.get('hibernation_generation') is None else parse_uint64_text(data.get('hibernation_generation'))
+            gen_val = 0 if data.get('generation') is None else parse_uint64_text(data.get('generation'))
+        except ValueError as exc:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response') from exc
+        return {
+            'remote_workspace_id': remote_workspace_id,
+            'state': str(data['state']),
+            'hibernation_generation': hgen_val,
+            'generation': gen_val,
         }
 
     def submit_exec(
@@ -631,7 +1091,10 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
 
 __all__ = (
     'NeutralHttpSandboxAdapter',
+    'NeutralSandboxCapabilityPort',
+    'NeutralSandboxCleanupReceiptPort',
     'NeutralSandboxExecPort',
+    'NeutralSandboxLifecyclePort',
     'NeutralSandboxWorkspacePort',
     'SandboxFencingRejectedError',
     'SandboxIdempotencyConflictError',

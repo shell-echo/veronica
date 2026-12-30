@@ -15,7 +15,9 @@ Honesty boundary:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, FrozenSet, Iterable, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+import re
+from typing import Any, Dict, FrozenSet, Iterable, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+import unicodedata
 
 
 # ── Exact BP02 Capability Port/Profile Identity ─────────────────────────────
@@ -69,10 +71,53 @@ VALID_OPERATION_STATUSES: FrozenSet[str] = frozenset((
 VALID_BINDING_STATES: FrozenSet[str] = frozenset((
     'allocating',
     'active',
+    'hibernating',
+    'hibernated',
+    'hydrating',
     'workspace_lost',
     'draining',
     'revoked',
 ))
+
+VALID_BINDING_TRANSITIONS: Mapping[str, FrozenSet[str]] = {
+    'allocating': frozenset(('active', 'workspace_lost', 'draining', 'revoked')),
+    'active': frozenset(('hibernating', 'hibernated', 'workspace_lost', 'draining', 'revoked')),
+    'hibernating': frozenset(('hibernated', 'active', 'workspace_lost', 'draining', 'revoked')),
+    'hibernated': frozenset(('hydrating', 'workspace_lost', 'draining', 'revoked')),
+    'hydrating': frozenset(('active', 'hibernated', 'workspace_lost', 'draining', 'revoked')),
+    # `workspace_lost` and `revoked` NEVER transition via ordinary updates;
+    # re-allocation requires explicit two-phase reset/rebind after verifying zero freezing ops/cleanup.
+    'workspace_lost': frozenset(),
+    'draining': frozenset(('revoked',)),
+    'revoked': frozenset(),
+}
+
+UINT64_MAX: int = (1 << 64) - 1
+_UINT64_CANONICAL_RE = re.compile(r'^(?:0|[1-9][0-9]{0,19})\Z')
+_CAPABILITY_SLOT_ID_RE = re.compile(r'^[a-z](?:[a-z0-9-]{0,30}[a-z0-9])?\Z')
+
+
+def format_uint64_text(value: int, *, error_code: str = 'sandbox-invalid-uint64') -> str:
+    """Encode an unsigned 64-bit integer into canonical decimal text for lossless dual-DB storage."""
+    if type(value) is not int or value < 0 or value > UINT64_MAX:
+        raise ValueError(error_code)
+    return str(value)
+
+
+def parse_uint64_text(raw: Any, *, error_code: str = 'sandbox-invalid-uint64') -> int:
+    """Strictly parse canonical decimal text or non-bool int into a bounded uint64 (rejects None/whitespace/bool)."""
+    if type(raw) is int:
+        if raw < 0 or raw > UINT64_MAX:
+            raise ValueError(error_code)
+        return raw
+    if isinstance(raw, str):
+        if not _UINT64_CANONICAL_RE.fullmatch(raw):
+            raise ValueError(error_code)
+        val = int(raw, 10)
+        if val < 0 or val > UINT64_MAX:
+            raise ValueError(error_code)
+        return val
+    raise ValueError(error_code)
 
 VALID_CLEANUP_STATUSES: FrozenSet[str] = frozenset((
     'pending',
@@ -234,6 +279,282 @@ def resolve_capability_ref(alias_or_canonical: str) -> CapabilityPortProfileRef:
     raise ValueError(f'sandbox-unknown-capability-ref:{key}')
 
 
+# ── Unified Slot -> Profile Entitlement Governance & Untrusted Descriptor Hygiene ──
+
+BUILTIN_SLOT_BASE_PROFILES: Mapping[str, Tuple[str, ...]] = {
+    'coding': ('workspace', 'exec'),
+    'office': ('workspace', 'exec', 'document_render'),
+    'browser': ('workspace', 'browser', 'observation'),
+    'desktop': ('workspace', 'observation'),
+    'full': ('workspace', 'exec', 'browser', 'observation'),
+}
+
+NON_EXEC_SANDBOX_SLOTS: FrozenSet[str] = frozenset(('browser', 'desktop'))
+OBSERVABLE_SANDBOX_SLOTS: FrozenSet[str] = frozenset(('browser', 'desktop', 'full'))
+
+
+def sanitize_untrusted_text(raw: Any, *, max_chars: int = 160) -> str:
+    """Strip ASCII control and Unicode format/BiDi characters from untrusted external metadata."""
+    if not isinstance(raw, str):
+        return ''
+    cleaned_chars: List[str] = []
+    for ch in raw:
+        code = ord(ch)
+        if code < 32 or code == 127:
+            if ch in ('\t', '\n', '\r'):
+                cleaned_chars.append(' ')
+            continue
+        if unicodedata.category(ch) == 'Cf':
+            continue
+        cleaned_chars.append(ch)
+    collapsed = ' '.join(''.join(cleaned_chars).split())
+    return collapsed[:max(0, int(max_chars))]
+
+
+class NormalizedCapabilityDescriptor(dict):
+    """Trusted normalized capability descriptor (distinguished from raw untrusted provider dicts)."""
+
+
+def normalize_capability_descriptor(raw: Any) -> Optional[NormalizedCapabilityDescriptor]:
+    """Validate and bound a single untrusted provider capability descriptor (fail-closed)."""
+    if not isinstance(raw, Mapping):
+        return None
+    raw_id = raw.get('id') if raw.get('id') is not None else raw.get('capability')
+    if not isinstance(raw_id, str):
+        return None
+    cid = raw_id.strip()
+    if not _CAPABILITY_SLOT_ID_RE.fullmatch(cid):
+        return None
+
+    # Strict bool check: absent defaults to True (legacy descriptors), non-bool fails closed.
+    raw_enabled = raw.get('enabled', True)
+    if type(raw_enabled) is not bool:
+        return None
+    enabled = raw_enabled
+
+    adapter = sanitize_untrusted_text(raw.get('adapter'), max_chars=32)
+    category = sanitize_untrusted_text(raw.get('category'), max_chars=32)
+    description = sanitize_untrusted_text(raw.get('description'), max_chars=160)
+
+    tags: List[str] = []
+    raw_tags = raw.get('tags')
+    if isinstance(raw_tags, (list, tuple)):
+        for item in raw_tags:
+            t = sanitize_untrusted_text(item, max_chars=32)
+            if t and t not in tags:
+                tags.append(t)
+                if len(tags) >= 8:
+                    break
+
+    # NEVER allow untrusted `required_profiles_declared=False` or
+    # `required_profiles_invalid=False` to hide an actual `required_profiles` key!
+    required_profiles: List[str] = []
+    has_raw_req = 'required_profiles' in raw
+    if has_raw_req:
+        required_profiles_declared = True
+        required_profiles_invalid = bool(raw.get('required_profiles_invalid') is True)
+        if not required_profiles_invalid:
+            raw_req = raw.get('required_profiles')
+            if not isinstance(raw_req, (list, tuple)) or len(raw_req) == 0:
+                required_profiles_invalid = True
+            else:
+                for p_item in raw_req:
+                    if type(p_item) is not str or not p_item.strip():
+                        required_profiles_invalid = True
+                        break
+                    try:
+                        canon = resolve_capability_ref(p_item).canonical_ref
+                    except ValueError:
+                        required_profiles_invalid = True
+                        break
+                    if canon not in required_profiles:
+                        required_profiles.append(canon)
+                if required_profiles_invalid:
+                    required_profiles = []
+    elif raw.get('required_profiles_invalid') is True or raw.get('required_profiles_declared') is True:
+        # Preserve invalid state across dict/JSON round-trips; also fail closed if a raw input claims
+        # `required_profiles_declared=True` without supplying any `required_profiles` list.
+        required_profiles_declared = True
+        required_profiles_invalid = True
+    else:
+        required_profiles_declared = False
+        required_profiles_invalid = False
+
+    raw_idle = raw.get('idle_detach_ttl_seconds')
+    idle_ttl: Optional[int] = None
+    if type(raw_idle) is int and 0 <= raw_idle <= 86400 * 7:
+        idle_ttl = raw_idle
+
+    out: Dict[str, Any] = {
+        'id': cid,
+        'enabled': enabled,
+        'adapter': adapter,
+        'category': category,
+        'description': description,
+        'tags': tags,
+        'required_profiles_declared': required_profiles_declared,
+        'required_profiles_invalid': required_profiles_invalid,
+    }
+    if required_profiles_declared and not required_profiles_invalid:
+        out['required_profiles'] = tuple(required_profiles)
+    if idle_ttl is not None:
+        out['idle_detach_ttl_seconds'] = idle_ttl
+    obs_feats = raw.get('observation_features')
+    if isinstance(obs_feats, Mapping):
+        out['observation_features'] = dict(obs_feats)
+    return NormalizedCapabilityDescriptor(out)
+
+
+def normalize_capability_catalog(raw_items: Iterable[Any]) -> Tuple[List[NormalizedCapabilityDescriptor], Tuple[str, ...]]:
+    """Normalize a provider capability list, failing closed on malformed or conflicting duplicate IDs (idempotent)."""
+    by_id: Dict[str, NormalizedCapabilityDescriptor] = {}
+    conflicted: set[str] = set()
+    for item in raw_items:
+        norm = normalize_capability_descriptor(item)
+        if norm is None:
+            # NEVER silently drop a malformed descriptor with a valid slot ID
+            # (e.g., `enabled="false"` on builtin `coding`) — taint the ID in `conflicted`!
+            if isinstance(item, Mapping):
+                raw_id = item.get('id') if item.get('id') is not None else item.get('capability')
+                if isinstance(raw_id, str):
+                    bad_cid = raw_id.strip()
+                    if _CAPABILITY_SLOT_ID_RE.fullmatch(bad_cid):
+                        by_id.pop(bad_cid, None)
+                        conflicted.add(bad_cid)
+            continue
+        cid = norm['id']
+        if cid in conflicted:
+            continue
+        existing = by_id.get(cid)
+        if existing is None:
+            by_id[cid] = norm
+            continue
+        sig_existing = (
+            existing['enabled'],
+            existing['adapter'],
+            existing.get('required_profiles', ()),
+            existing['required_profiles_declared'],
+            existing['required_profiles_invalid'],
+        )
+        sig_new = (
+            norm['enabled'],
+            norm['adapter'],
+            norm.get('required_profiles', ()),
+            norm['required_profiles_declared'],
+            norm['required_profiles_invalid'],
+        )
+        if sig_existing != sig_new:
+            by_id.pop(cid, None)
+            conflicted.add(cid)
+    sorted_caps = [by_id[k] for k in sorted(by_id.keys())]
+    return sorted_caps, tuple(sorted(conflicted))
+
+
+def resolve_slot_required_profiles(
+    slot_id: str,
+    *,
+    access_mode: Optional[str] = None,
+    operation_kind: Optional[str] = None,
+    descriptor: Optional[Mapping[str, Any]] = None,
+    trusted_slot_profiles: Optional[Mapping[str, Sequence[str]]] = None,
+    enforced: bool = True,
+) -> Tuple[str, ...]:
+    """Compute exact canonical BP02 profile refs required to authorize a slot + operation (fail-closed)."""
+    if not isinstance(slot_id, str) or not _CAPABILITY_SLOT_ID_RE.fullmatch(slot_id.strip()):
+        raise ValueError('sandbox-invalid-capability-id')
+    cap = slot_id.strip()
+
+    # Reject malformed or disabled descriptor declarations even when unenforced.
+    desc_profiles: List[str] = []
+    if descriptor is not None:
+        norm_desc: Optional[NormalizedCapabilityDescriptor] = (
+            descriptor
+            if isinstance(descriptor, NormalizedCapabilityDescriptor)
+            else normalize_capability_descriptor(descriptor)
+        )
+        if norm_desc is None:
+            raise PermissionError(f'capability-entitlement-denied:invalid_slot_descriptor:{cap}')
+        if norm_desc.get('enabled') is not True:
+            raise PermissionError(f'capability-entitlement-denied:slot_disabled:{cap}')
+        if norm_desc.get('required_profiles_invalid') is True:
+            raise PermissionError(f'capability-entitlement-denied:invalid_slot_descriptor:{cap}')
+        if 'required_profiles' in norm_desc:
+            raw_dp = norm_desc.get('required_profiles')
+            if isinstance(raw_dp, (list, tuple)) and len(raw_dp) > 0:
+                for item in raw_dp:
+                    if type(item) is not str:
+                        raise PermissionError(f'capability-entitlement-denied:invalid_slot_descriptor:{cap}')
+                    try:
+                        canon = resolve_capability_ref(item).canonical_ref
+                    except ValueError as exc:
+                        raise PermissionError(f'capability-entitlement-denied:invalid_slot_descriptor:{cap}') from exc
+                    if canon not in desc_profiles:
+                        desc_profiles.append(canon)
+            else:
+                raise PermissionError(f'capability-entitlement-denied:invalid_slot_descriptor:{cap}')
+
+    required: List[str] = []
+
+    def _add(alias_or_canon: str) -> None:
+        canon = resolve_capability_ref(alias_or_canon).canonical_ref
+        if canon not in required:
+            required.append(canon)
+
+    if cap in BUILTIN_SLOT_BASE_PROFILES:
+        # Independent `files` contract: file transport on `coding` requires `workspace + files`,
+        # NOT arbitrary shell `exec` entitlement.
+        if operation_kind == 'files' and cap == 'coding':
+            _add('workspace')
+            _add('files')
+        else:
+            for base_alias in BUILTIN_SLOT_BASE_PROFILES[cap]:
+                _add(base_alias)
+        # Provider metadata may only ADD valid known profiles, never weaken builtin floors.
+        for dp in desc_profiles:
+            _add(dp)
+    else:
+        # Third-party custom slot: NEVER infer from `adapter=exec/web/gui` and NEVER trust raw
+        # provider self-declaration to authorize unregistered slots under enforced policies!
+        trusted_entry = (trusted_slot_profiles or {}).get(cap)
+        if trusted_entry is not None:
+            if not isinstance(trusted_entry, (list, tuple)) or len(trusted_entry) == 0:
+                raise PermissionError(f'capability-entitlement-denied:invalid_trusted_slot:{cap}')
+            _add('workspace')
+            for t_prof in trusted_entry:
+                try:
+                    _add(str(t_prof))
+                except ValueError as exc:
+                    raise PermissionError(f'capability-entitlement-denied:invalid_trusted_slot:{cap}') from exc
+            for dp in desc_profiles:
+                _add(dp)
+        elif enforced:
+            raise PermissionError(f'capability-entitlement-denied:unregistered_custom_slot:{cap}')
+        else:
+            _add('workspace')
+            for dp in desc_profiles:
+                _add(dp)
+
+    # Operation & access_mode additions (always additive)
+    if operation_kind == 'exec':
+        _add('exec')
+    elif operation_kind == 'code_interpreter':
+        _add('code_interpreter')
+    elif operation_kind == 'files':
+        _add('files')
+    elif operation_kind == 'recording':
+        _add('recording')
+    elif operation_kind == 'observation':
+        _add('observation')
+
+    if access_mode == 'control':
+        _add('observation')
+        _add('takeover')
+    elif access_mode == 'view' and (cap in OBSERVABLE_SANDBOX_SLOTS or operation_kind == 'observation'):
+        _add('observation')
+
+    return tuple(required)
+
+
 # ── Four-Layer Domain Identity Records ──────────────────────────────────────
 
 @dataclass(frozen=True)
@@ -259,6 +580,12 @@ class ExecutionBindingRecord:
     allocation_gen: int
     fencing_token: int
     remote_workspace_id: str = ''
+    last_activity_at: float = 0.0
+    remote_generation: int = 0
+    hibernation_gen: int = 0
+    state_version: int = 1
+    lifecycle_op_id: str = ''
+    lifecycle_op_expires_at: float = 0.0
     created_at: float = 0.0
     updated_at: float = 0.0
 
@@ -309,6 +636,16 @@ class CleanupObligationRecord:
     status: str  # VALID_CLEANUP_STATUSES
     attempts: int = 0
     last_error: str = ''
+    bp03_binding_auth_ref: str = ''
+    bp03_effect_auth_ref: str = ''
+    bp04_admission_ref: str = ''
+    provider_id: str = ''
+    connection_revision: int = 0
+    endpoint_origin: str = ''
+    executor_identity: str = ''
+    remote_workspace_id: str = ''
+    remote_generation: int = 0
+    fencing_token: int = 0
     created_at: float = 0.0
     updated_at: float = 0.0
 
@@ -670,6 +1007,62 @@ GOVERNED_SANDBOX_OPERATIONS: Mapping[str, GovernedOperationMapping] = {
         default_hitl_required=False,
         required_permissions=('sandbox:use', 'sandbox:exec'),
     ),
+    'sandbox.capabilities.list': GovernedOperationMapping(
+        operation_id='sandbox.capabilities.list',
+        capability_alias='workspace',
+        side_effect_class='read_only',
+        legacy_tool_names=('sandbox_list_capabilities',),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.capability.attach': GovernedOperationMapping(
+        operation_id='sandbox.capability.attach',
+        capability_alias='workspace',
+        side_effect_class='mutating',
+        legacy_tool_names=('sandbox_ensure_capability',),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.capability.attach_control': GovernedOperationMapping(
+        operation_id='sandbox.capability.attach_control',
+        capability_alias='takeover',
+        side_effect_class='high_risk_control',
+        legacy_tool_names=(),
+        default_hitl_required=True,
+        required_permissions=('sandbox:use', 'sandbox:observe', 'sandbox:takeover'),
+    ),
+    'sandbox.capability.detach': GovernedOperationMapping(
+        operation_id='sandbox.capability.detach',
+        capability_alias='workspace',
+        side_effect_class='mutating',
+        legacy_tool_names=(),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.workspace.hibernate': GovernedOperationMapping(
+        operation_id='sandbox.workspace.hibernate',
+        capability_alias='workspace',
+        side_effect_class='mutating',
+        legacy_tool_names=(),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.workspace.hydrate': GovernedOperationMapping(
+        operation_id='sandbox.workspace.hydrate',
+        capability_alias='workspace',
+        side_effect_class='mutating',
+        legacy_tool_names=(),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.workspace.reset': GovernedOperationMapping(
+        operation_id='sandbox.workspace.reset',
+        capability_alias='workspace',
+        side_effect_class='mutating',
+        legacy_tool_names=(),
+        default_hitl_required=False,
+        required_permissions=('sandbox:use',),
+    ),
     'sandbox.observe': GovernedOperationMapping(
         operation_id='sandbox.observe',
         capability_alias='observation',
@@ -711,11 +1104,18 @@ _LEGACY_TOOL_TO_OPERATION: Mapping[str, str] = {
 }
 
 
-def resolve_operation_mapping(operation_or_tool_name: str) -> GovernedOperationMapping:
-    """Resolve an operation ID or legacy tool name to its governed mapping (fail-closed on unknown)."""
+def resolve_operation_mapping(
+    operation_or_tool_name: str,
+    *,
+    args: Optional[Mapping[str, Any]] = None,
+) -> GovernedOperationMapping:
+    """Resolve an operation ID or legacy tool name (with parameter-aware escalation) fail-closed."""
     if not isinstance(operation_or_tool_name, str) or not operation_or_tool_name.strip():
         raise ValueError('sandbox-unknown-operation')
     key = operation_or_tool_name.strip()
+    if key in ('sandbox_ensure_capability', 'sandbox.capability.attach'):
+        if isinstance(args, Mapping) and str(args.get('access_mode') or '').strip().lower() == 'control':
+            return GOVERNED_SANDBOX_OPERATIONS['sandbox.capability.attach_control']
     if key in GOVERNED_SANDBOX_OPERATIONS:
         return GOVERNED_SANDBOX_OPERATIONS[key]
     if key in _LEGACY_TOOL_TO_OPERATION:
@@ -726,10 +1126,11 @@ def resolve_operation_mapping(operation_or_tool_name: str) -> GovernedOperationM
 def requires_hitl_approval(
     operation_or_tool_name: str,
     *,
+    args: Optional[Mapping[str, Any]] = None,
     additional_gated_names: Iterable[str] = (),
 ) -> bool:
     """Evaluate HITL approval additively across operation IDs and legacy names (fail-closed on unknown)."""
-    mapping = resolve_operation_mapping(operation_or_tool_name)
+    mapping = resolve_operation_mapping(operation_or_tool_name, args=args)
     if mapping.default_hitl_required:
         return True
     extra = {x.strip() for x in additional_gated_names if isinstance(x, str) and x.strip()}
@@ -765,6 +1166,8 @@ class NeutralSandboxWorkspacePort(Protocol):
         fencing_token: int,
         operation_id: str,
         cleanup_binding_id: str,
+        bp04_admission_ref: str = '',
+        bp03_effect_auth_ref: str = '',
     ) -> Dict[str, Any]: ...
 
 
@@ -795,6 +1198,81 @@ class NeutralSandboxExecPort(Protocol):
         *,
         expected_generation: int,
         fencing_token: int,
+    ) -> Dict[str, Any]: ...
+
+
+@runtime_checkable
+class NeutralSandboxCatalogPort(Protocol):
+    """Optional read-only dynamic capability catalog port for neutral sandbox adapters."""
+
+    def list_capabilities(self) -> List[Dict[str, Any]]: ...
+
+
+@runtime_checkable
+class NeutralSandboxCapabilityPort(Protocol):
+    """Optional fenced dynamic capability mount/detach port for neutral sandbox adapters."""
+
+    def attach_capability(
+        self,
+        remote_workspace_id: str,
+        *,
+        capability_profile_ref: str,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]: ...
+
+    def detach_capability(
+        self,
+        remote_workspace_id: str,
+        *,
+        capability_profile_ref: str,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]: ...
+
+
+@runtime_checkable
+class NeutralSandboxLifecyclePort(Protocol):
+    """Optional fenced workspace hibernation & hydration port for neutral sandbox adapters."""
+
+    def hibernate_workspace(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        idempotency_key: str,
+        expected_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]: ...
+
+    def hydrate_workspace(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        idempotency_key: str,
+        expected_hibernation_generation: int,
+        fencing_token: int,
+    ) -> Dict[str, Any]: ...
+
+    def get_hibernation_status(self, remote_workspace_id: str) -> Dict[str, Any]: ...
+
+
+@runtime_checkable
+class NeutralSandboxCleanupReceiptPort(Protocol):
+    """Optional read-only cleanup verification port returning effect-boundary deletion receipts."""
+
+    def get_cleanup_receipt(
+        self,
+        remote_workspace_id: str,
+        *,
+        operation_id: str,
+        expected_generation: int,
+        cleanup_binding_id: str,
     ) -> Dict[str, Any]: ...
 
 

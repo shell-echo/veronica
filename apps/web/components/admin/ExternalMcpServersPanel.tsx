@@ -18,11 +18,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  AdminSectionIcon,
-  GovernedModuleIcon,
-  StatusBadgeIcon,
-} from '@/components/ui/semanticIcons';
+import { GovernedModuleIcon } from '@/components/ui/semanticIcons';
 import { Switch } from '@/components/ui/switch';
 
 interface ExternalMcpServerSummary {
@@ -175,18 +171,15 @@ export function ExternalMcpServersPanel({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-start gap-2.5">
-              <AdminSectionIcon section="security" badged size="sm" />
-              <div className="min-w-0">
-                <CardTitle className="text-sm">
-                  {zh ? 'Agent 核心能力就绪诊断' : 'Agent Core Capability Diagnostics'}
-                </CardTitle>
-                <CardDescription className="mt-1 text-xs">
-                  {zh
-                    ? '实时检测并行子代理、受治理外部 MCP 延迟加载与隔离长期记忆底座状态。'
-                    : 'Live readiness status for parallel subagents, deferred external MCP loading, and isolated long-term memory.'}
-                </CardDescription>
-              </div>
+            <div className="min-w-0">
+              <CardTitle className="text-sm">
+                {zh ? 'Agent 核心能力就绪诊断' : 'Agent Core Capability Diagnostics'}
+              </CardTitle>
+              <CardDescription className="mt-1 text-xs">
+                {zh
+                  ? '实时检测并行子代理、受治理外部 MCP 延迟加载与隔离长期记忆底座状态。'
+                  : 'Live readiness status for parallel subagents, deferred external MCP loading, and isolated long-term memory.'}
+              </CardDescription>
             </div>
             <Button type="button" variant="outline" size="xs" onClick={() => void loadAll()} disabled={loading}>
               <RefreshCw className={cn('mr-1 size-3 shrink-0', loading && 'animate-spin')} />
@@ -210,10 +203,6 @@ export function ExternalMcpServersPanel({
                     <span className="truncate">{zh ? '并行只读子代理' : 'Parallel Subagents'}</span>
                   </span>
                   <Badge variant={caps?.subagent_delegation?.available ? 'success' : 'secondary'} className="text-[10px]">
-                    <StatusBadgeIcon
-                      status={caps?.subagent_delegation?.available ? 'ready' : 'disabled'}
-                      className="size-3 shrink-0"
-                    />
                     {caps?.subagent_delegation?.available ? (zh ? '就绪' : 'Ready') : (zh ? '未启用' : 'Off')}
                   </Badge>
                 </div>
@@ -231,10 +220,6 @@ export function ExternalMcpServersPanel({
                     <span className="truncate">{zh ? '外部 MCP 延迟加载' : 'Deferred External MCP'}</span>
                   </span>
                   <Badge variant="outline" className="text-[10px] tabular-nums">
-                    <StatusBadgeIcon
-                      status={(caps?.external_mcp?.registered_servers ?? servers.length) > 0 ? 'active' : 'discoverable'}
-                      className="size-3 shrink-0"
-                    />
                     {caps?.external_mcp?.registered_servers ?? servers.length} {zh ? '台' : 'servers'}
                   </Badge>
                 </div>
@@ -254,10 +239,6 @@ export function ExternalMcpServersPanel({
                     <span className="truncate">{zh ? '隔离长期记忆' : 'Isolated Long-Term Memory'}</span>
                   </span>
                   <Badge variant={caps?.long_term_memory?.available ? 'success' : 'secondary'} className="text-[10px]">
-                    <StatusBadgeIcon
-                      status={caps?.long_term_memory?.available ? 'ready' : 'disabled'}
-                      className="size-3 shrink-0"
-                    />
                     {caps?.long_term_memory?.backend || (caps?.long_term_memory?.available ? 'ready' : 'off')}
                   </Badge>
                 </div>
@@ -274,18 +255,15 @@ export function ExternalMcpServersPanel({
 
       <Card>
         <CardHeader className="pb-3">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <AdminSectionIcon section="mcp" badged size="sm" />
-            <div className="min-w-0">
-              <CardTitle className="text-sm">
-                {zh ? '受治理外部 MCP 服务器（Streamable HTTP）' : 'Governed External MCP Servers (Streamable HTTP)'}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {zh
-                  ? '通过 HTTPS + Pinned Egress 策略安全接入外部只读工具。所有认证令牌仅存内存且绝不回显。'
-                  : 'Connect external MCP tool servers over HTTPS with SSRF-pinned egress. Auth tokens are write-only and never echoed.'}
-              </CardDescription>
-            </div>
+          <div className="min-w-0">
+            <CardTitle className="text-sm">
+              {zh ? '受治理外部 MCP 服务器（Streamable HTTP）' : 'Governed External MCP Servers (Streamable HTTP)'}
+            </CardTitle>
+            <CardDescription className="text-xs">
+              {zh
+                ? '通过 HTTPS + Pinned Egress 策略安全接入外部只读工具。所有认证令牌仅存内存且绝不回显。'
+                : 'Connect external MCP tool servers over HTTPS with SSRF-pinned egress. Auth tokens are write-only and never echoed.'}
+            </CardDescription>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -298,12 +276,11 @@ export function ExternalMcpServersPanel({
               {servers.map((srv) => (
                 <div key={srv.server_id} className="min-w-0 rounded-lg border bg-card p-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
                       <GovernedModuleIcon
                         moduleId={`mcp.${srv.server_id}`}
                         sourceKind="mcp_projection"
-                        badged
-                        size="sm"
+                        className="mt-0.5 size-4 shrink-0"
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -330,19 +307,13 @@ export function ExternalMcpServersPanel({
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Badge variant={srv.enabled ? 'success' : 'secondary'} className="text-[10px]">
-                      <StatusBadgeIcon status={srv.enabled ? 'enabled' : 'disabled'} className="size-3 shrink-0" />
                       {srv.enabled ? (zh ? '已启用' : 'Enabled') : (zh ? '已停用' : 'Disabled')}
                     </Badge>
                     <Badge variant={srv.require_read_only ? 'outline' : 'warning'} className="text-[10px]">
-                      <StatusBadgeIcon
-                        status={srv.require_read_only ? 'verified' : 'warning'}
-                        className="size-3 shrink-0"
-                      />
                       {srv.require_read_only ? (zh ? '强制只读' : 'Read-Only Enforced') : (zh ? '允许写操作' : 'Write Allowed')}
                     </Badge>
                     {srv.has_auth && (
                       <Badge variant="secondary" className="text-[10px]">
-                        <StatusBadgeIcon status="approved" className="size-3 shrink-0" />
                         {zh ? '已配置认证' : 'Auth Configured'}
                       </Badge>
                     )}

@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
-import { AdminSectionIcon, StatusBadgeIcon } from '@/components/ui/semanticIcons';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ModelIconPicker } from '@/components/admin/ModelIconPicker';
@@ -906,12 +905,9 @@ export function ModelOfferingsPanel({
   return (
     <div className="space-y-4 pt-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <AdminSectionIcon section="models" badged size="sm" />
-          <div className="min-w-0">
-            <h3 className="text-base font-semibold tracking-tight">{t('admin.offerings.sectionTitle')}</h3>
-            <p className="text-xs text-muted-foreground">{t('admin.offerings.sectionDesc')}</p>
-          </div>
+        <div className="min-w-0">
+          <h3 className="text-base font-semibold tracking-tight">{t('admin.offerings.sectionTitle')}</h3>
+          <p className="text-xs text-muted-foreground">{t('admin.offerings.sectionDesc')}</p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void loadAll()}>
           <RefreshCw className="size-3.5 shrink-0" /> {t('common.refresh')}
@@ -950,10 +946,7 @@ export function ModelOfferingsPanel({
           {canWrite && (
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <AdminSectionIcon section="models" badged size="sm" />
-                  <CardTitle className="text-sm">{t('admin.offerings.registerCard')}</CardTitle>
-                </div>
+                <CardTitle className="text-sm">{t('admin.offerings.registerCard')}</CardTitle>
               </CardHeader>
               <CardContent>
                 {providers.length === 0 ? (
@@ -1152,10 +1145,6 @@ export function ModelOfferingsPanel({
                             </span>
                             <span className="font-mono text-xs font-semibold">{off.offering_id}</span>
                             <Badge variant={off.enabled ? 'success' : 'secondary'} className="font-mono text-[10px] tabular-nums">
-                              <StatusBadgeIcon
-                                status={off.enabled ? 'enabled' : 'disabled'}
-                                className="size-3 shrink-0"
-                              />
                               {off.enabled ? t('common.enabled') : t('common.disabled')} · v{off.version}
                             </Badge>
                           </div>
@@ -1378,10 +1367,7 @@ export function ModelOfferingsPanel({
           {canWrite && (
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <AdminSectionIcon section="models" badged size="sm" />
-                  <CardTitle className="text-sm">{t('admin.offerings.rolesRegisterCard')}</CardTitle>
-                </div>
+                <CardTitle className="text-sm">{t('admin.offerings.rolesRegisterCard')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateRole} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1492,10 +1478,6 @@ export function ModelOfferingsPanel({
                             {r.builtin ? t('admin.offerings.roleBuiltin') : t('admin.offerings.roleCustom')}
                           </Badge>
                           <Badge variant={r.enabled ? 'success' : 'secondary'} className="font-mono text-[10px] tabular-nums">
-                            <StatusBadgeIcon
-                              status={r.enabled ? 'enabled' : 'disabled'}
-                              className="size-3 shrink-0"
-                            />
                             {r.enabled ? t('common.enabled') : t('common.disabled')} · v{r.version}
                           </Badge>
                         </div>
@@ -1600,10 +1582,7 @@ export function ModelOfferingsPanel({
           {canWrite && (
             <Card>
               <CardHeader className="pb-2">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <AdminSectionIcon section="routing" badged size="sm" />
-                  <CardTitle className="text-sm">{t('admin.offerings.rulesRegisterCard')}</CardTitle>
-                </div>
+                <CardTitle className="text-sm">{t('admin.offerings.rulesRegisterCard')}</CardTitle>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateRule} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -1800,10 +1779,6 @@ export function ModelOfferingsPanel({
                               </Badge>
                             )}
                             <Badge variant={rule.enabled ? 'success' : 'secondary'} className="font-mono text-[10px] tabular-nums">
-                              <StatusBadgeIcon
-                                status={rule.enabled ? 'enabled' : 'disabled'}
-                                className="size-3 shrink-0"
-                              />
                               {rule.enabled ? t('common.enabled') : t('common.disabled')} · v{rule.version}
                             </Badge>
                           </div>
@@ -1994,13 +1969,8 @@ export function ModelOfferingsPanel({
 
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <AdminSectionIcon section="routing" badged size="sm" />
-                <div className="min-w-0">
-                  <CardTitle className="text-sm">{t('admin.offerings.ruleEvalCard')}</CardTitle>
-                  <CardDescription className="text-xs">{t('admin.offerings.ruleEvalDesc')}</CardDescription>
-                </div>
-              </div>
+              <CardTitle className="text-sm">{t('admin.offerings.ruleEvalCard')}</CardTitle>
+              <CardDescription className="text-xs">{t('admin.offerings.ruleEvalDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <form onSubmit={handleEvaluateRules} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2069,10 +2039,6 @@ export function ModelOfferingsPanel({
                 <div className="space-y-2 rounded-lg border border-border bg-muted/30 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={ruleEvaluation.matched ? 'success' : 'destructive'} className="font-mono text-xs">
-                      <StatusBadgeIcon
-                        status={ruleEvaluation.matched ? 'ready' : 'rejected'}
-                        className="size-3 shrink-0"
-                      />
                       {ruleEvaluation.matched && ruleEvaluation.matched_rule
                         ? t('admin.offerings.ruleEvalMatched', {
                             rule: ruleEvaluation.matched_rule.rule_id,
@@ -2117,13 +2083,8 @@ export function ModelOfferingsPanel({
       {subTab === 'resolver' && (
         <Card>
           <CardHeader className="pb-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <AdminSectionIcon section="routing" badged size="sm" />
-              <div className="min-w-0">
-                <CardTitle className="text-sm">{t('admin.offerings.resolverCard')}</CardTitle>
-                <CardDescription className="text-xs">{t('admin.offerings.resolverDesc')}</CardDescription>
-              </div>
-            </div>
+            <CardTitle className="text-sm">{t('admin.offerings.resolverCard')}</CardTitle>
+            <CardDescription className="text-xs">{t('admin.offerings.resolverDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <form onSubmit={handleSimulateResolve} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2249,10 +2210,6 @@ export function ModelOfferingsPanel({
               <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={resolution.matched ? 'success' : 'destructive'} className="font-mono text-xs">
-                    <StatusBadgeIcon
-                      status={resolution.matched ? 'ready' : 'rejected'}
-                      className="size-3 shrink-0"
-                    />
                     {resolution.matched
                       ? t('admin.offerings.resolverMatched', { reason: resolution.reason })
                       : t('admin.offerings.resolverRejected', { reason: resolution.reason })}
@@ -2434,9 +2391,8 @@ export function ModelOfferingsPanel({
             <Card>
               <CardContent className="grid grid-cols-1 gap-3 p-3.5 md:grid-cols-2">
                 <div>
-                  <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-                    <AdminSectionIcon section="routing" badged size="sm" />
-                    <span>{t('admin.offerings.kpiTopRules')}</span>
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    {t('admin.offerings.kpiTopRules')}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {analytics.by_rule.slice(0, 6).map((r) => (
@@ -2448,9 +2404,8 @@ export function ModelOfferingsPanel({
                   </div>
                 </div>
                 <div>
-                  <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-                    <AdminSectionIcon section="models" badged size="sm" />
-                    <span>{t('admin.offerings.kpiTopModels')}</span>
+                  <div className="text-[11px] font-medium text-muted-foreground">
+                    {t('admin.offerings.kpiTopModels')}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {analytics.by_model.slice(0, 6).map((m) => {
@@ -2484,13 +2439,8 @@ export function ModelOfferingsPanel({
 
           <Card>
             <CardHeader className="pb-2">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <AdminSectionIcon section="routing" badged size="sm" />
-                <div className="min-w-0">
-                  <CardTitle className="text-sm">{t('admin.offerings.decisionsCard')}</CardTitle>
-                  <CardDescription className="text-xs">{t('admin.offerings.decisionsDesc')}</CardDescription>
-                </div>
-              </div>
+              <CardTitle className="text-sm">{t('admin.offerings.decisionsCard')}</CardTitle>
+              <CardDescription className="text-xs">{t('admin.offerings.decisionsDesc')}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <form
@@ -2610,7 +2560,6 @@ export function ModelOfferingsPanel({
                             {d.executed_offering_id && <span>{d.executed_offering_id}</span>}
                             {d.failover_used && (
                               <Badge variant="warning" className="font-mono text-[10px]">
-                                <StatusBadgeIcon status="warning" className="size-3 shrink-0" />
                                 {t('admin.offerings.decisionsFailoverBadge')}
                               </Badge>
                             )}
@@ -2628,10 +2577,6 @@ export function ModelOfferingsPanel({
                               }
                               className="font-mono text-[10px] tabular-nums"
                             >
-                              <StatusBadgeIcon
-                                status={d.outcome === 'succeeded' ? 'completed' : d.outcome}
-                                className="size-3 shrink-0"
-                              />
                               {d.outcome}
                               {d.executed_latency_ms > 0 ? ` · ${d.executed_latency_ms}ms` : ''}
                             </Badge>

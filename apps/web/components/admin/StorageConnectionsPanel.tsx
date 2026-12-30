@@ -18,7 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
-import { AdminSectionIcon, StatusBadgeIcon } from '@/components/ui/semanticIcons';
+import { StatusBadgeIcon } from '@/components/ui/semanticIcons';
 import { Switch } from '@/components/ui/switch';
 import type { StorageAllowedOperation, StorageBackendKind, StorageConnectionRecord } from '@/lib/preview/contract';
 import { listStorageConnections } from '@/lib/preview/api';
@@ -198,18 +198,15 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
     <Card data-testid="storage-connections-panel">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <AdminSectionIcon section="storage" badged size="sm" />
-            <div className="min-w-0 space-y-1">
-              <CardTitle className="text-sm">
-                <span>{zh ? '对象存储与云文件系统连接治理' : 'Object Storage & Cloud FS Connections'}</span>
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed">
-                {zh
-                  ? '按租户注册受控 S3 / OSS / GCS / MinIO 与 NFS / EFS / CFS / 租户云盘连接。凭据仅通过逻辑密钥 ID（logical_secret_id）在服务端受控解析，绝不向浏览器下发桶密钥或宿主机路径。'
-                  : 'Register tenant-scoped S3/OSS/GCS/MinIO and NFS/EFS/CFS/Drive mounts. Credentials resolve server-side via logical_secret_id and are never sent to browsers.'}
-              </CardDescription>
-            </div>
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="text-sm">
+              <span>{zh ? '对象存储与云文件系统连接治理' : 'Object Storage & Cloud FS Connections'}</span>
+            </CardTitle>
+            <CardDescription className="text-xs leading-relaxed">
+              {zh
+                ? '按租户注册受控 S3 / OSS / GCS / MinIO 与 NFS / EFS / CFS / 租户云盘连接。凭据仅通过逻辑密钥 ID（logical_secret_id）在服务端受控解析，绝不向浏览器下发桶密钥或宿主机路径。'
+                : 'Register tenant-scoped S3/OSS/GCS/MinIO and NFS/EFS/CFS/Drive mounts. Credentials resolve server-side via logical_secret_id and are never sent to browsers.'}
+            </CardDescription>
           </div>
           <Button type="button" variant="ghost" size="icon-sm" className="size-7 shrink-0" disabled={loading} onClick={() => void loadConnections()}>
             <RefreshCw className={cn('size-3.5 shrink-0', loading && 'animate-spin')} />
@@ -249,7 +246,6 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
                       }
                       className="text-[10px] uppercase"
                     >
-                      <StatusBadgeIcon status={conn.state} className="size-3 shrink-0" />
                       {conn.state}
                     </Badge>
                     <span className="font-mono text-[10px] text-muted-foreground tabular-nums">v{conn.version}</span>

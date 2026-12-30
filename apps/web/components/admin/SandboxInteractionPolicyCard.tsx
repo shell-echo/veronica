@@ -20,7 +20,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
-import { AdminSectionIcon } from '@/components/ui/semanticIcons';
 import { Switch } from '@/components/ui/switch';
 
 export type InteractionPreset = 'instant' | 'balanced' | 'humanized' | 'custom';
@@ -350,29 +349,26 @@ export function SandboxInteractionPolicyCard({
     <Card data-testid="sandbox-interaction-policy-card">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 items-start gap-2.5">
-            <AdminSectionIcon section="sandboxes" badged size="sm" />
-            <div className="min-w-0 space-y-1">
-              <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-                <span>{zh ? '沙箱交互与拟人策略' : 'Sandbox Interaction Policy'}</span>
-                {sourceBadge}
-                {serverData && (
-                  <span className="font-mono text-[10px] font-normal text-muted-foreground tabular-nums">
-                    v{serverData.scope_version}
-                  </span>
-                )}
-                {activePreset === 'custom' && (
-                  <Badge variant="outline" className="text-[10px]">
-                    {zh ? '自定义' : 'Custom'}
-                  </Badge>
-                )}
-              </CardTitle>
-              <CardDescription className="text-xs leading-relaxed">
-                {zh
-                  ? '配置 AI 在沙箱浏览器与桌面中的可见鼠标轨迹、点击反馈、打字节奏与滚动方式。策略配置在执行层生效，不额外占用模型上下文。'
-                  : 'Configure visible AI cursor motion, click feedback, typing cadence, and scroll smoothness at the sandbox execution boundary without consuming extra model context.'}
-              </CardDescription>
-            </div>
+          <div className="min-w-0 space-y-1">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{zh ? '沙箱交互与拟人策略' : 'Sandbox Interaction Policy'}</span>
+              {sourceBadge}
+              {serverData && (
+                <span className="font-mono text-[10px] font-normal text-muted-foreground tabular-nums">
+                  v{serverData.scope_version}
+                </span>
+              )}
+              {activePreset === 'custom' && (
+                <Badge variant="outline" className="text-[10px]">
+                  {zh ? '自定义' : 'Custom'}
+                </Badge>
+              )}
+            </CardTitle>
+            <CardDescription className="text-xs leading-relaxed">
+              {zh
+                ? '配置 AI 在沙箱浏览器与桌面中的可见鼠标轨迹、点击反馈、打字节奏与滚动方式。策略配置在执行层生效，不额外占用模型上下文。'
+                : 'Configure visible AI cursor motion, click feedback, typing cadence, and scroll smoothness at the sandbox execution boundary without consuming extra model context.'}
+            </CardDescription>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {apps.length > 0 && (

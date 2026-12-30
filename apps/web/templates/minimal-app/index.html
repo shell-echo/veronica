@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-locale="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Veronica Minimal App</title>
+    <script>
+      // Synchronous pre-mount theme & locale resolution prevents cold-load flashes and width reflows.
+      (() => {
+        try {
+          const root = document.documentElement;
+          const savedTheme = localStorage.getItem('veronica.minimal.theme');
+          const prefersDark =
+            window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          const theme =
+            savedTheme === 'dark' || savedTheme === 'light'
+              ? savedTheme
+              : prefersDark
+                ? 'dark'
+                : 'light';
+          root.dataset.theme = theme;
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
+
+          const savedLocale = localStorage.getItem('veronica.minimal.locale');
+          const navLang = (navigator.language || '').toLowerCase();
+          const locale =
+            savedLocale === 'zh-CN' || savedLocale === 'en'
+              ? savedLocale
+              : navLang.startsWith('zh')
+                ? 'zh-CN'
+                : 'en';
+          root.dataset.locale = locale;
+          root.lang = locale;
+        } catch {
+          // Storage disabled; keep default attributes.
+        }
+      })();
+    </script>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "name": "veronica-minimal-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimal copyable Vite 8 + React 19 + TypeScript custom SPA starter on the Veronica BFF contract",
+  "engines": {
+    "node": ">=26.0.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "typescript": "^7.1.2",
+    "vite": "8.4.4"
+  }
+}

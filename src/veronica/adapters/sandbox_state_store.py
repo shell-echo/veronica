@@ -2047,14 +2047,18 @@ class SqliteSandboxStateStore:
         lifecycle_op_id: str,
         lease_expires_at: float,
         idle_before_ts: Optional[float] = None,
+        ignore_lease_id: str = '',
         now: Optional[float] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         """Atomically claim a lifecycle transition AND register its operation-ledger intent in ONE tx."""
         if operation_kind not in _LIFECYCLE_OP_SOURCE_STATES:
             raise ValueError(f'sandbox-invalid-lifecycle-operation:{operation_kind}')
         req_source, target_mid_state = _LIFECYCLE_OP_SOURCE_STATES[operation_kind]
-        ts = time.time() if now is None else float(now)
+        ign_lid = str(ignore_lease_id or '').strip()
         with self._write_tx():
+            # Sample wall-clock time AFTER acquiring exclusive write lock so leases expiring
+            # during lock wait never spuriously reject lifecycle transitions.
+            ts = time.time() if now is None else float(now)
             b = self._conn.execute(
                 'SELECT * FROM sandbox_bindings WHERE tenant_id = ? AND session_id = ?',
                 (tenant_id, session_id),
@@ -2076,10 +2080,56 @@ class SqliteSandboxStateStore:
                     eff_act = max(float(b['last_activity_at'] or 0.0), float(b['updated_at'] or 0.0), float(b['created_at'] or 0.0))
                     if eff_act > float(idle_before_ts):
                         raise SandboxStateConflictError('sandbox-workspace-not-idle')
-                active_lease = self._conn.execute(
-                    'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = ? AND session_id = ? AND expires_at > ? LIMIT 1',
-                    (tenant_id, session_id, ts),
-                ).fetchone()
+                if ign_lid:
+                    active_lease = self._conn.execute(
+                        'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = ? AND session_id = ? AND expires_at > ? AND lease_id != ? LIMIT 1',
+                        (tenant_id, session_id, ts, ign_lid),
+                    ).fetchone()
+                else:
+                    active_lease = self._conn.execute(
+                        'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = ? AND session_id = ? AND expires_at > ? LIMIT 1',
+                        (tenant_id, session_id, ts),
+                    ).fetchone()
+                if active_lease is not None:
+                    raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
+            elif operation_kind == 'sandbox.capability.detach':
+                if ign_lid:
+                    active_lease = self._conn.execute(
+                        'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = ? AND session_id = ? AND expires_at > ? AND lease_id != ? LIMIT 1',
+                        (tenant_id, session_id, ts, ign_lid),
+                    ).fetchone()
+                else:
+                    active_lease = self._conn.execute(
+                        'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = ? AND session_id = ? AND expires_at > ? LIMIT 1',
+                        (tenant_id, session_id, ts),
+                    ).fetchone()
+                if active_lease is not None:
+                    raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
+            elif operation_kind == 'sandbox.capability.attach':
+                # Block slot mutations while foreground workspace work (`exec`, `python`, `files`,
+                # `live_connection`, `grant`, etc.) is actively leased, while allowing an enclosing
+                # agent turn (`turn` / `turn_stream`) to attach capabilities on demand.
+                if ign_lid:
+                    active_lease = self._conn.execute(
+                        """
+                        SELECT lease_id FROM sandbox_activity_leases
+                        WHERE tenant_id = ? AND session_id = ? AND expires_at > ?
+                          AND lease_kind NOT IN ('turn', 'turn_stream')
+                          AND lease_id != ?
+                        LIMIT 1
+                        """,
+                        (tenant_id, session_id, ts, ign_lid),
+                    ).fetchone()
+                else:
+                    active_lease = self._conn.execute(
+                        """
+                        SELECT lease_id FROM sandbox_activity_leases
+                        WHERE tenant_id = ? AND session_id = ? AND expires_at > ?
+                          AND lease_kind NOT IN ('turn', 'turn_stream')
+                        LIMIT 1
+                        """,
+                        (tenant_id, session_id, ts),
+                    ).fetchone()
                 if active_lease is not None:
                     raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
             frozen = self._conn.execute(
@@ -2369,7 +2419,15 @@ class SqliteSandboxStateStore:
                 if b is not None:
                     st = str(b['state'])
                     lop = str(b['lifecycle_op_id'] or '')
-                    if st in ('hibernating', 'hibernated', 'draining', 'revoked', 'workspace_lost') or lop:
+                    allow_turn_attach_renew = False
+                    if st == 'active' and lop and str(lrow['lease_kind'] or '') in ('turn', 'turn_stream'):
+                        op_r = self._conn.execute(
+                            'SELECT operation_kind FROM sandbox_operations WHERE operation_id = ?',
+                            (lop,),
+                        ).fetchone()
+                        if op_r is not None and str(op_r['operation_kind'] or '') == 'sandbox.capability.attach':
+                            allow_turn_attach_renew = True
+                    if st in ('hibernating', 'hibernated', 'draining', 'revoked', 'workspace_lost') or (lop and not allow_turn_attach_renew):
                         self._conn.execute('DELETE FROM sandbox_activity_leases WHERE lease_id = ?', (lease_id,))
                         fenced_err = SandboxStateConflictError('sandbox-foreground-lease-fenced', f'state={st} op={lop}')
                 if fenced_err is None:
@@ -4857,12 +4915,13 @@ class PostgresSandboxStateStore:
         lifecycle_op_id: str,
         lease_expires_at: float,
         idle_before_ts: Optional[float] = None,
+        ignore_lease_id: str = '',
         now: Optional[float] = None,
     ) -> Tuple[Dict[str, Any], Dict[str, Any]]:
         if operation_kind not in _LIFECYCLE_OP_SOURCE_STATES:
             raise ValueError(f'sandbox-invalid-lifecycle-operation:{operation_kind}')
         req_source, target_mid_state = _LIFECYCLE_OP_SOURCE_STATES[operation_kind]
-        ts = time.time() if now is None else float(now)
+        ign_lid = str(ignore_lease_id or '').strip()
 
         async def _op() -> Tuple[Dict[str, Any], Dict[str, Any]]:
             async with self._pool.acquire() as conn:
@@ -4871,6 +4930,9 @@ class PostgresSandboxStateStore:
                         'SELECT * FROM sandbox_bindings WHERE tenant_id = $1 AND session_id = $2 FOR UPDATE',
                         tenant_id, session_id,
                     )
+                    # Sample wall-clock time AFTER acquiring row lock so leases expiring
+                    # during lock wait never spuriously reject lifecycle transitions.
+                    ts = time.time() if now is None else float(now)
                     if b_raw is None:
                         raise SandboxStateConflictError('sandbox-binding-version-mismatch')
                     b = dict(b_raw)
@@ -4885,10 +4947,53 @@ class PostgresSandboxStateStore:
                             eff_act = max(float(b.get('last_activity_at') or 0.0), float(b.get('updated_at') or 0.0), float(b.get('created_at') or 0.0))
                             if eff_act > float(idle_before_ts):
                                 raise SandboxStateConflictError('sandbox-workspace-not-idle')
-                        active_lease = await conn.fetchrow(
-                            'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3 LIMIT 1',
-                            tenant_id, session_id, ts,
-                        )
+                        if ign_lid:
+                            active_lease = await conn.fetchrow(
+                                'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3 AND lease_id != $4 LIMIT 1',
+                                tenant_id, session_id, ts, ign_lid,
+                            )
+                        else:
+                            active_lease = await conn.fetchrow(
+                                'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3 LIMIT 1',
+                                tenant_id, session_id, ts,
+                            )
+                        if active_lease is not None:
+                            raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
+                    elif operation_kind == 'sandbox.capability.detach':
+                        if ign_lid:
+                            active_lease = await conn.fetchrow(
+                                'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3 AND lease_id != $4 LIMIT 1',
+                                tenant_id, session_id, ts, ign_lid,
+                            )
+                        else:
+                            active_lease = await conn.fetchrow(
+                                'SELECT lease_id FROM sandbox_activity_leases WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3 LIMIT 1',
+                                tenant_id, session_id, ts,
+                            )
+                        if active_lease is not None:
+                            raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
+                    elif operation_kind == 'sandbox.capability.attach':
+                        if ign_lid:
+                            active_lease = await conn.fetchrow(
+                                """
+                                SELECT lease_id FROM sandbox_activity_leases
+                                WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3
+                                  AND lease_kind NOT IN ('turn', 'turn_stream')
+                                  AND lease_id != $4
+                                LIMIT 1
+                                """,
+                                tenant_id, session_id, ts, ign_lid,
+                            )
+                        else:
+                            active_lease = await conn.fetchrow(
+                                """
+                                SELECT lease_id FROM sandbox_activity_leases
+                                WHERE tenant_id = $1 AND session_id = $2 AND expires_at > $3
+                                  AND lease_kind NOT IN ('turn', 'turn_stream')
+                                LIMIT 1
+                                """,
+                                tenant_id, session_id, ts,
+                            )
                         if active_lease is not None:
                             raise SandboxStateConflictError('sandbox-workspace-active-foreground-lease')
                     frozen = await conn.fetchrow(
@@ -5144,7 +5249,7 @@ class PostgresSandboxStateStore:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
                     lrow = await conn.fetchrow(
-                        'SELECT tenant_id, session_id, lease_epoch, expires_at FROM sandbox_activity_leases WHERE lease_id = $1 FOR UPDATE',
+                        'SELECT tenant_id, session_id, lease_kind, lease_epoch, expires_at FROM sandbox_activity_leases WHERE lease_id = $1 FOR UPDATE',
                         lease_id,
                     )
                     ts = time.time() if now is None else float(now)
@@ -5167,7 +5272,15 @@ class PostgresSandboxStateStore:
                         elif b is not None:
                             st = str(b['state'])
                             lop = str(b.get('lifecycle_op_id') or '')
-                            if st in ('hibernating', 'hibernated', 'draining', 'revoked', 'workspace_lost') or lop:
+                            allow_turn_attach_renew = False
+                            if st == 'active' and lop and str(lrow.get('lease_kind') or '') in ('turn', 'turn_stream'):
+                                op_r = await conn.fetchrow(
+                                    'SELECT operation_kind FROM sandbox_operations WHERE operation_id = $1',
+                                    lop,
+                                )
+                                if op_r is not None and str(op_r.get('operation_kind') or '') == 'sandbox.capability.attach':
+                                    allow_turn_attach_renew = True
+                            if st in ('hibernating', 'hibernated', 'draining', 'revoked', 'workspace_lost') or (lop and not allow_turn_attach_renew):
                                 await conn.execute('DELETE FROM sandbox_activity_leases WHERE lease_id = $1', lease_id)
                                 fenced_err = SandboxStateConflictError('sandbox-foreground-lease-fenced', f'state={st} op={lop}')
                         if fenced_err is None:

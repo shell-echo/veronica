@@ -4078,6 +4078,432 @@ class TestSandboxHardeningAndLegacyCleanupRegressions(unittest.TestCase):
             self.assertEqual(b_cw_after['state'], 'revoked')
             self.assertEqual([c for c in stub.calls if c[0] in ('destroy_workspace', 'inspect_workspace')], [])
 
+    def test_neutral_async_202_and_unconfirmed_capability_mutations_freeze_outcome_unknown(self) -> None:
+        """Neutral attach/detach/hibernate/hydrate reject HTTP 202, pending, and unconfirmed bodies."""
+        class _StaticClient:
+            def __init__(self) -> None:
+                self.status = 200
+                self.payload: Any = {}
+
+            def request_json(self, method: str, url: str, payload: Any = None, headers: Any = None, timeout: Any = None):
+                return self.status, {}, self.payload
+
+        client = _StaticClient()
+        static_egress = SafeEgressPolicy(
+            allowed_schemes=('http',),
+            allow_loopback_hosts=('127.0.0.1',),
+            allow_loopback_ports=(9999,),
+            allow_http_for_loopback_only=True,
+        )
+        ad = NeutralHttpSandboxAdapter(
+            base_url='http://127.0.0.1:9999',
+            egress_policy=static_egress,
+            tenant_id='acme',
+            service_identity='http://127.0.0.1:9999',
+        )
+        ad._client = client  # type: ignore[assignment]
+
+        # 1) Direct adapter checks for attach_capability (including conflicting status/state, explicit null & non-bool flags)
+        for st, body, exp_status, exp_code in (
+            (202, {}, 202, 'sandbox-attach-capability-pending'),
+            (202, {'status': 'pending'}, 202, 'sandbox-attach-capability-pending'),
+            (202, {'attached': True}, 202, 'sandbox-attach-capability-pending'),
+            (200, {'status': 'attaching'}, 202, 'sandbox-attach-capability-pending'),
+            (200, {'pending': True}, 202, 'sandbox-attach-capability-pending'),
+            (200, {'status': 'completed', 'state': 'pending', 'attached': True}, 202, 'sandbox-attach-capability-pending'),
+            (200, {'pending': 'true', 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'pending': None, 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'accepted_pending': None, 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'status': None, 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'state': None, 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'pending': True, 'status': None, 'attached': True}, 502, 'sandbox-invalid-attach-response'),
+            (200, {'status': 'failed', 'attached': True}, 502, 'sandbox-attach-capability-unconfirmed'),
+            (200, {}, 502, 'sandbox-attach-capability-unconfirmed'),
+            (200, {'attached': False}, 502, 'sandbox-attach-capability-unconfirmed'),
+            (200, {'attached': 'true'}, 502, 'sandbox-invalid-attach-response'),
+        ):
+            client.status, client.payload = st, body
+            with self.assertRaises(SandboxBoundaryError) as cm_att:
+                ad.attach_capability(
+                    'ws-1', capability_profile_ref='document_render', operation_id='op-a',
+                    idempotency_key='ik-a', expected_generation=1, fencing_token=1,
+                )
+            self.assertEqual(cm_att.exception.status_code, exp_status, f'attach status {(st, body)}')
+            self.assertEqual(cm_att.exception.error_code, exp_code, f'attach case {(st, body)}')
+
+        for st, body in (
+            (200, {'attached': True, 'generation': 2}),
+            (201, {'status': 'attached', 'generation': 3}),
+        ):
+            client.status, client.payload = st, body
+            ok_att = ad.attach_capability(
+                'ws-1', capability_profile_ref='document_render', operation_id='op-a',
+                idempotency_key='ik-a', expected_generation=1, fencing_token=1,
+            )
+            self.assertIs(ok_att['attached'], True)
+
+        # 2) Direct adapter checks for detach_capability (including conflicting status/state, explicit null & non-bool flags)
+        for st, body, exp_status, exp_code in (
+            (202, {}, 202, 'sandbox-detach-capability-pending'),
+            (202, {'detached': True}, 202, 'sandbox-detach-capability-pending'),
+            (200, {'status': 'detaching'}, 202, 'sandbox-detach-capability-pending'),
+            (200, {'pending': True}, 202, 'sandbox-detach-capability-pending'),
+            (200, {'status': 'completed', 'state': 'pending', 'detached': True}, 202, 'sandbox-detach-capability-pending'),
+            (200, {'accepted_pending': 'true', 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'pending': None, 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'accepted_pending': None, 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'status': None, 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'state': None, 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'pending': True, 'status': None, 'detached': True}, 502, 'sandbox-invalid-detach-response'),
+            (200, {'status': 'failed', 'detached': True}, 502, 'sandbox-detach-capability-unconfirmed'),
+            (200, {}, 502, 'sandbox-detach-capability-unconfirmed'),
+            (200, {'detached': False}, 502, 'sandbox-detach-capability-unconfirmed'),
+            (200, {'detached': 'true'}, 502, 'sandbox-invalid-detach-response'),
+        ):
+            client.status, client.payload = st, body
+            with self.assertRaises(SandboxBoundaryError) as cm_det:
+                ad.detach_capability(
+                    'ws-1', capability_profile_ref='document_render', operation_id='op-d',
+                    idempotency_key='ik-d', expected_generation=1, fencing_token=1,
+                )
+            self.assertEqual(cm_det.exception.status_code, exp_status, f'detach status {(st, body)}')
+            self.assertEqual(cm_det.exception.error_code, exp_code, f'detach case {(st, body)}')
+
+        for st, body in (
+            (204, {}),
+            (200, {'detached': True}),
+            (200, {'status': 'detached'}),
+        ):
+            client.status, client.payload = st, body
+            ok_det = ad.detach_capability(
+                'ws-1', capability_profile_ref='document_render', operation_id='op-d',
+                idempotency_key='ik-d', expected_generation=1, fencing_token=1,
+            )
+            self.assertIs(ok_det['detached'], True)
+
+        # 3) Hibernate / Hydrate reject HTTP 202 AND HTTP 200 with pending / explicit null / conflicting status flags
+        for st, body, exp_status, exp_code in (
+            (202, {'state': 'HIBERNATED', 'hibernation_generation': 1}, 202, 'sandbox-hibernate-pending'),
+            (200, {'state': 'HIBERNATED', 'pending': True, 'hibernation_generation': 1}, 202, 'sandbox-hibernate-pending'),
+            (200, {'state': 'HIBERNATED', 'status': 'pending', 'hibernation_generation': 1}, 202, 'sandbox-hibernate-pending'),
+            (200, {'state': 'HIBERNATED', 'pending': 'true', 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+            (200, {'state': 'HIBERNATED', 'pending': None, 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+            (200, {'state': 'HIBERNATED', 'accepted_pending': None, 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+            (200, {'state': 'HIBERNATED', 'status': None, 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+            (200, {'state': None, 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+            (200, {'state': 'HIBERNATED', 'pending': True, 'status': None, 'hibernation_generation': 1}, 502, 'sandbox-invalid-hibernation-response'),
+        ):
+            client.status, client.payload = st, body
+            with self.assertRaises(SandboxBoundaryError) as cm_hib:
+                ad.hibernate_workspace('ws-1', operation_id='op-h', idempotency_key='ik-h', expected_generation=1, fencing_token=1)
+            self.assertEqual(cm_hib.exception.status_code, exp_status, f'hibernate status {(st, body)}')
+            self.assertEqual(cm_hib.exception.error_code, exp_code, f'hibernate case {(st, body)}')
+        for st, body, exp_status, exp_code in (
+            (202, {'state': 'READY', 'generation': 2}, 202, 'sandbox-hydrate-pending'),
+            (200, {'state': 'READY', 'status': 'pending', 'generation': 2}, 202, 'sandbox-hydrate-pending'),
+            (200, {'state': 'READY', 'pending': True, 'generation': 2}, 202, 'sandbox-hydrate-pending'),
+            (200, {'state': 'READY', 'pending': None, 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+            (200, {'state': 'READY', 'accepted_pending': None, 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+            (200, {'state': 'READY', 'status': None, 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+            (200, {'state': None, 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+            (200, {'state': 'READY', 'pending': True, 'status': None, 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+            (200, {'state': 'READY', 'status': 'failed', 'generation': 2}, 502, 'sandbox-invalid-hydration-response'),
+        ):
+            client.status, client.payload = st, body
+            with self.assertRaises(SandboxBoundaryError) as cm_hyd:
+                ad.hydrate_workspace('ws-1', operation_id='op-hy', idempotency_key='ik-hy', expected_hibernation_generation=1, fencing_token=1)
+            self.assertEqual(cm_hyd.exception.status_code, exp_status, f'hydrate status {(st, body)}')
+            self.assertEqual(cm_hyd.exception.error_code, exp_code, f'hydrate case {(st, body)}')
+
+        # 4) End-to-end runtime verification: Neutral HTTP 202 on attach & detach freezes `outcome_unknown` (NEVER completed!)
+        srv = _NeutralMockServer(dynamic_capabilities_flag=True)
+        base_url = srv.start()
+        self.addCleanup(srv.stop)
+        port = int(base_url.rsplit(':', 1)[1])
+        egress = SafeEgressPolicy(
+            allowed_schemes=('http', 'https'),
+            allow_loopback_hosts=('127.0.0.1',),
+            allow_loopback_ports=(port,),
+            allow_http_for_loopback_only=True,
+        )
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(
+                Path(td),
+                sandbox_provider=UnconfiguredSandboxAdapter(),
+                sandbox_egress_policy=egress,
+                enforce_capability_entitlements=True,
+            )
+            self.addCleanup(rt.close)
+            srv.bind_authority_runtime(rt)
+            _set_entitlement(rt, 'acme', allowed_sandbox_profiles=['workspace', 'exec', 'document_render'])
+            _bootstrap_session(rt, session_id='s-att-202', grant_id='g1')
+            _bootstrap_session(rt, session_id='s-det-202', grant_id='g2')
+            rt.upsert_tenant_sandbox_connection('acme', 'alice', 'acme', {
+                'connection_id': 'c-async', 'adapter_kind': 'neutral_http', 'endpoint_url': base_url,
+                'approved_profiles': ['workspace', 'exec', 'document_render'],
+            })
+            pr = rt.probe_tenant_sandbox_connection('acme', 'alice', 'acme', 'c-async')
+            self.assertTrue(pr['ctk_report']['all_required_passed'])
+            rt.transition_tenant_sandbox_connection_state('acme', 'alice', 'acme', 'c-async', {
+                'state': 'active', 'expected_version': pr['connection']['version'],
+            })
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 's-att-202', {'connection_id': 'c-async'})
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 's-det-202', {'connection_id': 'c-async'})
+
+            orig_call = NeutralHttpSandboxAdapter._call_json
+
+            def _call_attach_202(ad_self, method, path, **kw):
+                if method == 'POST' and path.endswith('/capabilities'):
+                    return 202, {}, {'operation_id': 'remote-att-202', 'status': 'pending'}
+                return orig_call(ad_self, method, path, **kw)
+
+            with patch.object(NeutralHttpSandboxAdapter, '_call_json', _call_attach_202):
+                with self.assertRaises(SandboxBoundaryError) as cm_rt_att:
+                    rt.ensure_session_sandbox_capability('acme', 'alice', 'acme', 's-att-202', 'office')
+            self.assertEqual(cm_rt_att.exception.error_code, 'sandbox-attach-capability-pending')
+            st = rt._get_sandbox_state_store(create=False)
+            assert st is not None
+            att_ops = [o for o in st.list_operations(tenant_id='acme', session_id='s-att-202') if o['operation_kind'] == 'sandbox.capability.attach']
+            self.assertEqual(len(att_ops), 1)
+            self.assertEqual(att_ops[0]['status'], 'outcome_unknown')
+            self.assertEqual(att_ops[0]['error_code'], 'sandbox-attach-capability-pending')
+            self.assertEqual(att_ops[0]['remote_operation_id'], 'remote-att-202')
+
+            def _call_detach_202(ad_self, method, path, **kw):
+                if method == 'DELETE' and '/capabilities/' in path:
+                    return 202, {}, {'operation_id': 'remote-det-202', 'status': 'pending'}
+                return orig_call(ad_self, method, path, **kw)
+
+            with patch.object(NeutralHttpSandboxAdapter, '_call_json', _call_detach_202):
+                with self.assertRaises(SandboxBoundaryError) as cm_rt_det:
+                    rt.detach_session_sandbox_capability('acme', 'alice', 'acme', 's-det-202', 'office')
+            self.assertEqual(cm_rt_det.exception.error_code, 'sandbox-detach-capability-pending')
+            det_ops = [o for o in st.list_operations(tenant_id='acme', session_id='s-det-202') if o['operation_kind'] == 'sandbox.capability.detach']
+            self.assertEqual(len(det_ops), 1)
+            self.assertEqual(det_ops[0]['status'], 'outcome_unknown')
+            self.assertEqual(det_ops[0]['error_code'], 'sandbox-detach-capability-pending')
+            self.assertEqual(det_ops[0]['remote_operation_id'], 'remote-det-202')
+
+    def test_foreground_lease_blocks_concurrent_capability_mutations_with_turn_attach_parity(self) -> None:
+        """Active foreground work leases block attach & detach; turn leases block detach while allowing on-demand attach."""
+        stub = _RichStubSandbox()
+        with tempfile.TemporaryDirectory() as td:
+            rt = MultiTenantPlatformRuntime(Path(td), sandbox_provider=stub)
+            self.addCleanup(rt.close)
+            _bootstrap_session(rt)
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 's1')
+            st = rt._get_sandbox_state_store(create=False)
+            assert st is not None
+
+            # 1) Active `exec` or `files` foreground lease MUST block BOTH attach and detach with 0 remote calls!
+            for kind_name in ('exec', 'files'):
+                stub.calls.clear()
+                with rt._sandbox_foreground_lease('acme', 's1', lease_kind=kind_name, ttl_seconds=60.0):
+                    with self.assertRaises(SandboxStateConflictError) as cm_a:
+                        rt.ensure_session_sandbox_capability('acme', 'alice', 'acme', 's1', 'office')
+                    self.assertEqual(cm_a.exception.code, 'sandbox-workspace-active-foreground-lease')
+                    with self.assertRaises(SandboxStateConflictError) as cm_d:
+                        rt.detach_session_sandbox_capability('acme', 'alice', 'acme', 's1', 'office')
+                    self.assertEqual(cm_d.exception.code, 'sandbox-workspace-active-foreground-lease')
+                self.assertEqual(stub.calls, [])
+
+            # 2) Active `turn` & `turn_stream` leases block `detach`, allow on-demand `attach`,
+            #    AND allow renewal during `sandbox.capability.attach`!
+            for turn_kind in ('turn', 'turn_stream'):
+                with rt._sandbox_foreground_lease('acme', 's1', lease_kind=turn_kind, ttl_seconds=60.0) as turn_h:
+                    stub.calls.clear()
+                    with self.assertRaises(SandboxStateConflictError) as cm_td:
+                        rt.detach_session_sandbox_capability('acme', 'alice', 'acme', 's1', 'office')
+                    self.assertEqual(cm_td.exception.code, 'sandbox-workspace-active-foreground-lease')
+                    self.assertEqual(stub.calls, [])
+
+                    # On-demand attach inside an active turn succeeds cleanly!
+                    att = rt.ensure_session_sandbox_capability('acme', 'alice', 'acme', 's1', 'office')
+                    self.assertEqual(att['capability'], 'office')
+
+                    # Renewing `turn` / `turn_stream` while `sandbox.capability.attach` holds `lifecycle_op_id` succeeds!
+                    b_cur = st.get_binding(tenant_id='acme', session_id='s1')
+                    assert b_cur is not None
+                    op_name = f'op_att_{turn_kind}_renew'
+                    b_att, _ = st.begin_lifecycle_operation(
+                        tenant_id='acme', session_id='s1', operation_kind='sandbox.capability.attach',
+                        request_ref=f'att-in-{turn_kind}', args_digest='att', expected_allocation_gen=b_cur['allocation_gen'],
+                        expected_state_version=b_cur['state_version'], lifecycle_op_id=op_name,
+                        lease_expires_at=time.time() + 60.0,
+                    )
+                    ep2 = st.renew_foreground_lease(lease_id=turn_h.lease_id, expected_epoch=turn_h.epoch, ttl_seconds=60.0)
+                    self.assertEqual(ep2, turn_h.epoch + 1)
+                    st.complete_lifecycle_operation(
+                        tenant_id='acme', session_id='s1', expected_allocation_gen=b_att['allocation_gen'],
+                        expected_state_version=b_att['state_version'], lifecycle_op_id=op_name,
+                        target_binding_state='active', op_status='completed',
+                    )
+
+            # 2b) `ignore_lease_id` consistently applies to hibernate as well as attach/detach!
+            with rt._sandbox_foreground_lease('acme', 's1', lease_kind='exec', ttl_seconds=60.0) as own_h:
+                b_cur = st.get_binding(tenant_id='acme', session_id='s1')
+                assert b_cur is not None
+                with self.assertRaises(SandboxStateConflictError):
+                    st.begin_lifecycle_operation(
+                        tenant_id='acme', session_id='s1', operation_kind='sandbox.workspace.hibernate',
+                        request_ref='hib-blocked', args_digest='hib', expected_allocation_gen=b_cur['allocation_gen'],
+                        expected_state_version=b_cur['state_version'], lifecycle_op_id='op_hib_blocked',
+                        lease_expires_at=time.time() + 60.0,
+                    )
+                b_hib_ign, _ = st.begin_lifecycle_operation(
+                    tenant_id='acme', session_id='s1', operation_kind='sandbox.workspace.hibernate',
+                    request_ref='hib-ign', args_digest='hib', expected_allocation_gen=b_cur['allocation_gen'],
+                    expected_state_version=b_cur['state_version'], lifecycle_op_id='op_hib_ign',
+                    lease_expires_at=time.time() + 60.0, ignore_lease_id=own_h.lease_id,
+                )
+                st.complete_lifecycle_operation(
+                    tenant_id='acme', session_id='s1', expected_allocation_gen=b_hib_ign['allocation_gen'],
+                    expected_state_version=b_hib_ign['state_version'], lifecycle_op_id='op_hib_ign',
+                    target_binding_state='active', op_status='failed', error_code='cancelled-test',
+                )
+
+            # 3) Once leases are released, detach succeeds cleanly!
+            det_ok = rt.detach_session_sandbox_capability('acme', 'alice', 'acme', 's1', 'office')
+            self.assertEqual(det_ok['capability'], 'office')
+
+        # 4) PostgreSQL SQL/logic parity for begin_lifecycle_operation & renew_foreground_lease!
+        import asyncio
+        from veronica.adapters.sandbox_state_store import PostgresSandboxStateStore
+
+        def _make_pg_store(conn_obj: Any) -> PostgresSandboxStateStore:
+            class _Pool:
+                def acquire(self):
+                    class _Acq:
+                        async def __aenter__(self_in):
+                            return conn_obj
+
+                        async def __aexit__(self_in, *exc):
+                            return False
+                    return _Acq()
+
+            pg = object.__new__(PostgresSandboxStateStore)
+            pg._pool = _Pool()
+            pg._run = lambda coro: asyncio.run(coro)  # type: ignore[assignment]
+            return pg
+
+        class _PgLeaseConn:
+            def __init__(self, active_lease_kind: Optional[str], active_lease_id: str = 'sbl_active') -> None:
+                self.active_lease_kind = active_lease_kind
+                self.active_lease_id = active_lease_id
+                self.seen_sqls: List[str] = []
+
+            async def fetchrow(self, sql: str, *args: Any):
+                self.seen_sqls.append(sql)
+                if 'FROM sandbox_bindings' in sql:
+                    return {
+                        'binding_id': 'sb_1', 'tenant_id': 'acme', 'session_id': 's1',
+                        'allocation_gen': 1, 'state_version': 1, 'fencing_token': 1,
+                        'state': 'active', 'lifecycle_op_id': '',
+                    }
+                if 'FROM sandbox_activity_leases' in sql:
+                    if self.active_lease_kind is None:
+                        return None
+                    if 'lease_id != $4' in sql and len(args) >= 4 and args[3] == self.active_lease_id:
+                        return None
+                    if "lease_kind NOT IN ('turn', 'turn_stream')" in sql and self.active_lease_kind in ('turn', 'turn_stream'):
+                        return None
+                    return {'lease_id': self.active_lease_id}
+                if 'INSERT INTO sandbox_operations' in sql:
+                    return {
+                        'operation_id': args[0], 'tenant_id': args[1], 'session_id': args[2],
+                        'request_ref': args[3], 'binding_id': args[4], 'allocation_gen': args[5],
+                        'fencing_token': args[6], 'operation_kind': args[7], 'args_digest': args[8],
+                        'status': 'pending', 'remote_operation_id': '', 'result_json': '{}',
+                        'error_code': '', 'reconciled_by': '', 'reconciliation_note': '',
+                        'created_at': args[9], 'updated_at': args[9],
+                    }
+                if 'UPDATE sandbox_bindings' in sql:
+                    return {
+                        'binding_id': 'sb_1', 'tenant_id': 'acme', 'session_id': 's1',
+                        'connection_id': 'c1', 'connection_revision': 1, 'adapter_kind': 'neutral_http',
+                        'allocation_gen': 1, 'state_version': 2, 'fencing_token': 1,
+                        'remote_workspace_id': 'ws-1', 'remote_generation': '1', 'hibernation_gen': '0',
+                        'state': 'hibernating', 'lifecycle_op_id': 'op_hib_ign',
+                        'approved_profiles_json': '["workspace"]', 'network_policy_ref': '',
+                        'guarantee_tier': 'durable_dedup_exec', 'endpoint_fencing_proven': 1,
+                        'last_activity_at': 1.0, 'created_at': 1.0, 'updated_at': 1.0,
+                    }
+                return None
+
+            def transaction(self):
+                class _Tx:
+                    async def __aenter__(self_in):
+                        return self_in
+
+                    async def __aexit__(self_in, *exc):
+                        return False
+                return _Tx()
+
+        # PostgreSQL blocks attach when active `exec` lease exists
+        pg_exec = _make_pg_store(_PgLeaseConn('exec'))
+        with self.assertRaises(SandboxStateConflictError) as cm_pg_att:
+            pg_exec.begin_lifecycle_operation(
+                tenant_id='acme', session_id='s1', operation_kind='sandbox.capability.attach',
+                request_ref='req-att', args_digest='dig-att', expected_allocation_gen=1, expected_state_version=1,
+                lifecycle_op_id='op-att-pg', lease_expires_at=time.time() + 60.0,
+            )
+        self.assertEqual(cm_pg_att.exception.code, 'sandbox-workspace-active-foreground-lease')
+
+        # PostgreSQL blocks detach when active `turn` or `turn_stream` lease exists
+        for pg_tk in ('turn', 'turn_stream'):
+            pg_turn = _make_pg_store(_PgLeaseConn(pg_tk))
+            with self.assertRaises(SandboxStateConflictError) as cm_pg_det:
+                pg_turn.begin_lifecycle_operation(
+                    tenant_id='acme', session_id='s1', operation_kind='sandbox.capability.detach',
+                    request_ref=f'req-det-{pg_tk}', args_digest='dig-det', expected_allocation_gen=1, expected_state_version=1,
+                    lifecycle_op_id=f'op-det-{pg_tk}', lease_expires_at=time.time() + 60.0,
+                )
+            self.assertEqual(cm_pg_det.exception.code, 'sandbox-workspace-active-foreground-lease')
+
+        # PostgreSQL honors `ignore_lease_id` on hibernate as well
+        pg_hib_ign = _make_pg_store(_PgLeaseConn('exec', active_lease_id='sbl_own'))
+        b_pg_ign, _ = pg_hib_ign.begin_lifecycle_operation(
+            tenant_id='acme', session_id='s1', operation_kind='sandbox.workspace.hibernate',
+            request_ref='r-hib-ign', args_digest='d-hib', expected_allocation_gen=1, expected_state_version=1,
+            lifecycle_op_id='op_hib_ign', lease_expires_at=time.time() + 60.0, ignore_lease_id='sbl_own',
+        )
+        self.assertEqual(b_pg_ign['state'], 'hibernating')
+
+        # PostgreSQL allows `turn` / `turn_stream` renewal during active `sandbox.capability.attach`
+        for pg_tk in ('turn', 'turn_stream'):
+            class _PgTurnRenewConn:
+                def __init__(self, lk: str) -> None:
+                    self.lk = lk
+                    self.updated = False
+
+                async def fetchrow(self, sql: str, *args: Any):
+                    if 'FROM sandbox_activity_leases' in sql:
+                        return {'tenant_id': 'acme', 'session_id': 's1', 'lease_kind': self.lk, 'lease_epoch': 1, 'expires_at': time.time() + 30.0}
+                    if 'FROM sandbox_bindings' in sql:
+                        return {'state': 'active', 'lifecycle_op_id': 'op_att_pg'}
+                    if 'FROM sandbox_operations' in sql:
+                        return {'operation_kind': 'sandbox.capability.attach'}
+                    return None
+
+                async def execute(self, sql: str, *args: Any) -> str:
+                    if 'UPDATE sandbox_activity_leases' in sql:
+                        self.updated = True
+                    return 'OK'
+
+                def transaction(self):
+                    class _Tx:
+                        async def __aenter__(self_in):
+                            return self_in
+
+                        async def __aexit__(self_in, *exc):
+                            return False
+                    return _Tx()
+
+            pg_ren_conn = _PgTurnRenewConn(pg_tk)
+            pg_ren = _make_pg_store(pg_ren_conn)
+            self.assertEqual(pg_ren.renew_foreground_lease(lease_id=f'sbl_{pg_tk}', expected_epoch=1, ttl_seconds=60.0), 2)
+            self.assertTrue(pg_ren_conn.updated)
+
 
 _LIVE_PG18_DSN = os.environ.get('VERONICA_TEST_POSTGRES_DSN', '').strip()
 try:

@@ -3,13 +3,17 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Bot,
+  Eye,
   KeyRound,
   Languages,
   Lock,
   Monitor,
   Moon,
+  Settings2,
   ShieldCheck,
   Sun,
+  type LucideIcon,
 } from 'lucide-react';
 import { useShellConfig } from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
@@ -22,6 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SectionIconBadge, type SemanticTone } from '@/components/ui/semanticIcons';
 
 interface LoginGateProps {
   sessionInfo: SessionInfoResponse;
@@ -29,6 +34,13 @@ interface LoginGateProps {
 }
 
 const KNOWN_PERSONA_IDS = new Set(['platform-admin', 'tenant-admin', 'agent-operator', 'auditor']);
+
+const PERSONA_VISUALS: Readonly<Record<string, { icon: LucideIcon; tone: SemanticTone }>> = {
+  'platform-admin': { icon: ShieldCheck, tone: 'emerald' },
+  'tenant-admin': { icon: Settings2, tone: 'blue' },
+  'agent-operator': { icon: Bot, tone: 'violet' },
+  auditor: { icon: Eye, tone: 'amber' },
+};
 
 /**
  * Authentication entry aligned with shadcn/ui login-04 split-card geometry and
@@ -156,24 +168,35 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                         const label = known ? t(`login.persona.${p.id}.label` as MessageKey) : p.label;
                         const desc = known ? t(`login.persona.${p.id}.desc` as MessageKey) : p.description;
                         const badge = known ? t(`login.persona.${p.id}.badge` as MessageKey) : p.badge;
+                        const personaVisual = PERSONA_VISUALS[p.id] ?? { icon: KeyRound, tone: 'neutral' as SemanticTone };
+                        const PersonaIcon = personaVisual.icon;
                         return (
                           <button
                             key={p.id}
                             type="button"
                             disabled={busyId !== null}
                             onClick={() => loginWithPersona(p.id)}
-                            className="group flex cursor-pointer flex-col justify-between rounded-xl border border-border/80 bg-card/65 p-3 text-left transition-all hover:border-foreground/25 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                            className="group flex cursor-pointer flex-col justify-between rounded-xl border border-border/80 bg-card/65 p-3 text-left transition-colors hover:border-foreground/25 hover:bg-accent/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                           >
                             <div>
-                              <div className="flex items-start justify-between gap-2">
-                                <span className="text-xs font-semibold text-foreground">{label}</span>
-                                <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
-                                  {badge}
-                                </Badge>
+                              <div className="flex items-start gap-2.5">
+                                <SectionIconBadge
+                                  tone={personaVisual.tone}
+                                  size="sm"
+                                  icon={<PersonaIcon className="size-3.5 shrink-0" aria-hidden="true" />}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-start justify-between gap-1.5">
+                                    <span className="truncate text-xs font-semibold text-foreground">{label}</span>
+                                    <Badge variant="secondary" className="shrink-0 font-mono text-[10px]">
+                                      {badge}
+                                    </Badge>
+                                  </div>
+                                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                                    {desc}
+                                  </p>
+                                </div>
                               </div>
-                              <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                                {desc}
-                              </p>
                             </div>
                             <div className="mt-2.5 flex items-center justify-between border-t border-border/50 pt-2 font-mono text-[10px] text-muted-foreground">
                               <span className="truncate">

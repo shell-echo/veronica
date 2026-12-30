@@ -15,6 +15,7 @@ import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillN
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import type { MessageKey } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
+import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +29,14 @@ import {
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+import {
+  AdminSectionIcon,
+  CapabilityProfileIcon,
+  ExtensionVisualIcon,
+  GovernedModuleIcon,
+  SkillVisualIcon,
+  StatusBadgeIcon,
+} from '@/components/ui/semanticIcons';
 
 export function formatCapabilityTag(raw: string, t: (key: MessageKey) => string): string {
   switch (raw.trim().toLowerCase()) {
@@ -263,19 +272,77 @@ export function CapabilityDetailDialog({
               ? `${selected.item.slashCommand} · ${selected.item.id}`
               : selected.item.plugin.id;
 
+  const dialogCatalogState =
+    selected.kind === 'tool' ||
+    selected.kind === 'sandbox_connection' ||
+    selected.kind === 'sandbox_profile' ||
+    selected.kind === 'backend_skill'
+      ? selected.item.catalog_state
+      : 'discoverable';
+
+  const dialogStatusBadgeClass = (state: string): string => {
+    switch (state) {
+      case 'dependencies_satisfied':
+        return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
+      case 'discoverable':
+        return 'border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300';
+      case 'requires_config_or_approval':
+        return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
+      case 'temporarily_unavailable':
+        return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300';
+      default:
+        return '';
+    }
+  };
+
+  const dialogStatusLabel =
+    dialogCatalogState === 'dependencies_satisfied' ||
+    dialogCatalogState === 'discoverable' ||
+    dialogCatalogState === 'requires_config_or_approval' ||
+    dialogCatalogState === 'temporarily_unavailable'
+      ? t(`capabilities.state.${dialogCatalogState}` as MessageKey)
+      : dialogCatalogState;
+
+  const headerIcon =
+    selected.kind === 'tool' ? (
+      <GovernedModuleIcon moduleId={selected.item.id} sourceKind={selected.item.source_kind} badged size="md" />
+    ) : selected.kind === 'sandbox_connection' ? (
+      <AdminSectionIcon section="sandboxes" badged size="md" />
+    ) : selected.kind === 'sandbox_profile' ? (
+      <CapabilityProfileIcon profileId={selected.item.alias || selected.item.canonical_ref} badged size="md" />
+    ) : selected.kind === 'backend_skill' ? (
+      <SkillVisualIcon skillId={selected.item.name} badged size="md" />
+    ) : selected.kind === 'ui_skill' ? (
+      <SkillVisualIcon skillId={selected.item.id} category={selected.item.category} badged size="md" />
+    ) : (
+      <ExtensionVisualIcon extensionId={selected.item.plugin.id} badged size="md" />
+    );
+
   return (
     <Dialog open={selected !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
-            <span>{title}</span>
-            {selected.kind === 'ui_skill' && (
-              <Badge variant="outline" className="font-mono text-[11px]">
-                {selected.item.slashCommand}
-              </Badge>
-            )}
-          </DialogTitle>
-          <DialogDescription className="font-mono text-xs">{subtitle}</DialogDescription>
+          <div className="flex items-start gap-3">
+            <div className="mt-0.5 shrink-0">{headerIcon}</div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
+                <span className="truncate">{title}</span>
+                {selected.kind === 'ui_skill' && (
+                  <Badge variant="outline" className="font-mono text-[11px]">
+                    {selected.item.slashCommand}
+                  </Badge>
+                )}
+                <Badge
+                  variant="outline"
+                  className={cn('inline-flex items-center gap-1 text-[10.5px] font-medium', dialogStatusBadgeClass(dialogCatalogState))}
+                >
+                  <StatusBadgeIcon status={dialogCatalogState} className="size-3 shrink-0" />
+                  <span>{dialogStatusLabel}</span>
+                </Badge>
+              </DialogTitle>
+              <DialogDescription className="truncate font-mono text-xs">{subtitle}</DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {/* 1. Governed Module / MCP Tool */}
@@ -283,9 +350,12 @@ export function CapabilityDetailDialog({
           <div className="space-y-4 text-xs">
             {selected.item.description && <p className="text-muted-foreground">{selected.item.description}</p>}
             <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3">
-              <div>
+              <div className="flex items-center gap-1.5">
                 <span className="text-muted-foreground">{t('capabilities.detail.stateLabel')}: </span>
-                <span className="font-mono font-medium">{selected.item.state}</span>
+                <span className="inline-flex items-center gap-1 font-mono font-medium">
+                  <StatusBadgeIcon status={selected.item.state} className="size-3 shrink-0" />
+                  <span>{selected.item.state}</span>
+                </span>
               </div>
               <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.riskLabel')}: </span>
@@ -344,8 +414,14 @@ export function CapabilityDetailDialog({
         {selected.kind === 'sandbox_connection' && (
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant="outline">{selected.item.state}</Badge>
-              <Badge variant="secondary">health: {selected.item.health_status}</Badge>
+              <Badge variant="outline" className="inline-flex items-center gap-1">
+                <StatusBadgeIcon status={selected.item.state} className="size-3 shrink-0" />
+                <span>{selected.item.state}</span>
+              </Badge>
+              <Badge variant="secondary" className="inline-flex items-center gap-1">
+                <StatusBadgeIcon status={selected.item.health_status} className="size-3 shrink-0" />
+                <span>health: {selected.item.health_status}</span>
+              </Badge>
               <Badge variant="outline">
                 {selected.item.endpoint_fencing_proven ? (
                   <ShieldCheck className="mr-1 size-3 text-emerald-600" />
@@ -366,8 +442,9 @@ export function CapabilityDetailDialog({
                 <div className="font-medium">{t('admin.capabilities.sandboxProfiles')}</div>
                 <div className="flex flex-wrap gap-1">
                   {selected.item.approved_profiles.map((p) => (
-                    <span key={p} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                      {p}
+                    <span key={p} className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
+                      <CapabilityProfileIcon profileId={p} className="size-3 shrink-0" />
+                      <span>{p}</span>
                     </span>
                   ))}
                 </div>

@@ -12,15 +12,14 @@ import {
   Download,
   ExternalLink,
   Eye,
-  FileCode2,
   FileText,
   FolderArchive,
   FolderKanban,
   Loader2,
   MessageSquare,
   Plus,
-  RefreshCw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Unlink,
@@ -54,6 +53,14 @@ import {
 import { resolvePreviewDescriptor } from '@/lib/preview/api';
 import type { PreviewDescriptor } from '@/lib/preview/contract';
 import { PreviewHost } from '@/components/preview/PreviewHost';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
+import {
+  AdminSectionIcon,
+  SectionIconBadge,
+  SkillVisualIcon,
+  StatusBadgeIcon,
+} from '@/components/ui/semanticIcons';
+import { AUTO_ROUTE_MODEL_ID, ModelIcon } from '@/components/workspace/ModelIcon';
 import { resolveLocalizedText, type WorkspaceSkill } from '@/plugins/registry';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -77,6 +84,8 @@ interface ProjectSessionItem {
   title?: string;
   state?: string;
   status?: string;
+  model?: string;
+  default_model?: string;
   tombstone_digest?: string;
 }
 
@@ -104,6 +113,7 @@ export interface ProjectsHubClientProps {
   entitledSkills?: WorkspaceSkill[];
   sessionTitles?: Record<string, string>;
   appId?: string;
+  defaultModel?: string;
   disabledSessionSwitch?: boolean;
   onSelectProjectId?: (projectId: string | null) => void;
   onOpenSession?: (sessionId: string, artifactRevisionId?: string) => void;
@@ -118,6 +128,7 @@ export function ProjectsHubClient({
   entitledSkills = [],
   sessionTitles,
   appId,
+  defaultModel,
   disabledSessionSwitch = false,
   onSelectProjectId,
   onOpenSession,
@@ -293,6 +304,11 @@ export function ProjectsHubClient({
     setEditInstructions(activeProject.instructions);
     setEditCaps(activeProject.capability_ids);
   }, [activeProject]);
+
+  const sessionById = useMemo(
+    () => new Map(availableSessions.map((s) => [s.session_id, s])),
+    [availableSessions],
+  );
 
   const erasedSessionIds = useMemo(() => {
     const set = new Set<string>();
@@ -718,7 +734,8 @@ export function ProjectsHubClient({
           <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
+                  <AdminSectionIcon section="projects" badged size="sm" />
                   <h1 className="text-lg font-semibold tracking-tight text-foreground">
                     {zh ? '项目空间' : 'Projects'}
                   </h1>
@@ -784,7 +801,7 @@ export function ProjectsHubClient({
               </div>
             ) : filteredProjects.length === 0 ? (
               <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed p-12 text-center">
-                <FolderKanban className="size-8 text-muted-foreground/60" />
+                <AdminSectionIcon section="projects" badged size="md" />
                 <div className="space-y-1">
                   <div className="text-sm font-medium text-foreground">
                     {zh ? '还没有创建项目空间' : 'No projects yet'}
@@ -831,14 +848,18 @@ export function ProjectsHubClient({
                       <div className="space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
-                            <span className={cn('size-2.5 shrink-0 rounded-full', accent.dot)} />
+                            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/50">
+                              <FolderKanban className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                            </span>
+                            <span className={cn('size-2 shrink-0 rounded-full', accent.dot)} />
                             <h3 className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
                               {proj.name}
                             </h3>
                           </div>
                           {proj.state === 'archived' && (
-                            <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
-                              {zh ? '已归档' : 'Archived'}
+                            <Badge variant="outline" className="inline-flex h-4 items-center gap-1 px-1.5 text-[10px]">
+                              <StatusBadgeIcon status="archived" className="size-2.5 shrink-0" />
+                              <span>{zh ? '已归档' : 'Archived'}</span>
                             </Badge>
                           )}
                         </div>
@@ -927,14 +948,24 @@ export function ProjectsHubClient({
             <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-card p-4 sm:gap-4 sm:p-5">
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn('size-3 shrink-0 rounded-full', (ACCENT_STYLES[activeProject.accent] ?? ACCENT_STYLES.slate).dot)} />
+                  <AdminSectionIcon section="projects" badged size="sm" />
+                  <span className={cn('size-2.5 shrink-0 rounded-full', (ACCENT_STYLES[activeProject.accent] ?? ACCENT_STYLES.slate).dot)} />
                   <h1 className="truncate text-lg font-semibold text-foreground">{activeProject.name}</h1>
                   <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
                     v{activeProject.version}
                   </Badge>
+                  {defaultModel && (
+                    <Badge variant="outline" className="inline-flex items-center gap-1 font-mono text-[10px]">
+                      <ModelIcon modelId={defaultModel} className="size-3.5 shrink-0" />
+                      <span className="max-w-[140px] truncate">
+                        {defaultModel === AUTO_ROUTE_MODEL_ID ? (zh ? '自动路由' : 'Auto route') : defaultModel}
+                      </span>
+                    </Badge>
+                  )}
                   {activeProject.state === 'archived' && (
-                    <Badge variant="secondary" className="text-[10px]">
-                      {zh ? '已归档' : 'Archived'}
+                    <Badge variant="secondary" className="inline-flex items-center gap-1 text-[10px]">
+                      <StatusBadgeIcon status="archived" className="size-3 shrink-0" />
+                      <span>{zh ? '已归档' : 'Archived'}</span>
                     </Badge>
                   )}
                 </div>
@@ -979,12 +1010,12 @@ export function ProjectsHubClient({
             <div className="flex flex-nowrap items-center gap-1 overflow-x-auto border-b pb-2.5 text-xs sm:flex-wrap">
               {(
                 [
-                  { id: 'sessions', label: zh ? `项目会话 (${linkedSessionIds.length})` : `Sessions (${linkedSessionIds.length})`, icon: MessageSquare },
-                  { id: 'config', label: zh ? '指令与能力' : 'Instructions & Skills', icon: Sparkles },
-                  { id: 'notes', label: zh ? `项目资料 (${activeProject.knowledge_notes.length})` : `Knowledge (${activeProject.knowledge_notes.length})`, icon: BookOpen },
-                  { id: 'artifacts', label: zh ? '跨会话产物' : 'Artifacts', icon: FolderArchive },
+                  { id: 'sessions', label: zh ? `项目会话 (${linkedSessionIds.length})` : `Sessions (${linkedSessionIds.length})`, icon: MessageSquare, tint: 'text-blue-600 dark:text-blue-400' },
+                  { id: 'config', label: zh ? '指令与能力' : 'Instructions & Skills', icon: SlidersHorizontal, tint: 'text-indigo-600 dark:text-indigo-400' },
+                  { id: 'notes', label: zh ? `项目资料 (${activeProject.knowledge_notes.length})` : `Knowledge (${activeProject.knowledge_notes.length})`, icon: BookOpen, tint: 'text-amber-600 dark:text-amber-400' },
+                  { id: 'artifacts', label: zh ? '跨会话产物' : 'Artifacts', icon: FolderArchive, tint: 'text-emerald-600 dark:text-emerald-400' },
                 ] as const
-              ).map(({ id, label, icon: Icon }) => (
+              ).map(({ id, label, icon: Icon, tint }) => (
                 <button
                   key={id}
                   type="button"
@@ -996,7 +1027,7 @@ export function ProjectsHubClient({
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
                   )}
                 >
-                  <Icon className="size-3.5" />
+                  <Icon className={cn('size-3.5 shrink-0', detailTab === id ? tint : 'text-muted-foreground')} />
                   <span>{label}</span>
                 </button>
               ))}
@@ -1046,12 +1077,22 @@ export function ProjectsHubClient({
                 </div>
 
                 {linkedSessionIds.length === 0 ? (
-                  <div className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-                    {zh ? '该项目尚未关联会话。可点击上方「使用项目指令新建对话」或关联已有会话。' : 'No sessions linked to this project yet.'}
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
+                    <SectionIconBadge
+                      tone="blue"
+                      size="sm"
+                      icon={<MessageSquare className="size-3.5 shrink-0" aria-hidden="true" />}
+                    />
+                    <span>
+                      {zh ? '该项目尚未关联会话。可点击上方「使用项目指令新建对话」或关联已有会话。' : 'No sessions linked to this project yet.'}
+                    </span>
                   </div>
                 ) : (
                   <div className="divide-y rounded-xl border bg-card">
-                    {linkedSessionIds.map((sid) => (
+                    {linkedSessionIds.map((sid) => {
+                      const sessionRecord = sessionById.get(sid);
+                      const sessionModel = sessionRecord?.model || sessionRecord?.default_model || '';
+                      return (
                       <div key={sid} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
                         <button
                           type="button"
@@ -1066,6 +1107,12 @@ export function ProjectsHubClient({
                           </div>
                         </button>
                         <div className="flex shrink-0 items-center gap-2">
+                          {sessionModel && (
+                            <Badge variant="secondary" className="hidden items-center gap-1 font-mono text-[10px] sm:inline-flex">
+                              <ModelIcon modelId={sessionModel} className="size-3.5 shrink-0" />
+                              <span className="max-w-[120px] truncate">{sessionModel}</span>
+                            </Badge>
+                          )}
                           <Button
                             type="button"
                             variant="outline"
@@ -1090,7 +1137,8 @@ export function ProjectsHubClient({
                           </Button>
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1099,6 +1147,27 @@ export function ProjectsHubClient({
             {/* Tab 2: Instructions & Capabilities */}
             {detailTab === 'config' && (
               <div className="space-y-5 rounded-xl border bg-card p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3.5">
+                  <div className="flex items-center gap-2.5">
+                    <AdminSectionIcon section="capabilities" badged size="sm" />
+                    <div>
+                      <div className="text-xs font-semibold text-foreground">
+                        {zh ? '项目指令与能力配置' : 'Project Instructions & Capabilities'}
+                      </div>
+                      <div className="text-[11px] text-muted-foreground">
+                        {zh ? '配置项目元信息、自动注入指令及默认启用的技能。' : 'Configure metadata, system instructions, and default bound skills.'}
+                      </div>
+                    </div>
+                  </div>
+                  {defaultModel && (
+                    <Badge variant="outline" className="inline-flex items-center gap-1.5 font-mono text-[10.5px]">
+                      <ModelIcon modelId={defaultModel} className="size-3.5 shrink-0" />
+                      <span>
+                        {defaultModel === AUTO_ROUTE_MODEL_ID ? (zh ? '自动路由' : 'Auto route') : defaultModel}
+                      </span>
+                    </Badge>
+                  )}
+                </div>
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="grid gap-2">
                     <Label htmlFor={`${idPrefix}-edit-name`} className="text-xs font-medium">
@@ -1192,7 +1261,11 @@ export function ProjectsHubClient({
                                 : 'border-border bg-background text-muted-foreground hover:text-foreground',
                             )}
                           >
-                            {selected && <Check className="size-3" />}
+                            {selected ? (
+                              <Check className="size-3 shrink-0" />
+                            ) : (
+                              <SkillVisualIcon skillId={sk.id} category={sk.category} className="size-3 shrink-0" />
+                            )}
                             <span>{resolveLocalizedText(sk.name, locale)}</span>
                           </button>
                         );
@@ -1213,8 +1286,13 @@ export function ProjectsHubClient({
             {detailTab === 'notes' && (
               <div className="space-y-4">
                 <form onSubmit={(e) => void handleAddNote(e)} className="grid gap-4 rounded-xl border bg-card p-5">
-                  <div className="text-xs font-semibold text-foreground">
-                    {zh ? '添加项目参考资料 / 规范片段' : 'Add Reference Note'}
+                  <div className="flex items-center gap-2.5 text-xs font-semibold text-foreground">
+                    <SectionIconBadge
+                      tone="amber"
+                      size="sm"
+                      icon={<BookOpen className="size-3.5 shrink-0" aria-hidden="true" />}
+                    />
+                    <span>{zh ? '添加项目参考资料 / 规范片段' : 'Add Reference Note'}</span>
                   </div>
                   <div className="grid gap-2">
                     <Label htmlFor={`${idPrefix}-note-title`} className="text-xs font-medium">
@@ -1250,8 +1328,15 @@ export function ProjectsHubClient({
                 </form>
 
                 {activeProject.knowledge_notes.length === 0 ? (
-                  <div className="rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
-                    {zh ? '暂无项目资料。添加背景规范或术语口径后，项目内新对话可自动复用。' : 'No knowledge notes yet.'}
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-8 text-center text-xs text-muted-foreground">
+                    <SectionIconBadge
+                      tone="amber"
+                      size="sm"
+                      icon={<BookOpen className="size-3.5 shrink-0" aria-hidden="true" />}
+                    />
+                    <span>
+                      {zh ? '暂无项目资料。添加背景规范或术语口径后，项目内新对话可自动复用。' : 'No knowledge notes yet.'}
+                    </span>
                   </div>
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))]">
@@ -1300,8 +1385,11 @@ export function ProjectsHubClient({
                     {t('common.loading')}
                   </div>
                 ) : projectArtifacts.length === 0 ? (
-                  <div className="rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
-                    {zh ? '当前项目关联的会话中尚未产生交付产物。' : 'No delivered artifacts across sessions in this project yet.'}
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-10 text-center text-xs text-muted-foreground">
+                    <AdminSectionIcon section="library" badged size="sm" />
+                    <span>
+                      {zh ? '当前项目关联的会话中尚未产生交付产物。' : 'No delivered artifacts across sessions in this project yet.'}
+                    </span>
                   </div>
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
@@ -1322,7 +1410,11 @@ export function ProjectsHubClient({
                       >
                         <div className="flex items-start gap-2.5">
                           <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg border bg-muted/40">
-                            <FileCode2 className="size-4 text-primary" />
+                            <FileTypeIcon
+                              filename={item.file.filename}
+                              mediaType={item.file.media_type}
+                              className="size-4"
+                            />
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-xs font-semibold">{item.file.filename}</div>
@@ -1373,12 +1465,17 @@ export function ProjectsHubClient({
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="app-scroll-viewport max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{zh ? '新建项目空间' : 'Create Project'}</DialogTitle>
-            <DialogDescription>
-              {zh
-                ? '为同主题多轮任务配置专属指令、参考资料与常用能力。'
-                : 'Configure shared instructions, notes, and capabilities for related conversations.'}
-            </DialogDescription>
+            <div className="flex items-start gap-3">
+              <AdminSectionIcon section="projects" badged size="sm" className="mt-0.5" />
+              <div className="min-w-0 space-y-1">
+                <DialogTitle>{zh ? '新建项目空间' : 'Create Project'}</DialogTitle>
+                <DialogDescription>
+                  {zh
+                    ? '为同主题多轮任务配置专属指令、参考资料与常用能力。'
+                    : 'Configure shared instructions, notes, and capabilities for related conversations.'}
+                </DialogDescription>
+              </div>
+            </div>
           </DialogHeader>
           <form onSubmit={(e) => void handleCreate(e)} className="grid gap-4 pt-1">
             <div className="grid gap-2">

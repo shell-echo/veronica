@@ -7232,6 +7232,7 @@ export function WorkspaceClient({
             entitledSkills={entitledSkills}
             sessionTitles={sessionTitles}
             appId={activeAppId}
+            defaultModel={selectedModel || undefined}
             disabledSessionSwitch={streaming || uploadingAttachments || compactingContext}
             headerLeading={
               <SidebarTrigger
@@ -7503,7 +7504,32 @@ export function WorkspaceClient({
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="flex shrink-0 items-center gap-1.5">
+              {selectedModel && (() => {
+                const headerModelMeta =
+                  selectedModel !== AUTO_ROUTE_MODEL
+                    ? resolveCatalogModelMeta(selectedModel, catalogOfferings, catalogProviders)
+                    : null;
+                const headerModelLabel =
+                  selectedModel === AUTO_ROUTE_MODEL
+                    ? (locale === 'zh-CN' ? '自动路由' : 'Auto route')
+                    : headerModelMeta?.displayName || selectedModel;
+                return (
+                  <span
+                    className="hidden max-w-[11rem] items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-muted-foreground @[640px]:inline-flex"
+                    title={selectedModel === AUTO_ROUTE_MODEL ? t('workspace.autoRouteOption') : selectedModel}
+                  >
+                    <ModelIcon
+                      modelId={selectedModel}
+                      offeringIcon={headerModelMeta?.offeringIcon}
+                      providerIcon={headerModelMeta?.providerIcon}
+                      modelRole={headerModelMeta?.modelRole}
+                      className="size-3.5 shrink-0"
+                    />
+                    <span className="truncate">{headerModelLabel}</span>
+                  </span>
+                );
+              })()}
               <Button
                 type="button"
                 variant="ghost"
@@ -7917,7 +7943,7 @@ export function WorkspaceClient({
                     key={`a-${item.idx}`}
                     data-turn-anchor={turnAnchorKey}
                     className={cn(
-                      'group/msg space-y-2 rounded-xl transition-all duration-300',
+                      'group/msg space-y-2 rounded-xl transition-[background-color,box-shadow] duration-300',
                       isHighlightedTurn && 'bg-primary/[0.05] px-2.5 py-2 -mx-2.5 ring-1 ring-primary/45',
                     )}
                   >
@@ -8896,23 +8922,39 @@ export function WorkspaceClient({
                                 {routePreview.matched_rule_id}
                               </Badge>
                             )}
-                            <Badge variant="secondary" className="gap-1 text-[10.5px]">
-                              <span className="font-mono">{routePreview.resolved_model}</span>
-                              {routePreview.model_role ? (
-                                <span className="text-muted-foreground">
-                                  ·{' '}
-                                  {routePreview.model_role === 'text_chat'
-                                    ? t('workspace.roleLabel.text_chat')
-                                    : routePreview.model_role === 'vision_understand'
-                                      ? t('workspace.roleLabel.vision_understand')
-                                      : routePreview.model_role === 'judge_arbiter'
-                                        ? t('workspace.roleLabel.judge_arbiter')
-                                        : routePreview.model_role === 'image_generation'
-                                          ? t('workspace.roleLabel.image_generation')
-                                          : routePreview.model_role}
-                                </span>
-                              ) : null}
-                            </Badge>
+                            {(() => {
+                              const resolvedMeta = routePreview.resolved_model
+                                ? resolveCatalogModelMeta(routePreview.resolved_model, catalogOfferings, catalogProviders)
+                                : null;
+                              return (
+                                <Badge variant="secondary" className="inline-flex items-center gap-1 text-[10.5px]">
+                                  {routePreview.resolved_model && (
+                                    <ModelIcon
+                                      modelId={routePreview.resolved_model}
+                                      offeringIcon={resolvedMeta?.offeringIcon}
+                                      providerIcon={resolvedMeta?.providerIcon}
+                                      modelRole={routePreview.model_role ?? resolvedMeta?.modelRole}
+                                      className="size-3.5 shrink-0"
+                                    />
+                                  )}
+                                  <span className="font-mono">{routePreview.resolved_model}</span>
+                                  {routePreview.model_role ? (
+                                    <span className="text-muted-foreground">
+                                      ·{' '}
+                                      {routePreview.model_role === 'text_chat'
+                                        ? t('workspace.roleLabel.text_chat')
+                                        : routePreview.model_role === 'vision_understand'
+                                          ? t('workspace.roleLabel.vision_understand')
+                                          : routePreview.model_role === 'judge_arbiter'
+                                            ? t('workspace.roleLabel.judge_arbiter')
+                                            : routePreview.model_role === 'image_generation'
+                                              ? t('workspace.roleLabel.image_generation')
+                                              : routePreview.model_role}
+                                    </span>
+                                  ) : null}
+                                </Badge>
+                              );
+                            })()}
                             {routePreview.tier && (
                               <Badge variant="outline" className="text-[10px]">
                                 {routePreview.tier === 'economy'
@@ -9234,6 +9276,34 @@ export function WorkspaceClient({
                             <span>{t('workspace.budgetUsed', { used: currentGrant.used_tokens ?? 0 })}</span>
                             <span>{t('workspace.budgetLimit', { limit: currentGrant.budget_token_limit })}</span>
                           </div>
+                          {currentGrant.allowed_models.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1 border-t border-border/50 pt-1.5">
+                              {currentGrant.allowed_models.slice(0, 4).map((m) => {
+                                const mMeta = resolveCatalogModelMeta(m, catalogOfferings, catalogProviders);
+                                return (
+                                  <Badge
+                                    key={m}
+                                    variant="secondary"
+                                    className="inline-flex max-w-full items-center gap-1 font-mono text-[9.5px]"
+                                  >
+                                    <ModelIcon
+                                      modelId={m}
+                                      offeringIcon={mMeta?.offeringIcon}
+                                      providerIcon={mMeta?.providerIcon}
+                                      modelRole={mMeta?.modelRole}
+                                      className="size-3.5 shrink-0"
+                                    />
+                                    <span className="truncate">{m}</span>
+                                  </Badge>
+                                );
+                              })}
+                              {currentGrant.allowed_models.length > 4 && (
+                                <Badge variant="outline" className="font-mono text-[9.5px] tabular-nums">
+                                  +{currentGrant.allowed_models.length - 4}
+                                </Badge>
+                              )}
+                            </div>
+                          )}
                         </div>
                       ) : (
                         <div className="text-xs text-muted-foreground">{t('workspace.noGrant')}</div>
@@ -9246,7 +9316,7 @@ export function WorkspaceClient({
                       type="button"
                       variant="default"
                       size="icon-sm"
-                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-all hover:opacity-85 active:scale-95"
+                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-[opacity,transform] hover:opacity-85 active:scale-95"
                       aria-label={t('workspace.stop')}
                       title={t('workspace.stop')}
                       onClick={() => void handleStopStream()}
@@ -9258,7 +9328,7 @@ export function WorkspaceClient({
                       type="button"
                       variant="default"
                       size="icon-sm"
-                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-all hover:opacity-85 active:scale-95"
+                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-[opacity,transform] hover:opacity-85 active:scale-95"
                       aria-label={t('workspace.attachments.cancelUpload')}
                       title={t('workspace.attachments.cancelUpload')}
                       onClick={handleCancelUpload}
@@ -9270,7 +9340,7 @@ export function WorkspaceClient({
                       type="submit"
                       variant="default"
                       size="icon-sm"
-                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-all hover:opacity-90 active:scale-95"
+                      className="ml-1 size-7 shrink-0 rounded-full shadow-xs transition-[opacity,transform] hover:opacity-90 active:scale-95"
                       aria-label={t('workspace.send')}
                       title={t('workspace.send')}
                       disabled={!canSendNow}
@@ -9743,9 +9813,21 @@ export function WorkspaceClient({
                     </Badge>
                   );
                 })}
-                <Badge variant="outline" className="font-mono">
-                  model={pendingHitl.model}
-                </Badge>
+                {(() => {
+                  const hitlModelMeta = resolveCatalogModelMeta(pendingHitl.model, catalogOfferings, catalogProviders);
+                  return (
+                    <Badge variant="outline" className="inline-flex items-center gap-1.5 font-mono">
+                      <ModelIcon
+                        modelId={pendingHitl.model}
+                        offeringIcon={hitlModelMeta?.offeringIcon}
+                        providerIcon={hitlModelMeta?.providerIcon}
+                        modelRole={hitlModelMeta?.modelRole}
+                        className="size-3.5 shrink-0"
+                      />
+                      <span>model={pendingHitl.model}</span>
+                    </Badge>
+                  );
+                })()}
                 <Badge variant="outline" className="font-mono">
                   grant={pendingHitl.grantId}
                 </Badge>

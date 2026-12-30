@@ -2,12 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router';
 import {
   ArrowLeft,
-  BarChart3,
-  Blocks,
-  Box,
-  Code2,
   ExternalLink,
-  FileText,
   FolderArchive,
   Puzzle,
   RefreshCw,
@@ -52,6 +47,15 @@ import {
   type TenantSkillSpec,
 } from '@/lib/capabilities/runtimeCatalog';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
+import {
+  AdminSectionIcon,
+  CapabilityProfileIcon,
+  ExtensionVisualIcon,
+  GovernedModuleIcon,
+  SectionIconBadge,
+  SkillVisualIcon,
+  StatusBadgeIcon,
+} from '@/components/ui/semanticIcons';
 
 type HubTab = 'tools' | 'skills' | 'extensions';
 
@@ -151,26 +155,6 @@ function stateBadgeClass(state: CatalogState): string {
       return 'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300';
     case 'temporarily_unavailable':
       return 'border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300';
-  }
-}
-
-function categoryIconVisual(cat: SkillCategory | undefined): {
-  icon: React.ReactNode;
-  tint: string;
-} {
-  switch (cat) {
-    case 'document':
-      return { icon: <FileText className="size-4" />, tint: 'bg-sky-500/12 text-sky-600 dark:text-sky-400 border-sky-500/20' };
-    case 'research':
-      return { icon: <Search className="size-4" />, tint: 'bg-indigo-500/12 text-indigo-600 dark:text-indigo-400 border-indigo-500/20' };
-    case 'engineering':
-      return { icon: <Code2 className="size-4" />, tint: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border-emerald-500/20' };
-    case 'data':
-      return { icon: <BarChart3 className="size-4" />, tint: 'bg-amber-500/12 text-amber-600 dark:text-amber-400 border-amber-500/20' };
-    case 'governance':
-      return { icon: <ShieldCheck className="size-4" />, tint: 'bg-violet-500/12 text-violet-600 dark:text-violet-400 border-violet-500/20' };
-    default:
-      return { icon: <Sparkles className="size-4" />, tint: 'bg-primary/10 text-primary border-primary/20' };
   }
 }
 
@@ -586,6 +570,7 @@ export function CapabilityHubClient({
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
+            <AdminSectionIcon section="capabilities" badged size="sm" />
             <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t('capabilities.title')}</h1>
             <Badge variant="outline" className="border-emerald-500/30 bg-emerald-500/10 text-[11px] text-emerald-700 dark:text-emerald-300">
               {t('capabilities.readOnlyBadge')}
@@ -662,9 +647,10 @@ export function CapabilityHubClient({
                     size="xs"
                     variant={statusFilter === key ? 'secondary' : 'ghost'}
                     onClick={() => setStatusFilter(key)}
-                    className="h-7 shrink-0 whitespace-nowrap text-xs"
+                    className="h-7 shrink-0 gap-1.5 whitespace-nowrap text-xs"
                   >
-                    {label}
+                    {key !== 'all' && <StatusBadgeIcon status={key} className="size-3 shrink-0" />}
+                    <span>{label}</span>
                   </Button>
                 ))}
               </div>
@@ -715,10 +701,11 @@ export function CapabilityHubClient({
                         type="button"
                         size="xs"
                         variant={categoryFilter === cat ? 'secondary' : 'ghost'}
-                        className="h-6 px-2 text-[11px]"
+                        className="h-6 gap-1 px-2 text-[11px]"
                         onClick={() => setCategoryFilter(cat)}
                       >
-                        {t(`capabilities.category.${cat}` as Parameters<typeof t>[0])}
+                        {cat !== 'all' && <SkillVisualIcon category={cat} className="size-3 shrink-0" />}
+                        <span>{t(`capabilities.category.${cat}` as Parameters<typeof t>[0])}</span>
                       </Button>
                     ))}
                   </div>
@@ -731,9 +718,12 @@ export function CapabilityHubClient({
           {activeTab === 'tools' && (
             <div className="space-y-8">
               <section className="space-y-3">
-                <div>
-                  <h2 className="text-base font-semibold">{t('capabilities.tools.heading')}</h2>
-                  <p className="text-xs text-muted-foreground">{t('capabilities.tools.desc')}</p>
+                <div className="flex items-start gap-2.5">
+                  <AdminSectionIcon section="modules" badged size="sm" className="mt-0.5" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{t('capabilities.tools.heading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.tools.desc')}</p>
+                  </div>
                 </div>
                 {initialLoading ? (
                   <CatalogCardGridSkeleton cols={2} count={4} />
@@ -762,14 +752,24 @@ export function CapabilityHubClient({
                         className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold">{tool.name}</div>
-                            <div className="truncate font-mono text-[11px] text-muted-foreground">
-                              {tool.id} {tool.version ? `· v${tool.version}` : ''}
+                          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                            <GovernedModuleIcon
+                              moduleId={tool.id}
+                              sourceKind={tool.source_kind}
+                              badged
+                              size="sm"
+                              className="mt-0.5"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-semibold">{tool.name}</div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                {tool.id} {tool.version ? `· v${tool.version}` : ''}
+                              </div>
                             </div>
                           </div>
-                          <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(tool.catalog_state))}>
-                            {stateLabel(tool.catalog_state)}
+                          <Badge variant="outline" className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', stateBadgeClass(tool.catalog_state))}>
+                            <StatusBadgeIcon status={tool.catalog_state} className="size-3 shrink-0" />
+                            <span>{stateLabel(tool.catalog_state)}</span>
                           </Badge>
                         </div>
                         {tool.description && <p className="text-xs text-muted-foreground">{tool.description}</p>}
@@ -795,9 +795,12 @@ export function CapabilityHubClient({
               {/* Subsection 1B: Execution Environments (Sandboxes) — independent RBAC & entitlement boundary */}
               <section className="space-y-4 border-t pt-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-base font-semibold">{t('capabilities.sandboxes.connectionsHeading')}</h2>
-                    <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.connectionsDesc')}</p>
+                  <div className="flex items-start gap-2.5">
+                    <AdminSectionIcon section="sandboxes" badged size="sm" className="mt-0.5" />
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold">{t('capabilities.sandboxes.connectionsHeading')}</h2>
+                      <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.connectionsDesc')}</p>
+                    </div>
                   </div>
                   {canManageSandboxes && (
                     <a
@@ -825,8 +828,8 @@ export function CapabilityHubClient({
                     {catalog.sections.sandboxes.default_provider && filteredConnections.length === 0 && (
                       <div className="rounded-xl border bg-card p-4 shadow-2xs">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <Box className="size-4 text-primary" />
+                          <div className="flex items-center gap-2.5">
+                            <AdminSectionIcon section="sandboxes" badged size="sm" />
                             <span className="text-sm font-semibold">
                               {catalog.sections.sandboxes.default_provider.provider_name}
                             </span>
@@ -836,9 +839,10 @@ export function CapabilityHubClient({
                           </div>
                           <Badge
                             variant="outline"
-                            className={cn('text-[11px]', stateBadgeClass(catalog.sections.sandboxes.default_provider.catalog_state))}
+                            className={cn('inline-flex items-center gap-1 text-[11px]', stateBadgeClass(catalog.sections.sandboxes.default_provider.catalog_state))}
                           >
-                            {stateLabel(catalog.sections.sandboxes.default_provider.catalog_state)}
+                            <StatusBadgeIcon status={catalog.sections.sandboxes.default_provider.catalog_state} className="size-3 shrink-0" />
+                            <span>{stateLabel(catalog.sections.sandboxes.default_provider.catalog_state)}</span>
                           </Badge>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
@@ -864,14 +868,18 @@ export function CapabilityHubClient({
                             className="flex min-w-0 cursor-pointer flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-semibold">{conn.connection_id}</div>
-                                <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
-                                  {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
+                              <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                                <AdminSectionIcon section="sandboxes" badged size="sm" className="mt-0.5" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-sm font-semibold">{conn.connection_id}</div>
+                                  <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">
+                                    {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
+                                  </div>
                                 </div>
                               </div>
-                              <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(conn.catalog_state))}>
-                                {stateLabel(conn.catalog_state)}
+                              <Badge variant="outline" className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', stateBadgeClass(conn.catalog_state))}>
+                                <StatusBadgeIcon status={conn.catalog_state} className="size-3 shrink-0" />
+                                <span>{stateLabel(conn.catalog_state)}</span>
                               </Badge>
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -892,8 +900,9 @@ export function CapabilityHubClient({
                                   ? t('capabilities.sandboxes.fencingProven')
                                   : t('capabilities.sandboxes.fencingUnproven')}
                               </Badge>
-                              <Badge variant="secondary" className="text-[11px]">
-                                health: {conn.health_status}
+                              <Badge variant="secondary" className="inline-flex items-center gap-1 text-[11px]">
+                                <StatusBadgeIcon status={conn.health_status} className="size-3 shrink-0" />
+                                <span>health: {conn.health_status}</span>
                               </Badge>
                               <Badge variant="outline" className="text-[11px]">
                                 {conn.qualification_level}
@@ -904,9 +913,10 @@ export function CapabilityHubClient({
                                 {conn.approved_profiles.map((prof) => (
                                   <span
                                     key={prof}
-                                    className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                    className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
                                   >
-                                    {prof}
+                                    <CapabilityProfileIcon profileId={prof} className="size-3 shrink-0" />
+                                    <span>{prof}</span>
                                   </span>
                                 ))}
                               </div>
@@ -918,9 +928,12 @@ export function CapabilityHubClient({
 
                     {filteredProfiles.length > 0 && (
                       <div className="space-y-2.5">
-                        <div>
-                          <h2 className="text-base font-semibold tracking-tight">{t('capabilities.sandboxes.profilesHeading')}</h2>
-                          <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.profilesDesc')}</p>
+                        <div className="flex items-start gap-2.5">
+                          <AdminSectionIcon section="capabilities" badged size="sm" className="mt-0.5" />
+                          <div className="min-w-0">
+                            <h2 className="text-base font-semibold tracking-tight">{t('capabilities.sandboxes.profilesHeading')}</h2>
+                            <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.profilesDesc')}</p>
+                          </div>
                         </div>
                         <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                           {filteredProfiles.map((prof) => (
@@ -938,9 +951,13 @@ export function CapabilityHubClient({
                               className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <span className="min-w-0 truncate text-sm font-semibold">{prof.alias}</span>
-                                <Badge variant="outline" className={cn('shrink-0 text-[10px]', stateBadgeClass(prof.catalog_state))}>
-                                  {stateLabel(prof.catalog_state)}
+                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                                  <CapabilityProfileIcon profileId={prof.alias || prof.canonical_ref} badged size="sm" />
+                                  <span className="min-w-0 truncate text-sm font-semibold">{prof.alias}</span>
+                                </div>
+                                <Badge variant="outline" className={cn('inline-flex shrink-0 items-center gap-1 text-[10px]', stateBadgeClass(prof.catalog_state))}>
+                                  <StatusBadgeIcon status={prof.catalog_state} className="size-3 shrink-0" />
+                                  <span>{stateLabel(prof.catalog_state)}</span>
                                 </Badge>
                               </div>
                               <div className="truncate font-mono text-[11px] text-muted-foreground">
@@ -975,9 +992,12 @@ export function CapabilityHubClient({
               {sourceFilter !== 'platform' && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold">{t('capabilities.skills.tenantHeading')}</h2>
-                    <p className="text-xs text-muted-foreground">{t('capabilities.skills.tenantDesc')}</p>
+                  <div className="flex items-start gap-2.5">
+                    <SkillVisualIcon category="general" badged size="sm" className="mt-0.5" />
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold">{t('capabilities.skills.tenantHeading')}</h2>
+                      <p className="text-xs text-muted-foreground">{t('capabilities.skills.tenantDesc')}</p>
+                    </div>
                   </div>
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills) && (
                     <a
@@ -1000,8 +1020,6 @@ export function CapabilityHubClient({
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {tenantSkillItems.map((sk) => {
-                      const vis = categoryIconVisual(sk.spec?.category);
-                      const isLive = sk.state === 'active';
                       return (
                       <div
                         key={sk.resourceId}
@@ -1010,9 +1028,12 @@ export function CapabilityHubClient({
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                              <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
-                                {vis.icon}
-                              </span>
+                              <SkillVisualIcon
+                                skillId={sk.resourceId}
+                                category={sk.spec?.category}
+                                badged
+                                size="sm"
+                              />
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-semibold">
                                   {sk.spec ? resolveLocalizedText(sk.spec.display_name, locale) : sk.resourceId}
@@ -1034,8 +1055,8 @@ export function CapabilityHubClient({
                         </div>
                         <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span className={cn('size-1.5 rounded-full', isLive ? 'bg-emerald-500' : 'bg-amber-500')} />
-                            {t(`capabilities.editor.state.${sk.state}` as Parameters<typeof t>[0])}
+                            <StatusBadgeIcon status={sk.state} className="size-3 shrink-0" />
+                            <span>{t(`capabilities.editor.state.${sk.state}` as Parameters<typeof t>[0])}</span>
                           </span>
                           <div className="flex items-center gap-2.5">
                             {sk.state === 'active' &&
@@ -1077,9 +1098,12 @@ export function CapabilityHubClient({
               {sourceFilter !== 'tenant' && (
               <>
               <section className="space-y-3">
-                <div>
-                  <h2 className="text-base font-semibold">{t('capabilities.skills.governedHeading')}</h2>
-                  <p className="text-xs text-muted-foreground">{t('capabilities.skills.governedDesc')}</p>
+                <div className="flex items-start gap-2.5">
+                  <SkillVisualIcon category="governance" badged size="sm" className="mt-0.5" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{t('capabilities.skills.governedHeading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.skills.governedDesc')}</p>
+                  </div>
                 </div>
                 {initialLoading ? (
                   <CatalogCardGridSkeleton cols={2} count={2} />
@@ -1108,14 +1132,18 @@ export function CapabilityHubClient({
                         className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-4 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="truncate text-sm font-semibold">{pkg.name}</div>
-                            <div className="truncate font-mono text-[11px] text-muted-foreground">
-                              v{pkg.version} · {formatCapabilityTag(pkg.source_kind, t)}
+                          <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                            <SkillVisualIcon skillId={pkg.name} badged size="sm" className="mt-0.5" />
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-sm font-semibold">{pkg.name}</div>
+                              <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                v{pkg.version} · {formatCapabilityTag(pkg.source_kind, t)}
+                              </div>
                             </div>
                           </div>
-                          <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(pkg.catalog_state))}>
-                            {stateLabel(pkg.catalog_state)}
+                          <Badge variant="outline" className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', stateBadgeClass(pkg.catalog_state))}>
+                            <StatusBadgeIcon status={pkg.catalog_state} className="size-3 shrink-0" />
+                            <span>{stateLabel(pkg.catalog_state)}</span>
                           </Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">{pkg.description}</p>
@@ -1148,9 +1176,12 @@ export function CapabilityHubClient({
               </section>
 
               <section className="space-y-3">
-                <div>
-                  <h2 className="text-base font-semibold">{t('capabilities.skills.templatesHeading')}</h2>
-                  <p className="text-xs text-muted-foreground">{t('capabilities.skills.templatesDesc')}</p>
+                <div className="flex items-start gap-2.5">
+                  <SkillVisualIcon category="general" badged size="sm" className="mt-0.5" />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{t('capabilities.skills.templatesHeading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.skills.templatesDesc')}</p>
+                  </div>
                 </div>
                 {initialLoading ? (
                   <CatalogCardGridSkeleton cols={3} count={3} />
@@ -1161,7 +1192,6 @@ export function CapabilityHubClient({
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(3,minmax(0,1fr))]">
                     {filteredUiTemplates.map((sk) => {
-                      const vis = categoryIconVisual(sk.category);
                       return (
                       <div
                         key={sk.id}
@@ -1179,9 +1209,7 @@ export function CapabilityHubClient({
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                              <span className={cn('inline-flex size-9 shrink-0 items-center justify-center rounded-xl border', vis.tint)}>
-                                {vis.icon}
-                              </span>
+                              <SkillVisualIcon skillId={sk.id} category={sk.category} badged size="sm" />
                               <div className="min-w-0 flex-1">
                                 <div className="truncate text-sm font-semibold">{resolveLocalizedText(sk.name, locale)}</div>
                                 <div className="truncate font-mono text-[11px] text-muted-foreground">{sk.slashCommand}</div>
@@ -1197,8 +1225,8 @@ export function CapabilityHubClient({
                         </div>
                         <div className="flex items-center justify-between border-t border-border/50 pt-2.5">
                           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span className="size-1.5 rounded-full bg-emerald-500" />
-                            {t(`capabilities.category.${sk.category}` as Parameters<typeof t>[0])}
+                            <StatusBadgeIcon status="discoverable" className="size-3 shrink-0" />
+                            <span>{t(`capabilities.category.${sk.category}` as Parameters<typeof t>[0])}</span>
                           </span>
                           <div className="flex items-center gap-2.5">
                             <span className="text-xs text-muted-foreground">{t('capabilities.detail.editOrDetail')}</span>
@@ -1241,9 +1269,17 @@ export function CapabilityHubClient({
               {sourceFilter !== 'platform' && (
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-semibold">{t('capabilities.extensions.tenantHeading')}</h2>
-                    <p className="text-xs text-muted-foreground">{t('capabilities.extensions.tenantDesc')}</p>
+                  <div className="flex items-start gap-2.5">
+                    <SectionIconBadge
+                      tone="violet"
+                      size="sm"
+                      className="mt-0.5"
+                      icon={<Puzzle className="size-3.5 shrink-0" aria-hidden="true" />}
+                    />
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold">{t('capabilities.extensions.tenantHeading')}</h2>
+                      <p className="text-xs text-muted-foreground">{t('capabilities.extensions.tenantDesc')}</p>
+                    </div>
                   </div>
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions) && (
                     <a
@@ -1266,7 +1302,6 @@ export function CapabilityHubClient({
                 ) : (
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {tenantExtItems.map((ext) => {
-                      const isLive = ext.state === 'active';
                       return (
                       <div
                         key={ext.resourceId}
@@ -1274,9 +1309,12 @@ export function CapabilityHubClient({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl border border-indigo-500/20 bg-indigo-500/12 text-indigo-600 dark:text-indigo-400">
-                              <Puzzle className="size-4" />
-                            </span>
+                            <ExtensionVisualIcon
+                              extensionId={ext.resourceId}
+                              category={ext.spec?.surface}
+                              badged
+                              size="sm"
+                            />
                             <div className="min-w-0 flex-1">
                               <div className="truncate text-sm font-semibold">
                                 {ext.spec ? resolveLocalizedText(ext.spec.display_name, locale) : ext.resourceId}
@@ -1297,8 +1335,8 @@ export function CapabilityHubClient({
                         )}
                         <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
                           <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                            <span className={cn('size-1.5 rounded-full', isLive ? 'bg-emerald-500' : 'bg-amber-500')} />
-                            {t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}
+                            <StatusBadgeIcon status={ext.state} className="size-3 shrink-0" />
+                            <span>{t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}</span>
                           </span>
                           {canManageCapabilities && (
                             <a
@@ -1320,9 +1358,17 @@ export function CapabilityHubClient({
 
               {sourceFilter !== 'tenant' && (
               <section className="space-y-3">
-                <div>
-                  <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
-                  <p className="text-xs text-muted-foreground">{t('capabilities.extensions.desc')}</p>
+                <div className="flex items-start gap-2.5">
+                  <SectionIconBadge
+                    tone="indigo"
+                    size="sm"
+                    className="mt-0.5"
+                    icon={<Puzzle className="size-3.5 shrink-0" aria-hidden="true" />}
+                  />
+                  <div className="min-w-0">
+                    <h2 className="text-base font-semibold">{t('capabilities.extensions.heading')}</h2>
+                    <p className="text-xs text-muted-foreground">{t('capabilities.extensions.desc')}</p>
+                  </div>
                 </div>
                 {initialLoading ? (
                   <CatalogCardGridSkeleton cols={2} count={2} />
@@ -1349,12 +1395,16 @@ export function CapabilityHubClient({
                           className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                         >
                           <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-semibold">{pl.name}</div>
-                              <div className="truncate font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                            <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                              <ExtensionVisualIcon extensionId={pl.id} badged size="sm" className="mt-0.5" />
+                              <div className="min-w-0 flex-1">
+                                <div className="truncate text-sm font-semibold">{pl.name}</div>
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                              </div>
                             </div>
-                            <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass('discoverable'))}>
-                              {stateLabel('discoverable')}
+                            <Badge variant="outline" className={cn('inline-flex shrink-0 items-center gap-1 text-[11px]', stateBadgeClass('discoverable'))}>
+                              <StatusBadgeIcon status="discoverable" className="size-3 shrink-0" />
+                              <span>{stateLabel('discoverable')}</span>
                             </Badge>
                           </div>
                           {pl.description && <p className="text-xs text-muted-foreground">{pl.description}</p>}
@@ -1455,7 +1505,7 @@ export function CapabilityHubClient({
       <aside className="hidden w-60 shrink-0 flex-col bg-sidebar p-2 md:flex">
         <SidebarHeader className="px-1">
           <div className="flex items-center gap-2 px-2 py-1 text-xs font-semibold text-sidebar-foreground">
-            <Blocks className="size-4 text-primary" />
+            <AdminSectionIcon section="capabilities" badged size="sm" />
             <span>{t('capabilities.title')}</span>
           </div>
         </SidebarHeader>

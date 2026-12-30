@@ -3897,7 +3897,7 @@ class SandboxServiceMixin:
             lifecycle_op_id=op_id,
             lease_expires_at=ts + 60.0,
             idle_before_ts=idle_before_ts,
-            now=ts,
+            now=now,
         )
         # Re-check external work AFTER claim, BEFORE remote HTTP dispatch -> clean pre-dispatch abort if busy!
         if active_work_checker is not None and active_work_checker():
@@ -4023,7 +4023,7 @@ class SandboxServiceMixin:
                 lifecycle_op_id=op_id,
                 target_binding_state='hibernating',
                 op_status='outcome_unknown',
-                remote_operation_id=op_id,
+                remote_operation_id=str(getattr(exc, 'remote_operation_id', '') or op_id),
                 error_code=exc.error_code,
                 now=ts,
             )
@@ -4210,7 +4210,7 @@ class SandboxServiceMixin:
                 lifecycle_op_id=op_id,
                 target_binding_state='hydrating',
                 op_status='outcome_unknown',
-                remote_operation_id=op_id,
+                remote_operation_id=str(getattr(exc, 'remote_operation_id', '') or op_id),
                 error_code=exc.error_code,
                 now=ts,
             )
@@ -5991,7 +5991,6 @@ class SandboxServiceMixin:
                 expected_state_version=binding['state_version'],
                 lifecycle_op_id=op_id,
                 lease_expires_at=ts + self._sandbox_attach_timeout_seconds(),
-                now=ts,
             )
             self._emit_sandbox_lifecycle_event(
                 t_tenant, caller_principal_id, sid,
@@ -6008,6 +6007,12 @@ class SandboxServiceMixin:
                     operation_id=op_id,
                     idempotency_key=op_id,
                 )
+                if not isinstance(res, Mapping) or res.get('attached') is not True:
+                    raise SandboxBoundaryError(
+                        502,
+                        'sandbox-attach-capability-unconfirmed',
+                        'capability attach did not confirm attached=true',
+                    )
                 raw_att_g = res.get('generation') if isinstance(res, Mapping) else None
                 obs_rgen = parse_uint64_text(raw_att_g) if raw_att_g is not None else None
                 store.complete_lifecycle_operation(
@@ -6064,7 +6069,9 @@ class SandboxServiceMixin:
                     expected_allocation_gen=claimed_b['allocation_gen'],
                     expected_state_version=claimed_b['state_version'],
                     lifecycle_op_id=op_id, target_binding_state='active',
-                    op_status='outcome_unknown', remote_operation_id=op_id, error_code=exc.error_code,
+                    op_status='outcome_unknown',
+                    remote_operation_id=str(getattr(exc, 'remote_operation_id', '') or op_id),
+                    error_code=exc.error_code,
                 )
                 raise
             except Exception as exc:
@@ -6092,7 +6099,12 @@ class SandboxServiceMixin:
             if st_b in ('hibernating', 'hydrating', 'draining'):
                 raise SandboxStateConflictError('sandbox-workspace-lifecycle-busy', f'state={st_b}')
 
-        def _attach_via_ledger(store_ref: Any, b_row: Mapping[str, Any]) -> Dict[str, Any]:
+        def _attach_via_ledger(
+            store_ref: Any,
+            b_row: Mapping[str, Any],
+            *,
+            ignore_lease_id: str = '',
+        ) -> Dict[str, Any]:
             op_id_l = f'sbop_latt_{secrets.token_hex(12)}'
             ts_l = time.time()
             claimed_l, _ = store_ref.begin_lifecycle_operation(
@@ -6105,7 +6117,7 @@ class SandboxServiceMixin:
                 expected_state_version=b_row['state_version'],
                 lifecycle_op_id=op_id_l,
                 lease_expires_at=ts_l + max(60.0, attach_timeout + 15.0),
-                now=ts_l,
+                ignore_lease_id=ignore_lease_id,
             )
             try:
                 ens_l = self._call_provider_ensure_capability(
@@ -6156,7 +6168,7 @@ class SandboxServiceMixin:
                     if status_404 == 'hydrated':
                         refreshed_b = store_ref.get_binding(tenant_id=t_tenant, session_id=sid)
                         if refreshed_b is not None and refreshed_b['state'] == 'active':
-                            return _attach_via_ledger(store_ref, refreshed_b)
+                            return _attach_via_ledger(store_ref, refreshed_b, ignore_lease_id=ignore_lease_id)
                     raise
                 if exc.status_code in (400, 401, 403, 422, 501):
                     store_ref.complete_lifecycle_operation(
@@ -6206,7 +6218,7 @@ class SandboxServiceMixin:
                             st_post = self._get_sandbox_state_store(create=False)
                             b_post = st_post.get_binding(tenant_id=t_tenant, session_id=sid) if st_post is not None else None
                             if st_post is not None and b_post is not None and b_post['state'] == 'active':
-                                ensured = _attach_via_ledger(st_post, b_post)
+                                ensured = _attach_via_ledger(st_post, b_post, ignore_lease_id=fg_lease.lease_id)
                             else:
                                 ensured = self._call_provider_ensure_capability(
                                     ws_id, cap, access_mode=access_mode, if_match=if_match, timeout_seconds=attach_timeout
@@ -6223,7 +6235,7 @@ class SandboxServiceMixin:
                             st_post = self._get_sandbox_state_store(create=False)
                             b_post = st_post.get_binding(tenant_id=t_tenant, session_id=sid) if st_post is not None else None
                             if st_post is not None and b_post is not None and b_post['state'] == 'active':
-                                ensured = _attach_via_ledger(st_post, b_post)
+                                ensured = _attach_via_ledger(st_post, b_post, ignore_lease_id=fg_lease.lease_id)
                             else:
                                 fg_lease.ensure_acquired()
                                 ensured = self._call_provider_ensure_capability(
@@ -6310,7 +6322,6 @@ class SandboxServiceMixin:
                 expected_state_version=binding['state_version'],
                 lifecycle_op_id=op_id,
                 lease_expires_at=ts + 60.0,
-                now=ts,
             )
             try:
                 detached = adapter.detach_capability(
@@ -6321,6 +6332,12 @@ class SandboxServiceMixin:
                     operation_id=op_id,
                     idempotency_key=op_id,
                 )
+                if not isinstance(detached, Mapping) or detached.get('detached') is not True:
+                    raise SandboxBoundaryError(
+                        502,
+                        'sandbox-detach-capability-unconfirmed',
+                        'capability detach did not confirm detached=true',
+                    )
                 raw_det_g = detached.get('generation') if isinstance(detached, Mapping) else None
                 obs_rgen = parse_uint64_text(raw_det_g) if raw_det_g is not None else None
                 store.complete_lifecycle_operation(
@@ -6347,7 +6364,9 @@ class SandboxServiceMixin:
                     expected_allocation_gen=claimed_b['allocation_gen'],
                     expected_state_version=claimed_b['state_version'],
                     lifecycle_op_id=op_id, target_binding_state='active',
-                    op_status='outcome_unknown', remote_operation_id=op_id, error_code=exc.error_code,
+                    op_status='outcome_unknown',
+                    remote_operation_id=str(getattr(exc, 'remote_operation_id', '') or op_id),
+                    error_code=exc.error_code,
                 )
                 raise
             except Exception as exc:
@@ -6400,7 +6419,6 @@ class SandboxServiceMixin:
                 expected_state_version=existing_b['state_version'],
                 lifecycle_op_id=op_id,
                 lease_expires_at=ts + 60.0,
-                now=ts,
             )
             try:
                 detached = self._sandbox_provider.detach_capability(ws_id, cap, **detach_kwargs)

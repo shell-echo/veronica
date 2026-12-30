@@ -811,6 +811,69 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             parsed.append(dict(item))
         return parsed
 
+    @staticmethod
+    def _validate_terminal_lifecycle_payload(
+        data: Mapping[str, Any],
+        *,
+        allowed_terminal_states: FrozenSet[str],
+        bool_field: Optional[str],
+        pending_code: str,
+        invalid_code: str,
+        unconfirmed_code: str,
+    ) -> None:
+        """Fail closed on pending/non-terminal/conflicting/non-boolean lifecycle response fields."""
+        pending_states = frozenset((
+            'pending', 'accepted', 'in_progress', 'in-progress', 'running',
+            'attaching', 'detaching', 'hibernating', 'hydrating', 'provisioning',
+            'draining', 'queued',
+        ))
+        remote_op = str(data.get('operation_id') or '').strip() if type(data.get('operation_id')) is str else ''
+
+        def _raise_pending(msg: str) -> None:
+            err = SandboxBoundaryError(202, pending_code, msg)
+            if remote_op:
+                err.remote_operation_id = remote_op  # type: ignore[attr-defined]
+            raise err
+
+        # Pass 1: Strict schema/type validation across ALL lifecycle fields BEFORE pending semantics
+        # so malformed / explicit-null fields always fail as 502 invalid response (even alongside `pending=true`).
+        for flag_key in ('pending', 'accepted_pending'):
+            if flag_key in data and type(data[flag_key]) is not bool:
+                raise SandboxBoundaryError(502, invalid_code, f'{flag_key} field must be boolean')
+
+        norm_states: List[Tuple[str, str]] = []
+        for state_key in ('status', 'state'):
+            if state_key in data:
+                if type(data[state_key]) is not str:
+                    raise SandboxBoundaryError(502, invalid_code, f'{state_key} field must be string')
+                norm_s = data[state_key].strip().lower()
+                if not norm_s:
+                    raise SandboxBoundaryError(502, invalid_code, f'{state_key} field must not be empty')
+                norm_states.append((state_key, norm_s))
+
+        if bool_field is not None and bool_field in data and type(data[bool_field]) is not bool:
+            raise SandboxBoundaryError(502, invalid_code, f'{bool_field} field must be boolean')
+
+        # Pass 2: Lifecycle semantics validation (pending -> 202, non-terminal/unconfirmed -> 502).
+        for flag_key in ('pending', 'accepted_pending'):
+            if data.get(flag_key) is True:
+                _raise_pending(f'lifecycle operation still pending ({flag_key}=true)')
+
+        confirmed_by_state = False
+        for state_key, norm_s in norm_states:
+            if norm_s in pending_states:
+                _raise_pending(f'lifecycle operation still pending: {state_key}={norm_s}')
+            if norm_s not in allowed_terminal_states:
+                raise SandboxBoundaryError(502, unconfirmed_code, f'non-terminal {state_key}={norm_s}')
+            confirmed_by_state = True
+
+        if bool_field is not None:
+            if bool_field in data:
+                if data[bool_field] is not True:
+                    raise SandboxBoundaryError(502, unconfirmed_code, f'provider returned {bool_field}=false')
+            elif not confirmed_by_state:
+                raise SandboxBoundaryError(502, unconfirmed_code, f'provider response missing explicit {bool_field} confirmation')
+
     def attach_capability(
         self,
         remote_workspace_id: str,
@@ -836,8 +899,27 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             extra_headers={'Idempotency-Key': idempotency_key},
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-attach-capability-failed')
+        if status == 202:
+            err = SandboxBoundaryError(
+                202,
+                'sandbox-attach-capability-pending',
+                'capability attach accepted asynchronously; terminal confirmation required',
+            )
+            if isinstance(data, Mapping) and type(data.get('operation_id')) is str and data['operation_id'].strip():
+                err.remote_operation_id = data['operation_id'].strip()  # type: ignore[attr-defined]
+            raise err
+        if status not in (200, 201):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-attach-response', f'unexpected HTTP status={status}')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-attach-response')
+        self._validate_terminal_lifecycle_payload(
+            data,
+            allowed_terminal_states=frozenset(('attached', 'ready', 'completed', 'active', 'ok')),
+            bool_field='attached',
+            pending_code='sandbox-attach-capability-pending',
+            invalid_code='sandbox-invalid-attach-response',
+            unconfirmed_code='sandbox-attach-capability-unconfirmed',
+        )
         if 'generation' in data:
             try:
                 gen_val = parse_uint64_text(data['generation'])
@@ -851,7 +933,7 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             'remote_workspace_id': remote_workspace_id,
             'profile_ref': canon_ref,
             'operation_id': str(data.get('operation_id') or operation_id),
-            'attached': bool(data.get('attached', True)),
+            'attached': True,
             'generation': gen_val,
         }
 
@@ -879,8 +961,46 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             },
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-detach-capability-failed')
+        if status == 202:
+            err = SandboxBoundaryError(
+                202,
+                'sandbox-detach-capability-pending',
+                'capability detach accepted asynchronously; terminal confirmation required',
+            )
+            if isinstance(data, Mapping) and type(data.get('operation_id')) is str and data['operation_id'].strip():
+                err.remote_operation_id = data['operation_id'].strip()  # type: ignore[attr-defined]
+            raise err
+        if status == 204:
+            if isinstance(data, Mapping) and data:
+                self._validate_terminal_lifecycle_payload(
+                    data,
+                    allowed_terminal_states=frozenset(('detached', 'removed', 'deleted', 'completed', 'ok')),
+                    bool_field='detached' if 'detached' in data else None,
+                    pending_code='sandbox-detach-capability-pending',
+                    invalid_code='sandbox-invalid-detach-response',
+                    unconfirmed_code='sandbox-detach-capability-unconfirmed',
+                )
+            elif data not in (None, {}, ''):
+                raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response')
+            return {
+                'remote_workspace_id': remote_workspace_id,
+                'profile_ref': canon_ref,
+                'operation_id': operation_id,
+                'detached': True,
+                'generation': parse_uint64_text(expected_generation),
+            }
+        if status != 200:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response', f'unexpected HTTP status={status}')
         if not isinstance(data, Mapping):
             raise SandboxBoundaryError(502, 'sandbox-invalid-detach-response')
+        self._validate_terminal_lifecycle_payload(
+            data,
+            allowed_terminal_states=frozenset(('detached', 'removed', 'deleted', 'completed', 'ok')),
+            bool_field='detached',
+            pending_code='sandbox-detach-capability-pending',
+            invalid_code='sandbox-invalid-detach-response',
+            unconfirmed_code='sandbox-detach-capability-unconfirmed',
+        )
         if 'generation' in data:
             try:
                 gen_val = parse_uint64_text(data['generation'])
@@ -894,7 +1014,7 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             'remote_workspace_id': remote_workspace_id,
             'profile_ref': canon_ref,
             'operation_id': str(data.get('operation_id') or operation_id),
-            'detached': bool(data.get('detached', True)),
+            'detached': True,
             'generation': gen_val,
         }
 
@@ -920,7 +1040,22 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             extra_headers={'Idempotency-Key': idempotency_key},
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-hibernate-failed')
-        if not isinstance(data, Mapping) or data.get('state') != 'HIBERNATED':
+        if status == 202:
+            err = SandboxBoundaryError(202, 'sandbox-hibernate-pending', 'workspace hibernation accepted asynchronously')
+            if isinstance(data, Mapping) and type(data.get('operation_id')) is str and data['operation_id'].strip():
+                err.remote_operation_id = data['operation_id'].strip()  # type: ignore[attr-defined]
+            raise err
+        if status != 200 or not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
+        self._validate_terminal_lifecycle_payload(
+            data,
+            allowed_terminal_states=frozenset(('hibernated', 'completed', 'ok')),
+            bool_field=None,
+            pending_code='sandbox-hibernate-pending',
+            invalid_code='sandbox-invalid-hibernation-response',
+            unconfirmed_code='sandbox-invalid-hibernation-response',
+        )
+        if data.get('state') != 'HIBERNATED':
             raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-response')
         try:
             hgen = parse_uint64_text(data.get('hibernation_generation'))
@@ -967,7 +1102,22 @@ class NeutralHttpSandboxAdapter(_BaseNeutralHttpAdapter):
             extra_headers={'Idempotency-Key': idempotency_key},
         )
         self._raise_for_conflict_or_error(status, data, 'sandbox-hydrate-failed')
-        if not isinstance(data, Mapping) or data.get('state') not in ('READY', 'ACTIVE'):
+        if status == 202:
+            err = SandboxBoundaryError(202, 'sandbox-hydrate-pending', 'workspace hydration accepted asynchronously')
+            if isinstance(data, Mapping) and type(data.get('operation_id')) is str and data['operation_id'].strip():
+                err.remote_operation_id = data['operation_id'].strip()  # type: ignore[attr-defined]
+            raise err
+        if status != 200 or not isinstance(data, Mapping):
+            raise SandboxBoundaryError(502, 'sandbox-invalid-hydration-response')
+        self._validate_terminal_lifecycle_payload(
+            data,
+            allowed_terminal_states=frozenset(('ready', 'active', 'completed', 'ok')),
+            bool_field=None,
+            pending_code='sandbox-hydrate-pending',
+            invalid_code='sandbox-invalid-hydration-response',
+            unconfirmed_code='sandbox-invalid-hydration-response',
+        )
+        if data.get('state') not in ('READY', 'ACTIVE'):
             raise SandboxBoundaryError(502, 'sandbox-invalid-hydration-response')
         try:
             rgen = parse_uint64_text(data.get('generation'))

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from dataclasses import replace as dataclass_replace
 import hashlib
 import secrets
 import threading
@@ -13,6 +14,7 @@ from veronica.telemetry.context import bind_trace_handle
 from veronica.telemetry.model import (
     ANCHOR_REGISTRY,
     RunTrackingState,
+    SpanEvent,
     SpanLink,
     TelemetryConfig,
     TelemetrySpan,
@@ -24,6 +26,8 @@ from veronica.telemetry.policy import (
     DenyAllExportAuthorizer,
     TelemetryExportAuthorizer,
     build_export_auth_request_for_span,
+    contains_normalized_token,
+    has_any_control_or_format_char,
     project_span,
 )
 from veronica.telemetry.ports import CompositeTelemetrySink, NoopTelemetrySink, TelemetrySinkPort
@@ -226,11 +230,19 @@ class TelemetryPipeline:
                 raw_tid = str(handle.tenant_id or '').strip()
 
                 def _has_raw_tid(val: Any) -> bool:
-                    return bool(raw_tid and raw_tid in str(val or ''))
+                    return contains_normalized_token(val, raw_tid)
 
-                if handle.session_id and not _has_raw_tid(handle.session_id):
+                if (
+                    handle.session_id
+                    and not has_any_control_or_format_char(handle.session_id)
+                    and not _has_raw_tid(handle.session_id)
+                ):
                     merged_attrs.setdefault('session.id', handle.session_id)
-                if handle.run_id and not _has_raw_tid(handle.run_id):
+                if (
+                    handle.run_id
+                    and not has_any_control_or_format_char(handle.run_id)
+                    and not _has_raw_tid(handle.run_id)
+                ):
                     merged_attrs.setdefault('veronica.run_id', handle.run_id)
                 if raw_tid:
                     for ak_key in list(merged_attrs.keys()):
@@ -288,6 +300,51 @@ class TelemetryPipeline:
                 max_events_per_span=self._config.max_events_per_span,
                 max_links_per_span=self._config.max_links_per_span,
             )
+
+            # Post-projection verification pass (defense in depth): guarantee no normalization
+            # inside `project_span` ever reconstituted raw `tenant_id` across attrs, events, links, or status.
+            if handle.profile == 'dev_whitebox' and handle.tenant_id:
+                raw_tid_post = str(handle.tenant_id).strip()
+                clean_attrs = tuple(
+                    (k, v) for k, v in span.attributes
+                    if not contains_normalized_token(v, raw_tid_post)
+                )
+                clean_status_msg = '' if contains_normalized_token(span.status_message, raw_tid_post) else span.status_message
+                clean_events = tuple(
+                    SpanEvent(
+                        name=ev.name,
+                        time_unix_nano=ev.time_unix_nano,
+                        attributes=tuple(
+                            (ek, evv) for ek, evv in ev.attributes
+                            if not contains_normalized_token(evv, raw_tid_post)
+                        ),
+                    )
+                    for ev in span.events
+                )
+                clean_links = tuple(
+                    SpanLink(
+                        trace_id=lk.trace_id,
+                        span_id=lk.span_id,
+                        attributes=tuple(
+                            (lk_k, lk_v) for lk_k, lk_v in lk.attributes
+                            if not contains_normalized_token(lk_v, raw_tid_post)
+                        ),
+                    )
+                    for lk in span.links
+                )
+                if (
+                    clean_attrs != span.attributes
+                    or clean_status_msg != span.status_message
+                    or clean_events != span.events
+                    or clean_links != span.links
+                ):
+                    span = dataclass_replace(
+                        span,
+                        status_message=clean_status_msg,
+                        attributes=clean_attrs,
+                        events=clean_events,
+                        links=clean_links,
+                    )
 
             sink_is_local = bool(getattr(self._sink, 'is_local_or_private_only', False))
             auth_req = build_export_auth_request_for_span(

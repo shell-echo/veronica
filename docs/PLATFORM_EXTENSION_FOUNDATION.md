@@ -37,7 +37,7 @@ The status column below is verified automatically in CI against [platform_founda
 
 - `CAP-01` (`partial`): Build-time pack isolation and code-layer fail-closed session/app/permission gating are verified; automated real-browser race tests for rapid session switching and mid-flight revoke/re-grant remain follow-up QA.
 - `CAP-05` (`ready`): Structural guard and `DOMParser` validation gates are covered by automated tests; automated real-browser sandboxed iframe rendering, cross-browser dual-MIME clipboard, and file-download interaction tests remain follow-up QA.
-- `CAP-13` (`partial`): Unit, adversarial egress/privacy/lifecycle, and offline loopback OTLP E2E tests are verified; real Langfuse v3 container ingestion readback (`tests/integration/test_langfuse_live_smoke.py`) and authoritative BP03R2 production export authorization remain open qualification gates.
+- `CAP-13` (`partial`): Unit, adversarial egress/privacy/lifecycle, and offline loopback OTLP E2E tests are verified; real Langfuse v4 container ingestion readback (`tests/integration/test_langfuse_live_smoke.py`) and authoritative BP03R2 production export authorization remain open qualification gates.
 
 ## Related Guides
 

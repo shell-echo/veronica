@@ -339,8 +339,8 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'Pure-stdlib internal trace pipeline (`src/veronica/telemetry/`), per-stream isolated ContextVar '
             'execution for non-LIFO SSE interleaving, fail-closed BP03R2 export authorization hooks, strict '
             '`prod_zero_pii` closed-domain projection, governed async OTLP/HTTP JSON exporter over '
-            '`PinnedEgressHttpClient`, explicit `standard` / `langfuse_v3` projectors, and optional self-hosted '
-            'Langfuse v3 Compose overlay.'
+            '`PinnedEgressHttpClient`, explicit `standard` / `langfuse_v3` / `langfuse_v4` projectors, and optional self-hosted '
+            'Langfuse v4 Compose overlay.'
         ),
         code_refs=(
             'src/veronica/telemetry/model.py',
@@ -360,8 +360,8 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         deferred_notes=(
             'Tagged `application_internal_prototype` (unissued CT37 observability contract). Built-in prototype '
             'authorizer is restricted strictly to synthetic/local-dev scopes; production export requires an '
-            'authoritative BP03R2 export authorizer, and real Langfuse v3 container ingestion readback remains '
-            'gated on executing `tests/integration/test_langfuse_live_smoke.py` against a live Langfuse v3 stack.'
+            'authoritative BP03R2 export authorizer, and real Langfuse v4 container ingestion readback remains '
+            'gated on executing `tests/integration/test_langfuse_live_smoke.py` against a live Langfuse v4 stack.'
         ),
     ),
 )

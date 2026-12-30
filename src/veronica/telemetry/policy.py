@@ -17,6 +17,7 @@ import json
 import math
 import re
 import time
+import unicodedata
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 from veronica.context_compaction import redact_sensitive_text
@@ -189,7 +190,16 @@ _UNCLOSED_PEM_RE = re.compile(r'-----BEGIN [A-Z0-9 ]+-----')
 _JWT_RE = re.compile(r'\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b')
 _AWS_KEY_RE = re.compile(r'\b(?:AKIA|ASIA)[0-9A-Z]{16}\b')
 _GOOGLE_KEY_RE = re.compile(r'\bAIza[0-9A-Za-z_-]{20,}\b')
-_PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|xoxb|xoxp|glpat)-[A-Za-z0-9._-]{8,}\b')
+_PREFIX_KEY_RE = re.compile(r'\b(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}\b')
+# Unanchored high-signal token patterns used ONLY when obfuscation (control/format chars or escapes) is present,
+# preventing control-char removal from defeating leading word-boundary anchors (`prefix\x00sk-...`, `prefix\ngh\tp_...`).
+_OBFUSCATED_INLINE_SECRET_RES = (
+    re.compile(r'(?:sk|pk|lf|ghp|gho|ghu|ghs|ghr|xoxb|xoxp|glpat|github_pat)[-_][A-Za-z0-9._-]{8,}'),
+    re.compile(r'(?:AKIA|ASIA)[0-9A-Z]{16}'),
+    re.compile(r'AIza[0-9A-Za-z_-]{20,}'),
+    re.compile(r'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}'),
+    _UNCLOSED_PEM_RE,
+)
 _AUTH_HDR_RE = re.compile(r'(?i)\b(?:Bearer|Basic)\s+[A-Za-z0-9+/=._-]{8,}')
 _DSN_CRED_RE = re.compile(r'([a-zA-Z][a-zA-Z0-9+.-]{1,15}://)([^:@/\s]{1,64}):([^@/\s]{1,128})@')
 _QUERY_SECRET_RE = re.compile(r'(?i)([?&](?:token|api_key|apikey|key|secret|sig|signature|password|auth|access_token)=)[^&\s#]+')
@@ -230,23 +240,121 @@ def _object_contains_sensitive_key(obj: Any, *, depth: int = 0) -> bool:
     return False
 
 
-_UNICODE_HEX_ESCAPE_RE = re.compile(r'\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')
+_UNICODE_HEX_ESCAPE_RE = re.compile(r'\\U([0-9a-fA-F]{8})|\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})')
+_SIMPLE_CTRL_ESCAPE_RE = re.compile(r'\\([0ntr])')
+_SIMPLE_CTRL_ESCAPE_MAP = {'0': '\x00', 'n': '\n', 't': '\t', 'r': '\r'}
 
 
-def _decode_unicode_hex_escapes(raw: str) -> str:
-    if '\\u' not in raw and '\\x' not in raw:
-        return raw
-    return _UNICODE_HEX_ESCAPE_RE.sub(
-        lambda m: chr(int(m.group(1) or m.group(2), 16)),
-        raw,
+def _decode_unicode_hex_escapes(raw: str, *, max_rounds: int = 4) -> str:
+    """Iteratively decode bounded Unicode/hex and simple control escapes up to `max_rounds`."""
+    cur = raw
+    for _ in range(max_rounds):
+        if '\\' not in cur:
+            break
+
+        def _repl(m: re.Match[str]) -> str:
+            hex_s = m.group(1) or m.group(2) or m.group(3)
+            cp = int(hex_s, 16)
+            if 0 <= cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                return chr(cp)
+            return m.group(0)
+
+        nxt = _UNICODE_HEX_ESCAPE_RE.sub(_repl, cur)
+        nxt = _SIMPLE_CTRL_ESCAPE_RE.sub(lambda m: _SIMPLE_CTRL_ESCAPE_MAP[m.group(1)], nxt)
+        if nxt == cur:
+            break
+        cur = nxt
+    return cur
+
+
+def _is_ctrl_or_format_char(ch: str) -> bool:
+    code = ord(ch)
+    return code < 32 or code == 127 or unicodedata.category(ch) in ('Cc', 'Cf')
+
+
+def normalize_control_chars(raw: str) -> str:
+    """Strip ASCII control chars (except tab/newline) and Unicode Cc/Cf format/control chars."""
+    return ''.join(
+        ch
+        for ch in raw
+        if ch in ('\n', '\t') or not _is_ctrl_or_format_char(ch)
     )
 
 
-def _has_structured_secret(raw: str) -> bool:
+def strip_all_control_and_format_chars(raw: str) -> str:
+    """Strip ALL ASCII control chars (including TAB/LF/CR/NUL) and Unicode Cc/Cf chars."""
+    return ''.join(ch for ch in raw if not _is_ctrl_or_format_char(ch))
+
+
+def _replace_control_and_format_with_space(raw: str) -> str:
+    """Replace ALL ASCII control chars and Unicode Cc/Cf chars with a single ASCII space."""
+    return ''.join(' ' if _is_ctrl_or_format_char(ch) else ch for ch in raw)
+
+
+def has_any_control_or_format_char(raw: str) -> bool:
+    """Return True if string contains any ASCII control char (including CR/LF/TAB/NUL) or Unicode Cc/Cf char."""
+    return any(_is_ctrl_or_format_char(ch) for ch in raw)
+
+
+def _expand_inspection_variants(raw: str) -> Tuple[str, ...]:
+    """Generate deduplicated inspection variants covering raw, space-separated, per-line stripped, full stripped, and bounded-decoded forms."""
     decoded = _decode_unicode_hex_escapes(raw)
-    if _SENSITIVE_STRUCTURED_KEY_RE.search(raw) or _SENSITIVE_STRUCTURED_KEY_RE.search(decoded):
+    seen: List[str] = []
+    for base in (raw, decoded):
+        per_line = '\n'.join(
+            strip_all_control_and_format_chars(line)
+            for line in base.replace('\r', '\n').split('\n')
+        )
+        for cand in (
+            base,
+            _replace_control_and_format_with_space(base),
+            per_line,
+            strip_all_control_and_format_chars(base),
+        ):
+            if cand not in seen:
+                seen.append(cand)
+    return tuple(seen)
+
+
+def contains_normalized_token(candidate: Any, secret_token: str, *, _depth: int = 0) -> bool:
+    """Recursively check whether `secret_token` appears in `candidate` under raw, control-stripped, or decoded forms."""
+    raw_tok = str(secret_token or '').strip()
+    if not raw_tok:
+        return False
+    if _depth > 16:
         return True
-    for candidate in (raw, decoded):
+    if candidate is None or isinstance(candidate, bool):
+        return False
+    if isinstance(candidate, Mapping):
+        for k, v in candidate.items():
+            if contains_normalized_token(k, raw_tok, _depth=_depth + 1):
+                return True
+            if contains_normalized_token(v, raw_tok, _depth=_depth + 1):
+                return True
+        return False
+    if isinstance(candidate, (list, tuple, set, frozenset)):
+        return any(contains_normalized_token(item, raw_tok, _depth=_depth + 1) for item in candidate)
+
+    s = candidate if isinstance(candidate, str) else str(candidate)
+    if not s:
+        return False
+    tok_variants = tuple(dict.fromkeys((
+        raw_tok,
+        strip_all_control_and_format_chars(raw_tok).strip(),
+    )))
+    for cand_v in _expand_inspection_variants(s):
+        for tok in tok_variants:
+            if tok and tok in cand_v:
+                return True
+    return False
+
+
+def _has_structured_secret(raw: str) -> bool:
+    variants = _expand_inspection_variants(raw)
+    for candidate in variants:
+        if _SENSITIVE_STRUCTURED_KEY_RE.search(candidate):
+            return True
+    for candidate in variants:
         for open_ch, close_ch in (('{', '}'), ('[', ']')):
             first = candidate.find(open_ch)
             last = candidate.rfind(close_ch)
@@ -265,17 +373,35 @@ def _has_structured_secret(raw: str) -> bool:
     return False
 
 
+def _apply_all_secret_redactions(text: str) -> str:
+    """Single canonical inline secret redaction pipeline shared by redaction and obfuscation checks."""
+    out = redact_sensitive_text(text)
+    out = _PEM_RE.sub('[REDACTED_PEM]', out)
+    out = _JWT_RE.sub('[REDACTED_JWT]', out)
+    out = _AWS_KEY_RE.sub('[REDACTED_AWS_KEY]', out)
+    out = _GOOGLE_KEY_RE.sub('[REDACTED_API_KEY]', out)
+    out = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', out)
+    out = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', out)
+    out = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', out)
+    out = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', out)
+    return out
+
+
+def _contains_any_inline_secret(text: str) -> bool:
+    return bool(_UNCLOSED_PEM_RE.search(text)) or _apply_all_secret_redactions(text) != text
+
+
 def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool]:
     """Bounded, fail-closed secret redaction and UTF-8 truncation for `dev_whitebox`.
 
     Returns `(safe_text, dropped_uncertain)`.
+    - Inspects raw, space-separated control-char, control-stripped, and bounded multi-round
+      escape-decoded variants BEFORE redacting so embedded NUL/CR/TAB/LF/ZWSP/unicode-hex escapes
+      cannot evade credential/reasoning detection or break word boundaries.
     - Fail-closed drops the entire field if `len(raw) > _MAX_RAW_REDACT_CHARS` (8192 chars),
-      ensuring no secret, PEM block, or reasoning marker straddling or past the scan limit can leak.
-    - Fail-closed drops the entire field if pre-clipping leaves an unclosed PEM block OR
-      if ANY protected reasoning marker (`reasoning_content`, `internal_reasoning`,
-      `thinking_delta`, `reasoning_opaque`) or structured credential key (`password`,
-      `api_key`, `secret`, `token`, `authorization`, `cookie`, etc.) appears anywhere in the text
-      (including inside prefixed strings or unicode/hex-escaped JSON/dict keys).
+      if ANY protected reasoning marker or structured credential key appears in any variant,
+      if an unclosed PEM header remains, OR if obfuscation (control/format chars or escape sequences)
+      conceals an inline credential matched by the unified redaction pipeline.
     - When UTF-8 truncation slices across ANY token (even 1-11 chars before the cut point),
       strips the ENTIRE partial trailing token (or drops the field if nothing safe remains).
     """
@@ -284,27 +410,32 @@ def redact_and_bound_text(raw: str, *, max_bytes: int = 1024) -> Tuple[str, bool
     if len(raw) > _MAX_RAW_REDACT_CHARS:
         return '', True
     eff_max = max(64, min(1024, int(max_bytes)))
-    decoded = _decode_unicode_hex_escapes(raw)
-    if (
-        _PROTECTED_REASONING_MARKER_RE.search(raw)
-        or _PROTECTED_REASONING_MARKER_RE.search(decoded)
-        or _has_structured_secret(raw)
-    ):
+    variants = _expand_inspection_variants(raw)
+    for cand in variants:
+        if _PROTECTED_REASONING_MARKER_RE.search(cand):
+            return '', True
+    if _has_structured_secret(raw):
         return '', True
-    text = redact_sensitive_text(raw)
-    text = _PEM_RE.sub('[REDACTED_PEM]', text)
+
+    clean_raw = normalize_control_chars(raw)
+    decoded = _decode_unicode_hex_escapes(raw)
+    has_ctrl_or_escape = has_any_control_or_format_char(raw) or (decoded != raw)
+    if has_ctrl_or_escape:
+        # Fail-closed drop if ANY control-char / whitespace-control / escape variant reveals a credential
+        # (including unanchored high-signal token prefixes when control chars could collapse word boundaries).
+        for cand in variants:
+            if _contains_any_inline_secret(cand) or any(p.search(cand) for p in _OBFUSCATED_INLINE_SECRET_RES):
+                return '', True
+
+    text = _apply_all_secret_redactions(clean_raw)
     # Fail-closed (P0-6): if an unclosed PEM header remains (e.g. END cut off by 8192 cap), drop entire field!
     if _UNCLOSED_PEM_RE.search(text):
         return '', True
-    text = _JWT_RE.sub('[REDACTED_JWT]', text)
-    text = _AWS_KEY_RE.sub('[REDACTED_AWS_KEY]', text)
-    text = _GOOGLE_KEY_RE.sub('[REDACTED_API_KEY]', text)
-    text = _PREFIX_KEY_RE.sub('[REDACTED_KEY]', text)
-    text = _AUTH_HDR_RE.sub('[REDACTED_AUTH]', text)
-    text = _DSN_CRED_RE.sub(r'\1[REDACTED]:[REDACTED]@', text)
-    text = _QUERY_SECRET_RE.sub(r'\1[REDACTED]', text)
-    # Strip control characters except tab/newline
-    text = ''.join(ch for ch in text if ch in ('\n', '\t') or (ord(ch) >= 32 and ord(ch) != 127))
+    # Re-verify no control-stripped form of the redacted output still contains a secret!
+    stripped_out = strip_all_control_and_format_chars(text)
+    if _contains_any_inline_secret(stripped_out):
+        return '', True
+    text = normalize_control_chars(text)
 
     enc = text.encode('utf-8')
     if len(enc) <= eff_max:
@@ -616,6 +747,13 @@ def _project_dev_attr(key: str, val: Any, *, max_attr_bytes: int) -> Optional[At
         ac = sanitize_anomaly_code(str(val))
         return ac if ac else None
     if isinstance(val, str):
+        if key in ('session.id', 'veronica.run_id'):
+            if has_any_control_or_format_char(val):
+                return None
+            safe, dropped = redact_and_bound_text(val, max_bytes=eff_max)
+            if dropped or safe != val:
+                return None
+            return safe
         safe, dropped = redact_and_bound_text(val, max_bytes=eff_max)
         if dropped:
             return None

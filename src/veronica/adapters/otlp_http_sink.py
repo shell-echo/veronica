@@ -48,7 +48,11 @@ import time
 from typing import Any, Callable, Deque, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 from urllib import parse as urlparse
 
-from veronica.adapters.langfuse_projection import OtlpSpanProjector, build_otlp_projector
+from veronica.adapters.langfuse_projection import (
+    OtlpSpanProjector,
+    build_otlp_projector,
+    is_langfuse_projection,
+)
 from veronica.adapters.otlp_codec import (
     encode_otlp_trace_request_with_counts,
     parse_otlp_partial_success_strict,
@@ -90,6 +94,7 @@ _RESERVED_HEADERS_LOWER = frozenset((
     'connection',
     'user-agent',
     'accept-encoding',
+    'x-langfuse-ingestion-version',
 ))
 _SAFE_HEADER_NAME_RE = re.compile(r'^[A-Za-z][A-Za-z0-9-]{0,63}\Z')
 
@@ -363,7 +368,7 @@ class OtlpHttpSinkConfig:
     environment: str = 'development'
     profile: str = 'prod_zero_pii'
     policy_version: str = 'v1'
-    projection: str = 'standard'  # 'standard' | 'langfuse_v3'
+    projection: str = 'standard'  # 'standard' | 'langfuse_v3' | 'langfuse_v4'
     basic_user: Optional[_RedactedSecret] = None
     basic_password: Optional[_RedactedSecret] = None
     bearer_token: Optional[_RedactedSecret] = None
@@ -403,10 +408,19 @@ class OtlpHttpSinkConfig:
         # Fail-closed guard: dev_whitebox cannot target public remote destinations unless explicitly acknowledged.
         if self.profile == 'dev_whitebox' and not self.egress_policy.is_local_or_private_only and not self.allow_remote_dev_whitebox:
             raise ValueError('otlp-dev-whitebox-remote-destination-forbidden')
-        # Validate dialect early.
-        build_otlp_projector(self.projection)
+        # Validate dialect early and store canonical lowercase dialect name.
+        projector = build_otlp_projector(self.projection)
+        object.__setattr__(self, 'projection', projector.dialect_name)
+        if projector.dialect_name == 'langfuse_v4' and not self.langfuse_ingestion_version:
+            object.__setattr__(self, 'langfuse_ingestion_version', '4')
         if self.langfuse_ingestion_version:
-            if not self.langfuse_ingestion_version.isdigit():
+            if not is_langfuse_projection(projector.dialect_name):
+                raise ValueError('otlp-langfuse-ingestion-version-requires-langfuse-projection')
+            if not (
+                self.langfuse_ingestion_version.isascii()
+                and self.langfuse_ingestion_version.isdigit()
+                and int(self.langfuse_ingestion_version) >= 1
+            ):
                 raise ValueError('otlp-invalid-langfuse-ingestion-version')
 
 
@@ -1359,7 +1373,7 @@ def build_telemetry_pipeline_from_env(
     Security invariants (P0-1 / P1-10):
     - NEVER rewrites ordinary runtime `source_prefix` (`runtime:`) into a synthetic prototype prefix
       and NEVER auto-mints BP03R2 governance refs for normal business runs.
-    - NEVER inherits Langfuse API keys unless `VERONICA_OTLP_PROJECTION=langfuse_v3`.
+    - NEVER inherits Langfuse API keys unless `VERONICA_OTLP_PROJECTION` is `langfuse_v3` or `langfuse_v4`.
     - `PrototypeDeploymentExportAuthorizer` enforces BOTH synthetic source prefix AND private/loopback
       destination; ordinary runtime business traffic always requires injecting an authoritative BP03R2
       export authorizer.
@@ -1399,15 +1413,18 @@ def build_telemetry_pipeline_from_env(
         allow_public_https=_env_truthy('VERONICA_OTLP_ALLOW_PUBLIC_HTTPS', scheme == 'https' and not cidrs),
     )
 
-    # Strict credential binding (P1-10): ONLY inherit Langfuse keys when projection == 'langfuse_v3'.
+    # Strict credential binding (P1-10): ONLY inherit Langfuse keys for explicit Langfuse projections.
     basic_user = os.environ.get('VERONICA_OTLP_BASIC_USER', '').strip()
     basic_pass = os.environ.get('VERONICA_OTLP_BASIC_PASSWORD', '').strip()
-    if projection == 'langfuse_v3':
+    is_lf = is_langfuse_projection(projection)
+    if is_lf:
         if not basic_user:
             basic_user = os.environ.get('VERONICA_LANGFUSE_PUBLIC_KEY', '').strip()
         if not basic_pass:
             basic_pass = os.environ.get('VERONICA_LANGFUSE_SECRET_KEY', '').strip()
     bearer = os.environ.get('VERONICA_OTLP_BEARER_TOKEN', '').strip()
+    raw_lf_ver = os.environ.get('VERONICA_LANGFUSE_INGESTION_VERSION', '').strip()
+    eff_lf_ver = (raw_lf_ver or ('4' if projection == 'langfuse_v4' else '')) if is_lf else ''
 
     sink_cfg = OtlpHttpSinkConfig(
         endpoint=endpoint,
@@ -1422,11 +1439,7 @@ def build_telemetry_pipeline_from_env(
         basic_password=_RedactedSecret(basic_pass) if basic_pass else None,
         bearer_token=_RedactedSecret(bearer) if bearer else None,
         extra_headers=_parse_extra_headers_env(os.environ.get('VERONICA_OTLP_EXTRA_HEADERS', '')),
-        langfuse_ingestion_version=(
-            os.environ.get('VERONICA_LANGFUSE_INGESTION_VERSION', '').strip()
-            if projection == 'langfuse_v3'
-            else ''
-        ),
+        langfuse_ingestion_version=eff_lf_ver,
         allow_remote_dev_whitebox=_env_truthy('VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX', False),
     )
 

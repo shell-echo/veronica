@@ -46,6 +46,7 @@ from unittest import mock
 
 from veronica.adapters.langfuse_projection import (
     LangfuseV3Projection,
+    LangfuseV4Projection,
     StandardOtlpProjection,
     build_otlp_projector,
 )
@@ -375,21 +376,334 @@ class TestTelemetryCoreAndCodec(unittest.TestCase):
             status_message='rate_limited',
         )
         std = build_otlp_projector('standard')
-        lf = build_otlp_projector('langfuse_v3')
+        lf3 = build_otlp_projector('langfuse_v3')
+        lf4 = build_otlp_projector('langfuse_v4')
+        self.assertIsInstance(lf3, LangfuseV3Projection)
+        self.assertIsInstance(lf4, LangfuseV4Projection)
         self.assertEqual(std.project_span_extras(span), ())
-        lf_extras = dict(lf.project_span_extras(span))
-        self.assertEqual(lf_extras['langfuse.observation.type'], 'generation')
-        self.assertEqual(lf_extras['langfuse.observation.level'], 'WARNING')
-        self.assertEqual(lf_extras['langfuse.observation.status_message'], 'rate_limited')
-        self.assertEqual(lf_extras['langfuse.observation.model.name'], 'gpt-4o-mini')
-        self.assertEqual(
-            json.loads(str(lf_extras['langfuse.observation.usage_details'])),
-            {'input': 10, 'output': 20, 'total': 30},
+        for proj in (lf3, lf4):
+            lf_extras = dict(proj.project_span_extras(span))
+            self.assertEqual(lf_extras['langfuse.observation.type'], 'generation')
+            self.assertEqual(lf_extras['langfuse.observation.level'], 'WARNING')
+            self.assertEqual(lf_extras['langfuse.observation.status_message'], 'rate_limited')
+            self.assertEqual(lf_extras['langfuse.observation.model.name'], 'gpt-4o-mini')
+            self.assertEqual(
+                json.loads(str(lf_extras['langfuse.observation.usage_details'])),
+                {'input': 10, 'output': 20, 'total': 30},
+            )
+            self.assertNotIn('langfuse.session.id', lf_extras)
+
+        # Langfuse v4 propagates redacted session.id onto every dev_whitebox observation without leaking raw tenant_id.
+        dev_span = _make_sample_span(
+            is_root=False,
+            profile='dev_whitebox',
+            observation_type='generation',
+            raw_attrs={
+                'session.id': 'sess-v4-123',
+                'gen_ai.request.model': 'gpt-4o-mini',
+                'gen_ai.usage.input_tokens': 4,
+                'gen_ai.usage.output_tokens': 6,
+            },
         )
+        self.assertNotIn('langfuse.session.id', dict(lf3.project_span_extras(dev_span)))
+        self.assertEqual(dict(lf4.project_span_extras(dev_span)).get('langfuse.session.id'), 'sess-v4-123')
+
         # prod_zero_pii resource service.name strictly closed catalog (P0-4)
-        res_bad = dict(lf.project_resource(service_name='tenant-acme-secret', environment='secret_env', profile='prod_zero_pii'))
+        res_bad = dict(lf4.project_resource(service_name='tenant-acme-secret', environment='secret_env', profile='prod_zero_pii'))
         self.assertEqual(res_bad['service.name'], 'veronica-runtime')
         self.assertEqual(res_bad['deployment.environment'], 'production')
+
+    def test_langfuse_v4_ingestion_version_header_and_validation(self) -> None:
+        collector = _MockOtlpCollector()
+        try:
+            # 1. langfuse_v4 normalizes dialect case and auto-defaults x-langfuse-ingestion-version: 4 on wire.
+            cfg_v4 = _make_local_sink_cfg(collector.url, port=collector.port, projection='Langfuse_V4')
+            self.assertEqual(cfg_v4.projection, 'langfuse_v4')
+            self.assertEqual(cfg_v4.langfuse_ingestion_version, '4')
+            auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+            )
+            sink = OtlpHttpJsonSink(cfg_v4, authorizer=auth)
+            try:
+                sp = _make_sample_span(is_root=True, source_id='test:v4-hdr')
+                self.assertTrue(sink.emit(sp, auth_request=_make_auth_req(sp)))
+                self.assertTrue(sink.flush(timeout_seconds=1.5))
+            finally:
+                sink.close()
+            self.assertEqual(len(collector.requests), 1)
+            self.assertEqual(collector.requests[0]['headers'].get('x-langfuse-ingestion-version'), '4')
+
+            # 1b. langfuse_v3 preserves legacy fallback (NO x-langfuse-ingestion-version header by default).
+            cfg_v3 = _make_local_sink_cfg(collector.url, port=collector.port, projection='langfuse_v3')
+            self.assertEqual(cfg_v3.langfuse_ingestion_version, '')
+            sink_v3 = OtlpHttpJsonSink(cfg_v3, authorizer=auth)
+            try:
+                sp3 = _make_sample_span(is_root=True, source_id='test:v3-hdr')
+                self.assertTrue(sink_v3.emit(sp3, auth_request=_make_auth_req(sp3)))
+                self.assertTrue(sink_v3.flush(timeout_seconds=1.5))
+            finally:
+                sink_v3.close()
+            self.assertEqual(len(collector.requests), 2)
+            self.assertNotIn('x-langfuse-ingestion-version', collector.requests[1]['headers'])
+
+            # 1c. Explicit VERONICA_LANGFUSE_INGESTION_VERSION override works for langfuse_v3 / langfuse_v4.
+            env_v3_override = {
+                'VERONICA_OTLP_EXPORT_ENABLED': 'true',
+                'VERONICA_OTLP_ENDPOINT': collector.url,
+                'VERONICA_OTLP_PROJECTION': 'langfuse_v3',
+                'VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP': 'true',
+                'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
+                'VERONICA_LANGFUSE_INGESTION_VERSION': '3',
+            }
+            with mock.patch.dict(os.environ, env_v3_override, clear=True):
+                pipe_v3_ov = build_telemetry_pipeline_from_env()
+            try:
+                self.assertEqual(pipe_v3_ov.sink._cfg.langfuse_ingestion_version, '3')  # type: ignore[attr-defined]
+            finally:
+                pipe_v3_ov.close()
+
+            # 2. standard projection rejects langfuse_ingestion_version; invalid/non-ASCII/zero/extra_header also rejected.
+            with self.assertRaisesRegex(ValueError, 'otlp-langfuse-ingestion-version-requires-langfuse-projection'):
+                _make_local_sink_cfg(collector.url, port=collector.port, projection='standard', langfuse_ingestion_version='4')
+            for bad_ver in ('0', 'v4', '٤', ' 4 '):
+                with self.assertRaisesRegex(ValueError, 'otlp-invalid-langfuse-ingestion-version'):
+                    _make_local_sink_cfg(collector.url, port=collector.port, projection='langfuse_v4', langfuse_ingestion_version=bad_ver)
+            with self.assertRaisesRegex(ValueError, 'otlp-reserved-header-forbidden'):
+                _make_local_sink_cfg(
+                    collector.url,
+                    port=collector.port,
+                    projection='standard',
+                    extra_headers=(('X-Langfuse-Ingestion-Version', '4'),),
+                )
+        finally:
+            collector.close()
+
+    def test_langfuse_v4_dev_whitebox_blocks_control_char_and_zwsp_session_and_secret_smuggling(self) -> None:
+        """Regression for P1-1/P1-2: embedded CR/NUL/TAB/ZWSP, list elements, multi-round escapes, and word-boundary coalescing cannot leak secrets or tenant_id."""
+        from tests.integration.test_langfuse_live_smoke import (
+            _find_forbidden_token_leak,
+            _poll_v2_observations,
+        )
+
+        collector = _MockOtlpCollector()
+        try:
+            cfg = _make_local_sink_cfg(
+                collector.url,
+                port=collector.port,
+                projection='langfuse_v4',
+                profile='dev_whitebox',
+            )
+            auth = PrototypeDeploymentExportAuthorizer(
+                allowed_destination_ids=('local_test',),
+                local_dev_prototype_opt_in=True,
+                allow_dev_whitebox=True,
+            )
+            sink = OtlpHttpJsonSink(cfg, authorizer=auth)
+            pipe = TelemetryPipeline(
+                config=TelemetryConfig(enabled=True, profile='dev_whitebox'),
+                sink=sink,
+                authorizer=auth,
+                default_export_eligibility_ref='proto:elig:e2e',
+                default_handling_decision_ref='proto:hand:e2e',
+                default_operation_auth_ref='proto:oad:e2e',
+                source_prefix='test:',
+            )
+            try:
+                smuggled_sessions = (
+                    'smoke-\x00tenant',
+                    'smoke-\u200btenant',
+                    r'smoke-\x5cu0074enant',
+                    'sk-l\x00f-synthetic123456',
+                    'sk-l\u200bf-synthetic123456',
+                    r'sk-l\x09f-synthetic123456',
+                    'sk-l\tf-synthetic123456',
+                    r'gh\x70_abcdefghijklmnop',
+                    'sk-lf-synthetic123456',
+                )
+                for idx, bad_sid in enumerate(smuggled_sessions):
+                    h = pipe.start_run(
+                        run_id=f'run-smuggle-{idx}',
+                        tenant_id='smoke-tenant',
+                        session_id=bad_sid,
+                        surface='session_sync',
+                    )
+                    pipe.record_span(
+                        h,
+                        name='veronica.llm.generation',
+                        stage='llm.generation',
+                        kind='client',
+                        observation_type='generation',
+                        attrs={
+                            'session.id': bad_sid,
+                            'veronica.diag.input.note': ['smoke-\rtenant'],
+                            'veronica.diag.input.a': 'prefix\x00sk-abcdefghijklmnop',
+                            'veronica.diag.input.b': r'gh\x70_abcdefghijklmnop',
+                            'veronica.diag.input.c': 'prefix\ngh\tp_abcdefghijklmnop',
+                            'veronica.diag.input.x': 'ghp_abcdefgh\tijklmnop',
+                            'veronica.diag.output.note': '{"reasoning_\x00content":"HIDDEN_COT_SECRET"}',
+                            'veronica.diag.input.summary': 'escaped sk-l\\u0000f-esc123456789',
+                        },
+                        events=[('veronica.plan.updated', 1500, {'veronica.diag.input.note': ['smoke-\rtenant']})],
+                    )
+                    pipe.finish_run(h)
+
+                # Also verify numeric tenant_id scrubbing across int / list / event / link attributes (P1-1)!
+                h_num = pipe.start_run(run_id='run-num-tid', tenant_id='123456789', surface='session_sync')
+                pipe.record_span(
+                    h_num,
+                    name='veronica.llm.generation',
+                    stage='llm.generation',
+                    kind='client',
+                    observation_type='generation',
+                    attrs={
+                        'veronica.diag.input.a': 123456789,
+                        'veronica.diag.input.note': [123456789],
+                    },
+                    events=[('veronica.plan.updated', 1500, {'veronica.diag.input.a': 123456789})],
+                )
+                pipe.finish_run(h_num)
+                self.assertTrue(pipe.flush(timeout_seconds=2.0))
+            finally:
+                pipe.close()
+
+            self.assertGreaterEqual(len(collector.requests), 1)
+            forbidden_tokens = (
+                'smoke-tenant',
+                '123456789',
+                'sk-lf-synthetic123456',
+                'sk-abcdefghijklmnop',
+                'ghp_abcdefghijklmnop',
+                'ijklmnop',
+                'sk-lf-esc123456789',
+                'HIDDEN_COT_SECRET',
+            )
+            for req in collector.requests:
+                doc = json.loads(req['body'].decode('utf-8'))
+                self.assertIsNone(
+                    _find_forbidden_token_leak(doc, forbidden_tokens),
+                    msg='Obfuscated secret or tenant_id leaked into OTLP wire JSON',
+                )
+                for rs in doc.get('resourceSpans', []):
+                    for ss in rs.get('scopeSpans', []):
+                        for sp in ss.get('spans', []):
+                            keys = {kv['key'] for kv in sp.get('attributes', [])}
+                            self.assertNotIn('session.id', keys)
+                            self.assertNotIn('langfuse.session.id', keys)
+        finally:
+            collector.close()
+
+        # Negative readback check (P2-1 & Minor-2): raw NUL-obfuscated secrets & numeric leaves MUST be caught AND key names never echoed in path!
+        poisoned_readback = [{
+            'id': 'obs-1',
+            'traceId': 'tr-1',
+            'input': 'summarize deployment status [REDACTED] sk-l\x00f-nulsmuggled987654',
+            'metadata': {'SECRET_KEY_NAME_CANARY': 'smoke-tenant-\x00dev-secret', 'doubleValue': 123456789.0},
+        }]
+        hit_s = _find_forbidden_token_leak(poisoned_readback, ('sk-lf-nulsmuggled987654',))
+        hit_t = _find_forbidden_token_leak(poisoned_readback, ('smoke-tenant-dev-secret',))
+        hit_n = _find_forbidden_token_leak(poisoned_readback, ('123456789',))
+        self.assertIsNotNone(hit_s)
+        self.assertIsNotNone(hit_t)
+        self.assertIsNotNone(hit_n)
+        self.assertNotIn('SECRET_KEY_NAME_CANARY', hit_t[1])
+
+        # Live smoke poll helper checks (Minor-1 & Minor-2): permanent 4xx fast-fail, zero-budget no-HTTP, AssertionError non-echo!
+        for perm_code in (401, 410, 415):
+            calls = {'n': 0}
+
+            def _perm_req(*_a, **_kw):
+                calls['n'] += 1
+                return perm_code, {}, b'SECRET_BODY_MUST_NOT_ECHO'
+
+            with mock.patch('tests.integration.test_langfuse_live_smoke._resolve_host_bounded', return_value=['127.0.0.1']), \
+                 mock.patch('tests.integration.test_langfuse_live_smoke.PinnedEgressHttpClient.request_resolved_bytes', side_effect=_perm_req):
+                with self.assertRaises(AssertionError) as cm:
+                    _poll_v2_observations(
+                        base_url='http://127.0.0.1:3000',
+                        host='127.0.0.1',
+                        port=3000,
+                        scheme='http',
+                        pk='pk',
+                        sk='sk',
+                        trace_id='t1',
+                        expected_ids={'id1'},
+                        timeout_seconds=1.0,
+                    )
+            self.assertEqual(calls['n'], 1, msg=f'HTTP {perm_code} must fail fast without retrying')
+            self.assertIn(f'HTTP {perm_code}', str(cm.exception))
+            self.assertNotIn('SECRET_BODY_MUST_NOT_ECHO', str(cm.exception))
+
+        # Zero budget must NEVER call HTTP; inner AssertionError must NEVER echo canary text!
+        zero_calls = {'n': 0}
+        with mock.patch('tests.integration.test_langfuse_live_smoke.PinnedEgressHttpClient.request_resolved_bytes', side_effect=lambda *a, **kw: zero_calls.__setitem__('n', zero_calls['n'] + 1)):
+            with self.assertRaises(AssertionError):
+                _poll_v2_observations(
+                    base_url='http://127.0.0.1:3000',
+                    host='127.0.0.1',
+                    port=3000,
+                    scheme='http',
+                    pk='pk',
+                    sk='sk',
+                    trace_id='t1',
+                    expected_ids={'id1'},
+                    timeout_seconds=0.0,
+                )
+        self.assertEqual(zero_calls['n'], 0)
+
+        with mock.patch('tests.integration.test_langfuse_live_smoke._resolve_host_bounded', return_value=['127.0.0.1']), \
+             mock.patch('tests.integration.test_langfuse_live_smoke.PinnedEgressHttpClient.request_resolved_bytes', side_effect=AssertionError('INNER_CANARY_TEXT')):
+            with self.assertRaises(AssertionError) as cm_inner:
+                _poll_v2_observations(
+                    base_url='http://127.0.0.1:3000',
+                    host='127.0.0.1',
+                    port=3000,
+                    scheme='http',
+                    pk='pk',
+                    sk='sk',
+                    trace_id='t1',
+                    expected_ids={'id1'},
+                    timeout_seconds=0.005,
+                )
+        self.assertNotIn('INNER_CANARY_TEXT', str(cm_inner.exception))
+
+        # Leak-safe integer conversion helper must suppress implicit __context__ in full unittest traceback!
+        import io
+        from tests.integration.test_langfuse_live_smoke import TestLangfuseLiveSmoke
+
+        smoke_case = TestLangfuseLiveSmoke()
+        canary_val = 'USAGE_TRACEBACK' + '_CANARY'
+        tb_buf = io.StringIO()
+        res_int = unittest.TextTestRunner(stream=tb_buf).run(
+            unittest.FunctionTestCase(lambda: smoke_case._assert_field_int_eq(canary_val, 12, 'gen.usage.input'))
+        )
+        self.assertFalse(res_int.wasSuccessful())
+        self.assertNotIn(canary_val, tb_buf.getvalue())
+
+        seen_kwargs: dict[str, object] = {}
+
+        def _slow_ok(*_a, **kw):
+            seen_kwargs.update(kw)
+            time.sleep(0.03)
+            return 200, {}, b'{"data":[{"id":"id1"}]}'
+
+        with mock.patch('tests.integration.test_langfuse_live_smoke._resolve_host_bounded', return_value=['127.0.0.1']), \
+             mock.patch('tests.integration.test_langfuse_live_smoke.PinnedEgressHttpClient.request_resolved_bytes', side_effect=_slow_ok):
+            with self.assertRaises(AssertionError) as cm_budget:
+                _poll_v2_observations(
+                    base_url='http://127.0.0.1:3000',
+                    host='127.0.0.1',
+                    port=3000,
+                    scheme='http',
+                    pk='pk',
+                    sk='sk',
+                    trace_id='t1',
+                    expected_ids={'id1'},
+                    timeout_seconds=0.01,
+                )
+        self.assertIn('deadline_monotonic', seen_kwargs)
+        self.assertLessEqual(float(seen_kwargs['timeout']), 0.01)
+        self.assertIn('deadline_exceeded_after_http', str(cm_budget.exception))
 
 
 class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
@@ -607,7 +921,7 @@ class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
             env_proto = {
                 'VERONICA_OTLP_EXPORT_ENABLED': 'true',
                 'VERONICA_OTLP_ENDPOINT': collector.url,
-                'VERONICA_OTLP_PROJECTION': 'langfuse_v3',
+                'VERONICA_OTLP_PROJECTION': 'langfuse_v4',
                 'VERONICA_OTLP_ALLOW_INSECURE_LOCAL_HTTP': 'true',
                 'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
                 'VERONICA_OTLP_PROTOTYPE_LOCAL_OPT_IN': 'true',
@@ -617,6 +931,11 @@ class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
             with mock.patch.dict(os.environ, env_proto, clear=True):
                 pipe = build_telemetry_pipeline_from_env()
             try:
+                sink_cfg_v4 = pipe.sink._cfg  # type: ignore[attr-defined]
+                self.assertEqual(sink_cfg_v4.projection, 'langfuse_v4')
+                self.assertEqual(sink_cfg_v4.langfuse_ingestion_version, '4')
+                self.assertIsNotNone(sink_cfg_v4.basic_user)
+                self.assertIsNotNone(sink_cfg_v4.basic_password)
                 h = pipe.start_run(run_id='real-business-1', tenant_id='t1')
                 self.assertTrue(h.source_id.startswith('runtime:'))
                 pipe.record_span(h, name='veronica.llm.generation', stage='llm.generation')
@@ -626,7 +945,7 @@ class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
             finally:
                 pipe.close()
 
-            # 2. Switching projection=standard MUST NOT inherit VERONICA_LANGFUSE_* credentials (P1-10)!
+            # 2. Switching projection=standard MUST NOT inherit VERONICA_LANGFUSE_* credentials or ingestion version (P1-10)!
             env_std = {
                 'VERONICA_OTLP_EXPORT_ENABLED': 'true',
                 'VERONICA_OTLP_ENDPOINT': collector.url,
@@ -635,6 +954,7 @@ class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
                 'VERONICA_OTLP_ALLOW_LOOPBACK': 'true',
                 'VERONICA_LANGFUSE_PUBLIC_KEY': 'pk-lf-secret',
                 'VERONICA_LANGFUSE_SECRET_KEY': 'sk-lf-secret',
+                'VERONICA_LANGFUSE_INGESTION_VERSION': '4',
             }
             with mock.patch.dict(os.environ, env_std, clear=True):
                 pipe_std = build_telemetry_pipeline_from_env()
@@ -642,6 +962,7 @@ class TestPrivacyGovernanceAndRedaction(unittest.TestCase):
                 sink_cfg = pipe_std.sink._cfg  # type: ignore[attr-defined]
                 self.assertIsNone(sink_cfg.basic_user)
                 self.assertIsNone(sink_cfg.basic_password)
+                self.assertEqual(sink_cfg.langfuse_ingestion_version, '')
             finally:
                 pipe_std.close()
         finally:

@@ -53,6 +53,20 @@ export const BUILTIN_MODEL_ICON_KEYS = [
   'globe',
   'bot',
   'zap',
+  'openrouter',
+  'azure',
+  'bedrock',
+  'vertex',
+  'siliconflow',
+  'volcengine',
+  'aliyun',
+  'huggingface',
+  'perplexity',
+  'nvidia',
+  'hunyuan',
+  'stepfun',
+  'yi',
+  'baichuan',
 ] as const;
 
 export type BuiltinModelIconKey = (typeof BUILTIN_MODEL_ICON_KEYS)[number];
@@ -94,6 +108,21 @@ export const BUILTIN_MODEL_ICON_PRESETS: readonly ModelIconPresetDef[] = [
   { key: 'globe', labelEn: 'Cloud API', labelZh: '云端接口', group: 'capability' },
   { key: 'bot', labelEn: 'Assistant', labelZh: '智能助手', group: 'capability' },
   { key: 'zap', labelEn: 'Fast / Turbo', labelZh: '极速模型', group: 'capability' },
+  // Cloud Gateways & Additional Official Model Families
+  { key: 'openrouter', labelEn: 'OpenRouter', labelZh: 'OpenRouter', group: 'brand' },
+  { key: 'azure', labelEn: 'Azure AI', labelZh: 'Azure AI', group: 'brand' },
+  { key: 'bedrock', labelEn: 'AWS Bedrock', labelZh: 'AWS Bedrock', group: 'brand' },
+  { key: 'vertex', labelEn: 'Vertex AI', labelZh: 'Vertex AI', group: 'brand' },
+  { key: 'siliconflow', labelEn: 'SiliconFlow', labelZh: '硅基流动', group: 'brand' },
+  { key: 'volcengine', labelEn: 'Volcengine', labelZh: '火山引擎', group: 'brand' },
+  { key: 'aliyun', labelEn: 'Aliyun', labelZh: '阿里云百炼', group: 'brand' },
+  { key: 'huggingface', labelEn: 'Hugging Face', labelZh: 'Hugging Face', group: 'brand' },
+  { key: 'perplexity', labelEn: 'Perplexity', labelZh: 'Perplexity', group: 'brand' },
+  { key: 'nvidia', labelEn: 'NVIDIA', labelZh: 'NVIDIA', group: 'brand' },
+  { key: 'hunyuan', labelEn: 'Hunyuan', labelZh: '腾讯混元', group: 'brand' },
+  { key: 'stepfun', labelEn: 'StepFun', labelZh: '阶跃星辰', group: 'brand' },
+  { key: 'yi', labelEn: 'Yi / 01.AI', labelZh: '零一万物 Yi', group: 'brand' },
+  { key: 'baichuan', labelEn: 'Baichuan', labelZh: '百川智能', group: 'brand' },
 ] as const;
 
 export function isBuiltinModelIconKey(value: string | null | undefined): value is BuiltinModelIconKey {
@@ -297,6 +326,34 @@ export function validateModelIconValue(raw: string | null | undefined): ModelIco
 export function inferModelIconPreset(modelId: string, modelRole?: string | null): BuiltinModelIconKey {
   const id = (modelId || '').trim().toLowerCase();
   if (!id || id === AUTO_ROUTE_MODEL_ID || id === 'auto') return 'auto';
+
+  // Explicit cloud / gateway provider prefixes
+  if (id.includes('openrouter')) return 'openrouter';
+  if (id.includes('azure')) return 'azure';
+  if (
+    id.includes('bedrock') ||
+    id.includes('amazon.nova') ||
+    id.includes('amazon.titan') ||
+    /(?:^|[/._-])titan(?:[-._/]|$)/.test(id)
+  ) {
+    return 'bedrock';
+  }
+  if (id.includes('vertex')) return 'vertex';
+  if (id.includes('siliconflow')) return 'siliconflow';
+  if (
+    id.includes('volcengine') ||
+    id === 'ark' ||
+    id.startsWith('ark-') ||
+    id.startsWith('ark/') ||
+    id.startsWith('ep-')
+  ) {
+    return 'volcengine';
+  }
+  if (id.includes('aliyun') || id.includes('dashscope') || id.includes('bailian')) return 'aliyun';
+  if (id.includes('huggingface') || id.startsWith('hf:') || id.startsWith('hf/')) return 'huggingface';
+  if (id === 'ollama' || id.startsWith('ollama/') || id.startsWith('ollama:')) return 'ollama';
+  if (id === 'vllm' || id.startsWith('vllm/') || id.startsWith('vllm:')) return 'vllm';
+
   if (id.includes('deepseek')) {
     return id.includes('reasoner') || id.includes('-r1') ? 'deepseek-reasoner' : 'deepseek';
   }
@@ -326,13 +383,31 @@ export function inferModelIconPreset(modelId: string, modelRole?: string | null)
   if (id.includes('glm') || id.includes('zhipu')) return 'glm';
   if (id.includes('kimi')) return 'kimi';
   if (id.includes('moonshot')) return 'moonshot';
+  if (id.includes('nvidia') || id.includes('nemotron')) return 'nvidia';
   if (id.includes('llama')) return 'llama';
   if (id.includes('mistral') || id.includes('mixtral') || id.includes('codestral')) return 'mistral';
   if (id.includes('cohere') || id.includes('command-r')) return 'cohere';
   if (id.includes('grok')) return 'grok';
   if (id.includes('xai')) return 'xai';
   if (id.includes('minimax') || id.includes('abab')) return 'minimax';
-  if (id.includes('doubao') || id.startsWith('ark-')) return 'doubao';
+  if (id.includes('doubao')) return 'doubao';
+  if (id.includes('perplexity') || id === 'sonar' || id.startsWith('sonar-') || id.includes('/sonar')) {
+    return 'perplexity';
+  }
+  if (id.includes('hunyuan')) return 'hunyuan';
+  if (id.includes('stepfun') || id === 'step' || id.startsWith('step-') || id.includes('/step-')) {
+    return 'stepfun';
+  }
+  if (
+    id === 'yi' ||
+    id.startsWith('yi-') ||
+    id.includes('/yi-') ||
+    id.includes('01-ai') ||
+    id.includes('01ai')
+  ) {
+    return 'yi';
+  }
+  if (id.includes('baichuan')) return 'baichuan';
   if (id.includes('ollama')) return 'ollama';
   if (id.includes('vllm')) return 'vllm';
   if (id.includes('coder') || id.includes('codex')) return 'code';
@@ -346,6 +421,8 @@ export function inferModelIconPreset(modelId: string, modelRole?: string | null)
   if (role === 'realtime_interactive') return 'audio';
   return 'cpu';
 }
+
+export const inferModelIconFromId = inferModelIconPreset;
 
 export type ResolvedModelIcon =
   | {

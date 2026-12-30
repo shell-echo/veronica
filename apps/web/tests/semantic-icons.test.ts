@@ -1,0 +1,372 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+const webRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const semanticIconsPath = path.join(webRoot, 'components/ui/semanticIcons.tsx');
+
+const CANONICAL_SANDBOX_PROFILES = [
+  'browser',
+  'code_interpreter',
+  'document_render',
+  'exec',
+  'files',
+  'observation',
+  'recording',
+  'takeover',
+  'web_preview',
+  'workspace',
+] as const;
+
+const BUILTIN_GOVERNED_MODULES = [
+  'audit_summary_module',
+  'echo_governed_module',
+  'json_policy_eval_module',
+  'workspace_search_module',
+] as const;
+
+const BACKEND_SKILLS = [
+  'data-analysis-viz',
+  'deep-research',
+  'document-export',
+  'frontend-design',
+  'ppt-generation',
+] as const;
+
+const SKILL_CATEGORIES = [
+  'governance',
+  'document',
+  'research',
+  'analysis',
+  'automation',
+  'coding',
+  'creative',
+  'media',
+  'general',
+  'engineering',
+  'data',
+  'custom',
+] as const;
+
+const ADMIN_SECTIONS = [
+  'tenants',
+  'capabilities',
+  'providers',
+  'models',
+  'routing',
+  'rbac',
+  'budget',
+  'audit',
+  'grants',
+  'modules',
+  'sandboxes',
+  'preview',
+  'storage',
+  'mcp',
+  'applications',
+  'projects',
+  'library',
+  'security',
+  'watermark',
+  'share',
+] as const;
+
+const STATUS_VALUES = [
+  'ready',
+  'active',
+  'enabled',
+  'healthy',
+  'dependencies_satisfied',
+  'pending',
+  'requires_config_or_approval',
+  'degraded',
+  'draft',
+  'discoverable',
+  'unavailable',
+  'temporarily_unavailable',
+  'suspended',
+  'revoked',
+  'disabled',
+  'error',
+  'frozen',
+] as const;
+
+const SEMANTIC_TONES = [
+  'neutral',
+  'blue',
+  'emerald',
+  'amber',
+  'violet',
+  'rose',
+  'cyan',
+  'indigo',
+] as const;
+
+test('semanticIcons.tsx enforces strict domain neutrality, zero external URLs, zero internal jargon, and zero transition-all', () => {
+  const src = fs.readFileSync(semanticIconsPath, 'utf8');
+
+  // Strictly zero vertical business terms (domain-neutral platform primitive)
+  assert.equal(
+    /\b(?:wechat|xiaohongshu|redbook|douyin|tiktok|weibo)\b/i.test(src),
+    false,
+    'semanticIcons.tsx must remain strictly domain-neutral without vertical business terms',
+  );
+
+  // Zero internal blueprint / contract / wave / remediation jargon
+  assert.equal(
+    /\b(?:BP0[1-9](?:R\d+)?|B0[78]|CT\d{2,3}|Track[- ]?2|CAP-\d{2}|Wave\s*\d+[A-Za-z]?|P[0-2]-\d{2})\b/i.test(src),
+    false,
+    'semanticIcons.tsx must not contain internal blueprint/contract/remediation jargon',
+  );
+
+  // Zero external asset URLs, scripts, or broad transition-all
+  assert.equal(/https?:\/\//i.test(src), false, 'semanticIcons.tsx must contain zero external URLs');
+  assert.equal(/<script\b/i.test(src), false, 'semanticIcons.tsx must contain zero <script> tags');
+  assert.equal(/\btransition-all\b/.test(src), false, 'semanticIcons.tsx must not use transition-all');
+  assert.equal(/from\s+['"]next(?:\/[^'"]*)?['"]/.test(src), false, 'semanticIcons.tsx must not import next/*');
+});
+
+test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, extensions, statuses, and admin sections cleanly', async () => {
+  const [{ createServer }, reactPluginMod, React, { renderToStaticMarkup }] = await Promise.all([
+    import('vite'),
+    import('@vitejs/plugin-react'),
+    import('react'),
+    import('react-dom/server'),
+  ]);
+  const reactPlugin = reactPluginMod.default;
+  const server = await createServer({
+    root: webRoot,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [reactPlugin()],
+    resolve: { alias: { '@': webRoot } },
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+  });
+
+  try {
+    const mod = (await server.ssrLoadModule('/components/ui/semanticIcons.tsx')) as {
+      SectionIconBadge: React.ComponentType<{
+        icon: React.ReactNode;
+        tone?: string;
+        size?: 'sm' | 'md';
+        className?: string;
+      }>;
+      CapabilityProfileIcon: React.ComponentType<{
+        profileId: string | null | undefined;
+        className?: string;
+        badged?: boolean;
+        size?: 'sm' | 'md';
+      }>;
+      GovernedModuleIcon: React.ComponentType<{
+        moduleId: string | null | undefined;
+        sourceKind?: string | null;
+        className?: string;
+        badged?: boolean;
+      }>;
+      SkillVisualIcon: React.ComponentType<{
+        skillId?: string | null;
+        category?: string | null;
+        className?: string;
+        badged?: boolean;
+      }>;
+      ExtensionVisualIcon: React.ComponentType<{
+        extensionId?: string | null;
+        category?: string | null;
+        className?: string;
+        badged?: boolean;
+      }>;
+      StatusBadgeIcon: React.ComponentType<{
+        status: string | null | undefined;
+        className?: string;
+      }>;
+      AdminSectionIcon: React.ComponentType<{
+        section: string;
+        className?: string;
+        badged?: boolean;
+        size?: 'sm' | 'md';
+      }>;
+      resolveCapabilityProfileVisual: (profileId: string | null | undefined) => { icon: unknown; tone: string };
+      resolveGovernedModuleVisual: (
+        moduleId: string | null | undefined,
+        sourceKind?: string | null,
+      ) => { icon: unknown; tone: string };
+      resolveSkillVisual: (skillId?: string | null, category?: string | null) => { icon: unknown; tone: string };
+      resolveExtensionVisual: (
+        extensionId?: string | null,
+        category?: string | null,
+      ) => { icon: unknown; tone: string };
+      resolveStatusVisual: (status: string | null | undefined) => { icon: unknown; tone: string };
+      resolveAdminSectionVisual: (section: string | null | undefined) => { icon: unknown; tone: string };
+    };
+
+    const assertCleanSvgHtml = (html: string, label: string) => {
+      assert.ok(html.includes('<svg'), `${label} must render an inline <svg>`);
+      assert.ok(html.includes('aria-hidden="true"'), `${label} must mark decorative icon aria-hidden="true"`);
+      const scrubbed = html.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
+      assert.equal(
+        /https?:\/\/|data:|javascript:|<script|<image|<foreignObject/i.test(scrubbed),
+        false,
+        `${label} must not emit external URLs or scripts`,
+      );
+    };
+
+    // 1. SectionIconBadge sizes & all tones
+    for (const tone of SEMANTIC_TONES) {
+      const smHtml = renderToStaticMarkup(
+        React.createElement(mod.SectionIconBadge, {
+          tone,
+          size: 'sm',
+          icon: React.createElement(mod.StatusBadgeIcon, { status: 'ready' }),
+        }),
+      );
+      assert.ok(smHtml.includes('size-7'), `SectionIconBadge(sm, ${tone}) must use size-7`);
+      assert.ok(smHtml.includes('shrink-0'), `SectionIconBadge(sm, ${tone}) must include shrink-0`);
+      assertCleanSvgHtml(smHtml, `SectionIconBadge(sm, ${tone})`);
+
+      const mdHtml = renderToStaticMarkup(
+        React.createElement(mod.SectionIconBadge, {
+          tone,
+          size: 'md',
+          icon: React.createElement(mod.StatusBadgeIcon, { status: 'ready' }),
+        }),
+      );
+      assert.ok(mdHtml.includes('size-8'), `SectionIconBadge(md, ${tone}) must use size-8`);
+      assertCleanSvgHtml(mdHtml, `SectionIconBadge(md, ${tone})`);
+    }
+
+    // 2. All 10 canonical sandbox profiles + canonical ref parsing + unknown fallback
+    const profileIconSet = new Set<unknown>();
+    for (const profileId of CANONICAL_SANDBOX_PROFILES) {
+      const resolved = mod.resolveCapabilityProfileVisual(profileId);
+      assert.notEqual(resolved.tone, 'neutral', `Canonical profile ${profileId} must have a non-neutral tone`);
+      profileIconSet.add(resolved.icon);
+
+      const inlineHtml = renderToStaticMarkup(
+        React.createElement(mod.CapabilityProfileIcon, { profileId }),
+      );
+      const badgedHtml = renderToStaticMarkup(
+        React.createElement(mod.CapabilityProfileIcon, { profileId, badged: true }),
+      );
+      assertCleanSvgHtml(inlineHtml, `CapabilityProfileIcon(${profileId})`);
+      assertCleanSvgHtml(badgedHtml, `CapabilityProfileIcon(${profileId}, badged)`);
+      assert.ok(badgedHtml.includes('<span'), `Badged CapabilityProfileIcon(${profileId}) must wrap in badge span`);
+    }
+    assert.equal(profileIconSet.size, CANONICAL_SANDBOX_PROFILES.length, 'Each of the 10 sandbox profiles should have a distinct semantic icon');
+    assert.equal(
+      mod.resolveCapabilityProfileVisual('veronica.sandbox.browser@1.0.0/browser-semantic-v1').icon,
+      mod.resolveCapabilityProfileVisual('browser').icon,
+    );
+    const fallbackProfile = mod.resolveCapabilityProfileVisual('unknown_profile_xyz');
+    assert.equal(fallbackProfile.tone, 'neutral');
+    assertCleanSvgHtml(
+      renderToStaticMarkup(React.createElement(mod.CapabilityProfileIcon, { profileId: 'unknown_profile_xyz' })),
+      'CapabilityProfileIcon(fallback)',
+    );
+
+    // 3. Built-in governed modules, MCP tools, generic governed modules, and fallback
+    const modIcons = new Set<unknown>();
+    for (const moduleId of BUILTIN_GOVERNED_MODULES) {
+      const visual = mod.resolveGovernedModuleVisual(moduleId);
+      assert.notEqual(visual.tone, 'neutral', `Built-in module ${moduleId} must have a distinct tone`);
+      modIcons.add(visual.icon);
+      assertCleanSvgHtml(
+        renderToStaticMarkup(React.createElement(mod.GovernedModuleIcon, { moduleId, badged: true })),
+        `GovernedModuleIcon(${moduleId})`,
+      );
+    }
+    assert.equal(modIcons.size, BUILTIN_GOVERNED_MODULES.length);
+    const mcpBySource = mod.resolveGovernedModuleVisual('custom_tool', 'mcp_projection');
+    const mcpByPrefix = mod.resolveGovernedModuleVisual('mcp.docs.search');
+    assert.equal(mcpBySource.tone, 'violet');
+    assert.equal(mcpBySource.icon, mcpByPrefix.icon);
+    const genericModule = mod.resolveGovernedModuleVisual('custom_check_module', 'governed');
+    assert.equal(genericModule.tone, 'emerald');
+    const fallbackTool = mod.resolveGovernedModuleVisual('mystery_tool');
+    assert.equal(fallbackTool.tone, 'neutral');
+    assertCleanSvgHtml(
+      renderToStaticMarkup(React.createElement(mod.GovernedModuleIcon, { moduleId: 'mcp.docs.search' })),
+      'GovernedModuleIcon(mcp)',
+    );
+
+    // 4. Backend skill packages + neutral categories + fallback
+    const backendSkillIcons = new Set<unknown>();
+    for (const skillId of BACKEND_SKILLS) {
+      const visual = mod.resolveSkillVisual(skillId);
+      assert.notEqual(visual.tone, 'neutral', `Backend skill ${skillId} must have a distinct tone`);
+      backendSkillIcons.add(visual.icon);
+      assertCleanSvgHtml(
+        renderToStaticMarkup(React.createElement(mod.SkillVisualIcon, { skillId, badged: true })),
+        `SkillVisualIcon(${skillId})`,
+      );
+    }
+    assert.equal(backendSkillIcons.size, BACKEND_SKILLS.length);
+    for (const category of SKILL_CATEGORIES) {
+      const visual = mod.resolveSkillVisual(undefined, category);
+      assert.ok(visual.icon, `Category ${category} must resolve to an icon`);
+      assertCleanSvgHtml(
+        renderToStaticMarkup(React.createElement(mod.SkillVisualIcon, { category })),
+        `SkillVisualIcon(category=${category})`,
+      );
+    }
+
+    // 5. Strictly domain-neutral extension icons (built-ins + neutral category/suffix heuristics + fallback)
+    const govExt = mod.resolveExtensionVisual('builtin.governance');
+    assert.equal(govExt.tone, 'emerald');
+    const starterExt = mod.resolveExtensionVisual('plugin.starter-templates');
+    assert.equal(starterExt.tone, 'indigo');
+    const articleExt = mod.resolveExtensionVisual('pack.editorial-article');
+    assert.equal(articleExt.tone, 'blue');
+    const noteExt = mod.resolveExtensionVisual('pack.visual-note-canvas');
+    assert.equal(noteExt.tone, 'violet');
+    const unknownExt = mod.resolveExtensionVisual('custom.acme.plugin');
+    assert.equal(unknownExt.tone, 'neutral');
+    assert.notEqual(govExt.icon, starterExt.icon);
+    assert.notEqual(articleExt.icon, noteExt.icon);
+    assert.notEqual(articleExt.icon, unknownExt.icon);
+    for (const extId of ['builtin.governance', 'plugin.starter-templates', 'pack.editorial-article', 'pack.visual-note', 'custom.unknown']) {
+      assertCleanSvgHtml(
+        renderToStaticMarkup(React.createElement(mod.ExtensionVisualIcon, { extensionId: extId, badged: true })),
+        `ExtensionVisualIcon(${extId})`,
+      );
+    }
+
+    // 6. Status badges
+    for (const status of STATUS_VALUES) {
+      const visual = mod.resolveStatusVisual(status);
+      assert.notEqual(visual.tone, 'neutral', `Known status ${status} must resolve to a semantic tone`);
+      assertCleanSvgHtml(
+        renderToStaticMarkup(React.createElement(mod.StatusBadgeIcon, { status })),
+        `StatusBadgeIcon(${status})`,
+      );
+    }
+    assert.equal(mod.resolveStatusVisual('ready').tone, 'emerald');
+    assert.equal(mod.resolveStatusVisual('dependencies_satisfied').tone, 'emerald');
+    assert.equal(mod.resolveStatusVisual('pending').tone, 'amber');
+    assert.equal(mod.resolveStatusVisual('requires_config_or_approval').tone, 'amber');
+    assert.equal(mod.resolveStatusVisual('discoverable').tone, 'blue');
+    assert.equal(mod.resolveStatusVisual('frozen').tone, 'cyan');
+    assert.equal(mod.resolveStatusVisual('temporarily_unavailable').tone, 'rose');
+    assert.equal(mod.resolveStatusVisual('revoked').tone, 'rose');
+    assert.equal(mod.resolveStatusVisual('unknown_state').tone, 'neutral');
+
+    // 7. All 20 Admin / Control Plane section icons + unknown fallback
+    for (const section of ADMIN_SECTIONS) {
+      const visual = mod.resolveAdminSectionVisual(section);
+      assert.notEqual(visual.tone, 'neutral', `Admin section ${section} must have a semantic tone`);
+      const badgedHtml = renderToStaticMarkup(
+        React.createElement(mod.AdminSectionIcon, { section, badged: true }),
+      );
+      assert.ok(badgedHtml.includes('size-8'), `AdminSectionIcon(${section}, badged) defaults to md size-8`);
+      assertCleanSvgHtml(badgedHtml, `AdminSectionIcon(${section})`);
+    }
+    assert.equal(mod.resolveAdminSectionVisual('custom-unmapped-section').tone, 'neutral');
+    assertCleanSvgHtml(
+      renderToStaticMarkup(React.createElement(mod.AdminSectionIcon, { section: 'custom-unmapped-section' })),
+      'AdminSectionIcon(fallback)',
+    );
+  } finally {
+    await server.close();
+  }
+});

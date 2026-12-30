@@ -7,6 +7,7 @@ import {
   AUTO_ROUTE_MODEL_ID,
   BUILTIN_MODEL_ICON_KEYS,
   BUILTIN_MODEL_ICON_PRESETS,
+  inferModelIconFromId,
   inferModelIconPreset,
   resolveCatalogModelMeta,
   resolveEffectiveModelIcon,
@@ -179,6 +180,156 @@ test('resolveEffectiveModelIcon follows strict precedence: offering > provider >
   assert.equal(inferModelIconPreset('kimi-k2'), 'kimi');
   assert.equal(inferModelIconPreset('custom-model', 'vision_understand'), 'vision');
   assert.equal(inferModelIconPreset('custom-model', 'judge_arbiter'), 'arbiter');
+});
+
+test('Expanded official AI brand presets validate cleanly and infer accurately from model/provider IDs', () => {
+  const expandedBrands = [
+    'openrouter',
+    'azure',
+    'bedrock',
+    'vertex',
+    'siliconflow',
+    'volcengine',
+    'aliyun',
+    'huggingface',
+    'perplexity',
+    'nvidia',
+    'hunyuan',
+    'stepfun',
+    'yi',
+    'baichuan',
+  ] as const;
+
+  for (const key of expandedBrands) {
+    assert.ok(BUILTIN_MODEL_ICON_KEYS.includes(key), `Expected ${key} in BUILTIN_MODEL_ICON_KEYS`);
+    const preset = BUILTIN_MODEL_ICON_PRESETS.find((p) => p.key === key);
+    assert.ok(preset, `Expected preset definition for ${key}`);
+    assert.equal(preset.group, 'brand');
+    assert.ok(preset.labelEn.trim().length > 0);
+    assert.ok(preset.labelZh.trim().length > 0);
+    assert.deepEqual(validateModelIconValue(key), { valid: true, normalized: key, kind: 'preset' });
+    assert.deepEqual(validateModelIconValue(key.toUpperCase()), {
+      valid: true,
+      normalized: key,
+      kind: 'preset',
+    });
+  }
+
+  const inferenceCases: Array<[string, string]> = [
+    ['openrouter/auto', 'openrouter'],
+    ['openrouter/anthropic/claude-3.5-sonnet', 'openrouter'],
+    ['azure-openai-eastus', 'azure'],
+    ['azure/gpt-4o', 'azure'],
+    ['bedrock/anthropic.claude-3-5-sonnet', 'bedrock'],
+    ['amazon.nova-pro-v1:0', 'bedrock'],
+    ['amazon.titan-text-express-v1', 'bedrock'],
+    ['vertex-ai/gemini-2.5-pro', 'vertex'],
+    ['siliconflow/deepseek-ai/DeepSeek-V3', 'siliconflow'],
+    ['volcengine/ark-prod', 'volcengine'],
+    ['ark-20250101', 'volcengine'],
+    ['ep-20250214123456-abcde', 'volcengine'],
+    ['doubao-1.5-pro-32k', 'doubao'],
+    ['aliyun-bailian', 'aliyun'],
+    ['dashscope/qwen-max', 'aliyun'],
+    ['huggingface/zephyr-7b', 'huggingface'],
+    ['hf:meta-llama/Llama-3.3-70B-Instruct', 'huggingface'],
+    ['perplexity/sonar-pro', 'perplexity'],
+    ['sonar-reasoning-pro', 'perplexity'],
+    ['nvidia/llama-3.1-nemotron-70b-instruct', 'nvidia'],
+    ['nemotron-4-340b', 'nvidia'],
+    ['hunyuan-turbos-latest', 'hunyuan'],
+    ['step-2-16k', 'stepfun'],
+    ['stepfun/step-1v-8k', 'stepfun'],
+    ['yi-lightning', 'yi'],
+    ['01-ai/yi-large', 'yi'],
+    ['baichuan4-turbo', 'baichuan'],
+    // Existing brands remain accurate
+    ['gpt-4o-mini', 'openai'],
+    ['o3-mini', 'openai'],
+    ['claude-3-7-sonnet', 'claude'],
+    ['gemini-2.5-pro', 'gemini'],
+    ['llama-3.3-70b', 'llama'],
+    ['mistral-large', 'mistral'],
+    ['command-r-plus', 'cohere'],
+    ['grok-3', 'grok'],
+    ['minimax-text-01', 'minimax'],
+    ['ollama/qwen2.5', 'ollama'],
+    ['vllm-local', 'vllm'],
+  ];
+
+  for (const [modelId, expected] of inferenceCases) {
+    assert.equal(
+      inferModelIconPreset(modelId),
+      expected,
+      `inferModelIconPreset(${modelId}) should resolve to ${expected}`,
+    );
+    assert.equal(
+      inferModelIconFromId(modelId),
+      expected,
+      `inferModelIconFromId(${modelId}) should match inferModelIconPreset`,
+    );
+  }
+});
+
+test('ModelPresetSvg renders crisp inline SVGs for all 46 presets with zero external URLs or duplicate defs IDs', async () => {
+  const iconSrc = fs.readFileSync(path.join(webRoot, 'components/workspace/ModelIcon.tsx'), 'utf8');
+  assert.equal(/https?:\/\//i.test(iconSrc), false, 'ModelIcon.tsx must contain zero external URLs');
+  assert.equal(/<script\b/i.test(iconSrc), false, 'ModelIcon.tsx must contain zero <script> tags');
+  assert.equal(/\btransition-all\b/.test(iconSrc), false, 'ModelIcon.tsx must not use transition-all');
+  // Every preset key must be explicitly handled in ModelPresetSvg
+  for (const key of BUILTIN_MODEL_ICON_KEYS) {
+    assert.ok(
+      iconSrc.includes(`case '${key}':`),
+      `ModelPresetSvg must declare explicit case '${key}':`,
+    );
+  }
+
+  const [{ createServer }, reactPluginMod, React, { renderToStaticMarkup }] = await Promise.all([
+    import('vite'),
+    import('@vitejs/plugin-react'),
+    import('react'),
+    import('react-dom/server'),
+  ]);
+  const reactPlugin = reactPluginMod.default;
+  const server = await createServer({
+    root: webRoot,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [reactPlugin()],
+    resolve: { alias: { '@': webRoot } },
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+  });
+  try {
+    const mod = (await server.ssrLoadModule('/components/workspace/ModelIcon.tsx')) as {
+      ModelPresetSvg: React.ComponentType<{ preset: string; className?: string }>;
+    };
+    const seenIds = new Set<string>();
+    const combinedNodes: React.ReactElement[] = [];
+    for (const preset of BUILTIN_MODEL_ICON_KEYS) {
+      const singleHtml = renderToStaticMarkup(
+        React.createElement(mod.ModelPresetSvg, { preset }),
+      );
+      assert.match(singleHtml, /^<svg\b[^>]*viewBox="0 0 24 24"/, `${preset} must render viewBox="0 0 24 24" inline SVG`);
+      assert.ok(singleHtml.includes('aria-hidden="true"'), `${preset} SVG must be aria-hidden`);
+      const scrubbed = singleHtml.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
+      assert.equal(/https?:\/\/|data:|javascript:|<script|<image|<foreignObject/i.test(scrubbed), false, `${preset} SVG must not embed external URLs or scripts`);
+
+      // Render twice together to ensure zero duplicate SVG <defs> IDs across multiple instances
+      combinedNodes.push(
+        React.createElement(mod.ModelPresetSvg, { key: `${preset}-a`, preset }),
+        React.createElement(mod.ModelPresetSvg, { key: `${preset}-b`, preset }),
+      );
+    }
+    const allHtml = renderToStaticMarkup(React.createElement('div', null, ...combinedNodes));
+    for (const m of allHtml.matchAll(/\bid="([^"]+)"/g)) {
+      const idVal = m[1];
+      assert.equal(seenIds.has(idVal), false, `Duplicate SVG element id detected across rendered icons: ${idVal}`);
+      seenIds.add(idVal);
+    }
+  } finally {
+    await server.close();
+  }
 });
 
 test('resolveCatalogModelMeta resolves offering priority/scope, provider fallback, and role badges', () => {

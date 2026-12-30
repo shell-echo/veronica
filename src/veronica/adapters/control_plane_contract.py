@@ -115,6 +115,20 @@ BUILTIN_MODEL_ICON_KEYS: Tuple[str, ...] = (
     'globe',
     'bot',
     'zap',
+    'openrouter',
+    'azure',
+    'bedrock',
+    'vertex',
+    'siliconflow',
+    'volcengine',
+    'aliyun',
+    'huggingface',
+    'perplexity',
+    'nvidia',
+    'hunyuan',
+    'stepfun',
+    'yi',
+    'baichuan',
 )
 _BUILTIN_MODEL_ICON_KEY_SET = frozenset(BUILTIN_MODEL_ICON_KEYS)
 CONTROL_PLANE_UNSET: Any = object()

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  Box,
   ExternalLink,
   Lock,
   Save,
@@ -30,12 +31,10 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
 import {
-  AdminSectionIcon,
   CapabilityProfileIcon,
   ExtensionVisualIcon,
   GovernedModuleIcon,
   SkillVisualIcon,
-  StatusBadgeIcon,
 } from '@/components/ui/semanticIcons';
 
 export function formatCapabilityTag(raw: string, t: (key: MessageKey) => string): string {
@@ -305,17 +304,17 @@ export function CapabilityDetailDialog({
 
   const headerIcon =
     selected.kind === 'tool' ? (
-      <GovernedModuleIcon moduleId={selected.item.id} sourceKind={selected.item.source_kind} badged size="md" />
+      <GovernedModuleIcon moduleId={selected.item.id} sourceKind={selected.item.source_kind} className="size-4" />
     ) : selected.kind === 'sandbox_connection' ? (
-      <AdminSectionIcon section="sandboxes" badged size="md" />
+      <Box className="size-4 text-muted-foreground" aria-hidden="true" />
     ) : selected.kind === 'sandbox_profile' ? (
-      <CapabilityProfileIcon profileId={selected.item.alias || selected.item.canonical_ref} badged size="md" />
+      <CapabilityProfileIcon profileId={selected.item.alias || selected.item.canonical_ref} className="size-4" />
     ) : selected.kind === 'backend_skill' ? (
-      <SkillVisualIcon skillId={selected.item.name} badged size="md" />
+      <SkillVisualIcon skillId={selected.item.name} className="size-4" />
     ) : selected.kind === 'ui_skill' ? (
-      <SkillVisualIcon skillId={selected.item.id} category={selected.item.category} badged size="md" />
+      <SkillVisualIcon skillId={selected.item.id} category={selected.item.category} className="size-4" />
     ) : (
-      <ExtensionVisualIcon extensionId={selected.item.plugin.id} badged size="md" />
+      <ExtensionVisualIcon extensionId={selected.item.plugin.id} className="size-4" />
     );
 
   return (
@@ -323,7 +322,9 @@ export function CapabilityDetailDialog({
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <div className="flex items-start gap-3">
-            <div className="mt-0.5 shrink-0">{headerIcon}</div>
+            <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/60 bg-muted/50">
+              {headerIcon}
+            </span>
             <div className="min-w-0 flex-1 space-y-1">
               <DialogTitle className="flex flex-wrap items-center gap-2 text-base">
                 <span className="truncate">{title}</span>
@@ -334,10 +335,9 @@ export function CapabilityDetailDialog({
                 )}
                 <Badge
                   variant="outline"
-                  className={cn('inline-flex items-center gap-1 text-[10.5px] font-medium', dialogStatusBadgeClass(dialogCatalogState))}
+                  className={cn('text-[10.5px] font-medium', dialogStatusBadgeClass(dialogCatalogState))}
                 >
-                  <StatusBadgeIcon status={dialogCatalogState} className="size-3 shrink-0" />
-                  <span>{dialogStatusLabel}</span>
+                  {dialogStatusLabel}
                 </Badge>
               </DialogTitle>
               <DialogDescription className="truncate font-mono text-xs">{subtitle}</DialogDescription>
@@ -350,12 +350,9 @@ export function CapabilityDetailDialog({
           <div className="space-y-4 text-xs">
             {selected.item.description && <p className="text-muted-foreground">{selected.item.description}</p>}
             <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3">
-              <div className="flex items-center gap-1.5">
+              <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.stateLabel')}: </span>
-                <span className="inline-flex items-center gap-1 font-mono font-medium">
-                  <StatusBadgeIcon status={selected.item.state} className="size-3 shrink-0" />
-                  <span>{selected.item.state}</span>
-                </span>
+                <span className="font-mono font-medium">{selected.item.state}</span>
               </div>
               <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.riskLabel')}: </span>
@@ -414,14 +411,8 @@ export function CapabilityDetailDialog({
         {selected.kind === 'sandbox_connection' && (
           <div className="space-y-4 text-xs">
             <div className="flex flex-wrap gap-1.5">
-              <Badge variant="outline" className="inline-flex items-center gap-1">
-                <StatusBadgeIcon status={selected.item.state} className="size-3 shrink-0" />
-                <span>{selected.item.state}</span>
-              </Badge>
-              <Badge variant="secondary" className="inline-flex items-center gap-1">
-                <StatusBadgeIcon status={selected.item.health_status} className="size-3 shrink-0" />
-                <span>health: {selected.item.health_status}</span>
-              </Badge>
+              <Badge variant="outline">{selected.item.state}</Badge>
+              <Badge variant="secondary">health: {selected.item.health_status}</Badge>
               <Badge variant="outline">
                 {selected.item.endpoint_fencing_proven ? (
                   <ShieldCheck className="mr-1 size-3 text-emerald-600" />

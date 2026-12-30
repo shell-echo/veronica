@@ -8,28 +8,20 @@ import {
   Blocks,
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  Code2,
   Download,
   ExternalLink,
   Eye,
-  FileArchive,
-  FileText,
   Folder,
+  FolderArchive,
   FolderKanban,
-  HardDrive,
   Image as ImageIcon,
-  Layers,
   LayoutGrid,
   List,
   Loader2,
   Maximize2,
   Minimize2,
-  Package,
-  Presentation,
   RefreshCw,
   Search,
-  Table2,
   X,
 } from 'lucide-react';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
@@ -66,30 +58,8 @@ import {
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
-import { AdminSectionIcon } from '@/components/ui/semanticIcons';
 
 type ArtifactCategory = 'all' | 'document' | 'code' | 'data' | 'media' | 'office' | 'other';
-
-function LibraryCategoryIcon({ cat, className }: { cat: ArtifactCategory; className?: string }) {
-  const cls = cn('size-3.5 shrink-0', className);
-  switch (cat) {
-    case 'all':
-      return <Layers className={cn(cls, 'text-indigo-600 dark:text-indigo-400')} aria-hidden="true" />;
-    case 'document':
-      return <FileText className={cn(cls, 'text-blue-600 dark:text-blue-400')} aria-hidden="true" />;
-    case 'code':
-      return <Code2 className={cn(cls, 'text-violet-600 dark:text-violet-400')} aria-hidden="true" />;
-    case 'data':
-      return <Table2 className={cn(cls, 'text-emerald-600 dark:text-emerald-400')} aria-hidden="true" />;
-    case 'media':
-      return <ImageIcon className={cn(cls, 'text-rose-600 dark:text-rose-400')} aria-hidden="true" />;
-    case 'office':
-      return <Presentation className={cn(cls, 'text-amber-600 dark:text-amber-400')} aria-hidden="true" />;
-    case 'other':
-    default:
-      return <FileArchive className={cn(cls, 'text-muted-foreground')} aria-hidden="true" />;
-  }
-}
 
 interface SessionRow {
   session_id: string;
@@ -745,10 +715,11 @@ export function ArtifactsLibraryClient({
                         mediaType={previewTarget.file.media_type}
                         className="size-4"
                       />
-                    ) : previewTarget.conn.backend_kind === 'object_storage' ? (
-                      <Cloud className="size-3.5 text-sky-500" />
                     ) : (
-                      <HardDrive className="size-3.5 text-amber-500" />
+                      <FileTypeIcon
+                        filename={previewTarget.entry.name || previewTarget.entry.path}
+                        className="size-4"
+                      />
                     )}
                   </span>
                   <div className="min-w-0">
@@ -1006,8 +977,7 @@ export function ArtifactsLibraryClient({
     <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <AdminSectionIcon section="library" badged size="sm" />
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{t('library.title')}</h1>
             <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
               {t('library.sessionsScanned', { count: String(sessionsIndexed) })}
@@ -1061,27 +1031,25 @@ export function ArtifactsLibraryClient({
             type="button"
             onClick={() => setLibrarySourceTab('deliveries')}
             className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
+              'cursor-pointer rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
               librarySourceTab === 'deliveries'
                 ? 'bg-background text-foreground shadow-2xs'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <Package className="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-            <span>{zh ? `会话交付物 (${items.length})` : `Deliveries (${items.length})`}</span>
+            {zh ? `会话交付物 (${items.length})` : `Deliveries (${items.length})`}
           </button>
           <button
             type="button"
             onClick={() => setLibrarySourceTab('external')}
             className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
+              'cursor-pointer rounded-md px-3 py-1 font-medium tabular-nums transition-colors',
               librarySourceTab === 'external'
                 ? 'bg-background text-foreground shadow-2xs'
                 : 'text-muted-foreground hover:text-foreground',
             )}
           >
-            <HardDrive className="size-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" aria-hidden="true" />
-            <span>{zh ? `外部存储 (${storageConns.length})` : `External Storage (${storageConns.length})`}</span>
+            {zh ? `外部存储 (${storageConns.length})` : `External Storage (${storageConns.length})`}
           </button>
         </div>
         <span className="text-[11px] text-muted-foreground">
@@ -1091,15 +1059,12 @@ export function ArtifactsLibraryClient({
 
       {librarySourceTab === 'external' ? (
         <div className="space-y-3 rounded-xl border bg-card p-4">
-          <div className="flex items-center gap-2.5 border-b border-border/50 pb-2.5">
-            <AdminSectionIcon section="storage" badged size="sm" />
-            <div className="min-w-0">
-              <div className="text-xs font-semibold text-foreground">
-                {zh ? '受治理外部存储浏览' : 'Governed External Storage'}
-              </div>
-              <div className="text-[11px] text-muted-foreground">
-                {zh ? '直接浏览租户授权的对象存储与云文件系统目录。' : 'Browse tenant-authorized object storage buckets and cloud filesystems.'}
-              </div>
+          <div className="border-b border-border/50 pb-2.5">
+            <div className="text-xs font-semibold text-foreground">
+              {zh ? '受治理外部存储浏览' : 'Governed External Storage'}
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              {zh ? '直接浏览租户授权的对象存储与云文件系统目录。' : 'Browse tenant-authorized object storage buckets and cloud filesystems.'}
             </div>
           </div>
           {storageConns.length === 0 ? (
@@ -1222,11 +1187,9 @@ export function ArtifactsLibraryClient({
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           {entry.is_dir ? (
-                            <Folder className="size-3.5 shrink-0 text-amber-500" />
-                          ) : activeConn?.backend_kind === 'object_storage' ? (
-                            <Cloud className="size-3.5 shrink-0 text-sky-500" />
+                            <Folder className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
                           ) : (
-                            <HardDrive className="size-3.5 shrink-0 text-amber-500" />
+                            <FileTypeIcon filename={entry.name || entry.path} className="size-4 shrink-0" />
                           )}
                           <span className="truncate font-mono">{entry.path}</span>
                           {!entry.is_dir && (
@@ -1269,9 +1232,8 @@ export function ArtifactsLibraryClient({
                   size="xs"
                   variant={category === cat ? 'secondary' : 'ghost'}
                   onClick={() => setCategory(cat)}
-                  className="h-7 gap-1.5 text-xs tabular-nums"
+                  className="h-7 text-xs tabular-nums"
                 >
-                  <LibraryCategoryIcon cat={cat} className="size-3" />
                   {t(`library.filter.${cat}` as Parameters<typeof t>[0])} ({counts[cat]})
                 </Button>
               ))}
@@ -1572,7 +1534,7 @@ export function ArtifactsLibraryClient({
       <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar p-2 md:flex">
         <SidebarHeader className="px-2 py-2">
           <div className="flex items-center gap-2 text-sm font-semibold tracking-tight">
-            <AdminSectionIcon section="library" badged size="sm" />
+            <FolderArchive className="size-4 text-muted-foreground" aria-hidden="true" />
             <span>{t('library.navLabel')}</span>
           </div>
         </SidebarHeader>
@@ -1582,7 +1544,6 @@ export function ArtifactsLibraryClient({
             {categories.map((cat) => (
               <SidebarMenuItem key={cat}>
                 <SidebarMenuButton isActive={category === cat} onClick={() => setCategory(cat)}>
-                  <LibraryCategoryIcon cat={cat} />
                   <span className="flex-1 truncate">{t(`library.filter.${cat}` as Parameters<typeof t>[0])}</span>
                   <span className="font-mono text-[10px] text-muted-foreground tabular-nums">{counts[cat]}</span>
                 </SidebarMenuButton>

@@ -506,6 +506,7 @@ export function buildSandboxDevToml({
     ...(pluginsDir && enabledPlugins.length > 0 ? [`enabled_plugins = ${JSON.stringify(enabledPlugins)}`] : []),
     'max_total_slots = 16',
     'max_total_memory_bytes = 17179869184',
+    // Global idle detach TTL for all unprotected non-`coding` capability slots (strict positive integer 30..86400s).
     'max_workspace_slots = 4',
     'max_workspace_memory_bytes = 6442450944',
     `slot_idle_ttl_seconds = ${safeTtl}`,

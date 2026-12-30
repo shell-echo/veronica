@@ -16,10 +16,11 @@ import functools
 import hashlib
 import json
 from pathlib import Path
+import secrets
 import sqlite3
 import threading
 import time
-from typing import ContextManager, List, Optional, Protocol, runtime_checkable
+from typing import Any, ContextManager, Dict, List, Optional, Protocol, runtime_checkable
 
 
 AGENT_STORE_FILENAMES = (
@@ -853,6 +854,27 @@ class SqliteAgentStoreBundle:
             except BaseException:
                 self._session_db.execute('ROLLBACK')
                 raise
+        self._session_db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS agent_session_cleanup_outbox (
+                outbox_id TEXT PRIMARY KEY,
+                tenant_id TEXT NOT NULL,
+                session_id TEXT NOT NULL UNIQUE,
+                tombstone_digest TEXT NOT NULL,
+                deletion_version INTEGER NOT NULL,
+                required_scopes_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                next_retry_at REAL NOT NULL DEFAULT 0,
+                claim_owner TEXT NOT NULL DEFAULT '',
+                claim_epoch INTEGER NOT NULL DEFAULT 0,
+                claim_expires_at REAL NOT NULL DEFAULT 0,
+                last_error TEXT NOT NULL DEFAULT '',
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            )
+            """
+        )
         self._session_db.execute(
             """
             CREATE TABLE IF NOT EXISTS agent_session_messages (
@@ -3399,6 +3421,28 @@ class SqliteAgentStoreBundle:
                     """,
                     (last_version, erased_total, erased_entries, eff_actor, eff_reason, tombstone, session_id),
                 )
+                if cur2.rowcount == 1:
+                    now_outbox = time.time()
+                    self._session_db.execute(
+                        """
+                        INSERT OR IGNORE INTO agent_session_cleanup_outbox (
+                            outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                            required_scopes_json, status, attempts, next_retry_at,
+                            claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, ?, '', 0, 0, '', ?, ?)
+                        """,
+                        (
+                            f'sco_{secrets.token_hex(10)}',
+                            row2[0],
+                            session_id,
+                            tombstone,
+                            last_version,
+                            '["sandbox","computer","preview","delivery","uploads","tool_results","context","projects"]',
+                            now_outbox,
+                            now_outbox,
+                            now_outbox,
+                        ),
+                    )
                 self._session_db.execute('COMMIT')
                 if cur2.rowcount != 1:
                     winner = self._session_db.execute(
@@ -3452,6 +3496,240 @@ class SqliteAgentStoreBundle:
             'erasure_proof_version': 2,
             'erasure_guarantee': 'sqlite-secure-delete-and-wal-checkpoint',
         }
+
+    def has_active_turn_lease(self, session_id: str, *, now: Optional[float] = None) -> bool:
+        ts = time.time() if now is None else float(now)
+        with self._session_lock:
+            row = self._session_db.execute(
+                "SELECT active_turn_exec_id, active_turn_lease_until FROM agent_sessions WHERE session_id = ? AND state = 'active'",
+                (session_id,),
+            ).fetchone()
+            if row is not None and bool(str(row[0] or '').strip()) and float(row[1] or 0.0) > ts:
+                return True
+        with self._turn_lock:
+            intent = self._turn_db.execute(
+                "SELECT 1 FROM agent_run_intents WHERE session_id = ? AND state = 'running' LIMIT 1",
+                (session_id,),
+            ).fetchone()
+            return intent is not None
+
+    @_with_lock('_session_lock')
+    def list_cleanup_outbox(self, *, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        if status is not None:
+            rows = self._session_db.execute(
+                """
+                SELECT outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                       required_scopes_json, status, attempts, next_retry_at,
+                       claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                FROM agent_session_cleanup_outbox WHERE status = ? ORDER BY created_at ASC
+                """,
+                (status,),
+            ).fetchall()
+        else:
+            rows = self._session_db.execute(
+                """
+                SELECT outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                       required_scopes_json, status, attempts, next_retry_at,
+                       claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                FROM agent_session_cleanup_outbox ORDER BY created_at ASC
+                """
+            ).fetchall()
+        cols = (
+            'outbox_id', 'tenant_id', 'session_id', 'tombstone_digest', 'deletion_version',
+            'required_scopes_json', 'status', 'attempts', 'next_retry_at',
+            'claim_owner', 'claim_epoch', 'claim_expires_at', 'last_error', 'created_at', 'updated_at',
+        )
+        out: List[Dict[str, Any]] = []
+        for r in rows:
+            d = dict(zip(cols, r))
+            try:
+                d['required_scopes'] = json.loads(d.pop('required_scopes_json', '[]'))
+            except Exception:
+                d['required_scopes'] = []
+            out.append(d)
+        return out
+
+    @_with_lock('_session_lock')
+    def claim_due_cleanup_outbox(
+        self,
+        *,
+        owner: str,
+        now: Optional[float] = None,
+        lease_seconds: float = 60.0,
+        limit: int = 16,
+    ) -> List[Dict[str, Any]]:
+        ts = time.time() if now is None else float(now)
+        exp = ts + max(5.0, float(lease_seconds))
+        lim = max(1, min(int(limit), 64))
+        clean_owner = str(owner or 'worker')[:128]
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            rows = self._session_db.execute(
+                """
+                SELECT outbox_id, claim_epoch FROM agent_session_cleanup_outbox
+                WHERE (status = 'pending' AND next_retry_at <= ?)
+                   OR (status = 'retrying' AND claim_expires_at <= ?)
+                ORDER BY created_at ASC
+                LIMIT ?
+                """,
+                (ts, ts, lim),
+            ).fetchall()
+            claimed: List[Dict[str, Any]] = []
+            cols = (
+                'outbox_id', 'tenant_id', 'session_id', 'tombstone_digest', 'deletion_version',
+                'required_scopes_json', 'status', 'attempts', 'next_retry_at',
+                'claim_owner', 'claim_epoch', 'claim_expires_at', 'last_error', 'created_at', 'updated_at',
+            )
+            for oid, prev_ep in rows:
+                next_ep = int(prev_ep or 0) + 1
+                cur = self._session_db.execute(
+                    """
+                    UPDATE agent_session_cleanup_outbox
+                    SET status = 'retrying', claim_owner = ?, claim_epoch = ?,
+                        claim_expires_at = ?, updated_at = ?
+                    WHERE outbox_id = ? AND claim_epoch = ?
+                    """,
+                    (clean_owner, next_ep, exp, ts, oid, int(prev_ep or 0)),
+                )
+                if cur.rowcount == 1:
+                    full = self._session_db.execute(
+                        """
+                        SELECT outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                               required_scopes_json, status, attempts, next_retry_at,
+                               claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                        FROM agent_session_cleanup_outbox WHERE outbox_id = ?
+                        """,
+                        (oid,),
+                    ).fetchone()
+                    if full is not None:
+                        d = dict(zip(cols, full))
+                        try:
+                            d['required_scopes'] = json.loads(d.pop('required_scopes_json', '[]'))
+                        except Exception:
+                            d['required_scopes'] = []
+                        claimed.append(d)
+            self._session_db.execute('COMMIT')
+            return claimed
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+
+    @_with_lock('_session_lock')
+    def claim_session_cleanup_outbox(
+        self,
+        *,
+        session_id: str,
+        owner: str,
+        now: Optional[float] = None,
+        lease_seconds: float = 60.0,
+    ) -> Optional[Dict[str, Any]]:
+        ts = time.time() if now is None else float(now)
+        exp = ts + max(5.0, float(lease_seconds))
+        clean_owner = str(owner or 'sync')[:128]
+        cols = (
+            'outbox_id', 'tenant_id', 'session_id', 'tombstone_digest', 'deletion_version',
+            'required_scopes_json', 'status', 'attempts', 'next_retry_at',
+            'claim_owner', 'claim_epoch', 'claim_expires_at', 'last_error', 'created_at', 'updated_at',
+        )
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            row = self._session_db.execute(
+                """
+                SELECT outbox_id, claim_epoch FROM agent_session_cleanup_outbox
+                WHERE session_id = ?
+                  AND (status = 'pending' OR (status = 'retrying' AND claim_expires_at <= ?))
+                LIMIT 1
+                """,
+                (session_id, ts),
+            ).fetchone()
+            if row is None:
+                self._session_db.execute('ROLLBACK')
+                return None
+            oid, prev_ep = row[0], int(row[1] or 0)
+            next_ep = prev_ep + 1
+            cur = self._session_db.execute(
+                """
+                UPDATE agent_session_cleanup_outbox
+                SET status = 'retrying', claim_owner = ?, claim_epoch = ?,
+                    claim_expires_at = ?, updated_at = ?
+                WHERE outbox_id = ? AND claim_epoch = ?
+                """,
+                (clean_owner, next_ep, exp, ts, oid, prev_ep),
+            )
+            if cur.rowcount != 1:
+                self._session_db.execute('ROLLBACK')
+                return None
+            full = self._session_db.execute(
+                """
+                SELECT outbox_id, tenant_id, session_id, tombstone_digest, deletion_version,
+                       required_scopes_json, status, attempts, next_retry_at,
+                       claim_owner, claim_epoch, claim_expires_at, last_error, created_at, updated_at
+                FROM agent_session_cleanup_outbox WHERE outbox_id = ?
+                """,
+                (oid,),
+            ).fetchone()
+            self._session_db.execute('COMMIT')
+            if full is None:
+                return None
+            d = dict(zip(cols, full))
+            try:
+                d['required_scopes'] = json.loads(d.pop('required_scopes_json', '[]'))
+            except Exception:
+                d['required_scopes'] = []
+            return d
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
+
+    @_with_lock('_session_lock')
+    def has_session_cleanup_outbox(self, session_id: str, *, tenant_id: Optional[str] = None) -> bool:
+        row = self._session_db.execute(
+            'SELECT 1 FROM agent_session_cleanup_outbox WHERE session_id = ? LIMIT 1',
+            (session_id,),
+        ).fetchone()
+        return row is not None
+
+    @_with_lock('_session_lock')
+    def update_cleanup_outbox(
+        self,
+        *,
+        session_id: str,
+        status: str,
+        last_error: str = '',
+        next_retry_at: Optional[float] = None,
+        claim_owner: Optional[str] = None,
+        claim_epoch: Optional[int] = None,
+        now: Optional[float] = None,
+    ) -> bool:
+        ts = time.time() if now is None else float(now)
+        eff_retry = ts if next_retry_at is None else float(next_retry_at)
+        self._session_db.execute('BEGIN IMMEDIATE')
+        try:
+            if claim_owner is not None and claim_epoch is not None:
+                cur = self._session_db.execute(
+                    """
+                    UPDATE agent_session_cleanup_outbox
+                    SET status = ?, last_error = ?, attempts = attempts + 1,
+                        next_retry_at = ?, claim_owner = '', claim_expires_at = 0, updated_at = ?
+                    WHERE session_id = ? AND claim_owner = ? AND claim_epoch = ?
+                    """,
+                    (status, str(last_error or '')[:256], eff_retry, ts, session_id, claim_owner, int(claim_epoch)),
+                )
+            else:
+                cur = self._session_db.execute(
+                    """
+                    UPDATE agent_session_cleanup_outbox
+                    SET status = ?, last_error = ?, attempts = attempts + 1,
+                        next_retry_at = ?, claim_owner = '', claim_expires_at = 0, updated_at = ?
+                    WHERE session_id = ?
+                    """,
+                    (status, str(last_error or '')[:256], eff_retry, ts, session_id),
+                )
+            self._session_db.execute('COMMIT')
+            return cur.rowcount == 1
+        except BaseException:
+            self._session_db.execute('ROLLBACK')
+            raise
 
     def close(self) -> None:
         for conn in (self._grant_db, self._usage_db, self._turn_db, self._session_db):

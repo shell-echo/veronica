@@ -47,6 +47,7 @@ from veronica.computer_store import (
     _redact_payload,
     _redact_text,
 )
+from veronica.sandbox_contract import format_uint64_text, parse_uint64_text
 
 
 def _schema_lock_keys() -> Tuple[int, int]:
@@ -155,7 +156,7 @@ POSTGRES_COMPUTER_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         state TEXT NOT NULL DEFAULT 'recording',
         op_id TEXT NOT NULL DEFAULT '',
         idempotency_key TEXT NOT NULL DEFAULT '',
-        workspace_generation BIGINT NOT NULL DEFAULT 0,
+        workspace_generation TEXT NOT NULL DEFAULT '0',
         slot_generation BIGINT NOT NULL DEFAULT 0,
         archive_state TEXT NOT NULL DEFAULT 'pending',
         storage_object_key TEXT NOT NULL DEFAULT '',
@@ -210,9 +211,39 @@ POSTGRES_COMPUTER_SCHEMA_STATEMENTS: Tuple[str, ...] = (
         pending_refs_json TEXT NOT NULL,
         last_error TEXT NOT NULL DEFAULT '',
         attempts INTEGER NOT NULL DEFAULT 0,
+        max_attempts INTEGER NOT NULL DEFAULT 8,
+        next_retry_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+        claim_owner TEXT NOT NULL DEFAULT '',
+        claim_epoch BIGINT NOT NULL DEFAULT 0,
+        claim_expires_at DOUBLE PRECISION NOT NULL DEFAULT 0,
+        last_attempt_at DOUBLE PRECISION NOT NULL DEFAULT 0,
         created_at DOUBLE PRECISION NOT NULL,
         updated_at DOUBLE PRECISION NOT NULL,
         PRIMARY KEY (tenant_id, job_id)
+    )
+    """,
+    'ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS max_attempts INTEGER NOT NULL DEFAULT 8',
+    'ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS next_retry_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    "ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS claim_owner TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS claim_epoch BIGINT NOT NULL DEFAULT 0',
+    'ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS claim_expires_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    'ALTER TABLE computer_erasure_jobs ADD COLUMN IF NOT EXISTS last_attempt_at DOUBLE PRECISION NOT NULL DEFAULT 0',
+    "ALTER TABLE computer_recordings ALTER COLUMN workspace_generation TYPE TEXT USING workspace_generation::text",
+    "ALTER TABLE computer_recordings ALTER COLUMN workspace_generation SET DEFAULT '0'",
+    'CREATE INDEX IF NOT EXISTS idx_pg_computer_erasure_jobs_due ON computer_erasure_jobs (status, next_retry_at, claim_expires_at)',
+    """
+    CREATE TABLE IF NOT EXISTS computer_erasure_dispatches (
+        tenant_id TEXT NOT NULL,
+        session_id TEXT NOT NULL,
+        ref_kind TEXT NOT NULL,
+        ref_id TEXT NOT NULL,
+        state TEXT NOT NULL,
+        dispatch_attempt_id TEXT NOT NULL DEFAULT '',
+        job_id TEXT NOT NULL DEFAULT '',
+        last_error TEXT NOT NULL DEFAULT '',
+        created_at DOUBLE PRECISION NOT NULL,
+        updated_at DOUBLE PRECISION NOT NULL,
+        PRIMARY KEY (tenant_id, session_id, ref_kind, ref_id)
     )
     """,
 )
@@ -550,7 +581,11 @@ class PostgresComputerTimelineStore:
 
     @staticmethod
     def _row_dict(rec: Any) -> Dict[str, Any]:
-        return {k: (bytes(rec[k]) if isinstance(rec[k], memoryview) else rec[k]) for k in rec.keys()}
+        out = {k: (bytes(rec[k]) if isinstance(rec[k], memoryview) else rec[k]) for k in rec.keys()}
+        if 'workspace_generation' in out:
+            raw_wg = out['workspace_generation']
+            out['workspace_generation'] = 0 if (raw_wg is None or raw_wg == '') else parse_uint64_text(raw_wg)
+        return out
 
     async def _ensure_session_locked(
         self,
@@ -1111,6 +1146,7 @@ class PostgresComputerTimelineStore:
                     if unresolved is not None:
                         return False, self._row_dict(unresolved), rec_epoch
                     placeholder_rid = f'pending:{op_id}'
+                    wg_text = format_uint64_text(parse_uint64_text(0 if workspace_generation is None else workspace_generation))
                     await conn.execute(
                         """
                         INSERT INTO computer_recordings (
@@ -1122,7 +1158,7 @@ class PostgresComputerTimelineStore:
                         """,
                         self._tenant_id, placeholder_rid, session_id, principal_id, workspace_id,
                         int(sess['epoch']), run_id, slot, surface, op_id, idempotency_key,
-                        int(workspace_generation or 0), int(slot_generation or 0), now, now, now, now,
+                        wg_text, int(slot_generation or 0), now, now, now, now,
                     )
                     row = await conn.fetchrow(
                         'SELECT * FROM computer_recordings WHERE tenant_id = $1 AND recording_id = $2',
@@ -1564,7 +1600,16 @@ class PostgresComputerTimelineStore:
 
         return self._run(_op())
 
-    def erase_session(self, session_id: str, *, workspace_id: str) -> Dict[str, Any]:
+    def erase_session(
+        self,
+        session_id: str,
+        *,
+        workspace_id: str,
+        persist_erasure_job: bool = False,
+        extra_remote_refs: Optional[List[Dict[str, Any]]] = None,
+        claim_owner: Optional[str] = None,
+        lease_seconds: float = 60.0,
+    ) -> Dict[str, Any]:
         now = time.time()
 
         async def _op() -> Tuple[Dict[str, Any], List[Tuple[str, str]]]:
@@ -1611,6 +1656,126 @@ class PostgresComputerTimelineStore:
                         for r in rec_rows
                         if r['storage_object_key']
                     ]
+                    erasure_job_id = ''
+                    erasure_job_record: Optional[Dict[str, Any]] = None
+                    if persist_erasure_job:
+                        # Serialize per-(tenant, session) erasure queue deduplication across PG replicas!
+                        await conn.execute(
+                            'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+                            f'cej:{self._tenant_id}', session_id,
+                        )
+                        manifest_refs: List[Dict[str, Any]] = []
+                        seen_keys: set[Tuple[str, str]] = set()
+                        # Pre-populate already-dispatched or already-queued refs across jobs!
+                        for dr in await conn.fetch(
+                            'SELECT ref_kind, ref_id FROM computer_erasure_dispatches WHERE tenant_id = $1 AND session_id = $2',
+                            self._tenant_id, session_id,
+                        ):
+                            seen_keys.add((str(dr['ref_kind']), str(dr['ref_id'])))
+                        for jr in await conn.fetch(
+                            """
+                            SELECT pending_refs_json FROM computer_erasure_jobs
+                            WHERE tenant_id = $1 AND session_id = $2 AND status IN ('pending', 'retrying', 'quarantined')
+                            """,
+                            self._tenant_id, session_id,
+                        ):
+                            try:
+                                for existing_ref in json.loads(str(jr['pending_refs_json'] or '[]')):
+                                    if isinstance(existing_ref, dict):
+                                        rk = str(existing_ref.get('kind') or '').strip()
+                                        ri = str(existing_ref.get('id') or existing_ref.get('ref_id') or '').strip()
+                                        if rk and ri:
+                                            seen_keys.add((rk, ri))
+                            except Exception:
+                                pass
+                        for lease in tracked_leases:
+                            lk = str(lease.get('lease_kind') or '')
+                            lid = str(lease.get('lease_id') or '').strip()
+                            if not lid or lk not in ('connection', 'live_connection', 'control_lease', 'slot_grant'):
+                                continue
+                            norm_lk = 'connection' if lk == 'live_connection' else lk
+                            key = (norm_lk, lid)
+                            if key in seen_keys:
+                                continue
+                            seen_keys.add(key)
+                            ref_item: Dict[str, Any] = {
+                                'kind': norm_lk,
+                                'id': lid,
+                                'ref_id': lid,
+                                'workspace_id': workspace_id,
+                                'state': 'pending',
+                                'dispatch_attempt_id': '',
+                            }
+                            if lease.get('slot'):
+                                ref_item['slot'] = str(lease['slot'])
+                            manifest_refs.append(ref_item)
+                        for r in rec_rows:
+                            rid = str(r['recording_id'] or '').strip()
+                            if not rid or rid.startswith('pending:'):
+                                continue
+                            key = ('remote_recording', rid)
+                            if key in seen_keys:
+                                continue
+                            seen_keys.add(key)
+                            manifest_refs.append({
+                                'kind': 'remote_recording',
+                                'id': rid,
+                                'ref_id': rid,
+                                'workspace_id': workspace_id,
+                                'state': 'pending',
+                                'dispatch_attempt_id': '',
+                            })
+                        for extra in (extra_remote_refs or ()):
+                            if not isinstance(extra, dict):
+                                continue
+                            ek = str(extra.get('kind') or '').strip()
+                            erid = str(extra.get('id') or extra.get('ref_id') or '').strip()
+                            if not ek or not erid:
+                                continue
+                            key = (ek, erid)
+                            if key in seen_keys:
+                                continue
+                            seen_keys.add(key)
+                            item = dict(extra)
+                            item['kind'] = ek
+                            item['id'] = erid
+                            item['ref_id'] = erid
+                            item.setdefault('workspace_id', workspace_id)
+                            item.setdefault('state', 'pending')
+                            item.setdefault('dispatch_attempt_id', '')
+                            manifest_refs.append(item)
+                        if manifest_refs:
+                            erasure_job_id = f'cej-{secrets.token_hex(10)}'
+                            eff_owner = str(claim_owner or '')[:128]
+                            eff_status = 'retrying' if eff_owner else 'pending'
+                            eff_epoch = 1 if eff_owner else 0
+                            eff_exp = (now + max(5.0, float(lease_seconds))) if eff_owner else 0.0
+                            await conn.execute(
+                                """
+                                INSERT INTO computer_erasure_jobs (
+                                    tenant_id, job_id, session_id, workspace_id, status,
+                                    pending_refs_json, last_error, attempts, max_attempts,
+                                    next_retry_at, claim_owner, claim_epoch, claim_expires_at,
+                                    last_attempt_at, created_at, updated_at
+                                ) VALUES ($1, $2, $3, $4, $5, $6, '', 0, 8, $7, $8, $9, $10, $11, $11, $11)
+                                """,
+                                self._tenant_id, erasure_job_id, session_id, workspace_id, eff_status,
+                                json.dumps(manifest_refs, sort_keys=True, separators=(',', ':')),
+                                now, eff_owner, eff_epoch, eff_exp, now,
+                            )
+                            erasure_job_record = {
+                                'job_id': erasure_job_id,
+                                'session_id': session_id,
+                                'tenant_id': self._tenant_id,
+                                'workspace_id': workspace_id,
+                                'status': eff_status,
+                                'pending_refs': manifest_refs,
+                                'attempts': 0,
+                                'max_attempts': 8,
+                                'claim_owner': eff_owner,
+                                'claim_epoch': eff_epoch,
+                                'claim_expires_at': eff_exp,
+                            }
                     await conn.execute(
                         "UPDATE computer_leases SET status = 'revoked', updated_at = $1 WHERE tenant_id = $2 AND session_id = $3 AND status = 'active'",
                         now, self._tenant_id, session_id,
@@ -1634,6 +1799,8 @@ class PostgresComputerTimelineStore:
                         'tracked_recordings': [str(r['recording_id']) for r in rec_rows],
                         'tracked_recording_ids': [str(r['recording_id']) for r in rec_rows],
                         'failed_disk_paths': [],
+                        'erasure_job_id': erasure_job_id,
+                        'erasure_job': erasure_job_record,
                     }, rec_blobs
 
         result, rec_blobs = self._run(_op())
@@ -1652,8 +1819,106 @@ class PostgresComputerTimelineStore:
                 except Exception:
                     failed_blobs.append(obj_key)
         if failed_blobs:
-            result['failed_disk_paths'] = list(result.get('failed_disk_paths') or []) + failed_blobs
+            result['failed_recording_blobs'] = list(failed_blobs)
+            result['failed_disk_paths'] = list(result.get('failed_disk_paths') or []) + [f'recording_blob:{k}' for k in failed_blobs]
         return result
+
+    def reserve_remote_erasure_dispatch(
+        self,
+        *,
+        session_id: str,
+        ref_kind: str,
+        ref_id: str,
+        dispatch_attempt_id: str,
+        job_id: str,
+        tenant_id: Optional[str] = None,
+        now: Optional[float] = None,
+    ) -> Tuple[bool, Optional[Dict[str, Any]]]:
+        """Atomically reserve cross-job single-dispatch slot for (tenant, session, ref_kind, ref_id) in PG18."""
+        ts = time.time() if now is None else float(now)
+        eff_tid = str(tenant_id or self._tenant_id)
+        rk = str(ref_kind or '').strip()
+        ri = str(ref_id or '').strip()
+
+        async def _op() -> Tuple[bool, Optional[Dict[str, Any]]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    inserted = await conn.fetchrow(
+                        """
+                        INSERT INTO computer_erasure_dispatches (
+                            tenant_id, session_id, ref_kind, ref_id, state,
+                            dispatch_attempt_id, job_id, last_error, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, 'dispatched_unknown', $5, $6, '', $7, $7)
+                        ON CONFLICT (tenant_id, session_id, ref_kind, ref_id) DO NOTHING
+                        RETURNING ref_id
+                        """,
+                        eff_tid, session_id, rk, ri, str(dispatch_attempt_id or '')[:128], str(job_id or '')[:128], ts,
+                    )
+                    if inserted is not None:
+                        return True, None
+                    row = await conn.fetchrow(
+                        """
+                        SELECT * FROM computer_erasure_dispatches
+                        WHERE tenant_id = $1 AND session_id = $2 AND ref_kind = $3 AND ref_id = $4
+                        """,
+                        eff_tid, session_id, rk, ri,
+                    )
+                    return False, (self._row_dict(row) if row is not None else {'state': 'dispatched_unknown'})
+
+        return self._run(_op())
+
+    def update_remote_erasure_dispatch_state(
+        self,
+        *,
+        session_id: str,
+        ref_kind: str,
+        ref_id: str,
+        state: str,
+        last_error: str = '',
+        tenant_id: Optional[str] = None,
+        now: Optional[float] = None,
+    ) -> None:
+        if state not in ('completed', 'quarantined'):
+            return
+        ts = time.time() if now is None else float(now)
+        eff_tid = str(tenant_id or self._tenant_id)
+
+        async def _op() -> None:
+            async with self._pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE computer_erasure_dispatches
+                    SET state = $1, last_error = $2, updated_at = $3
+                    WHERE tenant_id = $4 AND session_id = $5 AND ref_kind = $6 AND ref_id = $7
+                      AND state = 'dispatched_unknown'
+                    """,
+                    state, str(last_error or '')[:256], ts, eff_tid, session_id, str(ref_kind or '').strip(), str(ref_id or '').strip(),
+                )
+
+        self._run(_op())
+
+    def get_remote_erasure_dispatch(
+        self,
+        *,
+        session_id: str,
+        ref_kind: str,
+        ref_id: str,
+        tenant_id: Optional[str] = None,
+    ) -> Optional[Dict[str, Any]]:
+        eff_tid = str(tenant_id or self._tenant_id)
+
+        async def _op() -> Optional[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    """
+                    SELECT * FROM computer_erasure_dispatches
+                    WHERE tenant_id = $1 AND session_id = $2 AND ref_kind = $3 AND ref_id = $4
+                    """,
+                    eff_tid, session_id, str(ref_kind or '').strip(), str(ref_id or '').strip(),
+                )
+                return self._row_dict(row) if row is not None else None
+
+        return self._run(_op())
 
     def record_erasure_job(
         self,
@@ -1662,27 +1927,78 @@ class PostgresComputerTimelineStore:
         workspace_id: str,
         pending_refs: List[Dict[str, Any]],
         last_error: str,
+        max_attempts: int = 8,
+        next_retry_at: Optional[float] = None,
+        tenant_id: Optional[str] = None,
     ) -> str:
         now = time.time()
+        eff_tid = str(tenant_id or self._tenant_id)
         job_id = f'cej-{secrets.token_hex(10)}'
+        retry_ts = now if next_retry_at is None else float(next_retry_at)
 
         async def _op() -> str:
             async with self._pool.acquire() as conn:
                 async with conn.transaction():
                     await conn.execute(
+                        'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+                        f'cej:{eff_tid}', session_id,
+                    )
+                    seen_keys: set[Tuple[str, str]] = set()
+                    for dr in await conn.fetch(
+                        'SELECT ref_kind, ref_id FROM computer_erasure_dispatches WHERE tenant_id = $1 AND session_id = $2',
+                        eff_tid, session_id,
+                    ):
+                        seen_keys.add((str(dr['ref_kind']), str(dr['ref_id'])))
+                    existing_job_id = ''
+                    for jr in await conn.fetch(
+                        """
+                        SELECT job_id, pending_refs_json FROM computer_erasure_jobs
+                        WHERE tenant_id = $1 AND session_id = $2 AND status IN ('pending', 'retrying', 'quarantined')
+                        ORDER BY created_at ASC
+                        """,
+                        eff_tid, session_id,
+                    ):
+                        if not existing_job_id:
+                            existing_job_id = str(jr['job_id'])
+                        try:
+                            for er in json.loads(str(jr['pending_refs_json'] or '[]')):
+                                if isinstance(er, dict):
+                                    rk = str(er.get('kind') or '').strip()
+                                    ri = str(er.get('id') or er.get('ref_id') or '').strip()
+                                    if rk and ri:
+                                        seen_keys.add((rk, ri))
+                        except Exception:
+                            pass
+                    filtered_refs: List[Dict[str, Any]] = []
+                    for ref in pending_refs:
+                        if not isinstance(ref, dict):
+                            continue
+                        rk = str(ref.get('kind') or '').strip()
+                        ri = str(ref.get('id') or ref.get('ref_id') or '').strip()
+                        if rk and ri and (rk, ri) in seen_keys:
+                            continue
+                        if rk and ri:
+                            seen_keys.add((rk, ri))
+                        filtered_refs.append(ref)
+                    if not filtered_refs:
+                        return existing_job_id
+                    await conn.execute(
                         """
                         INSERT INTO computer_erasure_jobs (
                             tenant_id, job_id, session_id, workspace_id, status,
-                            pending_refs_json, last_error, attempts, created_at, updated_at
-                        ) VALUES ($1, $2, $3, $4, 'pending', $5, $6, 1, $7, $8)
+                            pending_refs_json, last_error, attempts, max_attempts,
+                            next_retry_at, claim_owner, claim_epoch, claim_expires_at,
+                            last_attempt_at, created_at, updated_at
+                        ) VALUES ($1, $2, $3, $4, 'pending', $5, $6, 1, $7, $8, '', 0, 0, $9, $9, $9)
                         """,
-                        self._tenant_id,
+                        eff_tid,
                         job_id,
                         session_id,
                         workspace_id,
-                        json.dumps(pending_refs, sort_keys=True, separators=(',', ':')),
+                        json.dumps(filtered_refs, sort_keys=True, separators=(',', ':')),
                         str(last_error or '')[:256],
-                        now,
+                        max(1, int(max_attempts)),
+                        retry_ts,
                         now,
                     )
                     return job_id
@@ -1711,5 +2027,144 @@ class PostgresComputerTimelineStore:
                         d['pending_refs'] = []
                     out.append(d)
                 return out
+
+        return self._run(_op())
+
+    def claim_due_erasure_jobs(
+        self,
+        *,
+        owner: str,
+        now: Optional[float] = None,
+        lease_seconds: float = 60.0,
+        limit: int = 16,
+        cross_tenant: bool = False,
+    ) -> List[Dict[str, Any]]:
+        ts = time.time() if now is None else float(now)
+        exp = ts + max(5.0, float(lease_seconds))
+        lim = max(1, min(int(limit), 64))
+        clean_owner = str(owner or 'worker')[:128]
+
+        async def _op() -> List[Dict[str, Any]]:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    if cross_tenant:
+                        rows = await conn.fetch(
+                            """
+                            SELECT tenant_id, job_id, claim_epoch FROM computer_erasure_jobs
+                            WHERE (status = 'pending' AND next_retry_at <= $1)
+                               OR (status = 'retrying' AND claim_expires_at <= $1)
+                            ORDER BY created_at ASC
+                            LIMIT $2
+                            FOR UPDATE SKIP LOCKED
+                            """,
+                            ts, lim,
+                        )
+                    else:
+                        rows = await conn.fetch(
+                            """
+                            SELECT tenant_id, job_id, claim_epoch FROM computer_erasure_jobs
+                            WHERE tenant_id = $1
+                              AND ((status = 'pending' AND next_retry_at <= $2)
+                                OR (status = 'retrying' AND claim_expires_at <= $2))
+                            ORDER BY created_at ASC
+                            LIMIT $3
+                            FOR UPDATE SKIP LOCKED
+                            """,
+                            self._tenant_id, ts, lim,
+                        )
+                    claimed: List[Dict[str, Any]] = []
+                    for r in rows:
+                        tid = str(r['tenant_id'])
+                        jid = str(r['job_id'])
+                        prev_epoch = int(r['claim_epoch'] or 0)
+                        next_epoch = prev_epoch + 1
+                        updated = await conn.fetchrow(
+                            """
+                            UPDATE computer_erasure_jobs
+                            SET status = 'retrying',
+                                claim_owner = $1,
+                                claim_epoch = $2,
+                                claim_expires_at = $3,
+                                last_attempt_at = $4,
+                                updated_at = $4
+                            WHERE tenant_id = $5 AND job_id = $6 AND claim_epoch = $7
+                            RETURNING *
+                            """,
+                            clean_owner, next_epoch, exp, ts, tid, jid, prev_epoch,
+                        )
+                        if updated is not None:
+                            d = self._row_dict(updated)
+                            try:
+                                d['pending_refs'] = json.loads(d.pop('pending_refs_json', '[]'))
+                            except Exception:
+                                d['pending_refs'] = []
+                            claimed.append(d)
+                    return claimed
+
+        return self._run(_op())
+
+    def update_erasure_job_progress(
+        self,
+        *,
+        job_id: str,
+        claim_owner: str,
+        claim_epoch: int,
+        pending_refs: List[Dict[str, Any]],
+        status: Optional[str] = None,
+        last_error: str = '',
+        next_retry_at: Optional[float] = None,
+        increment_attempts: bool = False,
+        now: Optional[float] = None,
+        tenant_id: Optional[str] = None,
+        clock: Optional[Callable[[], float]] = None,
+    ) -> bool:
+        eff_tid = tenant_id or self._tenant_id
+
+        async def _op() -> bool:
+            async with self._pool.acquire() as conn:
+                async with conn.transaction():
+                    cur_row = await conn.fetchrow(
+                        'SELECT status, attempts, max_attempts, next_retry_at, claim_expires_at FROM computer_erasure_jobs WHERE tenant_id = $1 AND job_id = $2 AND claim_owner = $3 AND claim_epoch = $4 FOR UPDATE',
+                        eff_tid, job_id, str(claim_owner), int(claim_epoch),
+                    )
+                    # Sample fresh comparison clock AFTER acquiring pool connection & FOR UPDATE row lock!
+                    ts = (float(clock()) if clock is not None else time.time()) if now is None else float(now)
+                    if cur_row is None or float(cur_row['claim_expires_at'] or 0.0) <= ts:
+                        return False
+                    next_attempts = int(cur_row['attempts'] or 0) + (1 if increment_attempts else 0)
+                    max_att = int(cur_row['max_attempts'] or 8)
+                    eff_status = status or str(cur_row['status'])
+                    if eff_status == 'pending' and next_attempts >= max_att:
+                        eff_status = 'quarantined'
+                    eff_retry = float(cur_row['next_retry_at'] or 0.0) if next_retry_at is None else float(next_retry_at)
+                    clear_claim = eff_status in ('pending', 'completed', 'quarantined')
+                    updated = await conn.fetchrow(
+                        """
+                        UPDATE computer_erasure_jobs
+                        SET status = $1,
+                            pending_refs_json = $2,
+                            last_error = $3,
+                            attempts = $4,
+                            next_retry_at = $5,
+                            claim_owner = $6,
+                            claim_expires_at = $7,
+                            updated_at = $8
+                        WHERE tenant_id = $9 AND job_id = $10 AND claim_owner = $11 AND claim_epoch = $12
+                        RETURNING job_id
+                        """,
+                        eff_status,
+                        json.dumps(pending_refs, sort_keys=True, separators=(',', ':')),
+                        str(last_error or '')[:256],
+                        next_attempts,
+                        eff_retry,
+                        '' if clear_claim else str(claim_owner),
+                        0.0 if clear_claim else ts + 60.0,
+                        ts,
+                        eff_tid,
+                        job_id,
+                        str(claim_owner),
+                        int(claim_epoch),
+                    )
+                    return updated is not None
 
         return self._run(_op())

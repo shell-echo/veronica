@@ -24,7 +24,7 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Dict, Iterator, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
+from typing import Any, Dict, FrozenSet, Iterator, List, Mapping, Optional, Protocol, Sequence, Tuple, runtime_checkable
 
 SANDBOX_BASE_URL_ENV_VAR = 'VERONICA_SANDBOX_BASE_URL'
 SANDBOX_TOKEN_ENV_VAR = 'VERONICA_SANDBOX_TOKEN'
@@ -342,6 +342,163 @@ def _unwrap_envelope(payload: Any, *, status: int = 200) -> Any:
             upstream_code, msg = _parse_upstream_error(payload, default_detail='sandbox-upstream-error')
             raise SandboxBoundaryError(status, 'sandbox-upstream-rejected', msg, upstream_code=upstream_code)
     return payload
+
+
+_LEGACY_CLEANUP_NON_TERMINAL_STATES: FrozenSet[str] = frozenset((
+    'pending', 'accepted', 'queued', 'scheduled', 'deleting', 'destroying',
+    'revoking', 'releasing', 'draining', 'erasing', 'in_progress', 'in-progress',
+    'running', 'processing', 'unknown', 'active', 'ready', 'recording', 'open',
+))
+_LEGACY_CLEANUP_TERMINAL_STATES_BY_KIND: Mapping[str, FrozenSet[str]] = {
+    'workspace_legacy': frozenset(('deleted', 'destroyed', 'erased', 'purged', 'completed', 'done', 'gone', 'terminated')),
+    'remote_recording': frozenset(('deleted', 'erased', 'purged', 'completed', 'done', 'gone')),
+    'slot_grant': frozenset(('revoked', 'deleted', 'completed', 'done', 'gone')),
+    'connection': frozenset(('revoked', 'closed', 'disconnected', 'deleted', 'completed', 'done', 'gone')),
+    'control_lease': frozenset(('released', 'revoked', 'deleted', 'completed', 'done', 'gone')),
+}
+_LEGACY_CLEANUP_BOOL_PROOF_KEYS_BY_KIND: Mapping[str, Tuple[str, ...]] = {
+    'workspace_legacy': ('deleted', 'destroyed', 'erased', 'verified_deleted', 'completed', 'ok'),
+    'remote_recording': ('deleted', 'erased', 'verified_deleted', 'completed', 'ok'),
+    'slot_grant': ('revoked', 'deleted', 'completed', 'ok'),
+    'connection': ('revoked', 'closed', 'deleted', 'completed', 'ok'),
+    'control_lease': ('released', 'revoked', 'deleted', 'completed', 'ok'),
+}
+_LEGACY_CLEANUP_ALL_BOOL_KEYS: Tuple[str, ...] = (
+    'deleted', 'destroyed', 'erased', 'revoked', 'released', 'closed', 'verified_deleted', 'completed', 'ok',
+)
+_LEGACY_CLEANUP_PENDING_FLAGS: Tuple[str, ...] = (
+    'accepted_pending', 'pending', 'async', 'queued', 'in_progress',
+)
+_LEGACY_CLEANUP_ID_KEYS_BY_KIND: Mapping[str, Tuple[str, ...]] = {
+    'workspace_legacy': ('workspace_id', 'id'),
+    'remote_recording': ('recording_id', 'id'),
+    'slot_grant': ('grant_id', 'id'),
+    'connection': ('connection_id', 'id'),
+    'control_lease': ('control_lease_id', 'lease_id', 'id'),
+}
+
+
+def validate_legacy_cleanup_response(
+    data: Any,
+    *,
+    http_status: int,
+    resource_kind: str,
+    resource_id: str,
+    invalid_payload_code: str,
+    envelope_success: bool = False,
+) -> Dict[str, Any]:
+    """Fail-closed validation of legacy cleanup responses across all 5 resource types.
+
+    HTTP 202, explicit pending/non-terminal states, negative completion flags, or HTTP 200
+    payloads lacking positive terminal completion proof NEVER mark cleanup completed.
+    """
+    if resource_kind not in _LEGACY_CLEANUP_TERMINAL_STATES_BY_KIND:
+        raise SandboxBoundaryError(502, invalid_payload_code, f'unknown cleanup kind:{resource_kind}')
+    if http_status == 202:
+        raise SandboxBoundaryError(
+            202,
+            'sandbox-cleanup-accepted-pending',
+            f'{resource_kind}:{resource_id} accepted asynchronously (HTTP 202)',
+        )
+    if http_status not in (200, 204):
+        raise SandboxBoundaryError(
+            502,
+            'sandbox-cleanup-unexpected-status',
+            f'{resource_kind}:{resource_id} status={http_status}',
+        )
+    if not isinstance(data, Mapping):
+        raise SandboxBoundaryError(502, invalid_payload_code)
+
+    if 'http_status' in data:
+        emb_st = data['http_status']
+        if emb_st == 202:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-cleanup-accepted-pending',
+                f'{resource_kind}:{resource_id} embedded http_status=202',
+            )
+        if type(emb_st) is not int or emb_st not in (200, 204):
+            raise SandboxBoundaryError(
+                502,
+                'sandbox-cleanup-unexpected-status',
+                f'{resource_kind}:{resource_id} embedded http_status={emb_st!r}',
+            )
+
+    for pflag in _LEGACY_CLEANUP_PENDING_FLAGS:
+        if pflag in data and data[pflag] is True:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-cleanup-accepted-pending',
+                f'{resource_kind}:{resource_id} {pflag}=true',
+            )
+
+    has_terminal_state = False
+    for skey in ('state', 'status'):
+        if skey in data:
+            raw_st = data[skey]
+            if not isinstance(raw_st, str) or not raw_st.strip():
+                raise SandboxBoundaryError(502, invalid_payload_code, f'{resource_kind} malformed {skey}')
+            st_norm = raw_st.strip().lower()
+            if st_norm in _LEGACY_CLEANUP_NON_TERMINAL_STATES:
+                raise SandboxBoundaryError(
+                    202,
+                    'sandbox-cleanup-accepted-pending',
+                    f'{resource_kind}:{resource_id} {skey}={st_norm}',
+                )
+            if st_norm not in _LEGACY_CLEANUP_TERMINAL_STATES_BY_KIND[resource_kind]:
+                raise SandboxBoundaryError(
+                    202,
+                    'sandbox-cleanup-unverified-state',
+                    f'{resource_kind}:{resource_id} {skey}={st_norm}',
+                )
+            has_terminal_state = True
+
+    for bkey in _LEGACY_CLEANUP_ALL_BOOL_KEYS:
+        if bkey in data and data[bkey] is not True:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-cleanup-not-completed',
+                f'{resource_kind}:{resource_id} {bkey}={data[bkey]!r}',
+            )
+    has_bool_proof = any(data.get(k) is True for k in _LEGACY_CLEANUP_BOOL_PROOF_KEYS_BY_KIND[resource_kind])
+
+    matched_id = False
+    for id_key in _LEGACY_CLEANUP_ID_KEYS_BY_KIND[resource_kind]:
+        if id_key in data and data[id_key] is not None:
+            raw_id = data[id_key]
+            if not isinstance(raw_id, str) or raw_id.strip() != resource_id:
+                raise SandboxBoundaryError(
+                    502,
+                    invalid_payload_code,
+                    f'{resource_kind} id mismatch: {raw_id!r} != {resource_id!r}',
+                )
+            matched_id = True
+
+    out = dict(data)
+    if http_status == 204:
+        if not has_terminal_state and not has_bool_proof:
+            out[_LEGACY_CLEANUP_BOOL_PROOF_KEYS_BY_KIND[resource_kind][0]] = True
+            out.setdefault('http_status', 204)
+        return out
+
+    # HTTP 200 requires positive terminal proof; shell-echo/sandbox legacy workspace DELETE
+    # synchronously returns `{"success": true, "data": {"id": "<ws_id>"}}`.
+    legacy_ws_envelope_ok = bool(
+        resource_kind == 'workspace_legacy'
+        and envelope_success
+        and matched_id
+        and data.get('id') == resource_id
+    )
+    if legacy_ws_envelope_ok and not (has_terminal_state or has_bool_proof):
+        out['destroyed'] = True
+        return out
+    if not (has_terminal_state or has_bool_proof):
+        raise SandboxBoundaryError(
+            202,
+            'sandbox-cleanup-missing-proof',
+            f'{resource_kind}:{resource_id} HTTP 200 missing terminal completion proof',
+        )
+    return out
 
 
 def capability_catalog_has(capabilities: Sequence[Mapping[str, Any]], capability_id: str) -> bool:
@@ -924,6 +1081,7 @@ class ShellEchoSandboxAdapter:
         self._initialized_workspace_dirs: set[str] = set()
         self._code_contexts: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
         self._code_ctx_locks: Dict[Tuple[str, str], threading.RLock] = {}
+        self._last_request_meta = threading.local()
 
     @staticmethod
     def _pick_base_exec_capability(cap_ids: Sequence[str]) -> Optional[str]:
@@ -989,7 +1147,12 @@ class ShellEchoSandboxAdapter:
                     raise SandboxBoundaryError(502, 'sandbox-response-too-large')
                 resp_headers = {k.lower(): v for k, v in resp.headers.items()}
                 parsed = json.loads(raw.decode('utf-8')) if raw.strip() else {}
-                return _unwrap_envelope(parsed, status=resp.status), resp_headers
+                unwrapped = _unwrap_envelope(parsed, status=resp.status)
+                self._last_request_meta.status = int(resp.status)
+                self._last_request_meta.envelope_success = bool(
+                    isinstance(parsed, dict) and parsed.get('success') is True and 'data' in parsed
+                )
+                return unwrapped, resp_headers
         except SandboxBoundaryError:
             raise
         except urllib.error.HTTPError as exc:
@@ -1068,10 +1231,25 @@ class ShellEchoSandboxAdapter:
             }
 
     def list_capabilities(self) -> List[Dict[str, Any]]:
+        """Query Composable Sandbox capability catalog (strict JSON array contract; `[]` is valid empty)."""
         data, _ = self._request('GET', '/composable/capabilities')
         if not isinstance(data, list):
             raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
-        return [dict(item) for item in data if isinstance(item, dict)]
+        parsed: List[Dict[str, Any]] = []
+        for item in data:
+            if not isinstance(item, dict):
+                raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
+            cap_id = item.get('id')
+            if type(cap_id) is not str or not cap_id.strip():
+                raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
+            if 'enabled' in item and type(item['enabled']) is not bool:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
+            if 'required_profiles' in item:
+                rp = item['required_profiles']
+                if not isinstance(rp, list) or any(type(p) is not str or not p.strip() for p in rp):
+                    raise SandboxBoundaryError(502, 'sandbox-invalid-capabilities-payload')
+            parsed.append(dict(item))
+        return parsed
 
     @property
     def default_network_policy_ref(self) -> Optional[str]:
@@ -1114,10 +1292,18 @@ class ShellEchoSandboxAdapter:
 
     def inspect_workspace(self, workspace_id: str) -> Dict[str, Any]:
         ws_id = validate_sandbox_segment(workspace_id, 'sandbox-invalid-workspace-id')
-        data, resp_headers = self._request(
+        data, resp_headers, http_status, _ = self._request_with_status(
             'GET',
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}',
         )
+        if http_status == 202:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-workspace-inspect-accepted-pending',
+                f'workspace:{ws_id} inspect returned non-terminal HTTP 202',
+            )
+        if http_status != 200:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-workspace-payload', f'http_status={http_status}')
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-workspace-payload')
         raw_slots = data.get('slots') if isinstance(data.get('slots'), list) else ()
@@ -1371,15 +1557,48 @@ class ShellEchoSandboxAdapter:
                 raise SandboxBoundaryError(502, 'sandbox-invalid-grant-url', 'sandbox returned unsafe grant url') from exc
         return out
 
+    def _request_with_status(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: Optional[Dict[str, Any]] = None,
+        headers: Optional[Dict[str, str]] = None,
+        timeout: Optional[float] = None,
+    ) -> Tuple[Any, Dict[str, str], int, bool]:
+        self._last_request_meta.status = None
+        self._last_request_meta.envelope_success = False
+        try:
+            req_kw: Dict[str, Any] = {}
+            if body is not None:
+                req_kw['body'] = body
+            if headers is not None:
+                req_kw['headers'] = headers
+            if timeout is not None:
+                req_kw['timeout'] = timeout
+            data, resp_headers = self._request(method, path, **req_kw)
+            raw_status = getattr(self._last_request_meta, 'status', None)
+            http_status = 200 if raw_status is None else int(raw_status)
+            envelope_success = bool(getattr(self._last_request_meta, 'envelope_success', False))
+            return data, resp_headers, http_status, envelope_success
+        finally:
+            self._last_request_meta.status = None
+            self._last_request_meta.envelope_success = False
+
     def revoke_grant(self, grant_id: str) -> Dict[str, Any]:
         gid = validate_sandbox_segment(grant_id, 'sandbox-invalid-grant-id')
-        data, _ = self._request(
+        data, _, http_status, envelope_success = self._request_with_status(
             'DELETE',
             f'/composable/grants/{urllib.parse.quote(gid, safe="")}',
         )
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-revoke-payload')
-        return dict(data)
+        return validate_legacy_cleanup_response(
+            data,
+            http_status=http_status,
+            resource_kind='slot_grant',
+            resource_id=gid,
+            invalid_payload_code='sandbox-invalid-revoke-payload',
+            envelope_success=envelope_success,
+        )
 
     def destroy_workspace(
         self,
@@ -1405,7 +1624,7 @@ class ShellEchoSandboxAdapter:
                     self._code_ctx_locks.pop(lkey, None)
 
         try:
-            data, _ = self._request(
+            data, _, http_status, envelope_success = self._request_with_status(
                 'DELETE',
                 path,
                 headers=headers,
@@ -1414,10 +1633,16 @@ class ShellEchoSandboxAdapter:
             if exc.status_code == 404:
                 _clear_ws_cache()
             raise
+        out = validate_legacy_cleanup_response(
+            data,
+            http_status=http_status,
+            resource_kind='workspace_legacy',
+            resource_id=ws_id,
+            invalid_payload_code='sandbox-invalid-destroy-payload',
+            envelope_success=envelope_success,
+        )
         _clear_ws_cache()
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-destroy-payload')
-        return dict(data)
+        return out
 
     def _get_code_ctx_lock(self, ws_id: str, cap: str) -> threading.RLock:
         key = (ws_id, cap)
@@ -2578,10 +2803,18 @@ class ShellEchoSandboxAdapter:
 
     def revoke_live_connection(self, connection_id: str) -> Dict[str, Any]:
         cid = validate_sandbox_segment(connection_id, 'sandbox-invalid-connection-id')
-        data, _ = self._request('DELETE', f'/composable/connections/{urllib.parse.quote(cid, safe="")}')
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-connection-revoke-payload')
-        return dict(data)
+        data, _, http_status, envelope_success = self._request_with_status(
+            'DELETE',
+            f'/composable/connections/{urllib.parse.quote(cid, safe="")}',
+        )
+        return validate_legacy_cleanup_response(
+            data,
+            http_status=http_status,
+            resource_kind='connection',
+            resource_id=cid,
+            invalid_payload_code='sandbox-invalid-connection-revoke-payload',
+            envelope_success=envelope_success,
+        )
 
     def acquire_control_lease(
         self,
@@ -2633,10 +2866,18 @@ class ShellEchoSandboxAdapter:
 
     def release_control_lease(self, control_lease_id: str) -> Dict[str, Any]:
         lid = validate_sandbox_segment(control_lease_id, 'sandbox-invalid-control-lease-id')
-        data, _ = self._request('DELETE', f'/composable/control-leases/{urllib.parse.quote(lid, safe="")}')
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-control-lease-release-payload')
-        return dict(data)
+        data, _, http_status, envelope_success = self._request_with_status(
+            'DELETE',
+            f'/composable/control-leases/{urllib.parse.quote(lid, safe="")}',
+        )
+        return validate_legacy_cleanup_response(
+            data,
+            http_status=http_status,
+            resource_kind='control_lease',
+            resource_id=lid,
+            invalid_payload_code='sandbox-invalid-control-lease-release-payload',
+            envelope_success=envelope_success,
+        )
 
     # ── Composable Slot-Level Bypass Recording (Plan A: short-TTL Seekable WebM buffer) ──
 
@@ -2691,7 +2932,18 @@ class ShellEchoSandboxAdapter:
 
     def get_recording(self, recording_id: str) -> Dict[str, Any]:
         rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
-        data, _ = self._request('GET', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}')
+        data, _, http_status, _ = self._request_with_status(
+            'GET',
+            f'/composable/recordings/{urllib.parse.quote(rid, safe="")}',
+        )
+        if http_status == 202:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-recording-get-accepted-pending',
+                f'recording:{rid} get returned non-terminal HTTP 202',
+            )
+        if http_status != 200:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-payload', f'http_status={http_status}')
         if not isinstance(data, dict):
             raise SandboxBoundaryError(502, 'sandbox-invalid-recording-payload')
         return dict(data)
@@ -2729,10 +2981,18 @@ class ShellEchoSandboxAdapter:
 
     def delete_recording(self, recording_id: str) -> Dict[str, Any]:
         rid = validate_sandbox_segment(recording_id, 'sandbox-invalid-recording-id')
-        data, _ = self._request('DELETE', f'/composable/recordings/{urllib.parse.quote(rid, safe="")}')
-        if not isinstance(data, dict):
-            raise SandboxBoundaryError(502, 'sandbox-invalid-recording-delete-payload')
-        return dict(data)
+        data, _, http_status, envelope_success = self._request_with_status(
+            'DELETE',
+            f'/composable/recordings/{urllib.parse.quote(rid, safe="")}',
+        )
+        return validate_legacy_cleanup_response(
+            data,
+            http_status=http_status,
+            resource_kind='remote_recording',
+            resource_id=rid,
+            invalid_payload_code='sandbox-invalid-recording-delete-payload',
+            envelope_success=envelope_success,
+        )
 
     def download_recording_video_to_file(
         self,
@@ -2875,8 +3135,17 @@ class ShellEchoSandboxAdapter:
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hibernate',
             body=body,
         )
-        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+        if (
+            not isinstance(data, dict)
+            or data.get('workspace_id') != ws_id
+            or data.get('state') != 'HIBERNATED'
+        ):
             raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        if 'hibernation_generation' in data and data.get('hibernation_generation') is not None:
+            try:
+                self._validate_uint64(data['hibernation_generation'], 'sandbox-invalid-hibernation-payload')
+            except ValueError as exc:
+                raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload') from exc
         return dict(data)
 
     def hydrate_workspace(
@@ -2900,8 +3169,18 @@ class ShellEchoSandboxAdapter:
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hydrate',
             body=body,
         )
-        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+        if (
+            not isinstance(data, dict)
+            or data.get('workspace_id') != ws_id
+            or data.get('state') not in ('READY', 'ACTIVE')
+        ):
             raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        for gkey in ('hibernation_generation', 'workspace_generation'):
+            if gkey in data and data.get(gkey) is not None:
+                try:
+                    self._validate_uint64(data[gkey], 'sandbox-invalid-hibernation-payload')
+                except ValueError as exc:
+                    raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload') from exc
         return dict(data)
 
     def get_hibernation_status(self, workspace_id: str) -> Dict[str, Any]:
@@ -2911,8 +3190,18 @@ class ShellEchoSandboxAdapter:
             'GET',
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/hibernation',
         )
-        if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
+        if (
+            not isinstance(data, dict)
+            or data.get('workspace_id') != ws_id
+            or data.get('state') not in ('HIBERNATED', 'HIBERNATING', 'HYDRATING', 'READY', 'ACTIVE', 'NONE', 'FAILED')
+        ):
             raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload')
+        for gkey in ('hibernation_generation', 'workspace_generation'):
+            if gkey in data and data.get(gkey) is not None:
+                try:
+                    self._validate_uint64(data[gkey], 'sandbox-invalid-hibernation-payload', allow_zero=(data.get('state') == 'NONE'))
+                except ValueError as exc:
+                    raise SandboxBoundaryError(502, 'sandbox-invalid-hibernation-payload') from exc
         return dict(data)
 
     def erase_workspace(
@@ -2938,23 +3227,34 @@ class ShellEchoSandboxAdapter:
                 raise ValueError('sandbox-invalid-kms-key-id')
             if clean_kms:
                 body['kms_key_id'] = clean_kms
-        data, _ = self._request(
+        data, _, http_status, _ = self._request_with_status(
             'POST',
             f'/composable/workspaces/{urllib.parse.quote(ws_id, safe="")}/erase',
             body=body,
         )
+        if http_status == 202:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-cleanup-accepted-pending',
+                f'workspace_erase:{ws_id} accepted asynchronously (HTTP 202)',
+            )
+        if http_status != 200:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload', f'http_status={http_status}')
+        rem_vols = data.get('remaining_volumes') if isinstance(data, dict) else None
+        rem_snaps = data.get('remaining_snapshots') if isinstance(data, dict) else None
         if (
             not isinstance(data, dict)
             or data.get('workspace_id') != ws_id
             or data.get('workspace_generation') != exp_gen
             or not isinstance(data.get('receipt_id'), str)
             or not data['receipt_id'].strip()
-            or not isinstance(data.get('state'), str)
-            or not data['state'].strip()
+            or data.get('state') != 'ERASED'
             or not isinstance(data.get('digest_sha256'), str)
             or not self._SHA256_HEX_RE.fullmatch(data['digest_sha256'])
-            or data.get('remaining_volumes', 0) != 0
-            or data.get('remaining_snapshots', 0) != 0
+            or type(rem_vols) is not int
+            or rem_vols != 0
+            or type(rem_snaps) is not int
+            or rem_snaps != 0
         ):
             raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload')
         return dict(data)
@@ -2971,7 +3271,15 @@ class ShellEchoSandboxAdapter:
         if generation is not None:
             gen = self._validate_uint64(generation, 'sandbox-invalid-generation')
             path = f'{path}?generation={gen}'
-        data, _ = self._request('GET', path)
+        data, _, http_status, _ = self._request_with_status('GET', path)
+        if http_status == 202:
+            raise SandboxBoundaryError(
+                202,
+                'sandbox-erasure-status-accepted-pending',
+                f'workspace_erasure:{ws_id} status returned non-terminal HTTP 202',
+            )
+        if http_status != 200:
+            raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload', f'http_status={http_status}')
         if not isinstance(data, dict) or data.get('workspace_id') != ws_id or not isinstance(data.get('state'), str) or not data['state'].strip():
             raise SandboxBoundaryError(502, 'sandbox-invalid-erasure-payload')
         return dict(data)

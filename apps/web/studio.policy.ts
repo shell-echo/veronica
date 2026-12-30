@@ -59,13 +59,38 @@ export const SANDBOX_OPERATION_HITL_MAP: Readonly<Record<string, string>> = {
   'sandbox.files.write': 'sandbox_write_file',
   'sandbox.files.replace': 'sandbox_str_replace',
   'sandbox.artifacts.present': 'present_files',
+  'sandbox.capabilities.list': 'sandbox_list_capabilities',
+  'sandbox.capability.attach': 'sandbox_ensure_capability',
+  'sandbox.capability.attach_control': 'sandbox_takeover',
   'sandbox.takeover': 'sandbox_takeover',
   'sandbox.web_preview.interact': 'sandbox_web_preview_interact',
 };
 
-function resolveGatedIdentifier(raw: string, gatedSet: ReadonlySet<string>): string | null {
+function normalizeAccessMode(raw: unknown): string {
+  return typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+}
+
+function isControlRequestBody(body: unknown): boolean {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return false;
+  const rec = body as Record<string, unknown>;
+  return normalizeAccessMode(rec.access_mode) === 'control';
+}
+
+function resolveGatedIdentifier(
+  raw: string,
+  gatedSet: ReadonlySet<string>,
+  args?: Record<string, unknown> | null,
+): string | null {
   const key = raw.trim();
   if (!key) return null;
+  if (
+    (key === 'sandbox_ensure_capability' || key === 'sandbox.capability.attach') &&
+    args &&
+    normalizeAccessMode(args.access_mode) === 'control'
+  ) {
+    const escalated = resolveGatedIdentifier('sandbox.capability.attach_control', gatedSet);
+    if (escalated) return escalated;
+  }
   if (gatedSet.has(key)) return key;
   const mappedLegacy = SANDBOX_OPERATION_HITL_MAP[key];
   if (mappedLegacy && gatedSet.has(mappedLegacy)) return mappedLegacy;
@@ -87,6 +112,7 @@ export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [
   'sandbox_write_file',
   'sandbox_str_replace',
   'present_files',
+  'sandbox_list_capabilities',
   'sandbox_ensure_capability',
   'sandbox_browser_open',
   'sandbox_browser_snapshot',
@@ -144,9 +170,17 @@ export function findGatedToolsInPayload(
               : fnRec && typeof fnRec.operation_id === 'string'
                 ? fnRec.operation_id
                 : undefined;
+        const rawArgs =
+          rec.arguments && typeof rec.arguments === 'object' && !Array.isArray(rec.arguments)
+            ? (rec.arguments as Record<string, unknown>)
+            : rec.args && typeof rec.args === 'object' && !Array.isArray(rec.args)
+              ? (rec.args as Record<string, unknown>)
+              : fnRec && fnRec.arguments && typeof fnRec.arguments === 'object' && !Array.isArray(fnRec.arguments)
+                ? (fnRec.arguments as Record<string, unknown>)
+                : null;
         for (const candidate of [directName, fnName, opId]) {
           if (candidate) {
-            const matched = resolveGatedIdentifier(candidate, gatedSet);
+            const matched = resolveGatedIdentifier(candidate, gatedSet, rawArgs);
             if (matched) requested.add(matched);
           }
         }
@@ -182,7 +216,7 @@ export function findGatedToolsForTenantRoute(
     body &&
     typeof body === 'object' &&
     !Array.isArray(body) &&
-    ((body as Record<string, unknown>).access_mode === 'control' ||
+    (isControlRequestBody(body) ||
       (body as Record<string, unknown>).takeover === true)
   ) {
     const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
@@ -207,7 +241,11 @@ export function findGatedToolsForTenantRoute(
       if (rec.method !== 'tools/call') continue;
       const params = rec.params && typeof rec.params === 'object' ? (rec.params as Record<string, unknown>) : null;
       const toolName = params && typeof params.name === 'string' ? params.name.trim() : '';
-      const matched = resolveGatedIdentifier(toolName, gatedSet);
+      const toolArgs =
+        params && params.arguments && typeof params.arguments === 'object' && !Array.isArray(params.arguments)
+          ? (params.arguments as Record<string, unknown>)
+          : null;
+      const matched = resolveGatedIdentifier(toolName, gatedSet, toolArgs);
       if (matched) {
         requested.add(matched);
       }
@@ -244,6 +282,33 @@ export function findGatedToolsForTenantRoute(
     return matched ? [matched] : [];
   }
 
+  // Direct sandbox control-mode attach: POST /agent/sessions/{sid}/sandbox/capabilities/{cap}/ensure (access_mode === 'control')
+  if (
+    segments.length === 7 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'sandbox' &&
+    segments[4] === 'capabilities' &&
+    segments[6] === 'ensure' &&
+    isControlRequestBody(body)
+  ) {
+    const matched = resolveGatedIdentifier('sandbox.capability.attach_control', gatedSet);
+    return matched ? [matched] : [];
+  }
+
+  // Direct sandbox control-mode slot grant: POST /agent/sessions/{sid}/sandbox/grants (access_mode === 'control')
+  if (
+    segments.length === 5 &&
+    segments[0] === 'agent' &&
+    segments[1] === 'sessions' &&
+    segments[3] === 'sandbox' &&
+    segments[4] === 'grants' &&
+    isControlRequestBody(body)
+  ) {
+    const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);
+    return matched ? [matched] : [];
+  }
+
   // Direct computer live takeover: /agent/sessions/{sid}/computer/connections (access_mode === 'control' or takeover === true)
   if (
     segments.length === 5 &&
@@ -254,7 +319,7 @@ export function findGatedToolsForTenantRoute(
     body &&
     typeof body === 'object' &&
     !Array.isArray(body) &&
-    ((body as Record<string, unknown>).access_mode === 'control' ||
+    (isControlRequestBody(body) ||
       (body as Record<string, unknown>).takeover === true)
   ) {
     const matched = resolveGatedIdentifier('sandbox.takeover', gatedSet);

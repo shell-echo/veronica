@@ -468,11 +468,12 @@ class RuntimePostgresWiringUnitTests(unittest.TestCase):
                     mock_del_cls.assert_called_once_with('postgresql://veronica:pw@127.0.0.1:5432/veronica')
 
                     # 3) present_files IS enabled in PG mode in _resolve_session_tools_and_executor
-                    fake_eff = MagicMock(enforced=False, sandbox_enabled=True)
+                    fake_eff = MagicMock(enforced=False, sandbox_enabled=True, default_sandbox_connection_id=None)
                     with (
                         patch.object(rt, '_require_session_for_sandbox', return_value=('acme', 'sess-1')),
                         patch.object(rt, '_effective_tenant_rbac', return_value=None),
                         patch.object(rt, '_resolve_effective_capability_policy', return_value=fake_eff),
+                        patch.object(rt, '_get_sandbox_state_store', return_value=None),
                     ):
                         tools, _, _ = rt._resolve_session_tools_and_executor(
                             'acme',

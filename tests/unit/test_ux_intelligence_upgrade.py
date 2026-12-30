@@ -119,10 +119,10 @@ class TestSandboxTmpEnvAndIntrospection(unittest.TestCase):
                 return [{'id': 'coding', 'enabled': True}]
 
             def create_workspace(self, ws_id, caps, **kw):
-                return {'id': ws_id, 'slots': []}
+                return {'id': ws_id, 'slots': [], 'generation': 1}
 
             def inspect_workspace(self, ws_id):
-                return {'id': ws_id, 'slots': []}
+                return {'id': ws_id, 'slots': [], 'generation': 1}
 
             def destroy_workspace(self, ws_id, **kw):
                 return {'workspace_id': ws_id, 'destroyed': True}
@@ -148,6 +148,7 @@ class TestSandboxTmpEnvAndIntrospection(unittest.TestCase):
                 'allowed_models': ['m'], 'budget_token_limit': 10000, 'max_tokens_per_call': 256,
             })
             rt.create_agent_session('acme', 'alice', 'acme', {'session_id': 's-env', 'grant_id': 'g-env'})
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 's-env')
 
             s1 = rt._probe_sandbox_environment_summary('acme', 'alice', 'acme', 's-env')
             s2 = rt._probe_sandbox_environment_summary('acme', 'alice', 'acme', 's-env')
@@ -159,8 +160,13 @@ class TestSandboxTmpEnvAndIntrospection(unittest.TestCase):
             self.assertIn('/mnt/user-data/.tmp', s1 or '')
             self.assertIn('do NOT waste steps installing Playwright', s1 or '')
 
-            # Destroy evicts cache so next probe refreshes
+            # Destroy evicts cache AND transitions binding to `revoked`; probe must NOT run or reactivate a revoked binding
             rt.destroy_session_sandbox('acme', 'alice', 'acme', 's-env')
+            self.assertIsNone(rt._probe_sandbox_environment_summary('acme', 'alice', 'acme', 's-env'))
+            self.assertEqual(len(probe_calls), 1)
+
+            # Explicit re-provision establishes a fresh active binding and refreshes probe
+            rt.ensure_session_sandbox('acme', 'alice', 'acme', 's-env', {'reset': True})
             s3 = rt._probe_sandbox_environment_summary('acme', 'alice', 'acme', 's-env')
             self.assertEqual(len(probe_calls), 2)
             self.assertEqual(s3, s1)
@@ -540,6 +546,7 @@ class TestAutoHarvestOutputsAndPlanEndToEnd(unittest.TestCase):
 
             sb.exec_in_workspace = fake_exec  # type: ignore[method-assign]
             sb.list_workspace_files = fake_list_files  # type: ignore[method-assign]
+            sb.list_capabilities = lambda: [{'id': 'coding', 'enabled': True}]  # type: ignore[method-assign]
 
             class _ForgotPresentLlm:
                 def __init__(self) -> None:
@@ -666,6 +673,7 @@ class TestAutoHarvestOutputsAndPlanEndToEnd(unittest.TestCase):
 
             sb.exec_in_workspace = fake_exec  # type: ignore[method-assign]
             sb.list_workspace_files = fake_list_files  # type: ignore[method-assign]
+            sb.list_capabilities = lambda: [{'id': 'coding', 'enabled': True}]  # type: ignore[method-assign]
 
             class _PrematurePresentLlm:
                 def __init__(self) -> None:
@@ -1036,10 +1044,10 @@ class TestLlmStreamingWireByteBudget(unittest.TestCase):
                 return [{'id': 'coding', 'enabled': True}]
 
             def create_workspace(self, ws_id, caps, **kw):
-                return {'id': ws_id, 'slots': []}
+                return {'id': ws_id, 'slots': [], 'generation': 1}
 
             def inspect_workspace(self, ws_id):
-                return {'id': ws_id, 'slots': []}
+                return {'id': ws_id, 'slots': [], 'generation': 1}
 
             def exec_in_workspace(self, ws_id, command, **kw):
                 return {'capability': 'coding', 'result': {'exit_code': 0, 'stdout': '', 'stderr': ''}}

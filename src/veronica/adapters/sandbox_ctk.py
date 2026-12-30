@@ -15,17 +15,21 @@ governance admission (`formal_admitted`) or tenant explicit grant facts.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 import secrets
 from typing import Any, Dict, List
 
+from veronica.adapters.sandbox_boundary import SandboxBoundaryError
 from veronica.adapters.sandbox_provider_adapters import (
     SandboxFencingRejectedError,
     SandboxIdempotencyConflictError,
     compute_exec_request_digest,
 )
 from veronica.sandbox_contract import (
+    NeutralSandboxCapabilityPort,
+    NeutralSandboxCleanupReceiptPort,
     NeutralSandboxExecPort,
+    NeutralSandboxLifecyclePort,
     NeutralSandboxWorkspacePort,
     VALID_EXECUTION_GUARANTEES,
 )
@@ -49,6 +53,7 @@ class SandboxCtkReport:
     all_required_passed: bool
     observed_qualification_candidate: str
     checks: tuple[CtkCheckResult, ...]
+    endpoint_evidence: Dict[str, bool] = field(default_factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -58,6 +63,7 @@ class SandboxCtkReport:
             'declared_guarantee_tier': self.declared_guarantee_tier,
             'observed_guarantee_tier': self.observed_guarantee_tier,
             'endpoint_fencing_proven': self.endpoint_fencing_proven,
+            'endpoint_evidence': dict(self.endpoint_evidence),
             'all_required_passed': self.all_required_passed,
             'observed_qualification_candidate': self.observed_qualification_candidate,
             'formal_admission_granted': False,
@@ -65,7 +71,11 @@ class SandboxCtkReport:
         }
 
 
-def verify_sandbox_adapter(adapter: NeutralSandboxWorkspacePort) -> SandboxCtkReport:
+def verify_sandbox_adapter(
+    adapter: NeutralSandboxWorkspacePort,
+    *,
+    cleanup_auth_fixture: Optional[Any] = None,
+) -> SandboxCtkReport:
     """Execute the offline conformance test kit against a sandbox adapter instance."""
     checks: List[CtkCheckResult] = []
     if not isinstance(adapter, NeutralSandboxWorkspacePort):
@@ -114,6 +124,12 @@ def verify_sandbox_adapter(adapter: NeutralSandboxWorkspacePort) -> SandboxCtkRe
     endpoint_fencing_proven = False
     dedup_proven = False
     reconcile_proven = False
+    attach_fencing_proven = False
+    detach_fencing_proven = False
+    hibernate_fencing_proven = False
+    hydrate_fencing_proven = False
+    cleanup_receipt_proven = False
+    cur_fencing = 10
 
     if has_exec:
         exec_port: NeutralSandboxExecPort = adapter  # type: ignore[assignment]
@@ -222,29 +238,352 @@ def verify_sandbox_adapter(adapter: NeutralSandboxWorkspacePort) -> SandboxCtkRe
             except SandboxFencingRejectedError:
                 stale_rejected = True
         endpoint_fencing_proven = stale_rejected
+        cur_fencing = 11
         checks.append(CtkCheckResult(
             name='endpoint_fencing_enforcement',
             passed=endpoint_fencing_proven,
             detail=f'stale_token_rejected={stale_rejected}',
         ))
 
-    # 6. Fenced cleanup destroy with strict physical-deletion receipt (HTTP 200/204 + receipt_id)
-    destroy_res = adapter.destroy_workspace(
-        remote_ws_id,
-        expected_generation=gen,
-        fencing_token=11 if has_exec else 10,
-        operation_id=f'ctk_destroy_{secrets.token_hex(6)}',
-        cleanup_binding_id='ctk_cleanup_binding',
+    # Optional extension CTK checks (ONLY run when manifest explicitly declares strict bool True)
+    if manifest.get('dynamic_capabilities_supported') is True and isinstance(adapter, NeutralSandboxCapabilityPort):
+        cap_port: NeutralSandboxCapabilityPort = adapter
+        target_profile = next((p for p in profiles if 'exec' not in p and 'workspace' not in p), 'document_render')
+        cur_fencing += 1
+        attach_stale_rejected = False
+        try:
+            att_ok = cap_port.attach_capability(
+                remote_ws_id,
+                capability_profile_ref=target_profile,
+                operation_id=f'ctk_att_{secrets.token_hex(6)}',
+                idempotency_key=f'ctk_att_idem_{secrets.token_hex(6)}',
+                expected_generation=gen,
+                fencing_token=cur_fencing,
+            )
+            if att_ok.get('attached') is True:
+                try:
+                    cap_port.attach_capability(
+                        remote_ws_id,
+                        capability_profile_ref=target_profile,
+                        operation_id=f'ctk_att_stale_{secrets.token_hex(6)}',
+                        idempotency_key=f'ctk_att_stale_idem_{secrets.token_hex(6)}',
+                        expected_generation=gen,
+                        fencing_token=cur_fencing - 1,
+                    )
+                except SandboxFencingRejectedError:
+                    attach_stale_rejected = True
+        except Exception:
+            attach_stale_rejected = False
+        attach_fencing_proven = attach_stale_rejected
+        checks.append(CtkCheckResult(
+            name='dynamic_capability_attach_fencing',
+            passed=attach_fencing_proven,
+            detail=f'stale_token_rejected={attach_stale_rejected}',
+        ))
+
+        cur_fencing += 1
+        detach_stale_rejected = False
+        try:
+            det_ok = cap_port.detach_capability(
+                remote_ws_id,
+                capability_profile_ref=target_profile,
+                operation_id=f'ctk_det_{secrets.token_hex(6)}',
+                idempotency_key=f'ctk_det_idem_{secrets.token_hex(6)}',
+                expected_generation=gen,
+                fencing_token=cur_fencing,
+            )
+            if det_ok.get('detached') is True:
+                try:
+                    cap_port.detach_capability(
+                        remote_ws_id,
+                        capability_profile_ref=target_profile,
+                        operation_id=f'ctk_det_stale_{secrets.token_hex(6)}',
+                        idempotency_key=f'ctk_det_stale_idem_{secrets.token_hex(6)}',
+                        expected_generation=gen,
+                        fencing_token=cur_fencing - 1,
+                    )
+                except SandboxFencingRejectedError:
+                    detach_stale_rejected = True
+        except Exception:
+            detach_stale_rejected = False
+        detach_fencing_proven = detach_stale_rejected
+        checks.append(CtkCheckResult(
+            name='dynamic_capability_detach_fencing',
+            passed=detach_fencing_proven,
+            detail=f'stale_token_rejected={detach_stale_rejected}',
+        ))
+
+    if manifest.get('hibernation_supported') is True and isinstance(adapter, NeutralSandboxLifecyclePort):
+        lc_port: NeutralSandboxLifecyclePort = adapter
+        cur_fencing += 1
+        hib_stale_rejected = False
+        hgen = 0
+        try:
+            hib_res = lc_port.hibernate_workspace(
+                remote_ws_id,
+                operation_id=f'ctk_hib_{secrets.token_hex(6)}',
+                idempotency_key=f'ctk_hib_idem_{secrets.token_hex(6)}',
+                expected_generation=gen,
+                fencing_token=cur_fencing,
+            )
+            hgen = int(hib_res.get('hibernation_generation') or 0)
+            if hib_res.get('state') == 'HIBERNATED' and hgen > 0:
+                try:
+                    lc_port.hibernate_workspace(
+                        remote_ws_id,
+                        operation_id=f'ctk_hib_stale_{secrets.token_hex(6)}',
+                        idempotency_key=f'ctk_hib_stale_idem_{secrets.token_hex(6)}',
+                        expected_generation=gen,
+                        fencing_token=cur_fencing - 1,
+                    )
+                except SandboxFencingRejectedError:
+                    hib_stale_rejected = True
+        except Exception:
+            hib_stale_rejected = False
+        hibernate_fencing_proven = hib_stale_rejected
+        checks.append(CtkCheckResult(
+            name='lifecycle_hibernate_fencing',
+            passed=hibernate_fencing_proven,
+            detail=f'stale_token_rejected={hib_stale_rejected} hgen={hgen}',
+        ))
+
+        cur_fencing += 1
+        hyd_stale_rejected = False
+        if hgen > 0:
+            try:
+                hyd_res = lc_port.hydrate_workspace(
+                    remote_ws_id,
+                    operation_id=f'ctk_hyd_{secrets.token_hex(6)}',
+                    idempotency_key=f'ctk_hyd_idem_{secrets.token_hex(6)}',
+                    expected_hibernation_generation=hgen,
+                    fencing_token=cur_fencing,
+                )
+                if hyd_res.get('state') in ('READY', 'ACTIVE'):
+                    gen = int(hyd_res.get('generation') or gen)
+                    try:
+                        lc_port.hydrate_workspace(
+                            remote_ws_id,
+                            operation_id=f'ctk_hyd_stale_{secrets.token_hex(6)}',
+                            idempotency_key=f'ctk_hyd_stale_idem_{secrets.token_hex(6)}',
+                            expected_hibernation_generation=hgen,
+                            fencing_token=cur_fencing - 1,
+                        )
+                    except SandboxFencingRejectedError:
+                        hyd_stale_rejected = True
+            except Exception:
+                hyd_stale_rejected = False
+        hydrate_fencing_proven = hyd_stale_rejected
+        checks.append(CtkCheckResult(
+            name='lifecycle_hydrate_fencing',
+            passed=hydrate_fencing_proven,
+            detail=f'stale_token_rejected={hyd_stale_rejected}',
+        ))
+
+    # 6. Fenced cleanup destroy with strict 5-case effect-boundary auth probes + real second workspace + deletion receipt
+    # Create a real second workspace so cross-workspace scope tests use genuinely valid auth for a DIFFERENT live workspace!
+    other_ws_id = ''
+    other_gen = 1
+    other_fence = 10
+    try:
+        other_ws = adapter.create_workspace(
+            allocation_id=f'ctk_other_alloc_{secrets.token_hex(6)}',
+            idempotency_key=f'ctk_other_create_{secrets.token_hex(6)}',
+            fencing_token=10,
+            profiles=['workspace'],
+        )
+        other_ws_id = str(other_ws.get('remote_workspace_id') or '')
+        other_gen = int(other_ws.get('generation') or 1)
+    except Exception:
+        other_ws_id = ''
+
+    def _opaque_tuple() -> tuple[str, str, str]:
+        tag = secrets.token_hex(6)
+        return (
+            f'clnb_{secrets.token_hex(12)}',
+            f'bp04:adm:acme:ctk:r1:{tag}',
+            f'bp03:eff:acme:ctk:r1:{tag}:{secrets.token_hex(6)}',
+        )
+
+    def _fixture_call(method_name: str, ws_target: str) -> tuple[str, str, str]:
+        fn = getattr(cleanup_auth_fixture, method_name, None) if cleanup_auth_fixture is not None else None
+        if callable(fn):
+            res = fn(ws_target)
+            return str(res[0]), str(res[1]), str(res[2])
+        # Fail-closed opaque fallback when no authority fixture is supplied (zero hardcoded magic tokens!).
+        return _opaque_tuple()
+
+    valid_cb_id, valid_adm_ref, valid_eff_ref = _fixture_call('issue_valid', remote_ws_id)
+    if other_ws_id:
+        other_cb_id, other_adm_ref, other_eff_ref = _fixture_call('issue_valid', other_ws_id)
+    else:
+        other_cb_id, other_adm_ref, other_eff_ref = _opaque_tuple()
+
+    cleanup_stale_rejected = False
+    try:
+        adapter.destroy_workspace(
+            remote_ws_id,
+            expected_generation=gen,
+            fencing_token=max(1, cur_fencing - 1),
+            operation_id=f'ctk_destroy_stale_{secrets.token_hex(6)}',
+            cleanup_binding_id=valid_cb_id,
+            bp04_admission_ref=valid_adm_ref,
+            bp03_effect_auth_ref=valid_eff_ref,
+        )
+    except SandboxFencingRejectedError:
+        cleanup_stale_rejected = True
+    except SandboxBoundaryError:
+        cleanup_stale_rejected = False
+
+    def _probe_auth_rejected(*, cb: str, adm: str, eff: str, tag: str) -> bool:
+        try:
+            adapter.destroy_workspace(
+                remote_ws_id,
+                expected_generation=gen,
+                fencing_token=cur_fencing,
+                operation_id=f'ctk_destroy_{tag}_{secrets.token_hex(6)}',
+                cleanup_binding_id=cb,
+                bp04_admission_ref=adm,
+                bp03_effect_auth_ref=eff,
+            )
+            return False
+        except SandboxFencingRejectedError:
+            # Fencing conflict (409) MUST NOT masquerade as authorization rejection!
+            return False
+        except SandboxBoundaryError as exc:
+            return exc.status_code in (401, 403)
+        except Exception:
+            return False
+
+    # Probe 5 distinct effect-boundary auth failures (strictly HTTP 401/403, NOT 409!):
+    #   a) missing/empty auth
+    #   b) same-format opaque unissued auth (ZERO negative keywords — catches format-only validators!)
+    #   c) valid auth issued for a DIFFERENT real workspace (cross-workspace scope isolation)
+    #   d) distinct revoked auth (opaque via authority fixture)
+    #   e) distinct expired auth (opaque via authority fixture)
+    cleanup_missing_auth_rejected = _probe_auth_rejected(cb='', adm='', eff='', tag='missing')
+    unissued_cb, unissued_adm, unissued_eff = _fixture_call('make_unissued', remote_ws_id)
+    cleanup_unissued_auth_rejected = _probe_auth_rejected(
+        cb=unissued_cb,
+        adm=unissued_adm,
+        eff=unissued_eff,
+        tag='unissued',
     )
+    cleanup_wrong_scope_rejected = bool(other_ws_id) and _probe_auth_rejected(
+        cb=other_cb_id,
+        adm=other_adm_ref,
+        eff=other_eff_ref,
+        tag='scope',
+    )
+    revoked_cb, revoked_adm, revoked_eff = _fixture_call('issue_revoked', remote_ws_id)
+    cleanup_revoked_auth_rejected = _probe_auth_rejected(
+        cb=revoked_cb,
+        adm=revoked_adm,
+        eff=revoked_eff,
+        tag='revoked',
+    )
+    expired_cb, expired_adm, expired_eff = _fixture_call('issue_expired', remote_ws_id)
+    cleanup_expired_auth_rejected = _probe_auth_rejected(
+        cb=expired_cb,
+        adm=expired_adm,
+        eff=expired_eff,
+        tag='expired',
+    )
+    # Confirm negative probes did NOT actually delete the workspace!
+    ws_alive_after_neg = False
+    try:
+        post_neg = adapter.inspect_workspace(remote_ws_id)
+        ws_alive_after_neg = (
+            isinstance(post_neg, dict)
+            and str(post_neg.get('remote_workspace_id') or '') == remote_ws_id
+        )
+    except Exception:
+        ws_alive_after_neg = False
+
+    cleanup_auth_rejected = (
+        cleanup_missing_auth_rejected
+        and cleanup_unissued_auth_rejected
+        and cleanup_wrong_scope_rejected
+        and cleanup_revoked_auth_rejected
+        and cleanup_expired_auth_rejected
+        and ws_alive_after_neg
+    )
+
+    destroy_op_id = f'ctk_destroy_{secrets.token_hex(6)}'
+    destroy_res: Dict[str, Any] = {}
+    destroy_err = ''
+    try:
+        destroy_res = adapter.destroy_workspace(
+            remote_ws_id,
+            expected_generation=gen,
+            fencing_token=cur_fencing,
+            operation_id=destroy_op_id,
+            cleanup_binding_id=valid_cb_id,
+            bp04_admission_ref=valid_adm_ref,
+            bp03_effect_auth_ref=valid_eff_ref,
+        )
+    except SandboxBoundaryError as exc:
+        destroy_err = exc.error_code
+        destroy_res = {'verified_deleted': False, 'http_status': exc.status_code}
+    # Best-effort teardown of the auxiliary cross-workspace CTK probe workspace using its own valid auth
+    if other_ws_id:
+        try:
+            adapter.destroy_workspace(
+                other_ws_id,
+                expected_generation=other_gen,
+                fencing_token=other_fence,
+                operation_id=f'ctk_destroy_other_{secrets.token_hex(6)}',
+                cleanup_binding_id=other_cb_id,
+                bp04_admission_ref=other_adm_ref,
+                bp03_effect_auth_ref=other_eff_ref,
+            )
+        except Exception:
+            pass
     destroy_ok = (
-        destroy_res.get('verified_deleted') is True
+        cleanup_stale_rejected
+        and cleanup_auth_rejected
+        and not destroy_err
+        and destroy_res.get('verified_deleted') is True
         and destroy_res.get('http_status') in (200, 204)
-        and bool(str(destroy_res.get('deletion_receipt_id') or '').strip())
+        and type(destroy_res.get('deletion_receipt_id')) is str
+        and bool(destroy_res.get('deletion_receipt_id'))
+        and destroy_res.get('deletion_receipt_id') == destroy_res.get('deletion_receipt_id').strip()
+        and destroy_res.get('remote_workspace_id') == remote_ws_id
+        and destroy_res.get('operation_id') == destroy_op_id
+        and destroy_res.get('cleanup_binding_id') == valid_cb_id
+        and int(destroy_res.get('remote_generation') or 0) == gen
+        and int(destroy_res.get('fencing_token') or 0) == cur_fencing
+        and type(destroy_res.get('executor_identity')) is str
+        and bool(destroy_res.get('executor_identity'))
     )
+    cleanup_receipt_proven = destroy_ok
+    if destroy_ok and isinstance(adapter, NeutralSandboxCleanupReceiptPort):
+        try:
+            rcpt = adapter.get_cleanup_receipt(
+                remote_ws_id,
+                operation_id=destroy_op_id,
+                expected_generation=gen,
+                cleanup_binding_id=valid_cb_id,
+            )
+            if rcpt.get('http_status') != 404:
+                cleanup_receipt_proven = bool(
+                    rcpt.get('verified_deleted') is True
+                    and type(rcpt.get('deletion_receipt_id')) is str
+                    and bool(rcpt.get('deletion_receipt_id'))
+                    and int(rcpt.get('fencing_token') or 0) == cur_fencing
+                )
+        except Exception:
+            cleanup_receipt_proven = False
     checks.append(CtkCheckResult(
         name='fenced_destroy_cleanup',
         passed=destroy_ok,
         detail=(
+            f'stale_rejected={cleanup_stale_rejected} '
+            f'missing_auth={cleanup_missing_auth_rejected} '
+            f'unissued_auth={cleanup_unissued_auth_rejected} '
+            f'wrong_scope={cleanup_wrong_scope_rejected} '
+            f'revoked_auth={cleanup_revoked_auth_rejected} '
+            f'expired_auth={cleanup_expired_auth_rejected} '
+            f'alive_after_neg={ws_alive_after_neg} '
             f'http_status={destroy_res.get("http_status")} '
             f'verified_deleted={destroy_res.get("verified_deleted")} '
             f'receipt={bool(destroy_res.get("deletion_receipt_id"))}'
@@ -267,6 +606,21 @@ def verify_sandbox_adapter(adapter: NeutralSandboxWorkspacePort) -> SandboxCtkRe
     else:
         candidate = 'restricted_execution_candidate_pending_formal_admission'
 
+    endpoint_evidence = {
+        'exec_fencing_proven': endpoint_fencing_proven,
+        'attach_capability_fencing_proven': attach_fencing_proven,
+        'detach_capability_fencing_proven': detach_fencing_proven,
+        'hibernate_fencing_proven': hibernate_fencing_proven,
+        'hydrate_fencing_proven': hydrate_fencing_proven,
+        'cleanup_missing_auth_rejected': cleanup_missing_auth_rejected,
+        'cleanup_unissued_auth_rejected': cleanup_unissued_auth_rejected,
+        'cleanup_wrong_scope_rejected': cleanup_wrong_scope_rejected,
+        'cleanup_revoked_auth_rejected': cleanup_revoked_auth_rejected,
+        'cleanup_expired_auth_rejected': cleanup_expired_auth_rejected,
+        'cleanup_auth_rejected': cleanup_auth_rejected,
+        'cleanup_receipt_proven': cleanup_receipt_proven,
+    }
+
     return SandboxCtkReport(
         adapter_kind=adapter_kind,
         provider_name=provider_name,
@@ -277,4 +631,5 @@ def verify_sandbox_adapter(adapter: NeutralSandboxWorkspacePort) -> SandboxCtkRe
         all_required_passed=all_passed,
         observed_qualification_candidate=candidate,
         checks=tuple(checks),
+        endpoint_evidence=endpoint_evidence,
     )

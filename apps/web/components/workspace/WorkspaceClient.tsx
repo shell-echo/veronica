@@ -80,12 +80,36 @@ import {
 import {
   buildInspectorKeepAliveKey,
   buildSkillTurnPrompt,
-  detectIntentSkills,
   matchSkillBySlashCommand,
   resolveLocalizedText,
   resolveToolResultRenderer,
   type WorkspaceSkill,
 } from '@/plugins/registry';
+import {
+  parseStreamingCodeArtifacts,
+} from '@/lib/workspace/streamingArtifacts';
+import {
+  DEFAULT_MAX_AUTO_CONTINUES,
+  buildConciseRegeneratePrompt,
+  buildSeamlessContinuationPrompt,
+  coalesceContinuedMessages,
+  detectUnclosedFenceContext,
+  hasTrailingUnclosedFence,
+  isSeamlessContinuationPrompt,
+  shouldAutoContinue,
+  stitchContinuationChunk,
+  type TruncatedTurnDescriptor,
+  type UnclosedFenceContext,
+} from '@/lib/workspace/autoContinue';
+import {
+  evaluateSkillIntentMatches,
+  loadSmartAutoBindPref,
+  resolveEffectiveTurnModel,
+  resolveSubmitSkillIntent,
+  saveSmartAutoBindPref,
+  shouldApplySkillAutoRouteOnActivate,
+  type SkillIntentMatch,
+} from '@/lib/workspace/skillIntentRouting';
 import { InspectorPanelHost } from './InspectorPanelHost';
 import { useSessionTree } from './useSessionTree';
 import { useTurnStream } from './useTurnStream';
@@ -325,7 +349,6 @@ import {
 import {
   ExecutionTimelineBar,
   FollowUpBar,
-  IntentDetectionBar,
   SkillIntakeBar,
   SlashCommandPalette,
 } from './SkillComposerWidgets';
@@ -364,6 +387,8 @@ interface SessionMessage {
   tool_call_id?: string;
   tool_name?: string;
   tool_calls?: Array<{ call_id?: string; name?: string; arguments_json?: string }>;
+  mergedEntryIds?: string[];
+  continuationCount?: number;
 }
 
 interface ModuleItem {
@@ -802,11 +827,18 @@ export function WorkspaceClient({
   const [newSessionId, setNewSessionId] = useState('');
   const [newSessionGrant, setNewSessionGrant] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
+  const selectedModelRef = useRef(selectedModel);
+  selectedModelRef.current = selectedModel;
+  const userExplicitlySelectedModelRef = useRef(false);
   const [selectedTaskTag, setSelectedTaskTag] = useState('');
   const [catalogTaskTags, setCatalogTaskTags] = useState<string[]>([]);
   const [catalogOfferings, setCatalogOfferings] = useState<RoutingCatalogOffering[]>([]);
+  const catalogOfferingsRef = useRef(catalogOfferings);
+  catalogOfferingsRef.current = catalogOfferings;
   const [catalogProviders, setCatalogProviders] = useState<RoutingCatalogProvider[]>([]);
   const [routePreview, setRoutePreview] = useState<TenantRoutingExplain | null>(null);
+  const routePreviewRef = useRef(routePreview);
+  routePreviewRef.current = routePreview;
   const [enabledTools, setEnabledTools] = useState<string[]>([]);
   const [autonomousMode, setAutonomousMode] = useState(false);
   const sandboxAutoEnabledRef = useRef(false);
@@ -921,8 +953,28 @@ export function WorkspaceClient({
   const activeTenantSkillRevRef = useRef<string | null>(null);
   const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string[]>>({});
   const [dismissedIntentForPrompt, setDismissedIntentForPrompt] = useState('');
+  const [smartAutoBindSkill, setSmartAutoBindSkill] = useState(false);
+  const [pendingSkillNudge, setPendingSkillNudge] = useState<{
+    prompt: string;
+    match: SkillIntentMatch;
+  } | null>(null);
+  const [nudgeBypassedForPrompt, setNudgeBypassedForPrompt] = useState('');
+  const [autoContinueStatusBySession, setAutoContinueStatusBySession] = useState<
+    Record<string, { attempt: number; maxAttempts: number }>
+  >({});
+  const [truncatedTurnBySession, setTruncatedTurnBySession] = useState<
+    Record<string, TruncatedTurnDescriptor>
+  >({});
+  const [continuingLeafBySession, setContinuingLeafBySession] = useState<Record<string, string>>({});
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
   const preserveSkillForSessionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    userExplicitlySelectedModelRef.current = false;
+    setSmartAutoBindSkill(loadSmartAutoBindPref(storageIdentity));
+    setPendingSkillNudge(null);
+    setNudgeBypassedForPrompt('');
+  }, [storageIdentity]);
 
   // Right Workspace Canvas / Inspector state (persisted per tenant/app/session across refreshes)
   const [inspectorTab, setInspectorTab] = useState<string>('artifacts');
@@ -1050,6 +1102,9 @@ export function WorkspaceClient({
       sessionRunsRef.current = {};
       setUnreadDoneSessions({});
       setSsePendingClarifications({});
+      setAutoContinueStatusBySession({});
+      setTruncatedTurnBySession({});
+      setContinuingLeafBySession({});
       setSettlingTurn(null);
       setExecutionStage('idle');
       setTurnUsage(null);
@@ -1243,10 +1298,17 @@ export function WorkspaceClient({
     Boolean(selectedSessionId) &&
     sessionDetail?.session_id !== selectedSessionId &&
     sessionLoadErrorId !== selectedSessionId;
-  const baseMessages = sessionDetail?.session_id === selectedSessionId ? (sessionDetail.messages ?? []) : [];
+  const rawBaseMessages = sessionDetail?.session_id === selectedSessionId ? (sessionDetail.messages ?? []) : [];
+  const baseMessages = useMemo(
+    () =>
+      coalesceContinuedMessages(rawBaseMessages, {
+        structuredLanguages: authorizedStructuredStreamLanguages,
+      }),
+    [rawBaseMessages, authorizedStructuredStreamLanguages],
+  );
   const messages = useMemo(() => {
     const pendingMsg = activeSessionRun?.pendingUserMessage;
-    if (!pendingMsg) return baseMessages;
+    if (!pendingMsg || isSeamlessContinuationPrompt(pendingMsg.content)) return baseMessages;
     if (baseMessages.some((m) => m === pendingMsg)) return baseMessages;
     return [...baseMessages, pendingMsg];
   }, [baseMessages, activeSessionRun]);
@@ -1499,7 +1561,7 @@ export function WorkspaceClient({
       turnTexts = [];
       turnAnchorId = '';
     };
-    sessionDetail.messages.forEach((m, idx) => {
+    baseMessages.forEach((m, idx) => {
       if (m.role === 'user') {
         flushTurn();
         return;
@@ -1511,7 +1573,7 @@ export function WorkspaceClient({
     });
     flushTurn();
     return out;
-  }, [selectedSessionId, sessionDetail?.session_id, sessionDetail?.messages, activeLeafId, authorizedStructuredStreamLanguages]);
+  }, [selectedSessionId, sessionDetail?.session_id, baseMessages, activeLeafId, authorizedStructuredStreamLanguages]);
 
   const inspectorMatchContext = useMemo(() => {
     const skillObj = activeSkillId ? entitledSkills.find((s) => s.id === activeSkillId) ?? null : null;
@@ -1790,12 +1852,60 @@ export function WorkspaceClient({
     historyStructuredArtifacts,
   ]);
 
+  const liveCodeArtifacts = useMemo<WorkspaceArtifact[]>(() => {
+    if (currentSessionErased) return [];
+    const activeText = streaming
+      ? streamingText
+      : hasActiveSettlingTurn
+        ? (settlingTurn?.text ?? '')
+        : '';
+    if (!activeText) return [];
+    const runTag = activeSessionRun?.runId ?? 'settling';
+    const parsed = parseStreamingCodeArtifacts(activeText, {
+      isStreaming: streaming,
+      isTruncated: !streaming,
+      idPrefix: `live-code-${runTag}`,
+      structuredLanguages: authorizedStructuredStreamLanguages,
+      omitEmptyClosed: true,
+    });
+    const sourceIdx = baseMessages.length + 1;
+    return parsed
+      .filter((art) => !art.isStructuredPluginLanguage)
+      .filter((art) => art.isStreaming || art.content.trim().length > 0)
+      .map((art) => ({
+        id: art.id,
+        title: art.title,
+        language: art.language,
+        content: art.content,
+        sourceIndex: sourceIdx,
+        isStreaming: art.isStreaming,
+        isTruncated: art.isTruncated,
+        lineCount: art.lineCount,
+        charCount: art.charCount,
+        latestSymbol: art.latestSymbol,
+      }));
+  }, [
+    currentSessionErased,
+    streaming,
+    streamingText,
+    hasActiveSettlingTurn,
+    settlingTurn?.text,
+    activeSessionRun?.runId,
+    authorizedStructuredStreamLanguages,
+    baseMessages.length,
+  ]);
+
+  const hasActiveLiveCodeStream = useMemo(
+    () => liveCodeArtifacts.some((a) => a.isStreaming),
+    [liveCodeArtifacts],
+  );
+
   const hasActiveLiveStructuredStream = useMemo(
     () =>
       scopedLiveArtifacts.some(
         (a) => a.source === 'live_stream' && (a.state === 'streaming' || a.state === 'commit_received'),
-      ),
-    [scopedLiveArtifacts],
+      ) || hasActiveLiveCodeStream,
+    [scopedLiveArtifacts, hasActiveLiveCodeStream],
   );
 
   const scopedPendingDeliveries = useMemo(
@@ -1828,7 +1938,20 @@ export function WorkspaceClient({
   ]);
 
   const allArtifacts = useMemo(() => {
-    const extracted = extractArtifactsFromMessages(sessionDetail?.messages ?? []);
+    const activeTruncated = selectedSessionId ? truncatedTurnBySession[selectedSessionId] ?? null : null;
+    const annotatedMessages = baseMessages.map((m, idx) => ({
+      role: m.role,
+      content: m.content,
+      isPartial: Boolean(
+        activeTruncated &&
+          m.role === 'assistant' &&
+          ((activeTruncated.leafEntryId && m.entry_id === activeTruncated.leafEntryId) ||
+            idx === baseMessages.length - 1),
+      ),
+    }));
+    const extracted = extractArtifactsFromMessages(annotatedMessages, {
+      structuredLanguages: authorizedStructuredStreamLanguages,
+    });
     const liveSnippets: WorkspaceArtifact[] = scopedLiveArtifacts
       .filter((a) => a.source === 'live_stream' || a.source === 'interrupted')
       .map((a) => ({
@@ -1836,14 +1959,27 @@ export function WorkspaceClient({
         title: `Live (${a.language})`,
         language: a.language,
         content: a.rawContent,
-        sourceIndex: (sessionDetail?.messages?.length ?? 0) + 1,
+        sourceIndex: baseMessages.length + 1,
         isStreaming: a.state === 'streaming' || a.state === 'commit_received',
+        isTruncated: a.state === 'interrupted' || !a.fenceClosed,
         liveSnapshot: a,
       }));
     const seen = new Set([...extracted.map((a) => a.content), ...liveSnippets.map((a) => a.content)]);
+    const activeLiveCode = liveCodeArtifacts.filter((a) => a.isStreaming || !seen.has(a.content));
+    for (const art of activeLiveCode) {
+      if (art.content) seen.add(art.content);
+    }
     const extras = pinnedArtifacts.filter((a) => !seen.has(a.content));
-    return [...extracted, ...liveSnippets, ...extras];
-  }, [sessionDetail?.messages, scopedLiveArtifacts, pinnedArtifacts]);
+    return [...extracted, ...liveSnippets, ...activeLiveCode, ...extras];
+  }, [
+    selectedSessionId,
+    truncatedTurnBySession,
+    baseMessages,
+    authorizedStructuredStreamLanguages,
+    scopedLiveArtifacts,
+    liveCodeArtifacts,
+    pinnedArtifacts,
+  ]);
 
   const selectedSessionIdRef = useRef<string>(selectedSessionId);
   selectedSessionIdRef.current = selectedSessionId;
@@ -2848,11 +2984,22 @@ export function WorkspaceClient({
   }, [selectedModel, selectedTaskTag, currentGrant?.grant_id, enabledTools.length, csrf]);
 
   // Skill activation logic: wires routing hint + admitted recommended tools cleanly
+  // without overriding an explicitly user-selected live model or downgrading to a stub route.
   const activateSkill = useCallback(
     (skill: WorkspaceSkill) => {
       setActiveSkillId(skill.id);
       setIntakeAnswers({});
-      if (skill.routingHint?.preferAutoRoute) {
+      setPendingSkillNudge(null);
+      if (
+        shouldApplySkillAutoRouteOnActivate({
+          selectedModel,
+          autoRouteSentinel: AUTO_ROUTE_MODEL,
+          userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
+          skillRoutingHint: skill.routingHint,
+          offerings: catalogOfferings,
+          routePreview,
+        })
+      ) {
         setSelectedModel(AUTO_ROUTE_MODEL);
       }
       if (skill.routingHint?.taskTag && catalogTaskTags.includes(skill.routingHint.taskTag)) {
@@ -2867,7 +3014,7 @@ export function WorkspaceClient({
       }
       setTimeout(() => composerRef.current?.focus(), 0);
     },
-    [catalogTaskTags, admittedModules],
+    [selectedModel, catalogOfferings, routePreview, catalogTaskTags, admittedModules],
   );
 
   const clearSkill = useCallback(() => {
@@ -3202,7 +3349,16 @@ export function WorkspaceClient({
             if (matched) {
               setActiveSkillId(matched.id);
               setIntakeAnswers({});
-              if (matched.routingHint?.preferAutoRoute) {
+              if (
+                shouldApplySkillAutoRouteOnActivate({
+                  selectedModel: selectedModelRef.current,
+                  autoRouteSentinel: AUTO_ROUTE_MODEL,
+                  userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
+                  skillRoutingHint: matched.routingHint,
+                  offerings: catalogOfferingsRef.current,
+                  routePreview: routePreviewRef.current,
+                })
+              ) {
                 setSelectedModel(AUTO_ROUTE_MODEL);
               }
               pendingUrlSkillRef.current = matched;
@@ -3318,14 +3474,19 @@ export function WorkspaceClient({
     setSlashSelectedIdx(0);
   }, [slashQuery]);
 
-  // Intent detection when no skill is active and prompt is not a slash command
-  const detectedIntentSkills = useMemo(() => {
+  // Intent detection across ALL entitled skills (built-in, official packs, and runtime tenant skills)
+  const detectedIntentMatches = useMemo<SkillIntentMatch[]>(() => {
     if (activeSkill || slashQuery !== null) return [];
     const trimmed = prompt.trim();
     if (trimmed.length < 2 || dismissedIntentForPrompt === trimmed) return [];
-    const allowedIds = new Set(entitledSkills.map((s) => s.id));
-    return detectIntentSkills(studioConfig, trimmed, 2).filter((s) => allowedIds.has(s.id));
+    return evaluateSkillIntentMatches(entitledSkills, trimmed, 2);
   }, [activeSkill, slashQuery, prompt, dismissedIntentForPrompt, entitledSkills]);
+
+  useEffect(() => {
+    const trimmed = prompt.trim();
+    setPendingSkillNudge((cur) => (cur && cur.prompt === trimmed && !activeSkill ? cur : null));
+    setNudgeBypassedForPrompt((cur) => (cur && cur === trimmed ? cur : ''));
+  }, [prompt, activeSkill, selectedSessionId]);
 
   const openCloseableDocTab = useCallback((refId: string, title: string) => {
     const cleanTitle = title.trim() || refId;
@@ -3357,8 +3518,24 @@ export function WorkspaceClient({
   );
 
   const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
+    if (selectedSessionId) {
+      userDismissedRightPaneSessionsRef.current.delete(selectedSessionId);
+    }
+    const liveMatch = allArtifacts.find(
+      (a) =>
+        a.id === artifact.id ||
+        (artifact.isStreaming && a.isStreaming && a.language === artifact.language) ||
+        (artifact.content && a.content === artifact.content),
+    );
+    if (liveMatch?.isStreaming) {
+      setSelectedArtifactId(liveMatch.id);
+      setInspectorTab('artifacts');
+      setRightCanvasOpen(true);
+      setMobileActivePane('sandbox');
+      return;
+    }
     setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
-    const resolvedId = allArtifacts.find(a => a.content === artifact.content)?.id ?? artifact.id;
+    const resolvedId = liveMatch?.id ?? artifact.id;
     openCloseableDocTab(resolvedId, artifact.title || artifact.language || 'Document');
   };
 
@@ -3445,6 +3622,79 @@ export function WorkspaceClient({
     scopedLiveArtifacts,
     authorizedPluginPanels,
   ]);
+
+  // Auto-open & focus right Artifacts panel ONCE per run when ANY universal code/HTML/SVG
+  // fence starts streaming on desktop — strictly obeying centralized inspectorArbitration.ts
+  // (never overrides manual user close, never hijacks an active plugin structured stream).
+  useEffect(() => {
+    const hasPluginLiveStream = scopedLiveArtifacts.some(
+      (a) => a.source === 'live_stream' && (a.state === 'streaming' || a.state === 'commit_received'),
+    );
+    if (hasPluginLiveStream || !selectedSessionId) return;
+    const activeLiveCode = [...liveCodeArtifacts].reverse().find((a) => a.isStreaming);
+    if (!activeLiveCode) return;
+
+    const runIdTag = activeSessionRun?.runId || activeLiveCode.id;
+    const decision = arbitrateRightPaneTransition(
+      {
+        dismissedSessions: userDismissedRightPaneSessionsRef.current,
+        autoOpenedSessions: autoOpenedRightPaneSessionsRef.current,
+        autoOpenedLiveRuns: autoOpenedLiveArtRunRef.current,
+      },
+      {
+        kind: 'live_structured_stream',
+        sessionId: selectedSessionId,
+        targetTab: 'artifacts',
+        isDesktopLayout,
+        sessionErased: currentSessionErased,
+        rightPaneCurrentlyOpen: rightCanvasOpen,
+        hasActiveLiveStructuredStream: true,
+        runKey: `${selectedSessionId}::live-code::${runIdTag}`,
+      },
+    );
+    rightPaneArbitrationRef.current = decision.nextState;
+    userDismissedRightPaneSessionsRef.current = new Set(decision.nextState.dismissedSessions);
+    autoOpenedRightPaneSessionsRef.current = new Set(decision.nextState.autoOpenedSessions);
+    autoOpenedLiveArtRunRef.current = new Set(decision.nextState.autoOpenedLiveRuns);
+
+    if (decision.action === 'open' && decision.nextTab) {
+      setSelectedArtifactId(activeLiveCode.id);
+      setInspectorTab(decision.nextTab);
+      setRightCanvasOpen(true);
+      return;
+    }
+
+    // If the right panel is already open on Artifacts following this live run, smoothly track newer fences
+    if (
+      rightCanvasOpen &&
+      effectiveInspectorTab === 'artifacts' &&
+      selectedArtifactId &&
+      selectedArtifactId.startsWith(`live-code-${runIdTag}-`) &&
+      selectedArtifactId !== activeLiveCode.id
+    ) {
+      setSelectedArtifactId(activeLiveCode.id);
+    }
+  }, [
+    isDesktopLayout,
+    selectedSessionId,
+    currentSessionErased,
+    rightCanvasOpen,
+    effectiveInspectorTab,
+    selectedArtifactId,
+    scopedLiveArtifacts,
+    liveCodeArtifacts,
+    activeSessionRun?.runId,
+  ]);
+
+  // Preserve smooth sidebar focus when an ephemeral `live-code-*` artifact settles into persisted history
+  useEffect(() => {
+    if (!selectedArtifactId || !selectedArtifactId.startsWith('live-code-')) return;
+    if (allArtifacts.some((a) => a.id === selectedArtifactId)) return;
+    const latestSettled = allArtifacts[allArtifacts.length - 1];
+    if (latestSettled) {
+      setSelectedArtifactId(latestSettled.id);
+    }
+  }, [selectedArtifactId, allArtifacts]);
 
   const deliveryTurnGroups = useMemo(
     () => groupDeliveriesByTurn(deliveries, groupedConversation, messages, locale),
@@ -4126,6 +4376,12 @@ export function WorkspaceClient({
   const handleStopStream = async () => {
     const sid = selectedSessionId;
     if (!sid) return;
+    setAutoContinueStatusBySession((prev) => {
+      if (!(sid in prev)) return prev;
+      const next = { ...prev };
+      delete next[sid];
+      return next;
+    });
     const runIdToCancel = sessionRunsRef.current[sid]?.runId ?? activeRunId;
     const controller = abortSessionStream(sid);
     if (runIdToCancel) {
@@ -4152,6 +4408,13 @@ export function WorkspaceClient({
       continuing = false,
       skillInvocation?: TenantSkillInvocationPayload,
       forceAutonomous = false,
+      continuationOpts?: {
+        baseAccumulatedText?: string;
+        initialAutoContinueAttempts?: number;
+        hideOptimisticUserMessage?: boolean;
+        originalUserPrompt?: string;
+        continuingLeafEntryId?: string | null;
+      },
     ): Promise<boolean> => {
       if (!targetSessionId || Boolean(sessionRunsRef.current[targetSessionId]) || compactingContext) return false;
       const isViewingTarget = () =>
@@ -4168,6 +4431,22 @@ export function WorkspaceClient({
         setPreview(null);
         setSettlingTurn(null);
       }
+      setTruncatedTurnBySession((prev) => {
+        if (!(targetSessionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetSessionId];
+        return next;
+      });
+      setAutoContinueStatusBySession((prev) => {
+        if (!(targetSessionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetSessionId];
+        return next;
+      });
+      if (continuationOpts?.continuingLeafEntryId) {
+        const contLeaf = continuationOpts.continuingLeafEntryId;
+        setContinuingLeafBySession((prev) => ({ ...prev, [targetSessionId]: contLeaf }));
+      }
       toast.dismiss(HUMAN_CONTROL_TOAST_ID);
       const runId = `run_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
       const { order, savedOrder: savedContinuationOrder } = resolveSessionContinuationOrder(
@@ -4180,18 +4459,26 @@ export function WorkspaceClient({
 
       let usage = startUsage(targetSessionId, isViewingTarget() ? activeLeafId : null);
       let steps: ExecutionStepItem[] = [];
-      let rawText = '';
+      let stitchedBaseText = continuationOpts?.baseAccumulatedText ?? '';
+      let rawText = stitchedBaseText;
+      let autoContinueAttempts = continuationOpts?.initialAutoContinueAttempts ?? 0;
+      let currentTurnPrompt = userPrompt;
+      let currentUnclosedFence: UnclosedFenceContext | null = stitchedBaseText
+        ? detectUnclosedFenceContext(stitchedBaseText, authorizedStructuredStreamLanguages)
+        : null;
+      let lastStatusWasPartial = false;
       let finalStage: ExecutionStage = 'routing';
       let finalRouteSummary: string | null = model === AUTO_ROUTE_MODEL ? `auto${taskTag ? `(${taskTag})` : ''}` : model;
       let finalToolCount = 0;
       let structuredParser: StructuredStreamParser | null = null;
       let flushLiveArtifacts: (force: boolean, source?: 'live_stream' | 'settling' | 'interrupted') => void = () => {};
+      const hideOptimisticUserMsg = Boolean(continuationOpts?.hideOptimisticUserMessage);
       const pendingMessage: SessionMessage = { role: 'user', content: userPrompt, optimistic: true };
       const initialRun: WorkspaceSessionRun = {
         sessionId: targetSessionId,
         runId,
         pendingUserMessage: pendingMessage,
-        streamingText: '',
+        streamingText: stitchedBaseText,
         steps: [],
         stage: 'routing',
         routeSummary: finalRouteSummary,
@@ -4221,15 +4508,17 @@ export function WorkspaceClient({
       if (isViewingTarget()) {
         liveTraceStateRef.current = { interacted: false, expanded: true };
         setSubmittedTurnSessionId(targetSessionId);
-        // Optimistically clear composer and drafts on submit so aborted first turns never resurrect old text in New Chat
-        setPrompt('');
-        clearDraftKeys([targetSessionId, '__new__']);
+        if (!hideOptimisticUserMsg) {
+          // Optimistically clear composer and drafts on submit so aborted first turns never resurrect old text in New Chat
+          setPrompt('');
+          clearDraftKeys([targetSessionId, '__new__']);
+        }
         chatScrollRef.current?.scrollToBottom();
         setSubmitScrollSeq((seq) => seq + 1);
-      } else {
+      } else if (!hideOptimisticUserMsg) {
         clearDraftKeys([targetSessionId]);
       }
-      if (isViewingTarget()) {
+      if (isViewingTarget() && !hideOptimisticUserMsg) {
         setSessionDetail((prev) => {
           const base =
             prev && prev.session_id === targetSessionId
@@ -4321,193 +4610,242 @@ export function WorkspaceClient({
         if (hitlApproved) {
           headers['X-Studio-Hitl-Approved'] = '1';
         }
-        const res = await fetch(
-          `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
-          {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers,
-            body: JSON.stringify({
-              ...(model === AUTO_ROUTE_MODEL
-                ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
-                : { model }),
-              message: userPrompt,
-              ...(skillInvocation ? { skill_invocation: skillInvocation } : {}),
-              work_order_id: order,
-              max_tokens: effectiveMaxTokens,
-              run_id: runId,
-              client_timezone: (() => {
-                try {
-                  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-                } catch {
-                  return undefined;
-                }
-              })(),
-              ...((autonomousMode || forceAutonomous) && approvalPolicy !== 'readonly'
-                ? {
-                    enable_sandbox_tools: inspectorLayout.sandboxAllowed,
-                    enable_planner: true,
-                    enable_memory: true,
-                    enable_external_mcp: toolDefs.length === 0,
-                    max_steps: 48,
-                  }
-                : {}),
-              ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
-                ? {
-                    tools: toolDefs,
-                    allowed_tools: autonomousMode || forceAutonomous
-                      ? Array.from(
-                          new Set([
-                            ...toolsList,
-                            ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
-                            ...BUILTIN_PLANNER_TOOL_NAMES,
-                            'memory_search',
-                            'memory_save',
-                            'memory_delete',
-                          ]),
-                        )
-                      : toolsList,
-                  }
-                : {}),
-            }),
-            signal: ac.signal,
-          },
-        );
-
-        if (ac.signal.aborted || !isOwnedController(targetSessionId, ac) || !isMountedRef.current) {
-          return false;
-        }
-
-        if (!res.ok) {
-          const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
-          if (ac.signal.aborted || !isOwnedController(targetSessionId, ac) || !isMountedRef.current) {
-            return false;
-          }
-          const rawErr = String(errBody.error ?? '');
-          if (
-            (res.status === 409 && rawErr.includes('tenant-skill-revision-stale')) ||
-            (res.status === 403 && rawErr.includes('tenant-skill-'))
-          ) {
-            setCatalogRefreshSeq((n) => n + 1);
-          }
-          const friendlyErr =
-            res.status === 409 && rawErr.includes('tenant-skill-revision-stale')
-              ? locale === 'zh-CN'
-                ? '该技能已发布新版本，已自动刷新至最新版本，请重新发送。'
-                : 'A newer revision of this skill was published. The catalog has been refreshed — please send again.'
-              : res.status === 403 && rawErr.includes('tenant-skill-')
-                ? locale === 'zh-CN'
-                  ? '该租户技能已停用或不在当前应用允许范围内。'
-                  : 'This tenant skill has been disabled or is not permitted for the active application.'
-                : res.status === 403 && rawErr.includes('hitl')
-                  ? locale === 'zh-CN'
-                    ? '此操作需要人工批准后才能继续执行。'
-                    : 'This turn requires human approval before execution.'
-                  : res.status === 429
-                    ? locale === 'zh-CN'
-                      ? '当前并发流数量已达上限，请稍后重试。'
-                      : 'Too many active streams. Please retry in a moment.'
-                    : res.status >= 500
-                      ? locale === 'zh-CN'
-                        ? '后端服务暂时不可用，请稍后重试。'
-                        : 'Backend service is temporarily unavailable. Please retry.'
-                      : locale === 'zh-CN'
-                        ? `请求未能提交（状态 ${res.status}），请检查权限或模型配置后重试。`
-                        : `Request was rejected (${res.status}). Please check permissions or model configuration.`;
-          if (isViewingTarget()) {
-            setSessionDetail((prev) =>
-              prev && prev.session_id === targetSessionId
-                ? { ...prev, messages: prev.messages?.filter((message) => message !== pendingMessage) }
-                : prev,
-            );
-            setExecutionStage('idle');
-            setBannerError(friendlyErr);
-          } else {
-            toast.error(friendlyErr);
-          }
-          return false;
-        }
-
-        accepted = true;
-        const runLiveScope = preFetchRunLiveScope;
-        const runDeliveryScope = preFetchRunDeliveryScope;
-        runLiveScopeCaptured = runLiveScope;
-        runDeliveryScopeCaptured = runDeliveryScope;
-        setLiveDeliveryStore((prev) => beginLiveDeliveryRun(prev, runDeliveryScope, runId));
-        setLiveStreamModeBySession((prev) => ({ ...prev, [targetSessionId]: 'unknown' }));
-        structuredParser =
-          authorizedStructuredStreamLanguages.size > 0
-            ? new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: `live-${runId}` })
-            : null;
+        let passIndex = 0;
+        let runLiveScopeInitialized = false;
+        let runLiveScope: LiveArtifactScopeIdentity = preFetchRunLiveScope;
+        let runDeliveryScope: LiveDeliveryScopeIdentity = preFetchRunDeliveryScope;
         let lastLiveRecordCount = 0;
         let lastLiveStateSig = '';
         let lastLiveFlushAt = 0;
-        flushLiveArtifacts = (force: boolean, source: 'live_stream' | 'settling' | 'interrupted' = 'live_stream') => {
-          if (!structuredParser) return;
-          if (terminalOutcome !== null && source === 'live_stream') return;
-          const arts = structuredParser.getArtifacts();
-          if (arts.length === 0) return;
-          const recCount = arts.reduce((sum, a) => sum + a.records.length + a.diagnostics.length, 0);
-          const stateSig = arts.map((a) => `${a.id}:${a.state}:${a.fenceClosed ? 1 : 0}`).join('|');
+        let lastStitchedSyncAt = 0;
+
+        const syncStructuredParserFromStitched = (force: boolean) => {
+          if (authorizedStructuredStreamLanguages.size === 0) return;
           const now = Date.now();
-          if (!force && recCount === lastLiveRecordCount && stateSig === lastLiveStateSig && now - lastLiveFlushAt < 65) {
-            return;
+          if (!force && now - lastStitchedSyncAt < 65) return;
+          lastStitchedSyncAt = now;
+          const rebuilt = new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: `live-${runId}` });
+          for (const seg of turnRawSegments) {
+            rebuilt.push(seg);
+            rebuilt.markSegmentBoundary();
           }
-          lastLiveRecordCount = recCount;
-          lastLiveStateSig = stateSig;
-          lastLiveFlushAt = now;
-          setLiveArtifactStore((prev) =>
-            upsertLiveArtifactRunSnapshots(prev, runLiveScope, runId, arts, source),
-          );
+          rebuilt.push(rawText);
+          structuredParser = rebuilt;
         };
-        lockTerminalOutcome = (outcome: 'completed' | 'cancelled' | 'error'): boolean => {
-          if (terminalOutcome !== null) return false;
-          terminalOutcome = outcome;
-          completedCleanly = outcome === 'completed';
-          if (structuredParser) {
-            structuredParser.finalize(outcome === 'completed' ? 'closed' : 'interrupted');
-            flushLiveArtifacts(true, outcome === 'completed' ? 'settling' : 'interrupted');
-            setLiveArtifactStore((prev) =>
-              markLiveArtifactRunSettling(prev, runLiveScope, runId, outcome),
+
+        while (true) {
+          const isContinuationPass = passIndex > 0;
+          const attemptRunId = isContinuationPass ? `${runId}_c${passIndex}` : runId;
+          const res = await fetch(
+            `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
+            {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers,
+              body: JSON.stringify({
+                ...(model === AUTO_ROUTE_MODEL
+                  ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
+                  : { model }),
+                message: currentTurnPrompt,
+                ...(!isContinuationPass && skillInvocation ? { skill_invocation: skillInvocation } : {}),
+                work_order_id: order,
+                max_tokens: effectiveMaxTokens,
+                run_id: attemptRunId,
+                client_timezone: (() => {
+                  try {
+                    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+                  } catch {
+                    return undefined;
+                  }
+                })(),
+                ...((autonomousMode || forceAutonomous) && approvalPolicy !== 'readonly'
+                  ? {
+                      enable_sandbox_tools: inspectorLayout.sandboxAllowed,
+                      enable_planner: true,
+                      enable_memory: true,
+                      enable_external_mcp: toolDefs.length === 0,
+                      max_steps: 48,
+                    }
+                  : {}),
+                ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
+                  ? {
+                      tools: toolDefs,
+                      allowed_tools: autonomousMode || forceAutonomous
+                        ? Array.from(
+                            new Set([
+                              ...toolsList,
+                              ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                              ...BUILTIN_PLANNER_TOOL_NAMES,
+                              'memory_search',
+                              'memory_save',
+                              'memory_delete',
+                            ]),
+                          )
+                        : toolsList,
+                    }
+                  : {}),
+              }),
+              signal: ac.signal,
+            },
+          );
+
+          if (ac.signal.aborted || !isOwnedController(targetSessionId, ac) || !isMountedRef.current) {
+            if (accepted) break;
+            return false;
+          }
+
+          if (!res.ok) {
+            if (isContinuationPass && accepted) {
+              // Preserve already-received partial output cleanly and let the persistent inline bar offer manual retry
+              lastStatusWasPartial = true;
+              continuationsRef.current[targetSessionId] = order;
+              lockTerminalOutcome('completed');
+              break;
+            }
+            const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
+            if (ac.signal.aborted || !isOwnedController(targetSessionId, ac) || !isMountedRef.current) {
+              return false;
+            }
+            const rawErr = String(errBody.error ?? '');
+            if (
+              (res.status === 409 && rawErr.includes('tenant-skill-revision-stale')) ||
+              (res.status === 403 && rawErr.includes('tenant-skill-'))
+            ) {
+              setCatalogRefreshSeq((n) => n + 1);
+            }
+            const friendlyErr =
+              res.status === 409 && rawErr.includes('tenant-skill-revision-stale')
+                ? locale === 'zh-CN'
+                  ? '该技能已发布新版本，已自动刷新至最新版本，请重新发送。'
+                  : 'A newer revision of this skill was published. The catalog has been refreshed — please send again.'
+                : res.status === 403 && rawErr.includes('tenant-skill-')
+                  ? locale === 'zh-CN'
+                    ? '该租户技能已停用或不在当前应用允许范围内。'
+                    : 'This tenant skill has been disabled or is not permitted for the active application.'
+                  : res.status === 403 && rawErr.includes('hitl')
+                    ? locale === 'zh-CN'
+                      ? '此操作需要人工批准后才能继续执行。'
+                      : 'This turn requires human approval before execution.'
+                    : res.status === 429
+                      ? locale === 'zh-CN'
+                        ? '当前并发流数量已达上限，请稍后重试。'
+                        : 'Too many active streams. Please retry in a moment.'
+                      : res.status >= 500
+                        ? locale === 'zh-CN'
+                          ? '后端服务暂时不可用，请稍后重试。'
+                          : 'Backend service is temporarily unavailable. Please retry.'
+                        : locale === 'zh-CN'
+                          ? `请求未能提交（状态 ${res.status}），请检查权限或模型配置后重试。`
+                          : `Request was rejected (${res.status}). Please check permissions or model configuration.`;
+            if (isViewingTarget()) {
+              setSessionDetail((prev) =>
+                prev && prev.session_id === targetSessionId
+                  ? { ...prev, messages: prev.messages?.filter((message) => message !== pendingMessage) }
+                  : prev,
+              );
+              setExecutionStage('idle');
+              setBannerError(friendlyErr);
+            } else {
+              toast.error(friendlyErr);
+            }
+            return false;
+          }
+
+          if (!runLiveScopeInitialized) {
+            runLiveScopeInitialized = true;
+            accepted = true;
+            runLiveScope = preFetchRunLiveScope;
+            runDeliveryScope = preFetchRunDeliveryScope;
+            runLiveScopeCaptured = runLiveScope;
+            runDeliveryScopeCaptured = runDeliveryScope;
+            setLiveDeliveryStore((prev) => beginLiveDeliveryRun(prev, runDeliveryScope, runId));
+            setLiveStreamModeBySession((prev) => ({ ...prev, [targetSessionId]: 'unknown' }));
+            structuredParser =
+              authorizedStructuredStreamLanguages.size > 0
+                ? new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: `live-${runId}` })
+                : null;
+            if (structuredParser && stitchedBaseText) {
+              structuredParser.push(stitchedBaseText);
+            }
+            flushLiveArtifacts = (force: boolean, source: 'live_stream' | 'settling' | 'interrupted' = 'live_stream') => {
+              if (!structuredParser) return;
+              if (terminalOutcome !== null && source === 'live_stream') return;
+              const arts = structuredParser.getArtifacts();
+              if (arts.length === 0) return;
+              const recCount = arts.reduce((sum, a) => sum + a.records.length + a.diagnostics.length, 0);
+              const stateSig = arts.map((a) => `${a.id}:${a.state}:${a.fenceClosed ? 1 : 0}`).join('|');
+              const now = Date.now();
+              if (!force && recCount === lastLiveRecordCount && stateSig === lastLiveStateSig && now - lastLiveFlushAt < 65) {
+                return;
+              }
+              lastLiveRecordCount = recCount;
+              lastLiveStateSig = stateSig;
+              lastLiveFlushAt = now;
+              setLiveArtifactStore((prev) =>
+                upsertLiveArtifactRunSnapshots(prev, runLiveScope, runId, arts, source),
+              );
+            };
+            lockTerminalOutcome = (outcome: 'completed' | 'cancelled' | 'error'): boolean => {
+              if (terminalOutcome !== null) return false;
+              terminalOutcome = outcome;
+              completedCleanly = outcome === 'completed';
+              if (structuredParser) {
+                if (stitchedBaseText) {
+                  syncStructuredParserFromStitched(true);
+                }
+                structuredParser.finalize(outcome === 'completed' ? 'closed' : 'interrupted');
+                flushLiveArtifacts(true, outcome === 'completed' ? 'settling' : 'interrupted');
+                setLiveArtifactStore((prev) =>
+                  markLiveArtifactRunSettling(prev, runLiveScope, runId, outcome),
+                );
+              }
+              setLiveDeliveryStore((prev) =>
+                markLiveDeliveryRunSettling(prev, runDeliveryScope, runId, outcome),
+              );
+              return true;
+            };
+            if (structuredParser) {
+              setLiveArtifactStore((prev) => beginLiveArtifactRun(prev, runLiveScope, runId));
+              if (stitchedBaseText) {
+                flushLiveArtifacts(true, 'live_stream');
+              }
+            }
+            consumeSessionContinuationOnAccept(
+              continuationsRef.current,
+              targetSessionId,
+              savedContinuationOrder,
             );
+            setSsePendingClarifications((prev) => {
+              if (!(targetSessionId in prev)) return prev;
+              const next = { ...prev };
+              delete next[targetSessionId];
+              return next;
+            });
+            if (isViewingTarget()) {
+              setSessionDetail((prev) =>
+                prev && prev.session_id === targetSessionId
+                  ? { ...prev, pending_clarification: undefined, waiting_for_clarification: undefined }
+                  : prev,
+              );
+            }
+            // Assign semantic session title only after the server accepts the turn so aborted 0-message shells stay untitled
+            if (!hideOptimisticUserMsg && !sessionPrefs[targetSessionId]?.title?.trim() && !sessionTitles[targetSessionId]?.trim()) {
+              const instantTitle = distillSemanticSessionTitle(userPrompt);
+              if (instantTitle) {
+                rememberSessionTitle(targetSessionId, instantTitle);
+              }
+            }
           }
-          setLiveDeliveryStore((prev) =>
-            markLiveDeliveryRunSettling(prev, runDeliveryScope, runId, outcome),
-          );
-          return true;
-        };
-        if (structuredParser) {
-          setLiveArtifactStore((prev) => beginLiveArtifactRun(prev, runLiveScope, runId));
-        }
-        consumeSessionContinuationOnAccept(
-          continuationsRef.current,
-          targetSessionId,
-          savedContinuationOrder,
-        );
-        setSsePendingClarifications((prev) => {
-          if (!(targetSessionId in prev)) return prev;
-          const next = { ...prev };
-          delete next[targetSessionId];
-          return next;
-        });
-        if (isViewingTarget()) {
-          setSessionDetail((prev) =>
-            prev && prev.session_id === targetSessionId
-              ? { ...prev, pending_clarification: undefined, waiting_for_clarification: undefined }
-              : prev,
-          );
-        }
-        // Assign semantic session title only after the server accepts the turn so aborted 0-message shells stay untitled
-        if (!sessionPrefs[targetSessionId]?.title?.trim() && !sessionTitles[targetSessionId]?.trim()) {
-          const instantTitle = distillSemanticSessionTitle(userPrompt);
-          if (instantTitle) {
-            rememberSessionTitle(targetSessionId, instantTitle);
-          }
-        }
-        await consumeSseStream(
-          res,
-          (ev) => {
-            if (!ev.json || ac.signal.aborted || !isMountedRef.current || terminalOutcome !== null) return;
+
+          let segmentRawText = '';
+          let attemptStatusPartial = false;
+          let attemptErrored = false;
+          let attemptCancelled = false;
+
+          await consumeSseStream(
+            res,
+            (ev) => {
+              if (!ev.json || ac.signal.aborted || !isMountedRef.current || terminalOutcome !== null) return;
           const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
           const event = String(ev.json.event_type ?? ev.json.type ?? ev.event);
           usage = advanceUsage(usage, event, payload);
@@ -4536,10 +4874,23 @@ export function WorkspaceClient({
                   ? payload.text
                   : '';
             if (delta) {
-              rawText += delta;
-              if (structuredParser) {
-                structuredParser.push(delta);
-                flushLiveArtifacts(false, 'live_stream');
+              segmentRawText += delta;
+              if (stitchedBaseText) {
+                const stitchRes = stitchContinuationChunk(stitchedBaseText, segmentRawText, {
+                  unclosedFence: currentUnclosedFence,
+                  structuredLanguages: authorizedStructuredStreamLanguages,
+                });
+                rawText = stitchRes.stitched;
+                if (structuredParser) {
+                  syncStructuredParserFromStitched(delta.includes('\n'));
+                  flushLiveArtifacts(false, 'live_stream');
+                }
+              } else {
+                rawText += delta;
+                if (structuredParser) {
+                  structuredParser.push(delta);
+                  flushLiveArtifacts(false, 'live_stream');
+                }
               }
               const visible = assistantOutput(rawText, true);
               const liveTail = projectLiveTurnTail(
@@ -4581,6 +4932,9 @@ export function WorkspaceClient({
             if (rawText) {
               rawText = '';
             }
+            stitchedBaseText = '';
+            segmentRawText = '';
+            currentUnclosedFence = null;
             const seq = ++toolCardSeqRef.current;
             const stepId = `tc-${seq}-call-${callId || name}`;
             const rawDisplayMeta =
@@ -4818,8 +5172,29 @@ export function WorkspaceClient({
               executionWarning = true;
             }
           } else if (event === 'agent_end') {
-            if (!lockTerminalOutcome('completed')) return;
             committedLeafFromEvent = extractCommittedLeafFromAgentEnd(payload);
+            if (payload.status === 'partial') {
+              continuationsRef.current[targetSessionId] = order;
+              const autoDecision = shouldAutoContinue({
+                status: 'partial',
+                attemptsUsed: autoContinueAttempts,
+                maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
+                enabled: true,
+                cancelled: ac.signal.aborted,
+                errored: attemptErrored,
+                hasContent: Boolean(rawText.trim()),
+              });
+              if (autoDecision.shouldContinue) {
+                attemptStatusPartial = true;
+                return;
+              }
+              if (!lockTerminalOutcome('completed')) return;
+              lastStatusWasPartial = true;
+              finalStage = 'idle';
+              patchRun((cur) => ({ ...cur, stage: 'idle' }));
+              return;
+            }
+            if (!lockTerminalOutcome('completed')) return;
             toast.dismiss(HUMAN_CONTROL_TOAST_ID);
             const taskOutcome = typeof payload.task_outcome === 'string' ? payload.task_outcome : '';
             const isNormalPause =
@@ -4928,13 +5303,12 @@ export function WorkspaceClient({
             }
             if (payload.status === 'partial') {
               continuationsRef.current[targetSessionId] = order;
+              lastStatusWasPartial = true;
               finalStage = 'idle';
               patchRun((cur) => ({ ...cur, stage: 'idle' }));
-              if (isViewingTarget()) {
-                toast.warning(t('workspace.infoPartialLength'));
-              }
             }
           } else if (event === 'error') {
+            attemptErrored = true;
             if (!lockTerminalOutcome('error')) return;
             const reason = String(payload.error ?? '');
             if (reason.includes('computer-human-control-active')) {
@@ -5001,12 +5375,46 @@ export function WorkspaceClient({
                 : t('workspace.errStreamGeneric');
             }
           } else if (event === 'cancelled') {
+            attemptCancelled = true;
             if (!lockTerminalOutcome('cancelled')) return;
             notice = t('workspace.infoCancelled');
           }
           },
           { signal: ac.signal },
         );
+
+          if (
+            attemptStatusPartial &&
+            !attemptErrored &&
+            !attemptCancelled &&
+            !ac.signal.aborted &&
+            terminalOutcome === null
+          ) {
+            autoContinueAttempts += 1;
+            passIndex += 1;
+            stitchedBaseText = rawText;
+            currentUnclosedFence = detectUnclosedFenceContext(
+              stitchedBaseText,
+              authorizedStructuredStreamLanguages,
+            );
+            currentTurnPrompt = buildSeamlessContinuationPrompt({
+              accumulatedText: stitchedBaseText,
+              locale,
+              attempt: autoContinueAttempts,
+              maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
+              structuredLanguages: authorizedStructuredStreamLanguages,
+            });
+            setAutoContinueStatusBySession((prev) => ({
+              ...prev,
+              [targetSessionId]: {
+                attempt: autoContinueAttempts,
+                maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
+              },
+            }));
+            continue;
+          }
+          break;
+        }
       } catch (err) {
         if ((err as Error).name === 'AbortError' || ac.signal.aborted) notice = t('workspace.infoCancelled');
         else if (!accepted && isViewingTarget()) setBannerError(t('workspace.errStreamGeneric'));
@@ -5016,11 +5424,55 @@ export function WorkspaceClient({
           window.clearTimeout(hudFadeTimersRef.current[targetSessionId]);
           delete hudFadeTimersRef.current[targetSessionId];
         }
+        setAutoContinueStatusBySession((prev) => {
+          if (!(targetSessionId in prev)) return prev;
+          const next = { ...prev };
+          delete next[targetSessionId];
+          return next;
+        });
+        setContinuingLeafBySession((prev) => {
+          if (!(targetSessionId in prev)) return prev;
+          const next = { ...prev };
+          delete next[targetSessionId];
+          return next;
+        });
         if (!isMountedRef.current || !ownsController) {
           return accepted;
         }
         if (terminalOutcome === null) {
           lockTerminalOutcome(ac.signal.aborted ? 'cancelled' : 'error');
+        }
+        const stillTruncatedAfterRun =
+          accepted &&
+          (lastStatusWasPartial ||
+            (autoContinueAttempts > 0 && ac.signal.aborted && Boolean(stitchedBaseText.trim())));
+        if (stillTruncatedAfterRun) {
+          continuationsRef.current[targetSessionId] = order;
+          const preservedContent = rawText || stitchedBaseText;
+          setTruncatedTurnBySession((prev) => ({
+            ...prev,
+            [targetSessionId]: {
+              sessionId: targetSessionId,
+              messageKey: committedLeafFromEvent || `partial-${runId}`,
+              leafEntryId: committedLeafFromEvent,
+              workOrderId: order,
+              attemptsUsed: autoContinueAttempts,
+              maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
+              unclosedFence: detectUnclosedFenceContext(
+                preservedContent,
+                authorizedStructuredStreamLanguages,
+              ),
+              originalUserPrompt: continuationOpts?.originalUserPrompt || userPrompt,
+              accumulatedContent: preservedContent,
+            },
+          }));
+        } else if (completedCleanly) {
+          setTruncatedTurnBySession((prev) => {
+            if (!(targetSessionId in prev)) return prev;
+            const next = { ...prev };
+            delete next[targetSessionId];
+            return next;
+          });
         }
         const finalTail = projectLiveTurnTail(
           turnRawSegments,
@@ -5034,7 +5486,7 @@ export function WorkspaceClient({
         );
         const stillViewing = isViewingTarget();
         const pendingInterruption: InterruptedTurn | null =
-          !completedCleanly && accepted && !restoreForControl
+          !completedCleanly && accepted && !restoreForControl && !stillTruncatedAfterRun && !hideOptimisticUserMsg
             ? {
                 kind: 'interrupted',
                 id: runId,
@@ -5062,14 +5514,16 @@ export function WorkspaceClient({
           if (!accepted && !hadPriorSubmitInSession) {
             setSubmittedTurnSessionId((cur) => (cur === targetSessionId ? null : cur));
           }
-          if (restoreForControl) {
-            if (stillViewing) setPrompt(userPrompt);
-            persistDraftForKey(targetSessionId, userPrompt);
-          } else if (!accepted && !ac.signal.aborted && stillViewing) {
-            setPrompt(userPrompt);
-            persistDraftForKey(targetSessionId, userPrompt);
-          } else if (!accepted && !ac.signal.aborted) {
-            persistDraftForKey(targetSessionId, userPrompt);
+          if (!hideOptimisticUserMsg) {
+            if (restoreForControl) {
+              if (stillViewing) setPrompt(userPrompt);
+              persistDraftForKey(targetSessionId, userPrompt);
+            } else if (!accepted && !ac.signal.aborted && stillViewing) {
+              setPrompt(userPrompt);
+              persistDraftForKey(targetSessionId, userPrompt);
+            } else if (!accepted && !ac.signal.aborted) {
+              persistDraftForKey(targetSessionId, userPrompt);
+            }
           }
         } else if (stillViewing) {
           setExecutionStage(finalStage);
@@ -5620,7 +6074,7 @@ export function WorkspaceClient({
     async (
       rawText: string,
       overrideSkill?: WorkspaceSkill | null,
-      opts?: { includeStagedAttachments?: boolean },
+      opts?: { includeStagedAttachments?: boolean; bypassSkillIntentNudge?: boolean },
     ): Promise<boolean> => {
       const activeAttachments = opts?.includeStagedAttachments ? stagedAttachmentsRef.current : [];
       const hasAttachments = activeAttachments.length > 0;
@@ -5641,7 +6095,30 @@ export function WorkspaceClient({
           activateSkill(slashMatch.skill);
           userBody =
             slashMatch.remainder || resolveLocalizedText(slashMatch.skill.starterPrompts?.[0], locale) || trimmed;
+        } else if (!resolvedSkill && !opts?.bypassSkillIntentNudge) {
+          const intentResolution = resolveSubmitSkillIntent({
+            activeSkill: null,
+            skills: entitledSkills,
+            rawInput: trimmed,
+            autoBindEnabled: smartAutoBindSkill,
+            dismissedForPrompt: dismissedIntentForPrompt,
+            nudgeBypassedForPrompt,
+          });
+          if (intentResolution.action === 'auto_bind' && intentResolution.skill) {
+            resolvedSkill = intentResolution.skill;
+            effectiveIntake = {};
+            activateSkill(intentResolution.skill);
+            toast.info(
+              t('workspace.intentAutoBoundToast', {
+                skill: resolveLocalizedText(intentResolution.skill.name, locale),
+              }),
+            );
+          } else if (intentResolution.action === 'nudge' && intentResolution.match) {
+            setPendingSkillNudge({ prompt: trimmed, match: intentResolution.match });
+            return false;
+          }
         }
+        setPendingSkillNudge(null);
 
         const continuing = /^(继续|续写|continue\b)/i.test(userBody.trim());
         const customSkillNote = resolvedSkill
@@ -5670,10 +6147,17 @@ export function WorkspaceClient({
             : userBody;
         }
 
-        const model =
-          (resolvedSkill?.routingHint?.preferAutoRoute ? AUTO_ROUTE_MODEL : selectedModel) ||
-          currentGrant?.allowed_models[0] ||
-          'gpt-4o-mini';
+        const modelResolution = resolveEffectiveTurnModel({
+          selectedModel,
+          autoRouteSentinel: AUTO_ROUTE_MODEL,
+          userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
+          skillRoutingHint: resolvedSkill?.routingHint,
+          allowedModels: currentGrant?.allowed_models,
+          offerings: catalogOfferings,
+          routePreview,
+          fallbackModel: 'gpt-4o-mini',
+        });
+        const model = modelResolution.model;
         const taskTag =
           (resolvedSkill?.routingHint?.taskTag && catalogTaskTags.includes(resolvedSkill.routingHint.taskTag)
             ? resolvedSkill.routingHint.taskTag
@@ -5803,6 +6287,11 @@ export function WorkspaceClient({
       currentGrant?.grant_id,
       activeGrants,
       catalogTaskTags,
+      catalogOfferings,
+      routePreview,
+      smartAutoBindSkill,
+      dismissedIntentForPrompt,
+      nudgeBypassedForPrompt,
       selectedTaskTag,
       approvalPolicy,
       autonomousMode,
@@ -5917,7 +6406,76 @@ export function WorkspaceClient({
       const switched = await handleSwitchBranch(precedingUser.parent_entry_id ?? null, { silentInfo: true });
       if (!switched) return;
     }
-    await dispatchTurn(precedingUser.content);
+    await dispatchTurn(precedingUser.content, undefined, { bypassSkillIntentNudge: true });
+  };
+
+  const handleContinueTruncatedTurn = async (params: {
+    accumulatedContent: string;
+    leafEntryId: string | null;
+    originalUserPrompt: string;
+  }) => {
+    if (streaming || uploadingAttachments || !canExecute || !selectedSessionId) return;
+    const continuationPrompt = buildSeamlessContinuationPrompt({
+      accumulatedText: params.accumulatedContent,
+      locale,
+      structuredLanguages: authorizedStructuredStreamLanguages,
+    });
+    const modelResolution = resolveEffectiveTurnModel({
+      selectedModel,
+      autoRouteSentinel: AUTO_ROUTE_MODEL,
+      userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
+      skillRoutingHint: activeSkill?.routingHint,
+      allowedModels: currentGrant?.allowed_models,
+      offerings: catalogOfferings,
+      routePreview,
+      fallbackModel: 'gpt-4o-mini',
+    });
+    const effectiveTools = approvalPolicy === 'readonly' ? [] : enabledTools;
+    const autoApproved = approvalPolicy === 'auto' && effectiveTools.length > 0;
+    await executeStreamingTurn(
+      selectedSessionId,
+      continuationPrompt,
+      modelResolution.model,
+      effectiveTools,
+      autoApproved,
+      selectedTaskTag,
+      true,
+      undefined,
+      false,
+      {
+        baseAccumulatedText: params.accumulatedContent,
+        initialAutoContinueAttempts: 0,
+        hideOptimisticUserMessage: true,
+        originalUserPrompt: params.originalUserPrompt,
+        continuingLeafEntryId: params.leafEntryId,
+      },
+    );
+  };
+
+  const handleConciseRegenerateTurn = async (
+    gIdx: number,
+    unclosedFence: UnclosedFenceContext | null,
+  ) => {
+    if (streaming || uploadingAttachments || !canExecute || !selectedSessionId) return;
+    let precedingUser: SessionMessage | null = null;
+    for (let i = gIdx - 1; i >= 0; i -= 1) {
+      const prev = groupedConversation[i];
+      if (prev && prev.kind === 'user') {
+        precedingUser = prev.message;
+        break;
+      }
+    }
+    if (!precedingUser || !precedingUser.content.trim()) return;
+    if (precedingUser.entry_id) {
+      const switched = await handleSwitchBranch(precedingUser.parent_entry_id ?? null, { silentInfo: true });
+      if (!switched) return;
+    }
+    const concisePrompt = buildConciseRegeneratePrompt({
+      originalUserPrompt: precedingUser.content,
+      locale,
+      unclosedFence,
+    });
+    await dispatchTurn(concisePrompt, undefined, { bypassSkillIntentNudge: true });
   };
 
   const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -7052,13 +7610,38 @@ export function WorkspaceClient({
                 : hasActiveSettlingTurn
                   ? settlingTurn!.preParsedStructuredArtifacts
                   : undefined;
+              const activeAutoContinue = selectedSessionId
+                ? autoContinueStatusBySession[selectedSessionId] ?? null
+                : null;
               const liveAssistantBubble = showLiveAssistantBubble ? (
                 <Message>
                   <MessageContent className="gap-3 text-[15px] leading-7 text-foreground">
                     {streaming && (
-                      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
-                        <span className="size-2 animate-pulse rounded-full bg-emerald-500" />
-                        <span>{t('workspace.streamingLabel')}</span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="size-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                          <span className={cn('truncate', activeAutoContinue && 'tabular-nums text-emerald-700 dark:text-emerald-300')}>
+                            {activeAutoContinue
+                              ? t('workspace.autoContinue.running', {
+                                  attempt: activeAutoContinue.attempt,
+                                  max: activeAutoContinue.maxAttempts,
+                                })
+                              : t('workspace.streamingLabel')}
+                          </span>
+                        </div>
+                        {activeAutoContinue && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            data-testid="auto-continue-stop-btn"
+                            className="h-6 shrink-0 gap-1 px-2 text-[10.5px]"
+                            onClick={() => void handleStopStream()}
+                          >
+                            <XCircle className="size-3" />
+                            <span>{t('workspace.autoContinue.stop')}</span>
+                          </Button>
+                        )}
                       </div>
                     )}
                     {liveBubbleSteps.length > 0 && (
@@ -7262,6 +7845,14 @@ export function WorkspaceClient({
                   !markdownDecision &&
                   !activePendingClarification;
                 const turnLeafEntryId = finalMsg?.entry_id ?? messages[item.lastIdx]?.entry_id;
+                if (
+                  streaming &&
+                  selectedSessionId &&
+                  turnLeafEntryId &&
+                  continuingLeafBySession[selectedSessionId] === turnLeafEntryId
+                ) {
+                  return null;
+                }
                 const canBranchFromTurn = Boolean(
                   canExecute &&
                     !streaming &&
@@ -7294,9 +7885,36 @@ export function WorkspaceClient({
 
                 const turnAnchorKey = `assistant-turn-${item.idx}`;
                 const isHighlightedTurn = highlightedTurnAnchor === turnAnchorKey;
-                const turnDeliveries = deliveries.filter(file =>
-                  messages.slice(item.idx, item.lastIdx + 1).some(m => m.entry_id === file.entry_id),
+                const turnEntryIds = new Set(
+                  messages.slice(item.idx, item.lastIdx + 1).flatMap((m) => [
+                    ...(m.entry_id ? [m.entry_id] : []),
+                    ...(m.mergedEntryIds ?? []),
+                  ]),
                 );
+                const turnDeliveries = deliveries.filter((file) => turnEntryIds.has(file.entry_id));
+                const sessionTruncated = selectedSessionId ? truncatedTurnBySession[selectedSessionId] ?? null : null;
+                const matchesRecordedTruncation = Boolean(
+                  sessionTruncated &&
+                    (!sessionTruncated.leafEntryId ||
+                      !turnLeafEntryId ||
+                      sessionTruncated.leafEntryId === turnLeafEntryId),
+                );
+                const hasUnclosedDraftFence = Boolean(
+                  assistantText &&
+                    hasTrailingUnclosedFence(assistantText) &&
+                    selectedSessionId &&
+                    continuationsRef.current[selectedSessionId],
+                );
+                const showTruncatedInlineBar = Boolean(
+                  isLastAssistant &&
+                    !streaming &&
+                    !hasActiveSettlingTurn &&
+                    (matchesRecordedTruncation || hasUnclosedDraftFence),
+                );
+                const truncatedUnclosedFence = showTruncatedInlineBar
+                  ? sessionTruncated?.unclosedFence ??
+                    detectUnclosedFenceContext(effectiveFinalRaw, authorizedStructuredStreamLanguages)
+                  : null;
                 const contextualSuggestions = showFollowUps
                   ? buildContextualPostDeliverySuggestions(turnDeliveries, assistantText, locale)
                   : [];
@@ -7403,6 +8021,63 @@ export function WorkspaceClient({
                         ))}
                       </MessageContent>
                     </Message>
+
+                    {showTruncatedInlineBar && (
+                      <div
+                        role="status"
+                        data-testid="truncated-turn-action-bar"
+                        className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/[0.07] px-3.5 py-2.5 text-xs"
+                      >
+                        <div className="flex min-w-0 flex-1 items-start gap-2 text-amber-800 dark:text-amber-200">
+                          <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+                          <span className="min-w-0 leading-relaxed tabular-nums">
+                            {sessionTruncated && sessionTruncated.attemptsUsed > 0
+                              ? t('workspace.autoContinue.truncatedWithAttempts', {
+                                  used: sessionTruncated.attemptsUsed,
+                                  max: sessionTruncated.maxAttempts,
+                                })
+                              : t('workspace.autoContinue.truncatedTitle')}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="default"
+                            data-testid="truncated-continue-btn"
+                            disabled={!canExecute || streaming || uploadingAttachments || Boolean(sessionDetail?.tombstone_digest)}
+                            className="h-7 gap-1 px-2.5 text-[11px]"
+                            onClick={() =>
+                              void handleContinueTruncatedTurn({
+                                accumulatedContent: effectiveFinalRaw || sessionTruncated?.accumulatedContent || '',
+                                leafEntryId: turnLeafEntryId ?? null,
+                                originalUserPrompt:
+                                  (precedingUserItem && precedingUserItem.kind === 'user'
+                                    ? precedingUserItem.message.content
+                                    : sessionTruncated?.originalUserPrompt) || '',
+                              })
+                            }
+                          >
+                            <Zap className="size-3" />
+                            <span>{t('workspace.autoContinue.continueBtn')}</span>
+                          </Button>
+                          {hasPrecedingUser && (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              data-testid="truncated-concise-regen-btn"
+                              disabled={!canExecute || streaming || uploadingAttachments || Boolean(sessionDetail?.tombstone_digest)}
+                              className="h-7 gap-1 px-2.5 text-[11px]"
+                              onClick={() => void handleConciseRegenerateTurn(gIdx, truncatedUnclosedFence)}
+                            >
+                              <RefreshCw className="size-3" />
+                              <span>{t('workspace.autoContinue.conciseRegenBtn')}</span>
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    )}
 
                     <div>
                       {records.filter(r => r.leaf === turnLeafEntryId).map((r, i) =>
@@ -7557,15 +8232,132 @@ export function WorkspaceClient({
               }}
             />
 
-            {(detectedIntentSkills.length > 0 || activeSkill) && (
-              <div className="workspace-fade max-h-[24dvh] overflow-y-auto rounded-xl bg-card shadow-sm">
-                {detectedIntentSkills.length > 0 && (
-                  <IntentDetectionBar
-                    skills={detectedIntentSkills}
-                    locale={locale}
-                    onActivateSkill={activateSkill}
-                    onDismiss={() => setDismissedIntentForPrompt(prompt.trim())}
-                  />
+            {(pendingSkillNudge !== null || detectedIntentMatches.length > 0 || activeSkill) && (
+              <div className="workspace-fade max-h-[28dvh] space-y-1.5 overflow-y-auto rounded-xl bg-card shadow-sm">
+                {pendingSkillNudge && !activeSkill && (
+                  <div
+                    role="region"
+                    data-testid="skill-intent-nudge-bar"
+                    className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-primary/40 bg-primary/[0.08] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
+                        <Sparkles className="size-3.5 shrink-0 text-primary" />
+                        <span className="truncate">
+                          {t('workspace.intentNudgeTitle', {
+                            skill: resolveLocalizedText(pendingSkillNudge.match.skill.name, locale),
+                          })}
+                        </span>
+                        <span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono text-[10px] text-primary">
+                          {pendingSkillNudge.match.skill.slashCommand}
+                        </span>
+                      </div>
+                      <p className="text-[11px] leading-relaxed text-muted-foreground">
+                        {t('workspace.intentNudgeDesc')}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="default"
+                        data-testid="skill-nudge-activate-send-btn"
+                        className="h-7 gap-1 px-2.5 text-[11px]"
+                        onClick={() => {
+                          const targetSkill = pendingSkillNudge.match.skill;
+                          const pendingPromptText = pendingSkillNudge.prompt;
+                          setPendingSkillNudge(null);
+                          activateSkill(targetSkill);
+                          void dispatchTurn(pendingPromptText, targetSkill, {
+                            includeStagedAttachments: true,
+                            bypassSkillIntentNudge: true,
+                          });
+                        }}
+                      >
+                        <Sparkles className="size-3" />
+                        <span>{t('workspace.intentNudgeActivateAndSend')}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        data-testid="skill-nudge-plain-send-btn"
+                        className="h-7 px-2.5 text-[11px]"
+                        onClick={() => {
+                          const pendingPromptText = pendingSkillNudge.prompt;
+                          setNudgeBypassedForPrompt(pendingPromptText);
+                          setPendingSkillNudge(null);
+                          void dispatchTurn(pendingPromptText, null, {
+                            includeStagedAttachments: true,
+                            bypassSkillIntentNudge: true,
+                          });
+                        }}
+                      >
+                        <span>{t('workspace.intentNudgeSendPlain')}</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {detectedIntentMatches.length > 0 && !activeSkill && !pendingSkillNudge && (
+                  <div
+                    data-testid="skill-intent-activation-bar"
+                    className={cn(
+                      'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors',
+                      detectedIntentMatches[0]?.strength === 'strong'
+                        ? 'border-primary/40 bg-primary/[0.08]'
+                        : 'border-primary/25 bg-primary/5',
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-foreground">
+                        <Sparkles className="size-3.5 text-primary" />
+                        {t('workspace.intentDetectedLabel')}
+                      </span>
+                      {detectedIntentMatches.map((match) => (
+                        <Button
+                          key={match.skill.id}
+                          type="button"
+                          variant={match.strength === 'strong' ? 'default' : 'secondary'}
+                          size="xs"
+                          className="h-6.5 gap-1.5 px-2.5 text-[11px]"
+                          onClick={() => activateSkill(match.skill)}
+                        >
+                          {match.strength === 'strong' && (
+                            <span className="rounded bg-primary-foreground/20 px-1 py-0 text-[9.5px] font-semibold">
+                              {t('workspace.intentStrongBadge')}
+                            </span>
+                          )}
+                          <span>{resolveLocalizedText(match.skill.name, locale)}</span>
+                          <span className="font-mono text-[10px] opacity-80">{match.skill.slashCommand}</span>
+                        </Button>
+                      ))}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-[10.5px] text-muted-foreground select-none hover:text-foreground">
+                        <input
+                          type="checkbox"
+                          data-testid="skill-smart-autobind-toggle"
+                          checked={smartAutoBindSkill}
+                          onChange={(e) => {
+                            const next = e.target.checked;
+                            setSmartAutoBindSkill(next);
+                            saveSmartAutoBindPref(storageIdentity, next);
+                          }}
+                          className="size-3 accent-primary"
+                        />
+                        <span>{t('workspace.intentAutoBindToggle')}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setDismissedIntentForPrompt(prompt.trim())}
+                        className="text-muted-foreground hover:text-foreground"
+                        aria-label="dismiss"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 )}
 
                 {activeSkill && (
@@ -7952,7 +8744,10 @@ export function WorkspaceClient({
                           {locale === 'zh-CN' ? '选择模型' : 'Select model'}
                         </DropdownMenuLabel>
                         <DropdownMenuItem
-                          onSelect={() => setSelectedModel(AUTO_ROUTE_MODEL)}
+                          onSelect={() => {
+                            userExplicitlySelectedModelRef.current = true;
+                            setSelectedModel(AUTO_ROUTE_MODEL);
+                          }}
                           className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
                         >
                           <span className="flex min-w-0 items-center gap-2">
@@ -7979,7 +8774,10 @@ export function WorkspaceClient({
                             return (
                               <DropdownMenuItem
                                 key={m}
-                                onSelect={() => setSelectedModel(m)}
+                                onSelect={() => {
+                                  userExplicitlySelectedModelRef.current = true;
+                                  setSelectedModel(m);
+                                }}
                                 className={cn(
                                   'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs',
                                   isSelected && 'bg-accent/70',

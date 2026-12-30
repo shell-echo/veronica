@@ -5,7 +5,20 @@ import type { Delivery } from '@/lib/workspace/artifacts';
 import type { Source } from '@/lib/workspace/sources';
 
 import React, { useState } from 'react';
-import { AlertTriangle, Check, CheckCircle2, Code2, Copy, Eye, FileCode2, Loader2, PanelRightOpen, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Code2,
+  Copy,
+  Eye,
+  FileCode2,
+  Loader2,
+  PanelRightOpen,
+  Sparkles,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -13,6 +26,13 @@ import {
   projectStructuredMessageSegments,
   type StructuredStreamArtifact,
 } from '@/lib/workspace/structuredStream';
+import {
+  formatCompactCharCount,
+  isInlineRichLanguage,
+  parseStreamingCodeArtifacts,
+  shouldCollapseCodeBlockToCard,
+  type StreamingCodeArtifact,
+} from '@/lib/workspace/streamingArtifacts';
 import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import type { StudioConfig } from '@/plugins/registry';
 
@@ -23,10 +43,14 @@ export interface WorkspaceArtifact {
   content: string;
   sourceIndex: number;
   isStreaming?: boolean;
+  isTruncated?: boolean;
+  lineCount?: number;
+  charCount?: number;
+  latestSymbol?: string | null;
   liveSnapshot?: LiveArtifactSnapshot;
 }
 
-const FENCE_RE = /```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+const TRAILING_PARTIAL_FENCE_LINE_RE = /^ {0,3}(?:`{3,}|~{3,})[A-Za-z0-9._+-]*[ \t]*$/;
 
 function isSafeExternalHref(raw: string): boolean {
   try {
@@ -38,25 +62,33 @@ function isSafeExternalHref(raw: string): boolean {
 }
 
 export function extractArtifactsFromMessages(
-  messages: Array<{ role: string; content: string }>,
+  messages: Array<{ role: string; content: string; isPartial?: boolean }>,
+  options?: { structuredLanguages?: ReadonlySet<string> },
 ): WorkspaceArtifact[] {
   const artifacts: WorkspaceArtifact[] = [];
   let seq = 1;
   messages.forEach((msg, idx) => {
-    if (msg.role !== 'assistant') return;
-    FENCE_RE.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = FENCE_RE.exec(msg.content)) !== null) {
-      const lang = (match[1] || 'text').toLowerCase();
-      if (lang === 'veronica-followup') continue;
-      const code = match[2].replace(/\r?\n$/, '');
-      if (code.trim().length === 0) continue;
+    if (msg.role !== 'assistant' || typeof msg.content !== 'string' || !msg.content) return;
+    const parsed = parseStreamingCodeArtifacts(msg.content, {
+      isStreaming: false,
+      isTruncated: true,
+      idPrefix: `art-${idx}`,
+      structuredLanguages: options?.structuredLanguages,
+      omitEmptyClosed: true,
+    });
+    for (const item of parsed) {
+      if (item.content.trim().length === 0) continue;
       artifacts.push({
         id: `art-${idx}-${seq}`,
-        title: `Snippet #${seq} (${lang})`,
-        language: lang,
-        content: code,
+        title: item.title || `Snippet #${seq} (${item.language})`,
+        language: item.language,
+        content: item.content,
         sourceIndex: idx,
+        isStreaming: false,
+        isTruncated: item.isTruncated || (!item.fenceClosed && Boolean(msg.isPartial)),
+        lineCount: item.lineCount,
+        charCount: item.charCount,
+        latestSymbol: item.latestSymbol,
       });
       seq += 1;
     }
@@ -278,6 +310,186 @@ function CodeBlock({
             <div key={i}>{highlightLine(line)}</div>
           ))}
         </pre>
+      )}
+    </div>
+  );
+}
+
+function LiveCodeProgressCard({
+  artifact,
+  onOpenArtifact,
+}: {
+  artifact: StreamingCodeArtifact;
+  onOpenArtifact?: (artifact: WorkspaceArtifact) => void;
+}) {
+  const { t } = useI18n();
+  const [expandedInline, setExpandedInline] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const toWorkspaceArtifact = (): WorkspaceArtifact => ({
+    id: artifact.id,
+    title: artifact.title,
+    language: artifact.language,
+    content: artifact.content,
+    sourceIndex: -1,
+    isStreaming: artifact.isStreaming,
+    isTruncated: artifact.isTruncated,
+    lineCount: artifact.lineCount,
+    charCount: artifact.charCount,
+    latestSymbol: artifact.latestSymbol,
+  });
+
+  const handleFocusSidebar = () => {
+    onOpenArtifact?.(toWorkspaceArtifact());
+  };
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(artifact.content);
+      setCopied(true);
+      toast.success(t('common.copied'));
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // clipboard unavailable
+    }
+  };
+
+  return (
+    <div
+      data-testid={`live-code-card-${artifact.language}`}
+      className="my-2.5 overflow-hidden rounded-xl border border-border/80 bg-card/95 shadow-2xs transition-colors hover:border-foreground/25"
+    >
+      <div
+        role={onOpenArtifact ? 'button' : undefined}
+        tabIndex={onOpenArtifact ? 0 : undefined}
+        onClick={onOpenArtifact ? handleFocusSidebar : undefined}
+        onKeyDown={
+          onOpenArtifact
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleFocusSidebar();
+                }
+              }
+            : undefined
+        }
+        className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5"
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/55">
+            {artifact.isStreaming ? (
+              <span className="relative flex size-3 items-center justify-center">
+                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-emerald-500" />
+              </span>
+            ) : artifact.isTruncated ? (
+              <AlertTriangle className="size-4 text-amber-500" />
+            ) : (
+              <FileCode2 className="size-4 text-primary" />
+            )}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-foreground">
+                {artifact.language || 'code'}
+              </span>
+              <span className="truncate text-xs font-semibold text-foreground">{artifact.title}</span>
+              {artifact.isStreaming ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <span className="size-1.5 animate-pulse rounded-full bg-emerald-500" />
+                  {t('artifacts.liveCodeCardStreaming')}
+                </span>
+              ) : artifact.isTruncated ? (
+                <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-medium text-amber-600 dark:text-amber-400">
+                  {t('artifacts.liveCodeCardTruncated')}
+                </span>
+              ) : (
+                <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] font-medium text-muted-foreground">
+                  {t('artifacts.liveCodeCardReady')}
+                </span>
+              )}
+            </div>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] tabular-nums text-muted-foreground">
+              <span className="font-mono">
+                {t('artifacts.liveCodeCardLines', { lines: artifact.lineCount })}
+              </span>
+              <span className="opacity-50">·</span>
+              <span className="font-mono">{formatCompactCharCount(artifact.charCount)}</span>
+              {artifact.latestSymbol && (
+                <>
+                  <span className="opacity-50">·</span>
+                  <span className="min-w-0 max-w-[240px] truncate font-mono text-[10.5px] text-foreground/80">
+                    {artifact.latestSymbol}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {!artifact.isStreaming && artifact.content.trim().length > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="h-7 px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setExpandedInline((v) => !v);
+                }}
+              >
+                {expandedInline ? <ChevronUp className="size-3" /> : <ChevronDown className="size-3" />}
+                <span className="hidden sm:inline">
+                  {expandedInline ? t('artifacts.liveCodeCardHideInline') : t('artifacts.liveCodeCardShowInline')}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="h-7 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+                onClick={(e) => void handleCopy(e)}
+                aria-label={t('common.copy')}
+              >
+                {copied ? <Check className="size-3 text-emerald-600" /> : <Copy className="size-3" />}
+              </Button>
+            </>
+          )}
+          {onOpenArtifact && (
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              className="h-7 shrink-0 gap-1 px-2.5 text-[11px]"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleFocusSidebar();
+              }}
+            >
+              <PanelRightOpen className="size-3" />
+              <span>{t('artifacts.liveCodeCardFocus')}</span>
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {artifact.isStreaming && (
+        <div className="h-0.5 w-full overflow-hidden bg-emerald-500/15">
+          <div className="h-full w-1/2 animate-pulse rounded-full bg-emerald-500/80" />
+        </div>
+      )}
+
+      {expandedInline && !artifact.isStreaming && (
+        <div className="border-t bg-muted/30">
+          <pre className="max-h-72 overflow-auto p-3 font-mono text-[11px] leading-relaxed text-foreground">
+            {artifact.content.split('\n').map((line, i) => (
+              <div key={i}>{highlightLine(line)}</div>
+            ))}
+          </pre>
+        </div>
       )}
     </div>
   );
@@ -574,45 +786,78 @@ function renderMarkdownChunk(
   sources?: Map<string, Source>,
   files?: InlineFiles,
   onOpenArtifact?: (artifact: WorkspaceArtifact) => void,
+  isStreaming = false,
 ): React.ReactNode[] {
   const blocks: React.ReactNode[] = [];
-  FENCE_RE.lastIndex = 0;
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
+  const parsedArtifacts = parseStreamingCodeArtifacts(content, {
+    isStreaming,
+    isTruncated: !isStreaming,
+    idPrefix: `chat-${keyPrefix}`,
+    omitEmptyClosed: false,
+  });
+
+  let cursor = 0;
   let key = 0;
-  while ((match = FENCE_RE.exec(content)) !== null) {
-    if (match.index > lastIdx) {
-      blocks.push(renderProseBlock(content.slice(lastIdx, match.index), `${keyPrefix}-${key++}` as unknown as number, sources, files));
-    }
-    blocks.push(
-      <CodeBlock
-        key={`${keyPrefix}-cb-${key++}`}
-        language={match[1] || 'text'}
-        code={match[2].replace(/\r?\n$/, '')}
-        onOpenArtifact={onOpenArtifact}
-      />,
-    );
-    lastIdx = match.index + match[0].length;
-  }
-  if (lastIdx < content.length) {
-    const tail = content.slice(lastIdx);
-    const openFence = tail.match(/^([\s\S]*?)```([A-Za-z0-9._+-]*)[ \t]*\r?\n([\s\S]*)$/);
-    if (openFence) {
-      if (openFence[1]) {
-        blocks.push(renderProseBlock(openFence[1], `${keyPrefix}-${key++}` as unknown as number, sources, files));
+
+  for (const art of parsedArtifacts) {
+    if (art.startOffset > cursor) {
+      const prose = content.slice(cursor, art.startOffset);
+      if (prose.trim()) {
+        blocks.push(renderProseBlock(prose, `${keyPrefix}-${key++}` as unknown as number, sources, files));
       }
+    }
+
+    const collapseToLiveCard =
+      Boolean(onOpenArtifact)
+        ? shouldCollapseCodeBlockToCard(art)
+        : art.isStreaming && !art.fenceClosed;
+
+    if (art.fenceClosed && isInlineRichLanguage(art.language)) {
       blocks.push(
         <CodeBlock
           key={`${keyPrefix}-cb-${key++}`}
-          language={openFence[2] || 'text'}
-          code={openFence[3]}
+          language={art.language}
+          code={art.content}
+          onOpenArtifact={onOpenArtifact}
+        />,
+      );
+    } else if (collapseToLiveCard) {
+      blocks.push(
+        <LiveCodeProgressCard
+          key={`${keyPrefix}-live-${art.id}-${key++}`}
+          artifact={art}
           onOpenArtifact={onOpenArtifact}
         />,
       );
     } else {
+      blocks.push(
+        <CodeBlock
+          key={`${keyPrefix}-cb-${key++}`}
+          language={art.language}
+          code={art.content}
+          onOpenArtifact={onOpenArtifact}
+        />,
+      );
+    }
+
+    cursor = art.endOffset;
+  }
+
+  if (cursor < content.length) {
+    let tail = content.slice(cursor);
+    if (isStreaming) {
+      // Suppress a partial opening fence prefix at EOF until its newline arrives so backticks never flicker
+      const lastNl = tail.lastIndexOf('\n');
+      const lastLine = lastNl >= 0 ? tail.slice(lastNl + 1) : tail;
+      if (TRAILING_PARTIAL_FENCE_LINE_RE.test(lastLine)) {
+        tail = lastNl >= 0 ? tail.slice(0, lastNl) : '';
+      }
+    }
+    if (tail.trim()) {
       blocks.push(renderProseBlock(tail, `${keyPrefix}-${key++}` as unknown as number, sources, files));
     }
   }
+
   return blocks;
 }
 
@@ -650,7 +895,7 @@ export function MarkdownMessage({
       );
     });
     if (content.trim()) {
-      blocks.push(...renderMarkdownChunk(content, 'pre-prose', sources, files, onOpenArtifact));
+      blocks.push(...renderMarkdownChunk(content, 'pre-prose', sources, files, onOpenArtifact, isStreaming));
     }
   } else if (structuredStreamLanguages && structuredStreamLanguages.size > 0) {
     const segments = projectStructuredMessageSegments(content, structuredStreamLanguages, { isStreaming });
@@ -665,11 +910,11 @@ export function MarkdownMessage({
           />,
         );
       } else {
-        blocks.push(...renderMarkdownChunk(seg.content, `seg-${sIdx}`, sources, files, onOpenArtifact));
+        blocks.push(...renderMarkdownChunk(seg.content, `seg-${sIdx}`, sources, files, onOpenArtifact, isStreaming));
       }
     });
   } else {
-    blocks.push(...renderMarkdownChunk(content, 'root', sources, files, onOpenArtifact));
+    blocks.push(...renderMarkdownChunk(content, 'root', sources, files, onOpenArtifact, isStreaming));
   }
   const cited = Array.from(sources?.values() ?? []).filter(s => content.includes('[' + s.source_id + ']'));
   return <div className="min-w-0 max-w-full space-y-1">{blocks}

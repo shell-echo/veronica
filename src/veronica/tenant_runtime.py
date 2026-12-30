@@ -3428,22 +3428,28 @@ class MultiTenantPlatformRuntime(
         if not isinstance(t_item, dict):
             raise ValueError('agent-tool-loop-invalid-tools')
         tool_name = t_item.get('name')
-        has_params = 'parameters' in t_item and t_item.get('parameters') is not None
-        raw_params = t_item.get('parameters') if has_params else {'type': 'object', 'properties': {}}
+        has_params = 'parameters' in t_item
+        raw_params = t_item['parameters'] if has_params else {'type': 'object', 'properties': {}}
         if isinstance(raw_params, dict):
             caller_params_dict: Optional[dict] = raw_params
             caller_params_json = json.dumps(raw_params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         elif isinstance(raw_params, str):
+            if not raw_params.strip():
+                raise ValueError('llm-tool-invalid-parameters')
             try:
                 parsed_params = json.loads(raw_params)
-            except Exception:
-                parsed_params = None
-            caller_params_dict = parsed_params if isinstance(parsed_params, dict) else None
+            except Exception as exc:
+                raise ValueError('llm-tool-invalid-parameters-json') from exc
+            if type(parsed_params) is not dict:
+                raise ValueError('llm-tool-parameters-must-be-object')
+            caller_params_dict = parsed_params
             caller_params_json = raw_params
         else:
             raise ValueError('llm-tool-parameters-must-be-object')
 
         caller_desc = t_item.get('description')
+        if caller_desc is not None and not isinstance(caller_desc, str):
+            raise ValueError('llm-tool-invalid-description')
         mod_entry = active_modules_by_dir.get(tool_name) if isinstance(tool_name, str) else None
         if mod_entry is not None:
             auth_desc, auth_schema, _ = resolve_module_tool_descriptor(mod_entry)

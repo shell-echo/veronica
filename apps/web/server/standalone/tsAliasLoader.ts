@@ -34,7 +34,7 @@ function resolveCandidateFile(basePath: string): string | null {
 
 /**
  * Register synchronous Node 26 module resolution hooks so standalone BFF execution can
- * directly import existing `apps/web/app/api/**` and `apps/web/server/**` TypeScript modules
+ * directly import `apps/web/server/api/**` and `apps/web/server/**` TypeScript modules
  * that use `@/*` path aliases or extensionless relative `.ts` imports without external bundlers.
  */
 export function ensureWebTsAliasHooks(): void {

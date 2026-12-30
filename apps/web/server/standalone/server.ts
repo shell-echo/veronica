@@ -174,7 +174,16 @@ function selectSpaMount(
     }
   }
 
-  // 2. Public Surfaces: /share/* and /p/*
+  // 2. Public Surfaces: /share/*, /p/*, and dedicated static asset base /_public/*
+  if (pathname === '/_public' || pathname.startsWith('/_public/')) {
+    if (roots.publicSurfaces) {
+      return {
+        realRoot: roots.publicSurfaces,
+        strippedSubpath: pathname === '/_public' ? '' : pathname.slice('/_public/'.length),
+        literalSubpath: pathname.slice(1),
+      };
+    }
+  }
   if (pathname === '/share' || pathname.startsWith('/share/')) {
     if (roots.publicSurfaces) {
       return {
@@ -486,8 +495,30 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
         })
       : undefined);
 
+  // Auto-locate built `<studioDir>/ui-capabilities.manifest.json` when no explicit manifest source is set
+  let autoManifestPath: string | undefined;
+  const hasExplicitManifest = Boolean(
+    options?.uiCapabilitiesManifestPath !== undefined ||
+      options?.uiCapabilitiesManifestJson !== undefined ||
+      env.VERONICA_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
+      env.BFF_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
+      env.VERONICA_UI_CAPABILITIES_MANIFEST_PATH?.trim() ||
+      env.BFF_UI_CAPABILITIES_MANIFEST_PATH?.trim(),
+  );
+  if (!hasExplicitManifest && options?.studioDir) {
+    const candidate = resolve(options.studioDir, 'ui-capabilities.manifest.json');
+    try {
+      if (existsSync(candidate) && lstatSync(candidate).isFile()) {
+        autoManifestPath = candidate;
+      }
+    } catch {
+      // ignore unreadable fallback
+    }
+  }
+
   const fetchHandler = createStandaloneBffRouter({
     ...options,
+    ...(autoManifestPath ? { uiCapabilitiesManifestPath: autoManifestPath } : {}),
     env,
     fallbackHandler,
   });

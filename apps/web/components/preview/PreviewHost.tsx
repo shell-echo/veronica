@@ -44,7 +44,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { MarkdownMessage } from '@/components/workspace/MarkdownMessage';
-import { MonacoCodeView } from '@/components/workspace/MonacoCodeView';
+import {
+  ReadOnlyCodeView,
+  usePreviewCodeEditor,
+} from '@/components/preview/PreviewCodeEditorContext';
+import { useShellConfig } from '@/lib/shellConfig';
 import {
   IsolatedPreview,
   getDedicatedPreviewOrigin,
@@ -412,8 +416,16 @@ export function PreviewHost({
   const effectiveSessionId =
     ('session_id' in descriptor.source && descriptor.source.session_id) || sessionId || '';
 
+  const { runtimeConfig } = useShellConfig();
+  const CodeEditor = usePreviewCodeEditor() ?? ReadOnlyCodeView;
+  const metaEnv =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as { env?: Record<string, string | undefined> }).env
+      : undefined;
   const isLocalInteractiveHtmlEnabled =
-    process.env.NEXT_PUBLIC_ALLOW_SANDBOXED_HTML_INTERACTION === '1';
+    runtimeConfig.allowSandboxedHtmlInteraction ||
+    metaEnv?.VITE_ALLOW_SANDBOXED_HTML_INTERACTION === '1' ||
+    (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_ALLOW_SANDBOXED_HTML_INTERACTION === '1');
   const [htmlRunMode, setHtmlRunMode] = useState<'static' | 'interactive'>(() =>
     isLocalInteractiveHtmlEnabled && !descriptor.watermark?.enforced ? 'interactive' : 'static',
   );
@@ -1921,7 +1933,7 @@ export function PreviewHost({
           degradedReason={descriptor.degraded_reason}
         />
       ) : hasTextSource && (viewMode === 'source' || editing) && !(fmt === 'markdown' && viewMode === 'split' && editing) ? (
-        <MonacoCodeView
+        <CodeEditor
           value={editing ? draft : inlineText}
           language={monacoLang}
           readOnly={!editing}
@@ -1932,7 +1944,7 @@ export function PreviewHost({
       ) : (
         dispatchPreviewRenderer<React.ReactNode>(selection, {
           monaco_code: () => (
-        <MonacoCodeView
+        <CodeEditor
           value={editing ? draft : inlineText}
           language={monacoLang}
           readOnly={!editing}
@@ -1945,7 +1957,7 @@ export function PreviewHost({
             viewMode === 'split' && editing ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0">
           <div className="flex min-h-0 flex-col">
-            <MonacoCodeView
+            <CodeEditor
               value={draft}
               language="markdown"
               readOnly={false}

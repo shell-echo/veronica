@@ -3,9 +3,9 @@
  *
  * Security & governance invariants:
  * - Official optional plugin packs are DEFAULT-OFF in upstream builds.
- * - Build-time opt-in (`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`) controls ONLY whether an official
- *   pack is registered into the Studio catalog; runtime tenant/app authorization remains strictly
- *   enforced by `capabilityUiPolicy` and RBAC.
+ * - Build-time opt-in (`VITE_VERONICA_PLUGIN_PACKS`, with legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`
+ *   fallback) controls ONLY whether an official pack is registered into the Studio catalog;
+ *   runtime tenant/app authorization remains strictly enforced by `capabilityUiPolicy` and RBAC.
  * - Unknown or malformed pack IDs are rejected fail-closed.
  */
 
@@ -52,6 +52,29 @@ export function parseOfficialPluginPackSelection<T extends string = OfficialPlug
   return { enabledPackIds: enabled, invalidTokens: invalid };
 }
 
+function resolveEnvPluginPackSelection(): string | undefined {
+  const metaEnv =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  const procEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
+
+  // Dual-env compatibility: VITE_VERONICA_PLUGIN_PACKS takes precedence when defined (even empty string)
+  if (metaEnv && metaEnv.VITE_VERONICA_PLUGIN_PACKS !== undefined) {
+    return metaEnv.VITE_VERONICA_PLUGIN_PACKS;
+  }
+  if (procEnv && procEnv.VITE_VERONICA_PLUGIN_PACKS !== undefined) {
+    return procEnv.VITE_VERONICA_PLUGIN_PACKS;
+  }
+  if (metaEnv && metaEnv.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS !== undefined) {
+    return metaEnv.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS;
+  }
+  if (procEnv && procEnv.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS !== undefined) {
+    return procEnv.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS;
+  }
+  return undefined;
+}
+
 /**
  * Resolve build-time enabled official plugin pack IDs strictly fail-closed on unknown tokens.
  */
@@ -59,12 +82,7 @@ export function resolveEnabledOfficialPluginPackIds<T extends string = OfficialP
   rawEnvValue?: string | null,
   allowedPackIds: ReadonlySet<T> = OFFICIAL_PACK_ID_SET as ReadonlySet<T>,
 ): readonly T[] {
-  const effectiveRaw =
-    rawEnvValue !== undefined
-      ? rawEnvValue
-      : typeof process !== 'undefined' && process.env
-        ? process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS
-        : undefined;
+  const effectiveRaw = rawEnvValue !== undefined ? rawEnvValue : resolveEnvPluginPackSelection();
   const parsed = parseOfficialPluginPackSelection(effectiveRaw, allowedPackIds);
   if (parsed.invalidTokens.length > 0) {
     throw new Error(`studio-plugin-pack-unknown:${parsed.invalidTokens.join(',')}`);

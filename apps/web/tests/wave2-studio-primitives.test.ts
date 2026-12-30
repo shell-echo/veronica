@@ -17,7 +17,7 @@ import {
   HANDOFF_TOKEN_RE,
 } from '../server/handoff/rateLimiter.ts';
 import { veronicaTenantRequest } from '../server/veronica/client.ts';
-import nextConfig from '../next.config.ts';
+import { buildSecurityHeadersForPath } from '../server/standalone/securityHeaders.ts';
 
 // ── Independent ISO/IEC 18004 Reference Tables & GF(256) RS Syndrome Verifier ─
 // Zero imports of internal qrSvg helpers to prevent circular verification.
@@ -420,21 +420,18 @@ describe('Wave 2 Public Handoff BFF Pattern & Next.js Header Guards', () => {
     assert.equal(HANDOFF_MEDIA_FILENAME_RE.test('../01.png'), false);
   });
 
-  it('enforces disjoint /p/:path* no-referrer/no-store/noindex headers in next.config.ts without global override (P1-06)', async () => {
-    assert.ok(typeof nextConfig.headers === 'function');
-    const rules = await nextConfig.headers();
-    const handoffRule = rules.find((r) => r.source === '/p/:path*');
-    const globalRule = rules.find((r) => r.source !== '/p/:path*');
-    assert.ok(handoffRule, 'Missing /p/:path* header rule');
-    assert.ok(globalRule, 'Missing global header rule');
-    // Global rule must NOT overwrite /p/<token>
-    const globalRegex = new RegExp(`^${globalRule.source}$`);
-    assert.equal(globalRegex.test('/p/vhnd_testtoken'), false);
-    assert.equal(globalRegex.test('/workspace'), true);
-    const hdrMap = Object.fromEntries(handoffRule.headers.map((h) => [h.key, h.value]));
-    assert.equal(hdrMap['Referrer-Policy'], 'no-referrer');
-    assert.equal(hdrMap['Cache-Control'], 'no-store, private');
-    assert.equal(hdrMap['X-Robots-Tag'], 'noindex, nofollow');
+  it('enforces disjoint /p/:path* no-referrer/no-store/noindex headers in standalone BFF securityHeaders without global override (P1-06)', async () => {
+    const handoffHeaders = buildSecurityHeadersForPath('/p/vhnd_testtoken');
+    const workspaceHeaders = buildSecurityHeadersForPath('/workspace');
+
+    assert.equal(handoffHeaders['Referrer-Policy'], 'no-referrer');
+    assert.equal(handoffHeaders['Cache-Control'], 'no-store, private');
+    assert.equal(handoffHeaders['X-Robots-Tag'], 'noindex, nofollow');
+    assert.equal(handoffHeaders['X-Frame-Options'], 'DENY');
+    assert.equal(handoffHeaders['X-Content-Type-Options'], 'nosniff');
+
+    assert.equal(workspaceHeaders['Referrer-Policy'], 'strict-origin-when-cross-origin');
+    assert.equal(workspaceHeaders['X-Robots-Tag'], undefined);
   });
 
   it('forwards exact bounded raw JSON bytes (including duplicate keys) under Sig v2 without normalization (P1-03)', async () => {

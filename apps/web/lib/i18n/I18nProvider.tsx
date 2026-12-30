@@ -1,5 +1,3 @@
-'use client';
-
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   LOCALE_STORAGE_KEY,
@@ -40,6 +38,35 @@ function persistLocaleCookie(locale: Locale): void {
   }
 }
 
+/**
+ * Resolve initial client locale synchronously on first render (pure SPA: zero hydration mismatch,
+ * eliminating cold-load EN -> zh-CN text flashes).
+ */
+export function resolveInitialClientLocale(defaultLocale: Locale = 'en'): Locale {
+  if (typeof window === 'undefined') return defaultLocale;
+  try {
+    const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    if (saved) {
+      return normalizeLocale(saved, defaultLocale);
+    }
+  } catch {
+    // storage unavailable; fall through
+  }
+  const fromCookie = readLocaleCookie();
+  if (fromCookie) {
+    return normalizeLocale(fromCookie, defaultLocale);
+  }
+  try {
+    const browserLang = navigator.language || navigator.languages?.[0];
+    if (browserLang) {
+      return normalizeLocale(browserLang, defaultLocale);
+    }
+  } catch {
+    // navigator unavailable
+  }
+  return defaultLocale;
+}
+
 interface I18nContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
@@ -59,33 +86,16 @@ export function I18nProvider({
   defaultLocale?: Locale;
   overrides?: Partial<Record<Locale, Partial<Record<string, string>>>>;
 }) {
-  const [locale, setLocaleState] = useState<Locale>(defaultLocale);
+  const [locale, setLocaleState] = useState<Locale>(() => resolveInitialClientLocale(defaultLocale));
 
   useIsomorphicLayoutEffect(() => {
     try {
-      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-      if (saved) {
-        const resolved = normalizeLocale(saved, defaultLocale);
-        setLocaleState((prev) => (prev === resolved ? prev : resolved));
-        document.documentElement.lang = resolved;
-        persistLocaleCookie(resolved);
-        return;
-      }
-      const fromCookie = readLocaleCookie();
-      if (fromCookie) {
-        const resolvedCookie = normalizeLocale(fromCookie, defaultLocale);
-        setLocaleState((prev) => (prev === resolvedCookie ? prev : resolvedCookie));
-        document.documentElement.lang = resolvedCookie;
-        return;
-      }
-      const browserLang = navigator.language || navigator.languages?.[0];
-      const detected = normalizeLocale(browserLang, defaultLocale);
-      setLocaleState((prev) => (prev === detected ? prev : detected));
-      document.documentElement.lang = detected;
+      document.documentElement.lang = locale;
+      persistLocaleCookie(locale);
     } catch {
-      // storage unavailable; keep defaultLocale
+      // ignore restricted DOM environments
     }
-  }, [defaultLocale]);
+  }, [locale]);
 
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next);

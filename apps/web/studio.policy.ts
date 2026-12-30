@@ -2,9 +2,9 @@ import { EXTENSION_HITL_APPROVAL_TOOLS } from './extensions/policy.ts';
 
 /**
  * Server-safe HITL tool approval policy shared between client UI (`studio.config.ts`)
- * and server-side BFF stream proxy (`app/api/stream/[...path]/route.ts`).
+ * and server-side BFF stream proxy (`server/api/stream/[...path]/route.ts`).
  *
- * Keeping this module free of React/client imports ensures Next.js route handlers
+ * Keeping this module free of React/client imports ensures standalone Node 26 BFF handlers
  * enforce the exact same fail-closed HITL gate as the Workspace UI.
  */
 /**

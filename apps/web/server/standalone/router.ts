@@ -1,3 +1,5 @@
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   buildRuntimeConfigResponse,
   buildUiCapabilitiesManifestResponse,
@@ -5,6 +7,52 @@ import {
 } from './runtimeConfig.ts';
 import { applySecurityHeaders, type SecurityHeaderOptions } from './securityHeaders.ts';
 import { ensureWebTsAliasHooks } from './tsAliasLoader.ts';
+
+const WEB_ROOT = resolve(import.meta.dirname, '..', '..');
+const VALID_BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
+let cachedDiagramLibraryBase64: string | null = null;
+
+function resolveDiagramLibraryBase64(
+  explicitPath: string | undefined,
+  env: Record<string, string | undefined>,
+): string | null {
+  const configured = explicitPath ?? env.BFF_DIAGRAM_LIBRARY_PATH;
+  const textCandidates = [
+    configured ? resolve(configured) : null,
+    resolve(WEB_ROOT, 'public/diagram-library'),
+    resolve(WEB_ROOT, 'dist/studio/diagram-library'),
+  ].filter((p): p is string => Boolean(p));
+
+  for (const candidate of textCandidates) {
+    try {
+      if (!existsSync(candidate) || !lstatSync(candidate).isFile()) continue;
+      const content = readFileSync(candidate, 'utf8').trim();
+      if (content.length > 0 && VALID_BASE64_RE.test(content)) {
+        return content;
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  if (cachedDiagramLibraryBase64) {
+    return cachedDiagramLibraryBase64;
+  }
+
+  const mermaidFallback = resolve(WEB_ROOT, 'node_modules/mermaid/dist/mermaid.min.js');
+  try {
+    if (existsSync(mermaidFallback) && lstatSync(mermaidFallback).isFile()) {
+      const encoded = readFileSync(mermaidFallback).toString('base64');
+      if (encoded.length > 0 && VALID_BASE64_RE.test(encoded)) {
+        cachedDiagramLibraryBase64 = encoded;
+        return encoded;
+      }
+    }
+  } catch {
+    // unavailable
+  }
+  return null;
+}
 
 type NoParamHandler = (request: Request) => Promise<Response> | Response;
 type ParamHandler<P> = (request: Request, context: { params: Promise<P> }) => Promise<Response> | Response;
@@ -47,9 +95,11 @@ export interface StandaloneBffRouterOptions {
   uiCapabilitiesManifestPath?: string;
   /** Optional explicit inline JSON string for `ui-capabilities.manifest.json`. */
   uiCapabilitiesManifestJson?: string;
+  /** Optional explicit path to the prebuilt base64 Mermaid `/diagram-library` asset. */
+  diagramLibraryPath?: string;
   /** Optional security header customization. */
   securityHeaders?: SecurityHeaderOptions;
-  /** Optional injected handlers (defaults to lazy-loading all 12 real `app/api/**` handlers). */
+  /** Optional injected handlers (defaults to lazy-loading all 14 real `server/api/**` handlers). */
   handlers?: Partial<StandaloneBffRouteHandlers>;
   /**
    * Optional fallback handler for non-API routes (e.g. static SPA serving).
@@ -68,8 +118,8 @@ const NO_STORE_HEADERS = {
 let defaultHandlersPromise: Promise<StandaloneBffRouteHandlers> | null = null;
 
 /**
- * Dynamically load all 12 Next-free `app/api/**` route handlers plus the new `/api/config*` handlers
- * using native Node 26 TypeScript execution and `tsAliasLoader`.
+ * Dynamically load all 14 `server/api/**` route handlers using native Node 26 TypeScript
+ * execution and `tsAliasLoader`.
  */
 export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteHandlers> {
   if (!defaultHandlersPromise) {
@@ -91,20 +141,20 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         config,
         uiCapabilities,
       ] = await Promise.all([
-        import('../../app/api/auth/login/route.ts'),
-        import('../../app/api/auth/logout/route.ts'),
-        import('../../app/api/auth/session/route.ts'),
-        import('../../app/api/auth/oidc/start/route.ts'),
-        import('../../app/api/auth/oidc/callback/route.ts'),
-        import('../../app/api/platform/[...path]/route.ts'),
-        import('../../app/api/tenant/[...path]/route.ts'),
-        import('../../app/api/stream/[...path]/route.ts'),
-        import('../../app/api/share/[token]/[[...path]]/route.ts'),
-        import('../../app/api/handoff/[token]/route.ts'),
-        import('../../app/api/handoff/[token]/prepare/route.ts'),
-        import('../../app/api/handoff/media/[cap]/[filename]/route.ts'),
-        import('../../app/api/config/route.ts'),
-        import('../../app/api/config/ui-capabilities/route.ts'),
+        import('../api/auth/login/route.ts'),
+        import('../api/auth/logout/route.ts'),
+        import('../api/auth/session/route.ts'),
+        import('../api/auth/oidc/start/route.ts'),
+        import('../api/auth/oidc/callback/route.ts'),
+        import('../api/platform/[...path]/route.ts'),
+        import('../api/tenant/[...path]/route.ts'),
+        import('../api/stream/[...path]/route.ts'),
+        import('../api/share/[token]/[[...path]]/route.ts'),
+        import('../api/handoff/[token]/route.ts'),
+        import('../api/handoff/[token]/prepare/route.ts'),
+        import('../api/handoff/media/[cap]/[filename]/route.ts'),
+        import('../api/config/route.ts'),
+        import('../api/config/ui-capabilities/route.ts'),
       ]);
       return {
         authLogin: authLogin as RouteHandlerModule,
@@ -316,6 +366,29 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
           { status: 200, headers: NO_STORE_HEADERS },
         ),
       );
+    }
+
+    // 1b. Static base64 Mermaid diagram library for sandboxed RichContent rendering: GET / HEAD /diagram-library
+    if (pathname === '/diagram-library') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
+      }
+      const data = resolveDiagramLibraryBase64(options?.diagramLibraryPath, env);
+      if (!data) {
+        return finalize(
+          Response.json(
+            { error: 'diagram-library-unavailable' },
+            { status: 404, headers: NO_STORE_HEADERS },
+          ),
+        );
+      }
+      const headers = new Headers({
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Content-Length': String(Buffer.byteLength(data, 'utf8')),
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return finalize(new Response(method === 'HEAD' ? null : data, { status: 200, headers }));
     }
 
     // 2. Runtime non-secret config: GET / HEAD /api/config

@@ -1,11 +1,7 @@
-'use client';
-
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { Link, useLocation } from 'react-router';
 import { ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Blocks, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
-import studioConfig from '@/studio.config';
-import { resolveLocalizedText, type StudioNavItem } from '@/plugins/registry';
+import { isCrossSpaHref, useShellConfig, type ShellNavEntry } from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -37,7 +33,8 @@ export function StudioShell({
   insetSidebar = false,
   children,
 }: StudioShellProps) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
+  const { branding, navigation, workspaceUrl, controlPlaneUrl } = useShellConfig();
   const { locale, toggleLocale, t } = useI18n();
   const { theme, cycleTheme } = useTheme();
   const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(null);
@@ -168,11 +165,12 @@ export function StudioShell({
   const themeLabel =
     theme === 'system' ? t('shell.theme.system') : theme === 'dark' ? t('shell.theme.dark') : t('shell.theme.light');
 
-  const navLabel = (item: StudioNavItem) => {
+  const navLabel = (item: ShellNavEntry) => {
     if (item.id === 'workspace') return t('shell.nav.workspace');
     if (item.id === 'capabilities') return t('shell.nav.capabilities');
     if (item.id === 'admin') return t('shell.nav.admin');
-    return resolveLocalizedText(item.localizedLabel ?? item.label, locale);
+    const raw = item.localizedLabel ?? item.label;
+    return typeof raw === 'string' ? raw : (raw[locale] ?? raw.en);
   };
 
   const lockViewport = viewportLock && sessionInfo.authenticated;
@@ -196,32 +194,54 @@ export function StudioShell({
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-5">
-            <Link href="/chat" className="flex shrink-0 items-center gap-2.5">
-              {studioConfig.branding.logoImageUrl ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={studioConfig.branding.logoImageUrl}
-                  alt={studioConfig.branding.productName}
-                  className="size-8 shrink-0 rounded-lg object-contain"
-                />
-              ) : (
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
-                  {studioConfig.branding.logoText}
+            {isCrossSpaHref(workspaceUrl, pathname.startsWith('/admin') ? 'control-plane' : 'studio') ? (
+              <a href={workspaceUrl} className="flex shrink-0 items-center gap-2.5">
+                {branding.logoImageUrl ? (
+                  <img
+                    src={branding.logoImageUrl}
+                    alt={branding.productName}
+                    className="size-8 shrink-0 rounded-lg object-contain"
+                  />
+                ) : (
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
+                    {branding.logoText}
+                  </div>
+                )}
+                <div className="hidden md:block">
+                  <div className="text-sm font-semibold leading-none tracking-tight">
+                    {branding.productName}
+                  </div>
+                  <div className="mt-0.5 hidden text-[11px] text-muted-foreground xl:block">{t('shell.subtitle')}</div>
                 </div>
-              )}
-              <div className="hidden md:block">
-                <div className="text-sm font-semibold leading-none tracking-tight">
-                  {studioConfig.branding.productName}
+              </a>
+            ) : (
+              <Link to={workspaceUrl} className="flex shrink-0 items-center gap-2.5">
+                {branding.logoImageUrl ? (
+                  <img
+                    src={branding.logoImageUrl}
+                    alt={branding.productName}
+                    className="size-8 shrink-0 rounded-lg object-contain"
+                  />
+                ) : (
+                  <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-xs">
+                    {branding.logoText}
+                  </div>
+                )}
+                <div className="hidden md:block">
+                  <div className="text-sm font-semibold leading-none tracking-tight">
+                    {branding.productName}
+                  </div>
+                  <div className="mt-0.5 hidden text-[11px] text-muted-foreground xl:block">{t('shell.subtitle')}</div>
                 </div>
-                <div className="mt-0.5 hidden text-[11px] text-muted-foreground xl:block">{t('shell.subtitle')}</div>
-              </div>
-            </Link>
+              </Link>
+            )}
 
             {sessionInfo.authenticated && (
               <>
                 <Separator orientation="vertical" className="hidden h-5 md:block" />
                 <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
-                  {studioConfig.navigation.map((item) => {
+                  {navigation.map((item) => {
+                    const resolvedHref = item.id === 'admin' ? controlPlaneUrl : item.href;
                     const active =
                       pathname === item.href ||
                       Boolean(pathname?.startsWith(`${item.href}/`)) ||
@@ -243,17 +263,23 @@ export function StudioShell({
                         : item.id === 'capabilities'
                           ? Blocks
                           : Layers2;
+                    const linkClass = cn(
+                      'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors sm:px-3',
+                      active
+                        ? 'bg-secondary text-foreground shadow-2xs'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    );
+                    const currentApp = pathname.startsWith('/admin') ? 'control-plane' : 'studio';
+                    if (item.external || isCrossSpaHref(resolvedHref, currentApp)) {
+                      return (
+                        <a key={item.id} href={resolvedHref} className={linkClass}>
+                          <Icon className="size-3.5" />
+                          <span>{navLabel(item)}</span>
+                        </a>
+                      );
+                    }
                     return (
-                      <Link
-                        key={item.id}
-                        href={item.href}
-                        className={cn(
-                          'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors sm:px-3',
-                          active
-                            ? 'bg-secondary text-foreground shadow-2xs'
-                            : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                        )}
-                      >
+                      <Link key={item.id} to={resolvedHref} className={linkClass}>
                         <Icon className="size-3.5" />
                         <span>{navLabel(item)}</span>
                       </Link>

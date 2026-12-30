@@ -15,8 +15,8 @@ import { resolveHitlApprovalTools } from './studio.policy';
  * stay conflict-free.
  *
  * Official optional plugin packs are default-off in upstream builds and opt-in at build time
- * via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`. Runtime access remains governed by `capabilityUiPolicy`
- * and RBAC.
+ * via `VITE_VERONICA_PLUGIN_PACKS` (with legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback).
+ * Runtime access remains governed by `capabilityUiPolicy` and RBAC.
  */
 const studioConfig = applyStudioExtension(
   {

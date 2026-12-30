@@ -1,0 +1,367 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, extname, relative, resolve } from 'node:path';
+import test from 'node:test';
+
+import {
+  parseOfficialPluginPackSelection,
+  resolveEnabledOfficialPluginPackIds,
+} from '../plugins/packs/selection.ts';
+import { startStandaloneBffServer } from '../server/standalone/server.ts';
+
+const WEB_ROOT = resolve(import.meta.dirname, '..');
+
+function collectSourceFiles(dir: string, acc: string[] = []): string[] {
+  if (!existsSync(dir)) return acc;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (
+      entry.name === 'node_modules' ||
+      entry.name === 'dist' ||
+      entry.name === '.next' ||
+      entry.name === 'templates' ||
+      entry.name === 'vendor'
+    ) {
+      continue;
+    }
+    const full = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectSourceFiles(full, acc);
+    } else if (/\.(ts|tsx|mts|mjs|js|jsx)$/.test(entry.name)) {
+      acc.push(full);
+    }
+  }
+  return acc;
+}
+
+const RUNTIME_IMPORT_SPECIFIER_RE =
+  /(?:^|[\s;])(?:import|export)\s+(?!type\b)(?:[\s\S]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+const RESOLVE_SUFFIXES = ['', '.ts', '.tsx', '.mts', '.mjs', '.js', '.jsx', '/index.ts', '/index.tsx', '/index.js'];
+
+function resolveLocalImport(fromFile: string, specifier: string): string | null {
+  let base: string | null = null;
+  if (specifier.startsWith('@/')) {
+    base = resolve(WEB_ROOT, specifier.slice(2));
+  } else if (specifier.startsWith('./') || specifier.startsWith('../')) {
+    base = resolve(dirname(fromFile), specifier);
+  }
+  if (!base) return null;
+  for (const suffix of RESOLVE_SUFFIXES) {
+    const candidate = suffix ? `${base}${suffix}` : base;
+    try {
+      if (existsSync(candidate) && statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch {
+      // continue
+    }
+  }
+  return null;
+}
+
+function walkImportGraph(entryFile: string): {
+  localFiles: Set<string>;
+  externalSpecifiers: Set<string>;
+} {
+  const localFiles = new Set<string>();
+  const externalSpecifiers = new Set<string>();
+  const queue: string[] = [resolve(entryFile)];
+
+  while (queue.length > 0) {
+    const current = queue.pop()!;
+    if (localFiles.has(current)) continue;
+    localFiles.add(current);
+    const src = readFileSync(current, 'utf8');
+    // Strip block and single-line comments before matching runtime import specifiers
+    const stripped = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    RUNTIME_IMPORT_SPECIFIER_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = RUNTIME_IMPORT_SPECIFIER_RE.exec(stripped)) !== null) {
+      const spec = match[1] ?? match[2];
+      if (!spec) continue;
+      // Ignore pure CSS side-effect imports when walking JS/TS graphs
+      if (spec.endsWith('.css')) continue;
+      if (spec.startsWith('.') || spec.startsWith('@/')) {
+        const resolved = resolveLocalImport(current, spec);
+        if (resolved && !localFiles.has(resolved)) {
+          queue.push(resolved);
+        }
+      } else {
+        externalSpecifiers.add(spec);
+      }
+    }
+  }
+
+  return { localFiles, externalSpecifiers };
+}
+
+test('Pure Vite 8 cutover: ZERO next/* imports, ZERO next dependency, and ZERO app/ or next.config remnants', () => {
+  const pkg = JSON.parse(readFileSync(resolve(WEB_ROOT, 'package.json'), 'utf8')) as {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    scripts?: Record<string, string>;
+  };
+
+  for (const depMap of [pkg.dependencies ?? {}, pkg.devDependencies ?? {}]) {
+    assert.equal('next' in depMap, false, 'package.json must not depend on next');
+    assert.equal('eslint-config-next' in depMap, false, 'package.json must not depend on eslint-config-next');
+  }
+  assert.ok(pkg.dependencies?.['react-router'], 'package.json must depend on react-router');
+  assert.ok(pkg.devDependencies?.vite, 'package.json must depend on vite');
+  assert.ok(pkg.devDependencies?.['@vitejs/plugin-react'], 'package.json must depend on @vitejs/plugin-react');
+  assert.ok(pkg.devDependencies?.['@tailwindcss/vite'], 'package.json must depend on @tailwindcss/vite');
+
+  // Legacy Next.js directories/files must be completely removed
+  assert.equal(existsSync(resolve(WEB_ROOT, 'app')), false, 'apps/web/app/ must be removed');
+  assert.equal(existsSync(resolve(WEB_ROOT, 'next.config.ts')), false, 'apps/web/next.config.ts must be removed');
+  assert.equal(existsSync(resolve(WEB_ROOT, 'next-env.d.ts')), false, 'apps/web/next-env.d.ts must be removed');
+  assert.equal(existsSync(resolve(WEB_ROOT, 'AGENTS.md')), false, 'apps/web/AGENTS.md Next boilerplate must be removed');
+  assert.equal(existsSync(resolve(WEB_ROOT, 'styles/globals.css')), true, 'apps/web/styles/globals.css must exist');
+  assert.equal(existsSync(resolve(WEB_ROOT, 'server/api/auth/session/route.ts')), true, 'server/api routes must exist');
+
+  // Zero next/* static or dynamic imports across ALL runtime source files in apps/web/
+  const files = collectSourceFiles(WEB_ROOT).filter((f) => !relative(WEB_ROOT, f).startsWith('tests/'));
+  assert.ok(files.length > 50, 'expected web source files');
+  for (const file of files) {
+    const src = readFileSync(file, 'utf8');
+    const rel = relative(WEB_ROOT, file);
+    assert.equal(
+      /from\s+['"]next(?:\/[^'"]*)?['"]/.test(src),
+      false,
+      `Forbidden static next/* import found in ${rel}`,
+    );
+    assert.equal(
+      /import\(\s*['"]next(?:\/[^'"]*)?['"]\s*\)/.test(src),
+      false,
+      `Forbidden dynamic next/* import found in ${rel}`,
+    );
+  }
+});
+
+test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency graphs', () => {
+  // 1. Studio SPA must NEVER import components/admin/**
+  const studioGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/studio/main.tsx'));
+  const studioRelFiles = Array.from(studioGraph.localFiles).map((f) => relative(WEB_ROOT, f));
+  assert.ok(studioRelFiles.some((f) => f === 'components/workspace/WorkspaceClient.tsx'));
+  for (const rel of studioRelFiles) {
+    assert.equal(
+      rel.startsWith('components/admin/'),
+      false,
+      `spa/studio must NEVER import components/admin/** (found ${rel})`,
+    );
+  }
+
+  // 2. Control Plane SPA must NEVER import WorkspaceClient, studio.config, wechat, xiaohongshu, or MonacoCodeView
+  const controlPlaneGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/control-plane/main.tsx'));
+  const cpRelFiles = Array.from(controlPlaneGraph.localFiles).map((f) => relative(WEB_ROOT, f));
+  assert.ok(cpRelFiles.some((f) => f === 'components/admin/AdminConsoleClient.tsx'));
+  assert.ok(
+    cpRelFiles.some((f) => f === 'components/capabilities/TenantCapabilityEditorDialog.tsx'),
+    'spa/control-plane must host TenantCapabilityEditorDialog',
+  );
+  for (const rel of cpRelFiles) {
+    assert.equal(rel.includes('WorkspaceClient'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel === 'studio.config.ts', false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.startsWith('plugins/wechat/'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.startsWith('plugins/xiaohongshu/'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('MonacoCodeView'), false, `spa/control-plane leaked ${rel}`);
+  }
+  assert.equal(
+    controlPlaneGraph.externalSpecifiers.has('monaco-editor'),
+    false,
+    'spa/control-plane must not depend on monaco-editor',
+  );
+
+  // 3. Public Surfaces SPA must NEVER import WorkspaceClient, AdminConsoleClient, studio.config, or MonacoCodeView
+  const publicGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/public-surfaces/main.tsx'));
+  const pubRelFiles = Array.from(publicGraph.localFiles).map((f) => relative(WEB_ROOT, f));
+  assert.ok(pubRelFiles.some((f) => f === 'components/share/PublicShareViewer.tsx'));
+  assert.ok(pubRelFiles.some((f) => f === 'components/handoff/PublicHandoffClient.tsx'));
+  for (const rel of pubRelFiles) {
+    assert.equal(rel.includes('WorkspaceClient'), false, `spa/public-surfaces leaked ${rel}`);
+    assert.equal(rel.includes('AdminConsoleClient'), false, `spa/public-surfaces leaked ${rel}`);
+    assert.equal(rel === 'studio.config.ts', false, `spa/public-surfaces leaked ${rel}`);
+    assert.equal(rel.includes('MonacoCodeView'), false, `spa/public-surfaces leaked ${rel}`);
+  }
+  assert.equal(
+    publicGraph.externalSpecifiers.has('monaco-editor'),
+    false,
+    'spa/public-surfaces must not depend on monaco-editor',
+  );
+
+  // 4. sdk/index.ts must be 100% pure-TS: ZERO React, ZERO Next, ZERO studio.config, ZERO vertical packs
+  const sdkGraph = walkImportGraph(resolve(WEB_ROOT, 'sdk/index.ts'));
+  const sdkRelFiles = Array.from(sdkGraph.localFiles).map((f) => relative(WEB_ROOT, f));
+  assert.ok(sdkRelFiles.length >= 12, 'sdk/index.ts should export CAP-01..06/11/14 & streaming/manifest modules');
+  for (const ext of sdkGraph.externalSpecifiers) {
+    assert.equal(ext === 'react' || ext.startsWith('react/'), false, `sdk/index.ts must not import ${ext}`);
+    assert.equal(ext === 'react-dom' || ext.startsWith('react-dom/'), false, `sdk/index.ts must not import ${ext}`);
+    assert.equal(ext === 'react-router', false, `sdk/index.ts must not import ${ext}`);
+    assert.equal(ext === 'next' || ext.startsWith('next/'), false, `sdk/index.ts must not import ${ext}`);
+  }
+  for (const rel of sdkRelFiles) {
+    assert.equal(rel === 'studio.config.ts', false, `sdk/index.ts must not import ${rel}`);
+    assert.equal(rel.startsWith('plugins/wechat/'), false, `sdk/index.ts must not import ${rel}`);
+    assert.equal(rel.startsWith('plugins/xiaohongshu/'), false, `sdk/index.ts must not import ${rel}`);
+    assert.equal(extname(rel), '.ts', `sdk/index.ts must remain pure .ts without .tsx modules (found ${rel})`);
+  }
+});
+
+test('sdk/index.ts loads directly under pure Node 26 without React or DOM', async () => {
+  const sdk = await import('../sdk/index.ts');
+  assert.equal(typeof sdk.parseOfficialPluginPackSelection, 'function');
+  assert.equal(typeof sdk.resolveEnabledOfficialPluginPackIds, 'function');
+  assert.equal(typeof sdk.resolveAuthorizedStudioCapabilities, 'function');
+  assert.equal(typeof sdk.StructuredStreamParser, 'function');
+  assert.equal(typeof sdk.encodeQrMatrix, 'function');
+  assert.equal(typeof sdk.buildUiCapabilityManifestFromCatalog, 'function');
+  assert.equal(typeof sdk.apiJson, 'function');
+  assert.equal(typeof sdk.fetchRuntimeConfig, 'function');
+});
+
+test('Plugin pack selection supports VITE_VERONICA_PLUGIN_PACKS with legacy NEXT_PUBLIC fallback and strict fail-closed', () => {
+  const prevVite = process.env.VITE_VERONICA_PLUGIN_PACKS;
+  const prevNext = process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS;
+  try {
+    // 1. Default-off when both unset
+    delete process.env.VITE_VERONICA_PLUGIN_PACKS;
+    delete process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS;
+    assert.deepEqual(resolveEnabledOfficialPluginPackIds(), []);
+
+    // 2. Legacy NEXT_PUBLIC fallback still works when VITE_ is unset
+    process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS = 'wechat-article';
+    assert.deepEqual(resolveEnabledOfficialPluginPackIds(), ['wechat-article']);
+
+    // 3. VITE_ takes precedence when defined (even empty string disables legacy!)
+    process.env.VITE_VERONICA_PLUGIN_PACKS = '';
+    assert.deepEqual(resolveEnabledOfficialPluginPackIds(), []);
+
+    process.env.VITE_VERONICA_PLUGIN_PACKS = 'wechat-article,xiaohongshu-note';
+    assert.deepEqual(resolveEnabledOfficialPluginPackIds(), ['wechat-article', 'xiaohongshu-note']);
+
+    // 4. Unknown tokens fail closed
+    process.env.VITE_VERONICA_PLUGIN_PACKS = 'wechat-article,evil-pack';
+    assert.throws(() => resolveEnabledOfficialPluginPackIds(), /studio-plugin-pack-unknown:evil-pack/);
+    assert.deepEqual(parseOfficialPluginPackSelection('../bad').invalidTokens, ['../bad']);
+  } finally {
+    if (prevVite === undefined) delete process.env.VITE_VERONICA_PLUGIN_PACKS;
+    else process.env.VITE_VERONICA_PLUGIN_PACKS = prevVite;
+    if (prevNext === undefined) delete process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS;
+    else process.env.NEXT_PUBLIC_VERONICA_PLUGIN_PACKS = prevNext;
+  }
+});
+
+test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-surfaces}, /diagram-library, /api/config, and manifest', async () => {
+  const studioDir = resolve(WEB_ROOT, 'dist/studio');
+  const controlPlaneDir = resolve(WEB_ROOT, 'dist/control-plane');
+  const publicSurfacesDir = resolve(WEB_ROOT, 'dist/public-surfaces');
+  const hasRealDist =
+    existsSync(resolve(studioDir, 'index.html')) &&
+    existsSync(resolve(controlPlaneDir, 'index.html')) &&
+    existsSync(resolve(publicSurfacesDir, 'index.html'));
+
+  const handle = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    ...(hasRealDist
+      ? { studioDir, controlPlaneDir, publicSurfacesDir }
+      : {}),
+    env: {
+      ...process.env,
+      VERONICA_ISOLATED_PREVIEW_ORIGIN: 'https://preview.example.org',
+      CONTROL_PLANE_URL: '/admin',
+    },
+  });
+
+  try {
+    // 1. /diagram-library serves valid base64 Mermaid bundle with immutable cache
+    const diagRes = await fetch(`${handle.baseUrl}/diagram-library`);
+    assert.equal(diagRes.status, 200);
+    assert.match(diagRes.headers.get('content-type') ?? '', /^text\/plain/i);
+    assert.match(diagRes.headers.get('cache-control') ?? '', /immutable/i);
+    const diagBody = await diagRes.text();
+    assert.ok(diagBody.length > 100_000, 'expected non-trivial base64 mermaid payload');
+    assert.match(diagBody, /^[A-Za-z0-9+/]+=*$/);
+
+    // 2. /api/config returns valid non-secret JSON
+    const cfgRes = await fetch(`${handle.baseUrl}/api/config`);
+    assert.equal(cfgRes.status, 200);
+    const cfg = (await cfgRes.json()) as Record<string, unknown>;
+    assert.equal(cfg.isolatedPreviewOrigin, 'https://preview.example.org');
+    assert.equal(cfg.controlPlaneUrl, '/admin');
+    assert.equal(cfg.platformApiEnabled, true);
+
+    // 3. /api/config/ui-capabilities returns schema-valid UiCapabilityManifestV1 JSON
+    const manifestRes = await fetch(`${handle.baseUrl}/api/config/ui-capabilities`);
+    assert.equal(manifestRes.status, 200);
+    const manifest = (await manifestRes.json()) as {
+      version: number;
+      app_id: string;
+      ui_skills: unknown[];
+      ui_extensions: unknown[];
+    };
+    assert.equal(manifest.version, 1);
+    assert.equal(typeof manifest.app_id, 'string');
+    assert.ok(Array.isArray(manifest.ui_skills));
+    assert.ok(Array.isArray(manifest.ui_extensions));
+
+    if (hasRealDist) {
+      // Manifest auto-loaded from dist/studio/ui-capabilities.manifest.json contains studio capabilities
+      assert.ok(manifest.ui_extensions.length >= 1, 'built studio manifest must include core extensions');
+
+      // 4. /chat -> Studio SPA HTML + hashed JS asset
+      const chatRes = await fetch(`${handle.baseUrl}/chat`);
+      assert.equal(chatRes.status, 200);
+      assert.equal(chatRes.headers.get('x-frame-options'), 'DENY');
+      const chatHtml = await chatRes.text();
+      assert.ok(chatHtml.includes('<title>Veronica Studio</title>'), 'expected studio HTML');
+      const studioAssetMatch = chatHtml.match(/src="(\/assets\/[^"]+\.js)"/);
+      assert.ok(studioAssetMatch, 'expected Vite hashed JS entry in studio index.html');
+      const studioAssetRes = await fetch(`${handle.baseUrl}${studioAssetMatch[1]}`);
+      assert.equal(studioAssetRes.status, 200);
+      assert.match(studioAssetRes.headers.get('cache-control') ?? '', /immutable/i);
+      const studioJs = await studioAssetRes.text();
+      assert.ok(studioJs.length > 10_000);
+
+      // 5. /admin/tenants -> Control Plane SPA HTML + hashed /admin/assets/*.js
+      const adminRes = await fetch(`${handle.baseUrl}/admin/tenants`);
+      assert.equal(adminRes.status, 200);
+      const adminHtml = await adminRes.text();
+      assert.ok(adminHtml.includes('<title>Veronica Control Plane</title>'), 'expected control-plane HTML');
+      const adminAssetMatch = adminHtml.match(/src="(\/admin\/assets\/[^"]+\.js)"/);
+      assert.ok(adminAssetMatch, 'expected Vite hashed JS entry under /admin/assets/ in control-plane index.html');
+      const adminAssetRes = await fetch(`${handle.baseUrl}${adminAssetMatch[1]}`);
+      assert.equal(adminAssetRes.status, 200);
+      assert.match(adminAssetRes.headers.get('cache-control') ?? '', /immutable/i);
+      const adminJs = await adminAssetRes.text();
+      assert.ok(adminJs.length > 10_000);
+      assert.equal(adminJs.includes('monaco-editor'), false, 'control-plane bundle must not include monaco-editor');
+
+      // 6. /share/abc -> Public Surfaces SPA HTML + hashed /_public/assets/*.js
+      const shareRes = await fetch(`${handle.baseUrl}/share/abc`);
+      assert.equal(shareRes.status, 200);
+      const shareHtml = await shareRes.text();
+      assert.ok(shareHtml.includes('<title>Veronica Public Surface</title>'), 'expected public-surfaces HTML');
+      const pubAssetMatch = shareHtml.match(/src="(\/_public\/assets\/[^"]+\.js)"/);
+      assert.ok(pubAssetMatch, 'expected Vite hashed JS entry under /_public/assets/ in public-surfaces index.html');
+      const pubAssetRes = await fetch(`${handle.baseUrl}${pubAssetMatch[1]}`);
+      assert.equal(pubAssetRes.status, 200);
+      assert.match(pubAssetRes.headers.get('cache-control') ?? '', /immutable/i);
+      const pubJs = await pubAssetRes.text();
+      assert.ok(pubJs.length > 10_000);
+      assert.equal(pubJs.includes('monaco-editor'), false, 'public-surfaces bundle must not include monaco-editor');
+
+      // 7. /p/abc -> Public Surfaces SPA HTML WITH strict /p/* isolation headers
+      const handoffRes = await fetch(`${handle.baseUrl}/p/abc`);
+      assert.equal(handoffRes.status, 200);
+      assert.equal(handoffRes.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(handoffRes.headers.get('cache-control'), 'no-store, private');
+      assert.equal(handoffRes.headers.get('x-robots-tag'), 'noindex, nofollow');
+      assert.equal(handoffRes.headers.get('x-frame-options'), 'DENY');
+      const handoffHtml = await handoffRes.text();
+      assert.ok(handoffHtml.includes('<title>Veronica Public Surface</title>'));
+    }
+  } finally {
+    await handle.close();
+  }
+});

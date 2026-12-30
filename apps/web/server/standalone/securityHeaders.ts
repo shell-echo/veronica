@@ -11,7 +11,7 @@ export function isPublicHandoffPagePath(pathname: string): boolean {
 }
 
 /**
- * Compute security headers matching `apps/web/next.config.ts` and `lib/security/csp.ts`.
+ * Compute baseline security headers for the standalone BFF and all co-hosted SPAs.
  *
  * - All routes receive `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
  *   `Referrer-Policy`, and `Content-Security-Policy-Report-Only`.

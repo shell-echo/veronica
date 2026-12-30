@@ -1,7 +1,4 @@
-'use client';
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import {
   AppWindow,
   ExternalLink,
@@ -1187,19 +1184,19 @@ export function TenantApplicationsPanel({
               <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
                 {app.state === 'active' && (
                   <>
-                    <Link
+                    <a
                       href={`/workspace?app=${encodeURIComponent(app.app_id)}`}
                       className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                       {t('admin.applications.openWorkspace')}
                       <ExternalLink className="size-3" />
-                    </Link>
-                    <Link
+                    </a>
+                    <a
                       href={`/capabilities?app=${encodeURIComponent(app.app_id)}`}
                       className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
                     >
                       {t('admin.applications.openCapabilities')}
-                    </Link>
+                    </a>
                   </>
                 )}
                 {canManage && (

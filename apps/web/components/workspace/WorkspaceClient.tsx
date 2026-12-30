@@ -1,8 +1,6 @@
-'use client';
-
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Link, useNavigate } from 'react-router';
+import { isCrossSpaHref } from '@/lib/shellConfig';
 import { toast } from '@/lib/toast';
 import {
   Archive,
@@ -530,7 +528,7 @@ export function WorkspaceClient({
   initialProjectId = '',
 }: WorkspaceClientProps) {
   const { t, locale } = useI18n();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [workspaceView, setWorkspaceView] = useState<WorkspaceModuleView>(initialView);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(initialProjectId);
   const [activeDraftProjectId, setActiveDraftProjectId] = useState<string>('');
@@ -7568,7 +7566,7 @@ export function WorkspaceClient({
           tabIndex={-1}
           data-testid="chat-message-stream"
           data-pinned={chatScroll.pinned ? 'true' : 'false'}
-          className="@container min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] px-3 pt-5 pb-[calc(var(--composer-height,9rem)+1.5rem)] scroll-pb-[calc(var(--composer-height,9rem)+1.5rem)] outline-none sm:px-5 lg:px-6"
+          className="@container app-scroll-viewport-symmetric min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] px-3 pt-5 pb-[calc(var(--composer-height,9rem)+1.5rem)] scroll-pb-[calc(var(--composer-height,9rem)+1.5rem)] outline-none sm:px-5 lg:px-6"
         >
           <div ref={chatScroll.contentRef} className="mx-auto w-full min-w-0 max-w-3xl space-y-5">
             {sessionDetail?.tombstone_digest ? (
@@ -8581,7 +8579,7 @@ export function WorkspaceClient({
                       )}
                       <div className="mt-1.5 border-t pt-1.5">
                         <Link
-                          href={activeAppId ? `/capabilities?app=${encodeURIComponent(activeAppId)}` : '/capabilities'}
+                          to={activeAppId ? `/capabilities?app=${encodeURIComponent(activeAppId)}` : '/capabilities'}
                           className="flex items-center justify-between rounded-md px-2 py-1 text-[11px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                         >
                           <span>{t('workspace.composer.manageCapabilities')}</span>
@@ -9892,7 +9890,11 @@ export function WorkspaceClient({
           setRightCanvasOpen((v) => !v);
         }}
         onNavigate={(href) => {
-          router.push(href);
+          if (isCrossSpaHref(href, 'studio')) {
+            window.location.assign(href);
+          } else {
+            navigate(href);
+          }
         }}
       />
     </div>

@@ -11,7 +11,7 @@ import {
   ShieldCheck,
   Sun,
 } from 'lucide-react';
-import studioConfig from '@/studio.config';
+import { useShellConfig } from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -35,6 +35,7 @@ const KNOWN_PERSONA_IDS = new Set(['platform-admin', 'tenant-admin', 'agent-oper
  * sidebar-08 surface tokens (bg-sidebar outer canvas + elevated bg-background card).
  */
 export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
+  const { branding } = useShellConfig();
   const { t, locale, toggleLocale } = useI18n();
   const { theme, cycleTheme } = useTheme();
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -116,19 +117,18 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
             <div className="flex flex-col justify-center p-6 sm:p-8">
               <div className="mb-6 space-y-1.5">
                 <div className="flex items-center gap-2 md:hidden">
-                  {studioConfig.branding.logoImageUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
+                  {branding.logoImageUrl ? (
                     <img
-                      src={studioConfig.branding.logoImageUrl}
-                      alt={studioConfig.branding.productName}
+                      src={branding.logoImageUrl}
+                      alt={branding.productName}
                       className="size-7 shrink-0 rounded-lg object-contain"
                     />
                   ) : (
                     <div className="flex size-7 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
-                      {studioConfig.branding.logoText}
+                      {branding.logoText}
                     </div>
                   )}
-                  <span className="text-sm font-semibold tracking-tight">{studioConfig.branding.productName}</span>
+                  <span className="text-sm font-semibold tracking-tight">{branding.productName}</span>
                 </div>
                 <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">
                   {t('login.title')}
@@ -267,21 +267,20 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
               />
 
               <div className="relative flex items-center gap-2.5">
-                {studioConfig.branding.logoImageUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
+                {branding.logoImageUrl ? (
                   <img
-                    src={studioConfig.branding.logoImageUrl}
-                    alt={studioConfig.branding.productName}
+                    src={branding.logoImageUrl}
+                    alt={branding.productName}
                     className="size-9 shrink-0 rounded-xl object-contain"
                   />
                 ) : (
                   <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-xs font-bold text-primary-foreground">
-                    {studioConfig.branding.logoText}
+                    {branding.logoText}
                   </div>
                 )}
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold tracking-tight text-foreground">
-                    {studioConfig.branding.productName}
+                    {branding.productName}
                   </div>
                   <div className="truncate text-[11px] text-muted-foreground">
                     {isZh ? '多租户智能体平台' : 'Enterprise Agent Platform'}
@@ -291,7 +290,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
 
               <div className="relative my-8 space-y-5">
                 <p className="text-sm font-medium leading-relaxed text-foreground/90">
-                  {studioConfig.branding.tagline}
+                  {branding.tagline}
                 </p>
                 <ul className="space-y-2.5 text-xs text-muted-foreground">
                   <li className="flex items-start gap-2.5">

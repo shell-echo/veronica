@@ -77,7 +77,7 @@ function collectDefaultExtraOrigins(env: Record<string, string | undefined> = pr
  * Host Content-Security-Policy (Report-Only) builder for Veronica Studio (P2-05).
  *
  * Compatible with:
- * - Next.js hydration inline scripts & styles
+ * - Vite 8 SPA pre-paint inline theme/locale bootstrap scripts & Tailwind v4 styles
  * - Collabora WOPI cross-origin form POST (`form-action`) & iframe (`frame-src`)
  * - ONLYOFFICE `srcDoc` iframe (parent CSP inherited by `about:srcdoc`, supporting configured Office origins)
  * - Monaco Web Workers (`worker-src blob:`)

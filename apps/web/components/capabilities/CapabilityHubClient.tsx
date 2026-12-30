@@ -1,7 +1,5 @@
-'use client';
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import {
   ArrowLeft,
   BarChart3,
@@ -11,7 +9,6 @@ import {
   ExternalLink,
   FileText,
   FolderArchive,
-  Plus,
   Puzzle,
   RefreshCw,
   Search,
@@ -22,6 +19,7 @@ import {
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText, type SkillCategory } from '@/plugins/registry';
+import { useShellConfig } from '@/lib/shellConfig';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -32,7 +30,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
-import { Switch } from '@/components/ui/switch';
 import {
   SidebarContent,
   SidebarFooter,
@@ -46,14 +43,11 @@ import {
   CapabilityDetailDialog,
   type CapabilityDetailItem,
 } from '@/components/capabilities/CapabilityDetailDialog';
-import { TenantCapabilityEditorDialog } from '@/components/capabilities/TenantCapabilityEditorDialog';
 import {
   type ActiveTenantExtensionEntry,
   type ActiveTenantSkillEntry,
   type DeclarativeExtensionSpec,
-  type TenantCapabilityDefinitionItem,
   type TenantCapabilityDefinitionsResponse,
-  type TenantCapabilityKind,
   type TenantSkillSpec,
 } from '@/lib/capabilities/runtimeCatalog';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
@@ -251,11 +245,12 @@ export function CapabilityHubClient({
   onUseSkillInWorkspace,
 }: CapabilityHubClientProps) {
   const { t, locale } = useI18n();
+  const { controlPlaneUrl } = useShellConfig();
+  const controlPlaneAuthoringUrl = `${controlPlaneUrl}${controlPlaneUrl.includes('?') ? '&' : '?'}tab=tenant-capabilities`;
   const [activeTab, setActiveTab] = useState<HubTab>('tools');
   const [statusFilter, setStatusFilter] = useState<'all' | CatalogState>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'platform' | 'tenant'>('all');
   const [categoryFilter, setCategoryFilter] = useState<'all' | SkillCategory>('all');
-  const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null);
   const [selectedAppId, setSelectedAppId] = useState<string>(initialAppId ?? '');
@@ -268,11 +263,6 @@ export function CapabilityHubClient({
   }, []);
   const [selectedDetail, setSelectedDetail] = useState<CapabilityDetailItem | null>(null);
   const [tenantDefs, setTenantDefs] = useState<TenantCapabilityDefinitionsResponse | null>(null);
-  const [editorState, setEditorState] = useState<{ open: boolean; kind: TenantCapabilityKind; resourceId: string | null }>({
-    open: false,
-    kind: 'skill',
-    resourceId: null,
-  });
 
   const identityKey = `${sessionInfo.session?.tenantId ?? ''}:${sessionInfo.session?.principalId ?? ''}:${(
     sessionInfo.tenantPermissions ?? []
@@ -417,63 +407,6 @@ export function CapabilityHubClient({
       (item) => matchesState(item.catalog_state) && matchesText(item.id, item.name, item.description, item.risk_tier),
     );
   }, [catalog, catalogReady, matchesState, matchesText]);
-
-  const handleQuickToggleTenantCapability = useCallback(
-    async (item: {
-      kind: TenantCapabilityKind;
-      resourceId: string;
-      state: string;
-      generation: number;
-      activeRevisionId: string | null;
-      latestRevisionId: string;
-    }) => {
-      if (!canManageCapabilities || item.state === 'archived' || togglingKey) return;
-      const opKey = `${item.kind}:${item.resourceId}`;
-      setTogglingKey(opKey);
-      setError(null);
-      try {
-        if (item.state === 'active') {
-          const res = await apiJson(
-            `/api/tenant/capabilities/definitions/${encodeURIComponent(item.kind)}/${encodeURIComponent(item.resourceId)}/disable`,
-            {
-              method: 'POST',
-              csrfToken: sessionInfo.csrfToken ?? '',
-              body: { expected_generation: item.generation, reason: 'quick toggle disable in capability hub' },
-            },
-          );
-          if (!res.ok) {
-            toast.error(res.error || t('capabilities.editor.actionFailed'));
-            return;
-          }
-          toast.success(t('capabilities.editor.disabledNotice'));
-        } else {
-          const targetRev = item.activeRevisionId ?? item.latestRevisionId;
-          const res = await apiJson(
-            `/api/tenant/capabilities/definitions/${encodeURIComponent(item.kind)}/${encodeURIComponent(item.resourceId)}/publish`,
-            {
-              method: 'POST',
-              csrfToken: sessionInfo.csrfToken ?? '',
-              body: {
-                expected_generation: item.generation,
-                revision_id: targetRev,
-                reason: 'quick toggle publish in capability hub',
-              },
-            },
-          );
-          if (!res.ok) {
-            toast.error(res.error || t('capabilities.editor.publishFailed'));
-            return;
-          }
-          toast.success(t('capabilities.editor.publishedNotice', { rev: targetRev }));
-        }
-        await loadCatalog();
-        onCatalogMutated?.();
-      } finally {
-        setTogglingKey(null);
-      }
-    },
-    [canManageCapabilities, togglingKey, sessionInfo.csrfToken, loadCatalog, onCatalogMutated, t],
-  );
 
   const tenantSkillItems = useMemo(() => {
     if (!catalogReady) return [];
@@ -866,13 +799,13 @@ export function CapabilityHubClient({
                     <p className="text-xs text-muted-foreground">{t('capabilities.sandboxes.connectionsDesc')}</p>
                   </div>
                   {canManageSandboxes && (
-                    <Link
-                      href="/admin"
+                    <a
+                      href={controlPlaneUrl}
                       className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
                       <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
                       <ExternalLink className="size-3" />
-                    </Link>
+                    </a>
                   )}
                 </div>
 
@@ -1046,15 +979,13 @@ export function CapabilityHubClient({
                     <p className="text-xs text-muted-foreground">{t('capabilities.skills.tenantDesc')}</p>
                   </div>
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 gap-1.5 text-xs"
-                      onClick={() => setEditorState({ open: true, kind: 'skill', resourceId: null })}
+                    <a
+                      href={controlPlaneAuthoringUrl}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
-                      <Plus className="size-3.5" />
-                      {t('capabilities.editor.newSkillBtn')}
-                    </Button>
+                      <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
+                      <ExternalLink className="size-3" />
+                    </a>
                   )}
                 </div>
                 {initialLoading ? (
@@ -1070,20 +1001,10 @@ export function CapabilityHubClient({
                     {tenantSkillItems.map((sk) => {
                       const vis = categoryIconVisual(sk.spec?.category);
                       const isLive = sk.state === 'active';
-                      const opKey = `skill:${sk.resourceId}`;
                       return (
                       <div
                         key={sk.resourceId}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditorState({ open: true, kind: 'skill', resourceId: sk.resourceId })}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setEditorState({ open: true, kind: 'skill', resourceId: sk.resourceId });
-                          }
-                        }}
-                        className="flex min-w-0 cursor-pointer flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
+                        className="flex min-w-0 flex-col justify-between gap-3 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="space-y-2.5">
                           <div className="flex items-start justify-between gap-2">
@@ -1120,42 +1041,27 @@ export function CapabilityHubClient({
                               (onUseSkillInWorkspace ? (
                                 <button
                                   type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onUseSkillInWorkspace(sk.resourceId, true);
-                                  }}
+                                  onClick={() => onUseSkillInWorkspace(sk.resourceId, true)}
                                   className="cursor-pointer text-xs font-medium text-primary hover:underline"
                                 >
                                   {t('capabilities.skills.openInWorkspace')}
                                 </button>
                               ) : (
                                 <Link
-                                  href={`/workspace?tenant_skill=${encodeURIComponent(sk.resourceId)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
-                                  onClick={(e) => e.stopPropagation()}
+                                  to={`/workspace?tenant_skill=${encodeURIComponent(sk.resourceId)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
                                   className="text-xs font-medium text-primary hover:underline"
                                 >
                                   {t('capabilities.skills.openInWorkspace')}
                                 </Link>
                               ))}
-                            {canManageCapabilities && !selectedAppId && sk.state !== 'archived' && (
-                              <div onClick={(e) => e.stopPropagation()}>
-                                <Switch
-                                  size="sm"
-                                  checked={isLive}
-                                  disabled={togglingKey === opKey}
-                                  aria-label={isLive ? t('capabilities.inlineToggle.enabled') : t('capabilities.inlineToggle.disabled')}
-                                  onCheckedChange={() =>
-                                    void handleQuickToggleTenantCapability({
-                                      kind: 'skill',
-                                      resourceId: sk.resourceId,
-                                      state: sk.state,
-                                      generation: sk.generation,
-                                      activeRevisionId: sk.activeRevisionId,
-                                      latestRevisionId: sk.latestRevisionId,
-                                    })
-                                  }
-                                />
-                              </div>
+                            {canManageCapabilities && (
+                              <a
+                                href={controlPlaneAuthoringUrl}
+                                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+                              >
+                                <span>{t('capabilities.editor.manageLink')}</span>
+                                <ExternalLink className="size-3" />
+                              </a>
                             )}
                           </div>
                         </div>
@@ -1308,7 +1214,7 @@ export function CapabilityHubClient({
                               </button>
                             ) : (
                               <Link
-                                href={`/workspace?skill=${encodeURIComponent(sk.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                                to={`/workspace?skill=${encodeURIComponent(sk.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
                                 onClick={(e) => e.stopPropagation()}
                                 className="text-xs font-medium text-primary hover:underline"
                               >
@@ -1339,15 +1245,13 @@ export function CapabilityHubClient({
                     <p className="text-xs text-muted-foreground">{t('capabilities.extensions.tenantDesc')}</p>
                   </div>
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-8 gap-1.5 text-xs"
-                      onClick={() => setEditorState({ open: true, kind: 'extension', resourceId: null })}
+                    <a
+                      href={controlPlaneAuthoringUrl}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
-                      <Plus className="size-3.5" />
-                      {t('capabilities.editor.newExtBtn')}
-                    </Button>
+                      <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
+                      <ExternalLink className="size-3" />
+                    </a>
                   )}
                 </div>
                 {initialLoading ? (
@@ -1362,20 +1266,10 @@ export function CapabilityHubClient({
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {tenantExtItems.map((ext) => {
                       const isLive = ext.state === 'active';
-                      const opKey = `extension:${ext.resourceId}`;
                       return (
                       <div
                         key={ext.resourceId}
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId })}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setEditorState({ open: true, kind: 'extension', resourceId: ext.resourceId });
-                          }
-                        }}
-                        className="flex min-w-0 cursor-pointer flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
+                        className="flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-xl border bg-card p-3.5 text-left shadow-2xs transition-colors hover:border-primary/40 hover:bg-accent/20 sm:p-4"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex min-w-0 flex-1 items-center gap-2.5">
@@ -1405,31 +1299,15 @@ export function CapabilityHubClient({
                             <span className={cn('size-1.5 rounded-full', isLive ? 'bg-emerald-500' : 'bg-amber-500')} />
                             {t(`capabilities.editor.state.${ext.state}` as Parameters<typeof t>[0])}
                           </span>
-                          <div className="flex items-center gap-2.5">
-                            <span className="text-[11px] font-medium text-primary">
-                              {canManageCapabilities ? t('capabilities.editor.manageLink') : t('capabilities.detail.viewDetail')}
-                            </span>
-                            {canManageCapabilities && !selectedAppId && ext.state !== 'archived' && (
-                              <div onClick={(e) => e.stopPropagation()}>
-                                <Switch
-                                  size="sm"
-                                  checked={isLive}
-                                  disabled={togglingKey === opKey}
-                                  aria-label={isLive ? t('capabilities.inlineToggle.enabled') : t('capabilities.inlineToggle.disabled')}
-                                  onCheckedChange={() =>
-                                    void handleQuickToggleTenantCapability({
-                                      kind: 'extension',
-                                      resourceId: ext.resourceId,
-                                      state: ext.state,
-                                      generation: ext.generation,
-                                      activeRevisionId: ext.activeRevisionId,
-                                      latestRevisionId: ext.latestRevisionId,
-                                    })
-                                  }
-                                />
-                              </div>
-                            )}
-                          </div>
+                          {canManageCapabilities && (
+                            <a
+                              href={controlPlaneAuthoringUrl}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            >
+                              <span>{t('capabilities.editor.manageLink')}</span>
+                              <ExternalLink className="size-3" />
+                            </a>
+                          )}
                         </div>
                       </div>
                       );
@@ -1498,19 +1376,6 @@ export function CapabilityHubClient({
               )}
             </div>
           )}
-          <TenantCapabilityEditorDialog
-            open={editorState.open}
-            tenantId={sessionInfo.session?.tenantId ?? ''}
-            kind={editorState.kind}
-            resourceId={editorState.resourceId}
-            csrf={sessionInfo.csrfToken ?? ''}
-            canManage={canManageCapabilities}
-            onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
-            onChanged={async () => {
-              await loadCatalog();
-              onCatalogMutated?.();
-            }}
-          />
           <CapabilityDetailDialog
             selected={selectedDetail}
             onClose={() => setSelectedDetail(null)}
@@ -1610,7 +1475,7 @@ export function CapabilityHubClient({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={selectedAppId ? `/library?app=${encodeURIComponent(selectedAppId)}` : '/library'}>
+                  <Link to={selectedAppId ? `/library?app=${encodeURIComponent(selectedAppId)}` : '/library'}>
                     <FolderArchive className="size-4" />
                     <span>{t('library.navLabel')}</span>
                   </Link>
@@ -1618,7 +1483,7 @@ export function CapabilityHubClient({
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={selectedAppId ? `/workspace?app=${encodeURIComponent(selectedAppId)}` : '/workspace'}>
+                  <Link to={selectedAppId ? `/workspace?app=${encodeURIComponent(selectedAppId)}` : '/workspace'}>
                     <ArrowLeft className="size-4" />
                     <span>{t('capabilities.backToWorkspace')}</span>
                   </Link>

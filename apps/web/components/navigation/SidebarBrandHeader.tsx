@@ -1,9 +1,6 @@
-'use client';
-
 import React from 'react';
-import Link from 'next/link';
 import { Layers2, PanelsTopLeft } from 'lucide-react';
-import studioConfig from '@/studio.config';
+import { useShellConfig } from '@/lib/shellConfig';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -32,8 +29,9 @@ export function canAccessControlPlane(sessionInfo: SessionInfoResponse): boolean
 
 /**
  * Shared shadcn/ui sidebar-08 brand anchor & segmented Workspace / Control Plane switcher.
- * The brand mark itself is intentionally non-navigable; authorized operators switch planes
- * via the symmetrical 2-option segmented control directly beneath it.
+ * Cross-plane links use standard document anchors (`<a>`) so switching between the Studio SPA
+ * and the independent Control Plane SPA (co-hosted `/admin` or split-origin `controlPlaneUrl`)
+ * loads the target bundle cleanly.
  */
 export function SidebarBrandHeader({
   scope,
@@ -42,6 +40,7 @@ export function SidebarBrandHeader({
   className,
 }: SidebarBrandHeaderProps) {
   const { t } = useI18n();
+  const { branding, workspaceUrl, controlPlaneUrl } = useShellConfig();
   const showPlaneSwitcher = canAccessControlPlane(sessionInfo);
   const subtitle = showPlaneSwitcher
     ? (sessionInfo.session?.tenantId ?? t('shell.nav.workspace'))
@@ -58,21 +57,20 @@ export function SidebarBrandHeader({
     <div className={cn('space-y-2', className)}>
       <div className="flex items-center gap-1">
         <div className="flex min-w-0 flex-1 select-none items-center gap-2.5 rounded-lg px-2 py-1 text-left">
-          {studioConfig.branding.logoImageUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
+          {branding.logoImageUrl ? (
             <img
-              src={studioConfig.branding.logoImageUrl}
-              alt={studioConfig.branding.productName}
+              src={branding.logoImageUrl}
+              alt={branding.productName}
               className="size-7 shrink-0 rounded-lg object-contain"
             />
           ) : (
             <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground shadow-2xs">
-              {studioConfig.branding.logoText}
+              {branding.logoText}
             </div>
           )}
           <div className="grid min-w-0 flex-1 text-left leading-tight">
             <span className="truncate text-sm font-semibold tracking-tight text-sidebar-foreground">
-              {studioConfig.branding.productName}
+              {branding.productName}
             </span>
             <span className="truncate font-mono text-[11px] text-muted-foreground">{subtitle}</span>
           </div>
@@ -97,8 +95,8 @@ export function SidebarBrandHeader({
               <span className="truncate">{t('shell.nav.workspace')}</span>
             </span>
           ) : (
-            <Link
-              href="/chat"
+            <a
+              href={workspaceUrl}
               className={cn(
                 'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
                 inactivePillClass,
@@ -106,7 +104,7 @@ export function SidebarBrandHeader({
             >
               <PanelsTopLeft className="size-3.5 shrink-0" />
               <span className="truncate">{t('shell.nav.workspace')}</span>
-            </Link>
+            </a>
           )}
 
           {scope === 'admin' ? (
@@ -121,8 +119,8 @@ export function SidebarBrandHeader({
               <span className="truncate">{t('shell.nav.admin')}</span>
             </span>
           ) : (
-            <Link
-              href="/admin"
+            <a
+              href={controlPlaneUrl}
               className={cn(
                 'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
                 inactivePillClass,
@@ -130,7 +128,7 @@ export function SidebarBrandHeader({
             >
               <Layers2 className="size-3.5 shrink-0" />
               <span className="truncate">{t('shell.nav.admin')}</span>
-            </Link>
+            </a>
           )}
         </nav>
       )}

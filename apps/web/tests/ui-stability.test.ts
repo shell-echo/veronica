@@ -10,7 +10,7 @@ function readWebFile(relPath: string): string {
 }
 
 test('globals.css defines stable scroll-gutter utilities and wires pre-paint splitter width vars', () => {
-  const css = readWebFile('app/globals.css');
+  const css = readWebFile('styles/globals.css');
 
   assert.match(
     css,
@@ -134,21 +134,31 @@ test('CapabilityHubClient contains all card types with min-w-0 + overflow-hidden
 });
 
 test('Cold-load locale sync, shell skeleton, and fixed-layout table support prevent first-frame and edit reflows', () => {
-  const layoutSrc = readWebFile('app/layout.tsx');
+  const studioHtml = readWebFile('spa/studio/index.html');
   const i18nSrc = readWebFile('lib/i18n/I18nProvider.tsx');
+  const themeSrc = readWebFile('lib/theme/ThemeProvider.tsx');
   const shellSrc = readWebFile('components/navigation/StudioShell.tsx');
   const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
+  const workspaceSrc = readWebFile('components/workspace/WorkspaceClient.tsx');
   const tableSrc = readWebFile('components/ui/table.tsx');
 
-  // Server-side initial locale resolution avoids post-paint EN -> zh-CN flash and hydration mismatch
-  assert.match(layoutSrc, /cookies,\s*headers/);
-  assert.match(layoutSrc, /<html lang=\{initialLocale\}/);
-  assert.match(layoutSrc, /<I18nProvider defaultLocale=\{initialLocale\}/);
-  assert.ok(layoutSrc.includes('--ws-left-w'), 'layout.tsx init script must populate --ws-left-w');
-  assert.ok(layoutSrc.includes('--ws-right-w'), 'layout.tsx init script must populate --ws-right-w');
+  // Pre-paint inline script populates theme, locale, and splitter CSS variables before mount
+  assert.ok(studioHtml.includes('--ws-left-w'), 'spa/studio/index.html init script must populate --ws-left-w');
+  assert.ok(studioHtml.includes('--ws-right-w'), 'spa/studio/index.html init script must populate --ws-right-w');
 
-  assert.match(i18nSrc, /useIsomorphicLayoutEffect/);
+  // Pure SPA resolves initial locale & theme synchronously on initial render (zero EN->ZH or dark-icon flash)
+  assert.match(i18nSrc, /resolveInitialClientLocale/);
+  assert.match(i18nSrc, /useState<Locale>\(\(\) => resolveInitialClientLocale\(defaultLocale\)\)/);
   assert.match(i18nSrc, /persistLocaleCookie/);
+  assert.match(themeSrc, /useState<ThemeMode>\(\(\) => readStoredThemeMode\(\)\)/);
+  assert.match(themeSrc, /useState<ResolvedTheme>\(\(\) =>/);
+
+  // Chat stream applies symmetric scrollbar gutter so messages stay aligned with the floating composer
+  assert.match(
+    workspaceSrc,
+    /data-testid="chat-message-stream"[\s\S]{0,200}app-scroll-viewport-symmetric/,
+    'WorkspaceClient chat-message-stream must apply app-scroll-viewport-symmetric',
+  );
 
   // StudioShell renders layout-preserving skeleton using pre-paint --ws-left-w instead of bare loading text
   assert.match(shellSrc, /data-testid="studio-shell-skeleton"/);
@@ -162,7 +172,7 @@ test('Cold-load locale sync, shell skeleton, and fixed-layout table support prev
 });
 
 test('Dynamic counters/timers enforce tabular-nums and owned views eliminate broad transition-all', () => {
-  const handoffSrc = readWebFile('app/p/[token]/PublicHandoffClient.tsx');
+  const handoffSrc = readWebFile('components/handoff/PublicHandoffClient.tsx');
   const traceSrc = readWebFile('components/workspace/ToolExecutionTrace.tsx');
   const librarySrc = readWebFile('components/library/ArtifactsLibraryClient.tsx');
   const projectsSrc = readWebFile('components/projects/ProjectsHubClient.tsx');

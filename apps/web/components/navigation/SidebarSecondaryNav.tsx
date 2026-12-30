@@ -1,14 +1,11 @@
-'use client';
-
 import React from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import {
   Layers2,
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import studioConfig from '@/studio.config';
-import { resolveLocalizedText } from '@/plugins/registry';
+import { isCrossSpaHref, useShellConfig } from '@/lib/shellConfig';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -31,17 +28,19 @@ export interface SidebarSecondaryNavProps {
  * Hosts authorized custom extension links and the compact runtime/governance status popover.
  */
 export function SidebarSecondaryNav({
+  scope,
   sessionInfo,
   className,
 }: SidebarSecondaryNavProps) {
   const { t, locale } = useI18n();
+  const { navigation } = useShellConfig();
 
   const allPerms = new Set([
     ...(sessionInfo.tenantPermissions ?? []),
     ...(sessionInfo.platformPermissions ?? []),
   ]);
 
-  const customNavItems = studioConfig.navigation.filter((item) => {
+  const customNavItems = navigation.filter((item) => {
     if (item.id === 'workspace' || item.id === 'capabilities' || item.id === 'admin') return false;
     if (item.permission && !allPerms.has(item.permission)) return false;
     return true;
@@ -53,20 +52,33 @@ export function SidebarSecondaryNav({
   const productionApproved = maturity.production_approved === true;
   const formalContractPassed = maturity.formal_contract_gate_passed === true;
   const formalStatusRaw = String(maturity.r36_49_formal_status ?? 'not_executed');
+  const currentApp = scope === 'admin' ? 'control-plane' : 'studio';
 
   return (
     <div className={cn('px-1 pt-2', className)}>
       <SidebarMenu>
-        {customNavItems.map((item) => (
-          <SidebarMenuItem key={item.id}>
-            <SidebarMenuButton asChild size="sm" className="text-muted-foreground hover:text-sidebar-foreground">
-              <Link href={item.href}>
-                <Layers2 className="size-3.5" />
-                <span>{resolveLocalizedText(item.localizedLabel ?? item.label, locale)}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        ))}
+        {customNavItems.map((item) => {
+          const rawLabel = item.localizedLabel ?? item.label;
+          const labelText = typeof rawLabel === 'string' ? rawLabel : (rawLabel[locale] ?? rawLabel.en);
+          const useAnchor = item.external || isCrossSpaHref(item.href, currentApp);
+          return (
+            <SidebarMenuItem key={item.id}>
+              <SidebarMenuButton asChild size="sm" className="text-muted-foreground hover:text-sidebar-foreground">
+                {useAnchor ? (
+                  <a href={item.href}>
+                    <Layers2 className="size-3.5" />
+                    <span>{labelText}</span>
+                  </a>
+                ) : (
+                  <Link to={item.href}>
+                    <Layers2 className="size-3.5" />
+                    <span>{labelText}</span>
+                  </Link>
+                )}
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          );
+        })}
 
         <SidebarMenuItem>
           <Popover>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Veronica Public Surface</title>
+    <link rel="icon" href="/icon.png" />
+    <script>
+      (function () {
+        try {
+          var dEl = document.documentElement;
+          var t = localStorage.getItem('veronica_studio_theme') || 'system';
+          var d =
+            t === 'dark' ||
+            (t === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          dEl.classList.toggle('dark', d);
+          dEl.style.colorScheme = d ? 'dark' : 'light';
+          var savedLoc = localStorage.getItem('veronica_studio_locale');
+          if (savedLoc) {
+            var l = savedLoc.trim().toLowerCase().replace(/_/g, '-');
+            var norm =
+              l === 'zh' || l.indexOf('zh-') === 0
+                ? 'zh-CN'
+                : l === 'en' || l.indexOf('en-') === 0
+                  ? 'en'
+                  : null;
+            if (norm) dEl.lang = norm;
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen bg-background text-foreground antialiased">
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

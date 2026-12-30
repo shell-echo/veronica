@@ -1,8 +1,6 @@
-'use client';
-
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import {
   AlertCircle,
   ArrowLeft,
@@ -814,7 +812,7 @@ export function ArtifactsLibraryClient({
                       ) : (
                         <Button type="button" variant="outline" size="xs" className="h-7 gap-1 px-2 text-[11px]" asChild>
                           <Link
-                            href={`/chat/${encodeURIComponent(previewTarget.sessionId)}?artifact=${encodeURIComponent(previewTarget.file.revision_id)}${appId ? `&app=${encodeURIComponent(appId)}` : ''}`}
+                            to={`/chat/${encodeURIComponent(previewTarget.sessionId)}?artifact=${encodeURIComponent(previewTarget.file.revision_id)}${appId ? `&app=${encodeURIComponent(appId)}` : ''}`}
                           >
                             <ExternalLink className="size-3" />
                             <span className="hidden sm:inline">{t('library.openSession')}</span>
@@ -1358,7 +1356,7 @@ export function ArtifactsLibraryClient({
                             </button>
                           ) : (
                             <Link
-                              href={sessionHref}
+                              to={sessionHref}
                               onClick={(e) => e.stopPropagation()}
                               className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground"
                             >
@@ -1445,7 +1443,7 @@ export function ArtifactsLibraryClient({
                         </button>
                       ) : (
                         <Link
-                          href={sessionHref}
+                          to={sessionHref}
                           onClick={(e) => e.stopPropagation()}
                           className="text-muted-foreground hover:text-foreground"
                         >
@@ -1554,7 +1552,7 @@ export function ArtifactsLibraryClient({
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={appId ? `/projects?app=${encodeURIComponent(appId)}` : '/projects'}>
+                  <Link to={appId ? `/projects?app=${encodeURIComponent(appId)}` : '/projects'}>
                     <FolderKanban className="size-4" />
                     <span>{zh ? '项目空间' : 'Projects'}</span>
                   </Link>
@@ -1562,7 +1560,7 @@ export function ArtifactsLibraryClient({
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={appId ? `/capabilities?app=${encodeURIComponent(appId)}` : '/capabilities'}>
+                  <Link to={appId ? `/capabilities?app=${encodeURIComponent(appId)}` : '/capabilities'}>
                     <Blocks className="size-4" />
                     <span>{t('capabilities.title')}</span>
                   </Link>
@@ -1570,7 +1568,7 @@ export function ArtifactsLibraryClient({
               </SidebarMenuItem>
               <SidebarMenuItem>
                 <SidebarMenuButton asChild>
-                  <Link href={appId ? `/chat?app=${encodeURIComponent(appId)}` : '/chat'}>
+                  <Link to={appId ? `/chat?app=${encodeURIComponent(appId)}` : '/chat'}>
                     <ArrowLeft className="size-4" />
                     <span>{t('capabilities.backToWorkspace')}</span>
                   </Link>

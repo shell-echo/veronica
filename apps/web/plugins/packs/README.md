@@ -6,10 +6,10 @@ This directory registers **opt-in first-party vertical plugin packs** outside `c
 
 | File | Responsibility |
 | :--- | :--- |
-| [selection.ts](selection.ts) | Pure React-free/DOM-free parser for `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (`OFFICIAL_PLUGIN_PACK_IDS`, `parseOfficialPluginPackSelection`, `resolveEnabledOfficialPluginPackIds`). Rejects unknown or malformed pack IDs fail-closed (`studio-plugin-pack-unknown:<token>`). |
+| [selection.ts](selection.ts) | Pure React-free/DOM-free parser for `VITE_VERONICA_PLUGIN_PACKS` (with legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback) (`OFFICIAL_PLUGIN_PACK_IDS`, `parseOfficialPluginPackSelection`, `resolveEnabledOfficialPluginPackIds`). Rejects unknown or malformed pack IDs fail-closed (`studio-plugin-pack-unknown:<token>`). |
 | [catalog.ts](catalog.ts) | Static map (`OFFICIAL_PLUGIN_PACK_CATALOG`) binding every declared pack ID to its `StudioPlugin` module (`resolveEnabledOfficialPluginPacks`). |
 
-- **Default-Off Upstream**: When `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` is unset or empty, zero optional packs are bundled into the active Studio registry.
+- **Default-Off Upstream**: When `VITE_VERONICA_PLUGIN_PACKS` (and legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`) are unset or empty, zero optional packs are bundled into the active Studio registry.
 - **Two-Layer Governance**: Build-time opt-in only registers a pack in the Studio catalog; runtime visibility, skill exposure, and execution remain strictly gated by `capabilityUiPolicy` and RBAC (`resolveAuthorizedStudioCapabilities`).
 
 ## Available Official Packs
@@ -22,7 +22,7 @@ This directory registers **opt-in first-party vertical plugin packs** outside `c
 Example build-time opt-in:
 
 ```bash
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
+VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
 ```
 
 ## Requirements for Adding a New Official Pack

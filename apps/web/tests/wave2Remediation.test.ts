@@ -163,16 +163,16 @@ test('P1-09: Shared bounded streaming body reader enforces chunked limits withou
 
   // Verify ALL BFF write routes import shared boundedBody reader and login caps at 16 KiB
   const webRoot = resolve(import.meta.dirname, '..');
-  const loginSrc = readFileSync(resolve(webRoot, 'app/api/auth/login/route.ts'), 'utf8');
+  const loginSrc = readFileSync(resolve(webRoot, 'server/api/auth/login/route.ts'), 'utf8');
   assert.ok(loginSrc.includes("from '@/server/http/boundedBody'"));
   assert.ok(loginSrc.includes('16 * 1024'));
   assert.ok(!loginSrc.includes('request.json()'));
 
   for (const rel of [
-    'app/api/platform/[...path]/route.ts',
-    'app/api/stream/[...path]/route.ts',
-    'app/api/tenant/[...path]/route.ts',
-    'app/api/share/[token]/[[...path]]/route.ts',
+    'server/api/platform/[...path]/route.ts',
+    'server/api/stream/[...path]/route.ts',
+    'server/api/tenant/[...path]/route.ts',
+    'server/api/share/[token]/[[...path]]/route.ts',
   ]) {
     const src = readFileSync(resolve(webRoot, rel), 'utf8');
     assert.ok(src.includes("from '@/server/http/boundedBody'"), `${rel} must use shared boundedBody reader`);
@@ -215,7 +215,7 @@ test('P1-13 BFF: share param allowlist rejects thumb+text ambiguity and missing 
   assert.ok(resolveShareUnlockSecret({ STUDIO_SESSION_SECRET: 'strong-secret-0123456789' }) instanceof Buffer);
 
   const webRoot = resolve(import.meta.dirname, '..');
-  const shareRouteSrc = readFileSync(resolve(webRoot, 'app/api/share/[token]/[[...path]]/route.ts'), 'utf8');
+  const shareRouteSrc = readFileSync(resolve(webRoot, 'server/api/share/[token]/[[...path]]/route.ts'), 'utf8');
   assert.ok(shareRouteSrc.includes("share-unlock-signing-secret-missing'), 500") || shareRouteSrc.includes("{ error: 'share-unlock-signing-secret-missing' }, 500"));
 });
 

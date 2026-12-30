@@ -249,8 +249,8 @@ test('Toast error routing replaces native alert() and transient error <Alert> ba
     return out;
   };
 
-  // 1. Zero native window.alert(...) / alert(...) calls in app or components
-  for (const dir of [path.join(webRoot, 'app'), path.join(webRoot, 'components')]) {
+  // 1. Zero native window.alert(...) / alert(...) calls in spa or components
+  for (const dir of [path.join(webRoot, 'spa'), path.join(webRoot, 'components')]) {
     for (const file of walkTsFiles(dir)) {
       const src = fs.readFileSync(file, 'utf8');
       assert.equal(

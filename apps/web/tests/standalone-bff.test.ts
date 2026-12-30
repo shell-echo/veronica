@@ -554,13 +554,13 @@ test('Runtime config & CSP unify isolated preview origin env vars and reject inv
   assert.ok(isoPreviewSrc.includes('areCrossSiteHosts'));
 });
 
-test('Zero next/* imports in server/standalone/** and app/api/config/**', () => {
+test('Zero next/* imports in server/standalone/** and server/api/**', () => {
   const webRoot = resolve(import.meta.dirname, '..');
   const files = [
     ...collectTsFiles(resolve(webRoot, 'server/standalone')),
-    ...collectTsFiles(resolve(webRoot, 'app/api/config')),
+    ...collectTsFiles(resolve(webRoot, 'server/api')),
   ];
-  assert.ok(files.length >= 6, 'expected standalone BFF and config route files');
+  assert.ok(files.length >= 14, 'expected standalone BFF and server/api route files');
   for (const file of files) {
     const src = readFileSync(file, 'utf8');
     assert.equal(

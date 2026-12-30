@@ -1548,19 +1548,28 @@ async function main() {
   console.log('  NOTE: Ephemeral LOCAL DEV MODE — Press Ctrl+C to stop and clean up.');
   console.log('------------------------------------------------------------------------');
 
-  const nextCmd = process.env.VERONICA_DEV_NEXT_MODE === 'start' ? 'start' : 'dev';
-  const nextBin = path.join(webDir, 'node_modules', '.bin', 'next');
-  const webProc = spawn(nextBin, [nextCmd, '--hostname', '127.0.0.1', '--port', String(webPort)], {
+  const webMode =
+    process.env.VERONICA_DEV_WEB_MODE === 'start' || process.env.VERONICA_DEV_NEXT_MODE === 'start'
+      ? 'start'
+      : 'dev';
+  const webEntry =
+    webMode === 'start'
+      ? path.join(webDir, 'server', 'standalone', 'cli.ts')
+      : path.join(webDir, 'scripts', 'dev.mjs');
+  const webProc = spawn(process.execPath, [webEntry], {
     cwd: webDir,
     env: {
       ...process.env,
+      VERONICA_DEV_WEB_PORT: String(webPort),
+      PORT: String(webPort),
       VERONICA_API_BASE_URL: apiBase,
       VERONICA_INTERSERVICE_SECRET: hmacSecret,
       STUDIO_SESSION_SECRET: sessionSecret,
       STUDIO_AUTH_MODE: 'local-dev',
       STUDIO_ENABLE_LOCAL_DEV_AUTH: '1',
       STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1',
-      NEXT_PUBLIC_ALLOW_SANDBOXED_HTML_INTERACTION: '1',
+      VERONICA_ALLOW_SANDBOXED_HTML_INTERACTION: '1',
+      VITE_ALLOW_SANDBOXED_HTML_INTERACTION: '1',
       ...(officeEngineReady ? { VERONICA_OFFICE_PUBLIC_ORIGIN: officePublicOrigin } : {}),
     },
     stdio: 'inherit',

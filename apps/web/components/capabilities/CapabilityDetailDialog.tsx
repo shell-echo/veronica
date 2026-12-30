@@ -1,7 +1,5 @@
-'use client';
-
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import {
   ExternalLink,
   Lock,
@@ -10,6 +8,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import { useShellConfig } from '@/lib/shellConfig';
 import { resolveLocalizedText, type StudioPlugin, type WorkspaceSkill } from '@/plugins/registry';
 import { apiJson } from '@/lib/studioApi';
 import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillNotes';
@@ -123,6 +122,7 @@ export function CapabilityDetailDialog({
   onUseSkillInWorkspace?: (skillId: string) => void;
 }) {
   const { t, locale } = useI18n();
+  const { controlPlaneUrl } = useShellConfig();
   const [busy, setBusy] = useState<string | null>(null);
   const [skillNote, setSkillNote] = useState('');
 
@@ -402,10 +402,10 @@ export function CapabilityDetailDialog({
                       {t('common.disable')}
                     </Button>
                   )}
-                  <Link href="/admin" className="ml-auto inline-flex items-center gap-1 text-primary hover:underline">
+                  <a href={controlPlaneUrl} className="ml-auto inline-flex items-center gap-1 text-primary hover:underline">
                     <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
                     <ExternalLink className="size-3" />
-                  </Link>
+                  </a>
                 </div>
               </>
             )}
@@ -454,10 +454,10 @@ export function CapabilityDetailDialog({
             )}
             {canManageSandboxes && (
               <div className="pt-1">
-                <Link href="/admin" className="inline-flex items-center gap-1 text-primary hover:underline">
+                <a href={controlPlaneUrl} className="inline-flex items-center gap-1 text-primary hover:underline">
                   <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
                   <ExternalLink className="size-3" />
-                </Link>
+                </a>
               </div>
             )}
           </div>
@@ -661,7 +661,7 @@ export function CapabilityDetailDialog({
             ) : (
               <Button asChild size="sm">
                 <Link
-                  href={`/workspace?skill=${encodeURIComponent(selected.item.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
+                  to={`/workspace?skill=${encodeURIComponent(selected.item.id)}${selectedAppId ? `&app=${encodeURIComponent(selectedAppId)}` : ''}`}
                 >
                   <Sparkles className="mr-1.5 size-3.5" />
                   {t('capabilities.skills.openInWorkspace')}

@@ -16,6 +16,7 @@ import {
   Sliders,
   AppWindow,
   Eye,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
@@ -59,6 +60,7 @@ import {
 import { PreviewPolicyCard } from '@/components/admin/PreviewPolicyCard';
 import { StorageConnectionsPanel } from '@/components/admin/StorageConnectionsPanel';
 import { ExternalMcpServersPanel } from '@/components/admin/ExternalMcpServersPanel';
+import { TenantCapabilitiesPanel } from '@/components/admin/TenantCapabilitiesPanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -131,7 +133,7 @@ interface ModelProviderRecord {
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
-type AdminTab =
+export type AdminTab =
   | 'platform-tenants'
   | 'platform-capabilities'
   | 'platform-providers'
@@ -140,19 +142,38 @@ type AdminTab =
   | 'platform-audit'
   | 'tenant-grants'
   | 'tenant-modules'
+  | 'tenant-capabilities'
   | 'tenant-sandboxes'
   | 'tenant-preview'
   | 'tenant-applications'
   | 'tenant-audit';
 
+const VALID_ADMIN_TABS = new Set<AdminTab>([
+  'platform-tenants',
+  'platform-capabilities',
+  'platform-providers',
+  'platform-rbac',
+  'platform-budget',
+  'platform-audit',
+  'tenant-grants',
+  'tenant-modules',
+  'tenant-capabilities',
+  'tenant-sandboxes',
+  'tenant-preview',
+  'tenant-applications',
+  'tenant-audit',
+]);
+
 export function AdminConsoleClient({
   sessionInfo,
   refreshSession,
   onLogout,
+  initialTab,
 }: {
   sessionInfo: SessionInfoResponse;
   refreshSession: () => Promise<void>;
   onLogout?: () => Promise<void>;
+  initialTab?: AdminTab;
 }) {
   const { locale, t } = useI18n();
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -193,7 +214,16 @@ export function AdminConsoleClient({
   const tPerms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
   const hasAnyPlatform = pPerms.size > 0;
 
-  const [tab, setTab] = useState<AdminTab>(hasAnyPlatform ? 'platform-tenants' : 'tenant-grants');
+  const [tab, setTab] = useState<AdminTab>(() => {
+    if (initialTab && VALID_ADMIN_TABS.has(initialTab)) return initialTab;
+    if (typeof window !== 'undefined') {
+      const fromQuery = new URLSearchParams(window.location.search).get('tab');
+      if (fromQuery && VALID_ADMIN_TABS.has(fromQuery as AdminTab)) {
+        return fromQuery as AdminTab;
+      }
+    }
+    return hasAnyPlatform ? 'platform-tenants' : 'tenant-grants';
+  });
   const setError = useCallback((msg: string | null) => {
     if (msg) toast.error(msg);
   }, []);
@@ -713,6 +743,13 @@ export function AdminConsoleClient({
       desc: t('admin.modules.desc'),
       onRefresh: () => void loadTenantModules(),
     },
+    'tenant-capabilities': {
+      title: locale === 'zh-CN' ? '租户技能与扩展编排' : 'Tenant Skills & Extensions',
+      desc:
+        locale === 'zh-CN'
+          ? '创建、发布、停用或回滚租户级声明式技能与扩展版本。'
+          : 'Author, publish, disable, or roll back tenant-scoped declarative skills and extensions.',
+    },
     'tenant-sandboxes': {
       title: t('admin.sandboxes.title'),
       desc: t('admin.sandboxes.desc'),
@@ -814,6 +851,12 @@ export function AdminConsoleClient({
             <SidebarMenu className="flex flex-col gap-0.5">
               {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
               {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
+              {navBtn(
+                'tenant-capabilities',
+                locale === 'zh-CN' ? '技能与扩展' : 'Skills & Extensions',
+                Sparkles,
+                !sessionInfo.rbacEnabled || tPerms.has('capability:read') || tPerms.has('capability:manage'),
+              )}
               {navBtn('tenant-sandboxes', t('admin.tab.sandboxes'), Cpu, !sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage') || tPerms.has('sandbox:catalog:discover'))}
               {navBtn('tenant-preview', t('admin.tab.preview'), Eye, !sessionInfo.rbacEnabled || tPerms.has('capability:read') || tPerms.has('capability:manage') || tPerms.has('sandbox:provider:manage'))}
               {navBtn('tenant-applications', t('admin.tab.applications'), AppWindow, !sessionInfo.rbacEnabled || tPerms.has('application:read') || tPerms.has('application:manage'))}
@@ -1965,6 +2008,15 @@ export function AdminConsoleClient({
               state: item.state,
             }))}
             defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
+          />
+        )}
+
+        {/* TENANT: DECLARATIVE SKILLS & EXTENSIONS AUTHORING */}
+        {tab === 'tenant-capabilities' && (
+          <TenantCapabilitiesPanel
+            tenantId={sessionInfo.session?.tenantId ?? ''}
+            csrf={csrf}
+            canManage={!sessionInfo.rbacEnabled || tPerms.has('capability:manage')}
           />
         )}
 

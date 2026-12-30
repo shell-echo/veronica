@@ -1,6 +1,4 @@
-'use client';
-
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import {
   THEME_STORAGE_KEY,
   nextThemeMode,
@@ -11,6 +9,8 @@ import {
 } from './mode';
 
 export { THEME_STORAGE_KEY, nextThemeMode, normalizeThemeMode, resolveThemeMode, type ResolvedTheme, type ThemeMode };
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 interface ThemeContextValue {
   theme: ThemeMode;
@@ -26,15 +26,30 @@ function resolveSystemTheme(): ResolvedTheme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+function readStoredThemeMode(): ThemeMode {
+  if (typeof window === 'undefined') return 'system';
+  try {
+    return normalizeThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
+  } catch {
+    return 'system';
+  }
+}
+
 function applyThemeToDom(resolved: ResolvedTheme): void {
   if (typeof document === 'undefined') return;
   document.documentElement.classList.toggle('dark', resolved === 'dark');
   document.documentElement.style.colorScheme = resolved;
 }
 
+/**
+ * Pure-SPA ThemeProvider: resolves initial `theme` and `resolvedTheme` synchronously on first
+ * render so dark-mode icons and chrome never flash between light and dark states on cold load.
+ */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<ThemeMode>('system');
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>('light');
+  const [theme, setThemeState] = useState<ThemeMode>(() => readStoredThemeMode());
+  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
+    resolveThemeMode(readStoredThemeMode(), resolveSystemTheme() === 'dark'),
+  );
 
   const syncResolved = useCallback((mode: ThemeMode) => {
     const resolved = resolveThemeMode(mode, resolveSystemTheme() === 'dark');
@@ -42,26 +57,15 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     applyThemeToDom(resolved);
   }, []);
 
-  useEffect(() => {
-    let initial: ThemeMode = 'system';
-    try {
-      initial = normalizeThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
-    } catch {
-      initial = 'system';
-    }
-    setThemeState(initial);
-    syncResolved(initial);
+  useIsomorphicLayoutEffect(() => {
+    applyThemeToDom(resolvedTheme);
+  }, [resolvedTheme]);
 
+  useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onSystemChange = () => {
-      let currentMode: ThemeMode = 'system';
-      try {
-        currentMode = normalizeThemeMode(window.localStorage.getItem(THEME_STORAGE_KEY));
-      } catch {
-        currentMode = 'system';
-      }
-      if (currentMode === 'system') {
+      if (readStoredThemeMode() === 'system') {
         syncResolved('system');
       }
     };

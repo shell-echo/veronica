@@ -67,11 +67,17 @@ export function setRuntimeIsolatedPreviewOrigin(origin: string | null): void {
  */
 export function getDedicatedPreviewOrigin(overrideOrigin?: string): string {
   if (typeof window === 'undefined') return '';
+  const metaEnv =
+    typeof import.meta !== 'undefined'
+      ? (import.meta as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  const procEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
   const candidates = [
     overrideOrigin,
     runtimePreviewOriginCache ?? '',
-    process.env.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '',
-    process.env.NEXT_PUBLIC_PREVIEW_ORIGIN || '',
+    metaEnv?.VITE_ISOLATED_PREVIEW_ORIGIN || '',
+    procEnv?.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '',
+    procEnv?.NEXT_PUBLIC_PREVIEW_ORIGIN || '',
   ];
   for (const candidate of candidates) {
     const validated = validateDedicatedPreviewOrigin(candidate, window.location.hostname);

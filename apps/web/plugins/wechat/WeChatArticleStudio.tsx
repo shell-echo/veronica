@@ -989,6 +989,10 @@ export function WeChatArticleStudio({
     () => (compiled && effectiveAst ? validateWeChatExportPayload('download_html', compiled, effectiveAst.meta.title) : null),
     [compiled, effectiveAst],
   );
+  const jsonlSource = useMemo(
+    () => extractActiveWeChatJsonlSource(snapshots, state.partialLinePreview),
+    [snapshots, state.partialLinePreview],
+  );
 
   const handleCopyInteractiveRichText = async () => {
     if (!canExportCommitted || !compiled || !effectiveAst) {
@@ -1158,10 +1162,6 @@ export function WeChatArticleStudio({
   const degradedBlockIdSet = new Set(compiled.degradedInteractiveBlockIds);
   const palette = resolveWeChatArticleDisplayPalette(basePalette, darkMode);
   const budgetMeter = buildWeChatBudgetMeter(report.metrics.charCount, report.metrics.maxChars);
-  const jsonlSource = useMemo(
-    () => extractActiveWeChatJsonlSource(snapshots, state.partialLinePreview),
-    [snapshots, state.partialLinePreview],
-  );
   const alertMessage = state.hasConflict
     ? state.conflictDetail
     : state.diagnostics.length > 0

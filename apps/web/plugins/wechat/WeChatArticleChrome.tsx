@@ -501,7 +501,7 @@ export function WeChatPcArticleFrame({
             backgroundColor: chrome.sheetBg,
             borderColor: chrome.sheetBorder,
           }}
-          className="sticky top-4 hidden w-[142px] shrink-0 flex-col items-center rounded-[4px] border px-3 py-3.5 text-center shadow-[0_1px_4px_rgba(0,0,0,0.04)] @[845px]:flex"
+          className="sticky top-4 hidden w-[142px] shrink-0 flex-col items-center rounded-[4px] border px-3 py-3.5 text-center shadow-[0_1px_4px_rgba(0,0,0,0.04)] @[880px]:flex"
         >
           <div className="rounded-[4px] bg-white p-1.5 shadow-[0_0_0_1px_rgba(0,0,0,0.05)]">
             <WeChatLocalQrIcon

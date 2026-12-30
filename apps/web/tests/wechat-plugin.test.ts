@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { utf8ByteLength } from '../lib/workspace/htmlCompileUtils.ts';
 import { encodeQrMatrix } from '../lib/workspace/qrSvg.ts';
 import { parseStructuredStreamText } from '../lib/workspace/structuredStream.ts';
 import { toLiveArtifactSnapshot } from '../lib/workspace/liveArtifacts.ts';
@@ -185,10 +186,23 @@ describe('WeChat Authentic Mobile (375px) & PC (677px) Layout Chrome Model', () 
     assert.equal(liveSrc.lines[3].blockType, 'paragraph');
   });
 
-  it('builds Unicode-safe non-URL local QR preview payloads encodable by CAP-05 encodeQrMatrix', () => {
-    for (const name of ['Veronica编辑部', '极客前端😀🚀'.repeat(8), '', '  \n\t  ']) {
+  it('builds Unicode-safe non-URL local QR preview payloads within 200 UTF-8 bytes even for ZWJ emojis', () => {
+    const cases = [
+      'Veronica编辑部',
+      '极客前端😀🚀'.repeat(8),
+      '👨‍👩‍👧‍👦'.repeat(24),
+      '🏴󠁧󠁢󠁥󠁮󠁧󠁿'.repeat(30),
+      '👩🏽‍💻'.repeat(24),
+      '',
+      '  \n\t  ',
+    ];
+    for (const name of cases) {
       const payload = buildWeChatPreviewQrPayload(name);
       assert.equal(isWellFormedUnicode(payload), true);
+      assert.ok(
+        utf8ByteLength(payload) <= 200,
+        `QR preview payload exceeded 200 UTF-8 bytes: ${utf8ByteLength(payload)}`,
+      );
       assert.ok(!/^https?:\/\//i.test(payload), 'Preview QR payload must not emit external URLs');
       const matrix = encodeQrMatrix(payload);
       assert.ok(matrix.size >= 21);
@@ -326,9 +340,21 @@ describe('WeChat Plugin UI Security, Zero-External-URL & Platform Primitive Reus
     assert.ok(chromeSrc.includes('wechat-mobile-frame'));
     assert.ok(chromeSrc.includes('wechat-pc-frame'));
     assert.ok(chromeSrc.includes('wechat-pc-qr-widget'));
+    assert.ok(chromeSrc.includes('@[880px]:flex'));
+    assert.ok(!chromeSrc.includes('@[845px]:flex'));
     assert.ok(chromeSrc.includes('mp.weixin.qq.com'));
 
     const studioSrc = fs.readFileSync(path.join(WECHAT_DIR, 'WeChatArticleStudio.tsx'), 'utf-8');
+    // Rules of Hooks regression guard: no React hook call may appear after the empty-state early return in WeChatArticleStudio
+    const emptyReturnIdx = studioSrc.indexOf('if (!effectiveAst || !compiled || !report)');
+    assert.ok(emptyReturnIdx > 0, 'Expected empty-state early return in WeChatArticleStudio');
+    const afterEarlyReturn = studioSrc.slice(emptyReturnIdx);
+    assert.ok(
+      !/\buse(?:State|Memo|Effect|Ref|Callback|LayoutEffect|Reducer|Context|StickyScroll)\s*\(/.test(
+        afterEarlyReturn,
+      ),
+      'React hook called after conditional early return in WeChatArticleStudio.tsx',
+    );
     assert.ok(studioSrc.includes('LiveCanvasShell'));
     assert.ok(studioSrc.includes('copyDualMimeHtmlToClipboard'));
     for (const tabId of ['live_react', 'smil_iframe', 'static_copy', 'source', 'split_live']) {

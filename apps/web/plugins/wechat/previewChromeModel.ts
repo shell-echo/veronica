@@ -6,6 +6,7 @@
  * surface tokens, budget thresholds, and live JSONL projection directly.
  */
 
+import { utf8ByteLength } from '../../lib/workspace/htmlCompileUtils.ts';
 import type { LiveArtifactSnapshot } from '../../lib/workspace/liveArtifacts.ts';
 import type { StudioLocale } from '../registry.ts';
 import {
@@ -13,7 +14,7 @@ import {
   WECHAT_LIMITS,
   type WeChatThemePalette,
 } from './articleSchema.ts';
-import { safeTruncateText, toWellFormedUnicode } from './svgTextLayout.ts';
+import { splitGraphemes, toWellFormedUnicode } from './svgTextLayout.ts';
 
 export type WeChatViewportMode = 'mobile' | 'pc';
 
@@ -342,14 +343,29 @@ export function extractActiveWeChatJsonlSource(
   };
 }
 
+const QR_PREVIEW_PREFIX = 'WECHAT-PREVIEW:';
+const QR_PREVIEW_FALLBACK = 'WECHAT-PREVIEW:OFFICIAL-ACCOUNT';
+/** Strictly below CAP-05 `qrSvg.ts` Version 10 capacity (213 UTF-8 bytes). */
+const MAX_QR_PREVIEW_PAYLOAD_UTF8_BYTES = 200;
+
 /**
  * Builds an offline, non-URL plain-text preview label for the local SVG QR widget
  * in PC mode (encoded via `CAP-05` `encodeQrMatrix` with zero external URLs/images).
+ * Enforces both grapheme-boundary safety and a strict UTF-8 byte cap (`<= 200` bytes)
+ * so ZWJ emoji clusters can never exceed the QR Version 10 byte ceiling.
  */
 export function buildWeChatPreviewQrPayload(accountName: string): string {
-  const sanitized = safeTruncateText(
-    toWellFormedUnicode(accountName).replace(/[\r\n\t]+/g, ' ').trim(),
-    24,
-  );
-  return sanitized ? `WECHAT-PREVIEW:${sanitized}` : 'WECHAT-PREVIEW:OFFICIAL-ACCOUNT';
+  const cleaned = toWellFormedUnicode(accountName).replace(/[\r\n\t]+/g, ' ').trim();
+  if (!cleaned) return QR_PREVIEW_FALLBACK;
+
+  let acc = '';
+  let graphemeCount = 0;
+  for (const g of splitGraphemes(cleaned)) {
+    if (graphemeCount >= 24) break;
+    const candidate = `${QR_PREVIEW_PREFIX}${acc}${g}`;
+    if (utf8ByteLength(candidate) > MAX_QR_PREVIEW_PAYLOAD_UTF8_BYTES) break;
+    acc += g;
+    graphemeCount += 1;
+  }
+  return acc ? `${QR_PREVIEW_PREFIX}${acc}` : QR_PREVIEW_FALLBACK;
 }

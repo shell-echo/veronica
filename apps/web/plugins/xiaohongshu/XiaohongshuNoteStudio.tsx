@@ -43,10 +43,12 @@ import {
   copyPlainTextToClipboard,
   sanitizeDownloadSlug,
   triggerTextFileDownload,
+  utf8ByteLength,
 } from '@/lib/workspace/htmlCompileUtils';
 import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import { isPrivateOrLocalHandoffHost } from '@/lib/workspace/qrSvg';
 import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
+import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 import type { StudioLocale } from '@/plugins/registry';
 import {
   XiaohongshuCardLiveView,
@@ -69,7 +71,7 @@ import {
 import {
   validateXiaohongshuExport,
   validateXiaohongshuNote,
-  verifyXiaohongshuSlideSvg,
+  validateXiaohongshuSingleSlideExport,
 } from './validator';
 
 export { computeXiaohongshuNoteScopeKey };
@@ -112,8 +114,8 @@ function buildHandoffSessionUrl(sessionId: string | undefined, explicitUrl?: str
   const origin = window.location.origin;
   if (sessionId && sessionId.trim()) {
     const candidate = `${origin}/workspace?session=${encodeURIComponent(sessionId.trim())}`;
-    // Stay safely within ISO/IEC 18004 V10 local QR byte capacity (213 bytes)
-    if (candidate.length <= 200) return candidate;
+    // Stay safely within ISO/IEC 18004 V10 local QR UTF-8 byte capacity (213 bytes)
+    if (utf8ByteLength(candidate) <= 200) return candidate;
   }
   return origin;
 }
@@ -221,11 +223,27 @@ export function XiaohongshuNoteStudio({
     return matching[matching.length - 1].rawContent;
   }, [snapshots]);
 
+  const jsonlStreamScroll = useStickyScroll<HTMLDivElement, HTMLPreElement>({
+    enabled: mode === 'split' || (mode === 'source' && sourceTab === 'jsonl'),
+    initialPinned: true,
+    bottomThresholdPx: 32,
+  });
+
   const safeSlideIdx =
     effectiveAst && effectiveAst.cards.length > 0
       ? Math.max(0, Math.min(activeSlideIndex, effectiveAst.cards.length - 1))
       : 0;
   const activeCard = effectiveAst?.cards[safeSlideIdx] ?? null;
+  const hasForbiddenMarkup = Boolean(
+    report?.issues.some((i) => i.ruleId === 'xhs.safety.no_raw_html_or_script'),
+  );
+  const singleSlideExportGate = useMemo(
+    () =>
+      effectiveAst && canExportCommitted && slideSvgs[safeSlideIdx]
+        ? validateXiaohongshuSingleSlideExport(effectiveAst, slideSvgs[safeSlideIdx])
+        : null,
+    [effectiveAst, canExportCommitted, slideSvgs, safeSlideIdx],
+  );
 
   const selectSlide = useCallback((idx: number, total: number) => {
     const bounded = Math.max(0, Math.min(idx, Math.max(0, total - 1)));
@@ -268,13 +286,21 @@ export function XiaohongshuNoteStudio({
       toast.error(zh ? '请待笔记完成有效提交后再下载卡片 SVG。' : 'Wait for commit before downloading.');
       return;
     }
-    const svg = slideSvgs[safeSlideIdx];
-    const check = svg ? verifyXiaohongshuSlideSvg(svg) : { safe: false, reasons: ['missing-svg'] };
-    if (!check.safe) {
+    if (hasForbiddenMarkup || (exportGate !== null && !exportGate.safe)) {
       toast.error(
         zh
-          ? `卡片 SVG 安全校验未通过：${check.reasons.join(', ')}`
-          : `Slide SVG blocked: ${check.reasons.join(', ')}`,
+          ? '笔记包含禁用脚本/裸 HTML 或未通过小红书合规门禁，已阻止导出。'
+          : 'Export blocked: note failed compliance or safety gate.',
+      );
+      return;
+    }
+    const svg = slideSvgs[safeSlideIdx] ?? '';
+    const gate = validateXiaohongshuSingleSlideExport(effectiveAst, svg);
+    if (!gate.safe) {
+      toast.error(
+        zh
+          ? `卡片 SVG 安全校验未通过：${gate.reasons.join(', ')}`
+          : `Slide SVG blocked: ${gate.reasons.join(', ')}`,
       );
       return;
     }
@@ -972,7 +998,7 @@ export function XiaohongshuNoteStudio({
         stickyScrollEnabled={false}
         useStageScrollWrapper={mode === 'preview'}
         toolbarLeftExtra={
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 items-center gap-1.5">
             <select
               aria-label={zh ? '切换卡片主题' : 'Card Theme'}
               value={effectiveAst.theme}
@@ -1075,6 +1101,7 @@ export function XiaohongshuNoteStudio({
               type="button"
               variant="default"
               size="xs"
+              disabled={hasForbiddenMarkup}
               className="h-7 gap-1 bg-[#ff2442] px-2.5 text-[11px] text-white hover:bg-[#e51e39]"
               onClick={() => void handleCopyCaptionAndTags()}
             >
@@ -1085,7 +1112,13 @@ export function XiaohongshuNoteStudio({
               type="button"
               variant="outline"
               size="xs"
-              disabled={!canExportCommitted || !activeCard}
+              disabled={
+                !canExportCommitted ||
+                !activeCard ||
+                hasForbiddenMarkup ||
+                (singleSlideExportGate !== null && !singleSlideExportGate.safe) ||
+                (exportGate !== null && !exportGate.safe)
+              }
               className="h-7 gap-1 px-2 text-[11px]"
               onClick={handleDownloadActiveSvg}
             >
@@ -1127,7 +1160,7 @@ export function XiaohongshuNoteStudio({
         }
       >
         {mode === 'source' ? (
-          <div className="flex min-h-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div className="flex shrink-0 items-center justify-between border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px]">
               <div className="inline-flex rounded-md border border-border/70 bg-background p-0.5">
                 <button
@@ -1163,34 +1196,56 @@ export function XiaohongshuNoteStudio({
                   : '900×1200 · scriptless'}
               </span>
             </div>
-            <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed [scrollbar-gutter:stable] text-foreground">
-              {sourceTab === 'jsonl'
-                ? latestRawJsonl || (zh ? '// 等待结构化流输出…' : '// Waiting for structured stream…')
-                : slideSvgs[safeSlideIdx] || ''}
-            </pre>
+            {sourceTab === 'jsonl' ? (
+              <div
+                ref={jsonlStreamScroll.scrollRef}
+                className="min-h-0 min-w-0 flex-1 overflow-auto p-3 [scrollbar-gutter:stable]"
+              >
+                <pre
+                  ref={jsonlStreamScroll.contentRef}
+                  className="font-mono text-[10.5px] leading-relaxed text-foreground"
+                >
+                  {latestRawJsonl || (zh ? '// 等待结构化流输出…' : '// Waiting for structured stream…')}
+                </pre>
+              </div>
+            ) : (
+              <pre className="min-h-0 min-w-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed [scrollbar-gutter:stable] text-foreground">
+                {slideSvgs[safeSlideIdx] || ''}
+              </pre>
+            )}
           </div>
         ) : mode === 'split' ? (
-          <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-border/70 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            <div className="flex min-h-0 min-w-0 flex-col bg-background/60">
-              <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-3 py-1.5 text-[10.5px] font-medium text-muted-foreground">
-                <span>{zh ? '实时流式施工（JSONL）' : 'Live Stream (JSONL)'}</span>
-                <span className="font-mono tabular-nums">
-                  {effectiveAst.cards.length} {zh ? '张卡片' : 'cards'}
-                </span>
+          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
+            <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(160px,0.38fr)_minmax(0,0.62fr)] divide-y divide-border/70 @[760px]:grid-cols-2 @[760px]:grid-rows-1 @[760px]:divide-x @[760px]:divide-y-0">
+              <div className="flex min-h-0 min-w-0 flex-col bg-background/60">
+                <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-3 py-1.5 text-[10.5px] font-medium text-muted-foreground">
+                  <span>{zh ? '实时流式施工（JSONL）' : 'Live Stream (JSONL)'}</span>
+                  <span className="font-mono tabular-nums">
+                    {effectiveAst.cards.length} {zh ? '张卡片' : 'cards'}
+                  </span>
+                </div>
+                <div
+                  ref={jsonlStreamScroll.scrollRef}
+                  className="min-h-0 min-w-0 flex-1 overflow-auto p-3 [scrollbar-gutter:stable]"
+                >
+                  <pre
+                    ref={jsonlStreamScroll.contentRef}
+                    className="font-mono text-[10.5px] leading-relaxed text-foreground"
+                  >
+                    {latestRawJsonl}
+                  </pre>
+                </div>
               </div>
-              <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed [scrollbar-gutter:stable] text-foreground">
-                {latestRawJsonl}
-              </pre>
-            </div>
-            <div className="min-h-0 min-w-0 overflow-y-auto p-3 [scrollbar-gutter:stable]">
-              <div className="flex flex-col items-center">
-                {device === 'mobile' ? renderMobileNotePreview() : renderPcWebNotePreview()}
-                {renderThumbnailStrip()}
+              <div className="min-h-0 min-w-0 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+                <div className="flex min-w-0 flex-col items-center">
+                  {device === 'mobile' ? renderMobileNotePreview() : renderPcWebNotePreview()}
+                  {renderThumbnailStrip()}
+                </div>
               </div>
             </div>
           </div>
         ) : (
-          <div className="flex w-full flex-col items-center">
+          <div className="flex w-full min-w-0 flex-col items-center">
             {device === 'mobile' ? renderMobileNotePreview() : renderPcWebNotePreview()}
             {renderThumbnailStrip()}
           </div>

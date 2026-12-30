@@ -403,6 +403,40 @@ export function validateXiaohongshuNote(
 }
 
 /**
+ * Single-slide SVG export gate: fails closed if the note contains banned script/HTML markup,
+ * malformed Unicode, compliance errors, OR if the rendered slide SVG fails CAP-05 scriptless checks.
+ */
+export function validateXiaohongshuSingleSlideExport(
+  ast: XiaohongshuNoteAst,
+  slideSvg: string,
+): XiaohongshuExportGateResult {
+  const report = validateXiaohongshuNote(ast, {
+    slideSvgs: slideSvg ? [slideSvg] : [],
+    requireTitle: true,
+  });
+  const reasons: string[] = report.issues
+    .filter((i) => i.severity === 'error')
+    .map((i) => i.ruleId);
+
+  if (!slideSvg || !slideSvg.trim()) {
+    if (!reasons.includes('missing-svg')) reasons.push('missing-svg');
+  } else {
+    const svgCheck = verifyXiaohongshuSlideSvg(slideSvg);
+    if (!svgCheck.safe) {
+      for (const r of svgCheck.reasons) {
+        if (!reasons.includes(r)) reasons.push(r);
+      }
+    }
+  }
+
+  return {
+    safe: reasons.length === 0,
+    reasons,
+    report,
+  };
+}
+
+/**
  * Full fail-closed export gate verifying compliance, every standalone SVG slide, and the
  * offline gallery bundle HTML through platform CAP-05 `verifyCompiledScriptlessHtml`.
  */

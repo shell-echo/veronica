@@ -39,6 +39,7 @@ import {
   containsBannedMarkupOrScript,
   validateXiaohongshuExport,
   validateXiaohongshuNote,
+  validateXiaohongshuSingleSlideExport,
   verifyXiaohongshuSlideSvg,
 } from '../plugins/xiaohongshu/validator.ts';
 
@@ -132,6 +133,28 @@ describe('Xiaohongshu Official Plugin Pack Registration & Metadata', () => {
     }
     const selectionSrc = fs.readFileSync(new URL('../plugins/packs/selection.ts', import.meta.url), 'utf8');
     assert.equal(/from\s+['"]react['"]/.test(selectionSrc), false);
+
+    // Split mode container-query isolation, sticky scroll, and Rules-of-Hooks placement guard
+    const studioSrc = fs.readFileSync(
+      new URL('../plugins/xiaohongshu/XiaohongshuNoteStudio.tsx', import.meta.url),
+      'utf8',
+    );
+    assert.equal(studioSrc.includes('lg:grid-cols-2'), false, 'Split mode must use @container, not lg:grid-cols-2');
+    assert.ok(studioSrc.includes('@container'), 'Split mode must declare @container');
+    assert.ok(studioSrc.includes('@[760px]:grid-cols-2'), 'Split mode must split columns via @[760px]:grid-cols-2');
+    assert.ok(
+      studioSrc.includes('grid-rows-[minmax(160px,0.38fr)_minmax(0,0.62fr)]'),
+      'Split mode must bound stacked row heights',
+    );
+    assert.ok(studioSrc.includes('useStickyScroll'), 'Live JSONL pane must reuse useStickyScroll');
+    const earlyReturnIdx = studioSrc.indexOf('if (!effectiveAst || !report)');
+    assert.ok(earlyReturnIdx > 0);
+    const afterEarlyReturn = studioSrc.slice(earlyReturnIdx);
+    assert.equal(
+      /\buse(?:State|Memo|Effect|Callback|Ref|StickyScroll)\s*\(/.test(afterEarlyReturn),
+      false,
+      'No React hooks may be called after conditional early return',
+    );
   });
 });
 
@@ -396,6 +419,12 @@ describe('Xiaohongshu Compliance Validator & Banned Script Rejection', () => {
     assert.equal(gate.safe, false);
     assert.ok(gate.reasons.includes('xhs.safety.no_raw_html_or_script'));
 
+    // Single-slide SVG export MUST ALSO fail closed when note or card contains banned markup,
+    // even though the SVG renderer HTML-escapes `<script>` into `&lt;script&gt;`
+    const singleBodyGate = validateXiaohongshuSingleSlideExport(maliciousAst, svgs[0]);
+    assert.equal(singleBodyGate.safe, false);
+    assert.ok(singleBodyGate.reasons.includes('xhs.safety.no_raw_html_or_script'));
+
     const maliciousCardAst = makeBaseAst({
       cards: [
         {
@@ -408,6 +437,10 @@ describe('Xiaohongshu Compliance Validator & Banned Script Rejection', () => {
     const rCard = validateXiaohongshuNote(maliciousCardAst);
     assert.equal(rCard.status, 'failed');
     assert.ok(rCard.issues.some((i) => i.ruleId === 'xhs.safety.no_raw_html_or_script'));
+    const maliciousCardSvg = renderAllXiaohongshuSlideSvgs(maliciousCardAst)[0];
+    const singleCardGate = validateXiaohongshuSingleSlideExport(maliciousCardAst, maliciousCardSvg);
+    assert.equal(singleCardGate.safe, false);
+    assert.ok(singleCardGate.reasons.includes('xhs.safety.no_raw_html_or_script'));
   });
 
   it('formats Xiaohongshu paste plain text and normalizes hashtags cleanly', () => {

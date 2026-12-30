@@ -8,30 +8,12 @@ import type {
 import { parseStructuredStreamText } from '@/lib/workspace/structuredStream';
 import { toLiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import { WECHAT_ARTICLE_LANGUAGE } from './articleSchema';
+import { WECHAT_OUTPUT_HINT, WECHAT_SKILL_ROUTING_HINT } from './skillConfig';
 import { WeChatArticleStudio } from './WeChatArticleStudio';
 
 const WECHAT_STREAM_LANG_SET = new Set<string>([WECHAT_ARTICLE_LANGUAGE]);
 
-const WECHAT_OUTPUT_HINT = [
-  '创作微信公众号互动推文时，先用 1-2 句简短中文说明构思，然后输出一个 ```wechat-article 围栏的 JSONL 增量操作流（每行一个合法 JSON 对象，禁止输出裸 HTML/CSS/SVG/JS），最后用 1 句引导后续修改。',
-  'JSONL 行协议（严格遵守）：',
-  '1) 首行：{"op":"begin","schema":1,"articleId":"art_1","baseRevision":0,"theme":"editorial-indigo|minimal-paper|tech-obsidian|warm-magazine"}（多轮局部修改时保持原 articleId 与当前 revision，仅用 replace/insert/remove/move 修改目标块）',
-  '2) 元信息：{"op":"meta","title":"<=32字标题","author":"<=16字作者","digest":"<=120字摘要","issueLabel":"Vol.01"}',
-  '3) 模块行（每行一个 {"op":"insert","id":"blk_唯一英文ID","type":...}）：',
-  '   - hero: {"op":"insert","id":"blk_hero","type":"hero","kicker":"栏目","headline":"主标题","subtitle":"副标题","badge":"专题"}',
-  '   - heading: {"op":"insert","id":"blk_h1","type":"heading","level":1,"number":"01","text":"章节标题","subtitle":"可选副标"}',
-  '   - paragraph: {"op":"insert","id":"blk_p1","type":"paragraph","text":"正文段落","lead":true}',
-  '   - callout: {"op":"insert","id":"blk_c1","type":"callout","tone":"insight|tip|warning|quote","title":"金句/要点","body":"内容"}',
-  '   - stat_grid: {"op":"insert","id":"blk_s1","type":"stat_grid","items":[{"value":"2.4x","label":"完读率","note":"说明"}]}',
-  '   - svg_chart: {"op":"insert","id":"blk_ch1","type":"svg_chart","title":"数据对比","kind":"bar","items":[{"label":"项A","value":86,"max":100,"unit":"%","highlight":true}]}',
-  '   - flip_card: {"op":"insert","id":"blk_f1","type":"flip_card","frontBadge":"点击翻卡","frontTitle":"悬念提问","frontHint":"轻触揭晓 →","backBadge":"揭晓","backTitle":"核心结论","backBody":"详细解读"}',
-  '   - expand_drawer: {"op":"insert","id":"blk_e1","type":"expand_drawer","prompt":"点击展开深度拆解","hint":"轻触展开 ↓","expandedTitle":"展开标题","expandedBody":"完整解析"}',
-  '   - quiz_card: {"op":"insert","id":"blk_q1","type":"quiz_card","question":"互动选择题","options":[{"label":"选项A","feedback":"反馈","isCorrect":true},{"label":"选项B","feedback":"反馈"}],"explanation":"总解析"}',
-  '   - swipe_deck: {"op":"insert","id":"blk_d1","type":"swipe_deck","hint":"← 左右滑动查看卡片 →","cards":[{"tag":"01","title":"卡片标题","body":"卡片内容","footer":"底部备注"}]}',
-  '   - timeline: {"op":"insert","id":"blk_t1","type":"timeline","title":"演进脉络","items":[{"time":"Phase 1","title":"节点","detail":"说明"}]}',
-  '   - divider / cta: {"op":"insert","id":"blk_div","type":"divider","label":"END"} / {"op":"insert","id":"blk_cta","type":"cta","headline":"结尾互动","body":"引导评论或转发","actionLabel":"点个在看"}',
-  '4) 末行：{"op":"commit","expectedBlocks":模块总数}。禁止在 JSON 内写 HTML 标签或 \\uXXXX 转义。可附带 ```veronica-followup JSON 块提供精修建议。',
-].join('\n');
+export { WECHAT_OUTPUT_HINT, WECHAT_SKILL_ROUTING_HINT };
 
 const wechatSkill: WorkspaceSkill = {
   id: 'skill.wechat.article',
@@ -43,7 +25,7 @@ const wechatSkill: WorkspaceSkill = {
   category: 'document',
   slashCommand: '/wechat',
   intentKeywords: ['wechat', '公众号', '推文', '微信文章', 'svg互动', '排版', '图文'],
-  routingHint: { taskTag: 'fast_triage', preferAutoRoute: true },
+  routingHint: WECHAT_SKILL_ROUTING_HINT,
   starterPrompts: [
     {
       en: 'Create an interactive WeChat article introducing AI Agent governance with a flip card, a horizontal swipe deck, and a 2-option quiz.',

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowDown,
   Check,
   ChevronDown,
   ChevronUp,
@@ -11,7 +12,9 @@ import {
   Eye,
   FileCode2,
   Loader2,
+  Monitor,
   PencilLine,
+  Smartphone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,6 +30,7 @@ import {
   triggerTextFileDownload,
 } from '@/lib/workspace/htmlCompileUtils';
 import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
+import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 import type { StudioLocale } from '@/plugins/registry';
 import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import {
@@ -48,30 +52,30 @@ import {
   resolveStaticPreservedHint,
 } from './compiler';
 import {
+  WECHAT_VIEWPORT_WIDTHS,
+  buildWeChatBudgetMeter,
+  extractActiveWeChatJsonlSource,
+  resolveWeChatArticleDisplayPalette,
+  type WeChatPreviewTabMode,
+  type WeChatSourceViewKind,
+  type WeChatViewportMode,
+} from './previewChromeModel';
+import {
   computeWeChatArticleScopeKey,
   reduceWeChatSnapshots,
 } from './reducer';
 export { computeWeChatArticleScopeKey };
 import { validateWeChatCompilation, validateWeChatExportPayload } from './validator';
+import {
+  WeChatBlockEnterMotion,
+  WeChatLiveBudgetStrip,
+  WeChatLiveCodePane,
+  WeChatMobileArticleFrame,
+  WeChatPcArticleFrame,
+} from './WeChatArticleChrome';
 import { WeChatSmilPreview } from './WeChatSmilPreview';
 
-type PreviewTabMode = 'live_react' | 'smil_iframe' | 'static_copy' | 'source';
-
-function resolveDisplayPalette(base: WeChatThemePalette, darkMode: boolean): WeChatThemePalette {
-  if (!darkMode) return base;
-  return {
-    ...base,
-    pageBg: '#191919',
-    surfaceBg: '#232326',
-    surfaceAltBg: '#272936',
-    inkPrimary: '#f1f1f3',
-    inkSecondary: '#c9cbd4',
-    inkMuted: '#9296a3',
-    border: '#353744',
-    accentSoft: '#2b2e47',
-    accentInk: '#c7d2fe',
-  };
-}
+type PreviewTabMode = WeChatPreviewTabMode;
 
 function FlipCardReactView({
   block,
@@ -89,7 +93,7 @@ function FlipCardReactView({
           type="button"
           onClick={() => setRevealed(true)}
           style={{ backgroundColor: palette.heroBg, borderColor: palette.accent }}
-          className="group relative block w-full cursor-pointer overflow-hidden rounded-2xl border p-5 text-center transition-all duration-300"
+          className="group relative block w-full cursor-pointer overflow-hidden rounded-2xl border p-5 text-center transition-colors duration-200"
         >
           <div className="space-y-2.5">
             <span
@@ -251,7 +255,7 @@ function QuizCardReactView({
                   type="button"
                   onClick={() => revealOption(idx)}
                   style={{ backgroundColor: palette.pageBg, borderColor: palette.border }}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-all"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition-colors"
                 >
                   <span style={{ color: palette.inkPrimary }} className="text-[13.5px] font-semibold">
                     {prefix}. {opt.label}
@@ -328,7 +332,7 @@ function SvgChartReactView({
                 <span style={{ color: palette.inkPrimary }} className="min-w-0 font-medium">
                   {item.label}
                 </span>
-                <span style={{ color: palette.inkPrimary }} className="shrink-0 font-mono font-bold">
+                <span style={{ color: palette.inkPrimary }} className="shrink-0 font-mono font-bold tabular-nums">
                   {item.formattedValue}
                 </span>
               </div>
@@ -339,7 +343,7 @@ function SvgChartReactView({
                 {item.ratio > 0 && (
                   <div
                     style={{ width: `${item.displayPercent}%`, backgroundColor: barColor }}
-                    className="h-full rounded-full transition-all duration-500"
+                    className="h-full rounded-full transition-[width] duration-500"
                   />
                 )}
               </div>
@@ -363,7 +367,7 @@ function WeChatReactBlock({
   forceStatic: boolean;
 }) {
   const wrapClass = cn(
-    'transition-all duration-300',
+    'transition-shadow duration-300',
     isHighlighted && 'rounded-2xl ring-2 ring-emerald-500/45 ring-offset-2 ring-offset-transparent',
   );
 
@@ -454,8 +458,8 @@ function WeChatReactBlock({
             textAlign: block.align ?? 'left',
           }}
           className={cn(
-            'mb-3.5 whitespace-pre-wrap leading-[1.8]',
-            block.lead ? 'text-[15.5px] font-medium' : 'text-[14.5px]',
+            'mb-4 whitespace-pre-wrap leading-[1.78] tracking-[0.015em]',
+            block.lead ? 'text-[17px] font-medium' : 'text-[16px]',
             wrapClass,
           )}
         >
@@ -816,6 +820,69 @@ function buildBlockInteractionSignature(block: WeChatBlock): string {
   }
 }
 
+function SplitArticlePreviewPane({
+  itemCount,
+  zh,
+  children,
+}: {
+  itemCount: number;
+  zh: boolean;
+  children: React.ReactNode;
+}) {
+  const splitScroll = useStickyScroll<HTMLDivElement, HTMLDivElement>({
+    enabled: true,
+    initialPinned: true,
+    bottomThresholdPx: 32,
+  });
+  const prevCountRef = useRef(itemCount);
+  const [unseenCount, setUnseenCount] = useState(0);
+
+  useEffect(() => {
+    if (itemCount > prevCountRef.current) {
+      if (splitScroll.pinned) {
+        setUnseenCount(0);
+      } else {
+        setUnseenCount((n) => n + (itemCount - prevCountRef.current));
+      }
+    } else if (itemCount === 0) {
+      setUnseenCount(0);
+    }
+    prevCountRef.current = itemCount;
+  }, [itemCount, splitScroll.pinned]);
+
+  useEffect(() => {
+    if (splitScroll.pinned && unseenCount > 0) {
+      setUnseenCount(0);
+    }
+  }, [splitScroll.pinned, unseenCount]);
+
+  return (
+    <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/25">
+      <div
+        ref={splitScroll.scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto p-2.5 [scrollbar-gutter:stable]"
+      >
+        <div ref={splitScroll.contentRef} className="flex min-w-0 flex-col items-center">
+          {children}
+        </div>
+      </div>
+      {!splitScroll.pinned && unseenCount > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            splitScroll.pin(true);
+            setUnseenCount(0);
+          }}
+          className="absolute right-3 bottom-3 inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/40 bg-background/95 px-2.5 py-1 text-[10.5px] font-medium text-emerald-600 tabular-nums shadow-md backdrop-blur dark:text-emerald-400"
+        >
+          <ArrowDown className="size-3" />
+          <span>{zh ? `下方新增 ${unseenCount} 个模块` : `${unseenCount} new block(s)`}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function WeChatArticleStudio({
   snapshots,
   locale,
@@ -829,11 +896,14 @@ export function WeChatArticleStudio({
   const state = useMemo(() => reduceWeChatSnapshots(snapshots), [snapshots]);
 
   const [mode, setMode] = useState<PreviewTabMode>('live_react');
-  const [viewportWidth, setViewportWidth] = useState<375 | 677>(375);
+  const [viewportMode, setViewportMode] = useState<WeChatViewportMode>('mobile');
   const [darkMode, setDarkMode] = useState(false);
   const [themeOverride, setThemeOverride] = useState<WeChatThemeId | null>(null);
   const [copiedMode, setCopiedMode] = useState<'interactive_rich' | 'static' | 'html' | null>(null);
+  const [fullSourceKind, setFullSourceKind] = useState<WeChatSourceViewKind>('html');
+  const [splitSourceKind, setSplitSourceKind] = useState<WeChatSourceViewKind>('jsonl');
 
+  const viewportWidth = WECHAT_VIEWPORT_WIDTHS[viewportMode];
   const isStreaming = state.status === 'streaming' || state.status === 'commit_received';
   // Strict export eligibility: never export unverified streaming/interrupted/invalid/conflicting drafts
   const canExportCommitted =
@@ -1086,8 +1156,12 @@ export function WeChatArticleStudio({
     ? WECHAT_THEMES[effectiveAst.theme]
     : WECHAT_THEMES['editorial-indigo'];
   const degradedBlockIdSet = new Set(compiled.degradedInteractiveBlockIds);
-  const palette = resolveDisplayPalette(basePalette, darkMode);
-  const budgetRatio = Math.min(100, Math.round((report.metrics.charCount / report.metrics.maxChars) * 100));
+  const palette = resolveWeChatArticleDisplayPalette(basePalette, darkMode);
+  const budgetMeter = buildWeChatBudgetMeter(report.metrics.charCount, report.metrics.maxChars);
+  const jsonlSource = useMemo(
+    () => extractActiveWeChatJsonlSource(snapshots, state.partialLinePreview),
+    [snapshots, state.partialLinePreview],
+  );
   const alertMessage = state.hasConflict
     ? state.conflictDetail
     : state.diagnostics.length > 0
@@ -1097,6 +1171,128 @@ export function WeChatArticleStudio({
       : null;
 
   const isScrollableVisualMode = mode === 'live_react' || mode === 'static_copy';
+  const isInteractiveVisualMode = mode === 'live_react' || mode === 'split_live';
+
+  const renderAuthenticArticlePreview = (showInlineBudgetBanner: boolean) => {
+    const bodyContent = (
+      <>
+        {showInlineBudgetBanner && isStreaming && (
+          <div className="mb-3">
+            <WeChatLiveBudgetStrip
+              budget={budgetMeter}
+              blockCount={effectiveAst.blocks.length}
+              maxDomDepth={report.metrics.maxDomDepth}
+              isStreaming={isStreaming}
+              locale={locale}
+              compact
+            />
+          </div>
+        )}
+        {isInteractiveVisualMode &&
+          (report.metrics.interactiveBlockCount > 0 || degradedBlockIdSet.size > 0) && (
+            <div
+              style={{ borderColor: palette.border, color: palette.inkMuted }}
+              className="mb-3.5 rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] leading-snug"
+            >
+              {zh
+                ? degradedBlockIdSet.size > 0
+                  ? `创作预览与编译交付保持一致（${degradedBlockIdSet.size} 个超长互动块已自动无损静态展开）；最终 SMIL 效果以「SMIL终检」为准。`
+                  : '创作预览与微信原生 SMIL 单向揭晓语义一致（可点重置再试）；最终效果以「SMIL终检」为准。'
+                : 'Preview matches WeChat SMIL one-way reveal semantics (with reset); verify exact output in the SMIL tab.'}
+            </div>
+          )}
+        {effectiveAst.blocks.map((block) => (
+          <WeChatBlockEnterMotion
+            key={`${articleScopeKey}::${block.id}::${buildBlockInteractionSignature(block)}`}
+            animateOnMount={isStreaming}
+          >
+            <div className="group/block">
+              {host && canExportCommitted && isInteractiveVisualMode && (
+                <div className="mb-1 flex items-center justify-end gap-1.5 opacity-65 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
+                  {degradedBlockIdSet.has(block.id) && (
+                    <span style={{ color: palette.inkMuted }} className="text-[10px]">
+                      {zh ? '超长已自动无损展开' : 'Auto-expanded (overflow)'}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handlePrefillBlockEdit(block)}
+                    title={
+                      zh
+                        ? `将块 ${block.id} 的定点改稿提示填入输入框（会替换当前未发送草稿）`
+                        : `Prefill targeted edit prompt for ${block.id} (replaces current composer draft)`
+                    }
+                    style={{ color: palette.inkMuted, borderColor: palette.border }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                  >
+                    <PencilLine className="size-2.5" />
+                    <span>{zh ? `填入改稿提示 · ${block.id}` : `Edit ${block.id}`}</span>
+                  </button>
+                </div>
+              )}
+              <WeChatReactBlock
+                block={block}
+                palette={palette}
+                isHighlighted={isStreaming && block.id === state.lastUpdatedBlockId}
+                forceStatic={mode === 'static_copy' || degradedBlockIdSet.has(block.id)}
+              />
+            </div>
+          </WeChatBlockEnterMotion>
+        ))}
+
+        {/* Live Shimmer Placeholder for Currently Streaming Next Block */}
+        {isStreaming && (
+          <div
+            style={{ borderColor: palette.border, backgroundColor: palette.surfaceBg }}
+            className="mt-3 animate-pulse rounded-xl border border-dashed p-3.5"
+          >
+            <div className="flex items-center gap-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+              <Loader2 className="size-3 animate-spin" />
+              <span>
+                {effectiveAst.blocks.length === 0
+                  ? zh
+                    ? '正在编排首个公众号模块…'
+                    : 'Composing first WeChat block…'
+                  : zh
+                    ? '正在编排下一个模块…'
+                    : 'Composing next block…'}
+              </span>
+            </div>
+            <div className="mt-2 space-y-1.5">
+              <div className="h-2.5 w-2/3 rounded bg-muted-foreground/20" />
+              <div className="h-2.5 w-1/2 rounded bg-muted-foreground/15" />
+            </div>
+          </div>
+        )}
+      </>
+    );
+
+    if (viewportMode === 'pc') {
+      return (
+        <WeChatPcArticleFrame
+          locale={locale}
+          darkMode={darkMode}
+          title={effectiveAst.meta.title}
+          author={effectiveAst.meta.author}
+          issueLabel={effectiveAst.meta.issueLabel}
+        >
+          {bodyContent}
+        </WeChatPcArticleFrame>
+      );
+    }
+
+    return (
+      <WeChatMobileArticleFrame
+        locale={locale}
+        darkMode={darkMode}
+        title={effectiveAst.meta.title}
+        author={effectiveAst.meta.author}
+        issueLabel={effectiveAst.meta.issueLabel}
+      >
+        {bodyContent}
+      </WeChatMobileArticleFrame>
+    );
+  };
 
   return (
     <LiveCanvasShell<PreviewTabMode>
@@ -1107,39 +1303,69 @@ export function WeChatArticleStudio({
       stickyScrollEnabled={isScrollableVisualMode}
       useStageScrollWrapper={isScrollableVisualMode}
       toolbarLeftExtra={
-        <select
-          aria-label={zh ? '切换主题' : 'Theme'}
-          value={effectiveAst.theme}
-          onChange={(e) => setThemeOverride(e.target.value as WeChatThemeId)}
-          className="h-6 rounded-md border border-border bg-background px-1.5 text-[11px] text-foreground outline-none"
-        >
-          {WECHAT_THEME_IDS.map((tid) => (
-            <option key={tid} value={tid}>
-              {WECHAT_THEMES[tid].name[locale]}
-            </option>
-          ))}
-        </select>
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <select
+            aria-label={zh ? '切换主题' : 'Theme'}
+            value={effectiveAst.theme}
+            onChange={(e) => setThemeOverride(e.target.value as WeChatThemeId)}
+            className="h-6 rounded-md border border-border bg-background px-1.5 text-[11px] text-foreground outline-none"
+          >
+            {WECHAT_THEME_IDS.map((tid) => (
+              <option key={tid} value={tid}>
+                {WECHAT_THEMES[tid].name[locale]}
+              </option>
+            ))}
+          </select>
+          <div
+            role="group"
+            aria-label={zh ? '切换公众号视口' : 'WeChat viewport'}
+            className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5 text-[10.5px]"
+          >
+            <button
+              type="button"
+              data-testid="wechat-viewport-mobile"
+              aria-pressed={viewportMode === 'mobile'}
+              onClick={() => setViewportMode('mobile')}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors',
+                viewportMode === 'mobile'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+              title={zh ? '375px 手机微信预览' : '375px Mobile WeChat preview'}
+            >
+              <Smartphone className="size-3" />
+              <span>{zh ? '手机' : 'Mobile'}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="wechat-viewport-pc"
+              aria-pressed={viewportMode === 'pc'}
+              onClick={() => setViewportMode('pc')}
+              className={cn(
+                'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors',
+                viewportMode === 'pc'
+                  ? 'bg-background text-foreground shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+              title={zh ? '677px PC 公众号网页预览' : '677px PC mp.weixin.qq.com preview'}
+            >
+              <Monitor className="size-3" />
+              <span>PC</span>
+            </button>
+          </div>
+        </div>
       }
       modes={[
         { id: 'live_react', label: zh ? '实时互动' : 'Live' },
         { id: 'smil_iframe', label: zh ? 'SMIL终检' : 'SMIL', disabled: isStreaming },
         { id: 'static_copy', label: zh ? '静态粘贴版' : 'Static' },
-        { id: 'source', label: zh ? '源码' : 'HTML' },
+        { id: 'source', label: zh ? '实时源码' : 'Source' },
+        { id: 'split_live', label: zh ? '分屏施工' : 'Split' },
       ]}
       activeMode={mode}
       onModeChange={setMode}
       viewportWidth={viewportWidth}
-      isCompactViewport={viewportWidth === 375}
-      onToggleViewport={() => setViewportWidth((w) => (w === 375 ? 677 : 375))}
-      viewportToggleTitle={
-        viewportWidth === 375
-          ? zh
-            ? '切换 677px PC 宽屏'
-            : '677px PC'
-          : zh
-            ? '切换 375px 手机屏'
-            : '375px Mobile'
-      }
       darkMode={darkMode}
       onToggleDarkMode={() => setDarkMode((d) => !d)}
       darkModeToggleTitle={
@@ -1161,8 +1387,8 @@ export function WeChatArticleStudio({
               ? 'Tier-1 合规提示'
               : 'Tier-1 规范通过'
           : `Tier-1 ${report.tier1Status}`,
-        budgetLabel: `${report.metrics.charCount.toLocaleString()} / ${report.metrics.maxChars.toLocaleString()}`,
-        budgetRatio,
+        budgetLabel: budgetMeter.label,
+        budgetRatio: budgetMeter.ratioPercent,
         extraBadges: [zh ? `嵌套 ${report.metrics.maxDomDepth}/10` : `Depth ${report.metrics.maxDomDepth}/10`],
         metaLabel: zh ? `规则集 ${report.rulepack.version} · Tier-2 待接入` : `Spec ${report.rulepack.version}`,
         emptyPassMessage: zh
@@ -1220,8 +1446,8 @@ export function WeChatArticleStudio({
             <Download className="size-3" />
             <span>{zh ? '下载 HTML' : 'Download'}</span>
           </Button>
-          <span className="ml-auto hidden items-center gap-1 text-[10px] text-muted-foreground sm:inline-flex">
-            {mode === 'live_react' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
+          <span className="ml-auto hidden items-center gap-1 text-[10px] text-muted-foreground tabular-nums sm:inline-flex">
+            {mode === 'live_react' || mode === 'split_live' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
             <span>
               {zh
                 ? `${report.metrics.totalBlocks} 模块 · ${report.metrics.interactiveBlockCount} 互动`
@@ -1232,11 +1458,41 @@ export function WeChatArticleStudio({
       }
     >
       {mode === 'source' ? (
-        <pre className="min-h-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed text-foreground">
-          {compiled.html}
-        </pre>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-2.5">
+          <WeChatLiveCodePane
+            jsonlSource={jsonlSource}
+            compiledHtml={compiled.html}
+            budget={budgetMeter}
+            blockCount={effectiveAst.blocks.length}
+            maxDomDepth={report.metrics.maxDomDepth}
+            isStreaming={isStreaming}
+            locale={locale}
+            sourceKind={fullSourceKind}
+            onSourceKindChange={setFullSourceKind}
+          />
+        </div>
+      ) : mode === 'split_live' ? (
+        <div
+          data-testid="wechat-split-live-stage"
+          className="@container grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(180px,0.42fr)_minmax(0,0.58fr)] gap-2.5 p-2.5 @[720px]:grid-cols-[minmax(280px,0.44fr)_minmax(0,0.56fr)] @[720px]:grid-rows-1"
+        >
+          <WeChatLiveCodePane
+            jsonlSource={jsonlSource}
+            compiledHtml={compiled.html}
+            budget={budgetMeter}
+            blockCount={effectiveAst.blocks.length}
+            maxDomDepth={report.metrics.maxDomDepth}
+            isStreaming={isStreaming}
+            locale={locale}
+            sourceKind={splitSourceKind}
+            onSourceKindChange={setSplitSourceKind}
+          />
+          <SplitArticlePreviewPane itemCount={effectiveAst.blocks.length} zh={zh}>
+            {renderAuthenticArticlePreview(false)}
+          </SplitArticlePreviewPane>
+        </div>
       ) : mode === 'smil_iframe' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto p-3">
+        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]">
           <WeChatSmilPreview
             compiledHtml={compiled.html}
             darkMode={darkMode}
@@ -1246,102 +1502,7 @@ export function WeChatArticleStudio({
           />
         </div>
       ) : (
-        <div
-          style={{
-            width: `min(100%, ${viewportWidth}px)`,
-            backgroundColor: palette.pageBg,
-            color: palette.inkPrimary,
-          }}
-          className="overflow-hidden rounded-2xl border border-border/80 shadow-sm transition-[width,background-color] duration-200"
-        >
-          {/* Simulated WeChat Article Header */}
-          <div style={{ borderColor: palette.border }} className="border-b px-4 pt-4 pb-3">
-            <div className="text-[18px] font-bold leading-snug">
-              {effectiveAst.meta.title || (zh ? '未命名公众号推文' : 'Untitled WeChat Article')}
-            </div>
-            <div
-              style={{ color: palette.inkMuted }}
-              className="mt-1.5 flex flex-wrap items-center gap-2 text-[11.5px]"
-            >
-              <span style={{ color: palette.accent }} className="font-medium">
-                {effectiveAst.meta.author || (zh ? '公众号原创' : 'Official Account')}
-              </span>
-              <span>·</span>
-              <span>{effectiveAst.meta.issueLabel || (zh ? '实时预览' : 'Live Preview')}</span>
-              <span>·</span>
-              <span>{viewportWidth}px</span>
-            </div>
-          </div>
-
-          {/* Live Rendered AST Blocks */}
-          <div className="px-4 py-4">
-            {mode === 'live_react' && (report.metrics.interactiveBlockCount > 0 || degradedBlockIdSet.size > 0) && (
-              <div
-                style={{ borderColor: palette.border, color: palette.inkMuted }}
-                className="mb-3 rounded-lg border border-dashed px-2.5 py-1.5 text-[10.5px] leading-snug"
-              >
-                {zh
-                  ? degradedBlockIdSet.size > 0
-                    ? `创作预览与编译交付保持一致（${degradedBlockIdSet.size} 个超长互动块已自动无损静态展开）；最终 SMIL 效果以「SMIL终检」为准。`
-                    : '创作预览与微信原生 SMIL 单向揭晓语义一致（可点重置再试）；最终效果以「SMIL终检」为准。'
-                  : 'Preview matches WeChat SMIL one-way reveal semantics (with reset); verify exact output in the SMIL tab.'}
-              </div>
-            )}
-            {effectiveAst.blocks.map((block) => (
-              <div key={`${articleScopeKey}::${block.id}::${buildBlockInteractionSignature(block)}`} className="group/block">
-                {host && canExportCommitted && mode === 'live_react' && (
-                  <div className="mb-1 flex items-center justify-end gap-1.5 opacity-65 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
-                    {degradedBlockIdSet.has(block.id) && (
-                      <span
-                        style={{ color: palette.inkMuted }}
-                        className="text-[10px]"
-                      >
-                        {zh ? '超长已自动无损展开' : 'Auto-expanded (overflow)'}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => handlePrefillBlockEdit(block)}
-                      title={
-                        zh
-                          ? `将块 ${block.id} 的定点改稿提示填入输入框（会替换当前未发送草稿）`
-                          : `Prefill targeted edit prompt for ${block.id} (replaces current composer draft)`
-                      }
-                      style={{ color: palette.inkMuted, borderColor: palette.border }}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-                    >
-                      <PencilLine className="size-2.5" />
-                      <span>{zh ? `填入改稿提示 · ${block.id}` : `Edit ${block.id}`}</span>
-                    </button>
-                  </div>
-                )}
-                <WeChatReactBlock
-                  block={block}
-                  palette={palette}
-                  isHighlighted={isStreaming && block.id === state.lastUpdatedBlockId}
-                  forceStatic={mode === 'static_copy' || degradedBlockIdSet.has(block.id)}
-                />
-              </div>
-            ))}
-
-            {/* Live Shimmer Placeholder for Currently Streaming Next Block */}
-            {isStreaming && (
-              <div
-                style={{ borderColor: palette.border, backgroundColor: palette.surfaceBg }}
-                className="mt-3 animate-pulse rounded-xl border border-dashed p-3.5"
-              >
-                <div className="flex items-center gap-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                  <Loader2 className="size-3 animate-spin" />
-                  <span>{zh ? '正在编排下一个模块…' : 'Composing next block…'}</span>
-                </div>
-                <div className="mt-2 space-y-1.5">
-                  <div className="h-2.5 w-2/3 rounded bg-muted-foreground/20" />
-                  <div className="h-2.5 w-1/2 rounded bg-muted-foreground/15" />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
+        renderAuthenticArticlePreview(true)
       )}
     </LiveCanvasShell>
   );

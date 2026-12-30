@@ -12,14 +12,17 @@ import base64
 import hashlib
 import json
 import re
+import secrets
+import threading
 import time
 import urllib.parse
 import uuid
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from veronica.adapters.sandbox_file_ops import prepare_request
+from veronica.adapters.sandbox_file_ops import _FILE_VERSION_RE, file_command, make_file_version, prepare_request
 from veronica.adapters.tool_result_store import ToolResultRef, ToolResultStore
 from veronica.adapters.llm_provider_boundary import DEFAULT_TOOL_ARGS_MAX_BYTES, LlmToolDefinition
+from veronica.artifact_verifier import execute_verify_artifact
 from veronica.sandbox_contract import normalize_bounded_exec_output, normalize_capability_catalog
 from veronica.tool_execution_guard import (
     build_sandbox_constraint_guidance,
@@ -48,10 +51,13 @@ SANDBOX_TOOL_NAMES = frozenset((
     'sandbox_exec',
     'sandbox_python',
     'sandbox_list_files',
+    'sandbox_glob',
+    'sandbox_grep',
     'sandbox_read_file',
     'sandbox_read_tool_result',
     'sandbox_write_file',
     'sandbox_str_replace',
+    'sandbox_verify_artifact',
     'present_files',
     'activate_skill',
     'web_search',
@@ -101,7 +107,7 @@ _ADAPTIVE_REPLAN_HINT = (
     'or mark obsolete steps as skipped/blocked).'
 )
 _MAX_PLAN_STEPS = 20
-_WRITE_CHUNK_JSON_TARGET_BYTES = 12 * 1024
+_WRITE_CHUNK_JSON_TARGET_BYTES = 9 * 1024
 
 
 def _split_write_content_for_slices(
@@ -138,8 +144,16 @@ def _split_write_content_for_slices(
         best = lo
         while lo <= hi:
             mid = (lo + hi) // 2
-            encoded_slice = json.dumps(content[pos:mid], ensure_ascii=False).encode('utf-8')
-            if len(encoded_slice) - 2 <= budget:
+            cand_slice = content[pos:mid]
+            encoded_slice = json.dumps(cand_slice, ensure_ascii=False).encode('utf-8')
+            fits = len(encoded_slice) - 2 <= budget
+            if fits:
+                try:
+                    cand_req = prepare_request('sandbox_write_file', dict(base_template, content=cand_slice))
+                    file_command(cand_req)
+                except ValueError:
+                    fits = False
+            if fits:
                 best = mid
                 lo = mid + 1
             else:
@@ -267,38 +281,21 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         LlmToolDefinition(
             name='sandbox_exec',
             description=(
-                'Execute a bounded shell command inside the session isolated container sandbox '
-                '(workspace root: /mnt/user-data/workspace, uploads: /mnt/user-data/uploads, '
-                'outputs: /mnt/user-data/outputs). Runtime boundary: containers run as a non-root '
-                'user with a read-only system root—NEVER install system packages or escalate privileges '
-                '(`sudo`, `apt-get install`, `dpkg -i`, `apk add`, `yum/dnf install`, `pacman -S`, '
-                '`systemctl`; read-only checks like `dpkg -l` or `which` are fine). Write only under '
-                '/mnt/user-data/workspace, /mnt/user-data/outputs, or /tmp, and use pre-installed tools '
-                'or user-space venv/pip --user when egress is enabled. '
-                'Networking: containers remain NetworkMode=none; when an operator-governed egress policy '
-                'is attached, HTTP_PROXY/HTTPS_PROXY is automatically injected so standard tools (curl, '
-                'python3 urllib/requests, pip, node) work transparently without manual socket flags. '
-                'If neither HTTP_PROXY nor SANDBOX_EGRESS_SOCKET is set (or a single connectivity check '
-                'fails with DNS/no-route), do not run repeated network/gateway probes—report the offline '
-                'sandbox boundary concisely.'
+                'Run a shell command in the isolated container sandbox (/mnt/user-data/workspace, /uploads, /outputs). '
+                'Non-root with read-only system root: NEVER run sudo/apt-get/apk/yum/pacman/systemctl; write only under '
+                '/mnt/user-data/(workspace|outputs) or /tmp. Chain dependent commands with `&&` in ONE call instead of many '
+                'small calls. Offline by default (NetworkMode=none) unless HTTP_PROXY is injected; do not repeat failed network probes.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
-                    'command': {'type': 'string', 'description': 'Shell command to run (<= 32 KiB).'},
+                    'command': {'type': 'string', 'description': 'Shell command (<= 32 KiB).'},
                     'capability': {
                         'type': 'string',
-                        'description': (
-                            'Optional capability slot to target (defaults to the lightweight "coding" slot; '
-                            'pass "office" for headless LibreOffice/pdftoppm/CJK fonts/python-pptx/openpyxl/matplotlib/pandas, '
-                            'or "full" for Chromium/X11 desktop). Target exec slots attach dynamically on demand and share /mnt/user-data.'
-                        ),
+                        'description': 'Slot: "coding" (default), "office" (Office/matplotlib/LibreOffice/pdftoppm/CJK fonts), or "full" (Chromium/X11).',
                     },
-                    'cwd': {'type': 'string', 'description': 'Optional working directory inside container.'},
-                    'timeout_seconds': {
-                        'type': 'integer',
-                        'description': 'Timeout in seconds (1..300, default 30).',
-                    },
+                    'cwd': {'type': 'string', 'description': 'Working directory.'},
+                    'timeout_seconds': {'type': 'integer', 'description': 'Timeout 1..300s (default 30).'},
                 },
                 'required': ['command'],
                 'additionalProperties': False,
@@ -307,38 +304,19 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         LlmToolDefinition(
             name='sandbox_python',
             description=(
-                'Run Python code in the session persistent stateful code interpreter inside the sandbox. '
-                'Variables and imports persist across calls in the same session and capability slot. '
-                'Defaults to lightweight "coding"; pass capability="office" for Office/charting libraries '
-                '(python-pptx, openpyxl, python-docx, matplotlib, pandas, numpy, Pillow, pypdf) without pip install.'
+                'Run stateful Python in the sandbox interpreter (capability="office" has python-pptx, openpyxl, python-docx, '
+                'matplotlib, pandas, numpy, Pillow, pypdf pre-installed). For multi-step generators, prefer one complete script '
+                'via sandbox_write_file + sandbox_exec instead of ping-ponging small calls.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
-                    'code': {'type': 'string', 'description': 'Python source code to execute.'},
-                    'capability': {
-                        'type': 'string',
-                        'description': (
-                            'Optional exec capability slot (default: "coding"; pass "office" for pre-installed '
-                            'Office/charting libraries and LibreOffice/pdftoppm, or "full" for Chromium/X11).'
-                        ),
-                    },
-                    'timeout_seconds': {
-                        'type': 'integer',
-                        'description': 'Timeout in seconds (1..300, default 30).',
-                    },
-                    'cwd': {
-                        'type': 'string',
-                        'description': 'Optional working directory inside container (/mnt/user-data or subdirectory).',
-                    },
-                    'state_replay_code': {
-                        'type': 'string',
-                        'description': 'Optional idempotent Python setup snippet replayed if the context is recreated after 404 or kernel restart.',
-                    },
-                    'retry_on_kernel_restart': {
-                        'type': 'boolean',
-                        'description': 'Set true ONLY when `code` is safe/idempotent to re-execute automatically after a kernel restart (default: false).',
-                    },
+                    'code': {'type': 'string', 'description': 'Python source code.'},
+                    'capability': {'type': 'string', 'description': '"coding" (default), "office", or "full".'},
+                    'timeout_seconds': {'type': 'integer', 'description': 'Timeout 1..300s (default 30).'},
+                    'cwd': {'type': 'string', 'description': 'Working directory under /mnt/user-data.'},
+                    'state_replay_code': {'type': 'string', 'description': 'Optional idempotent setup snippet on kernel restart.'},
+                    'retry_on_kernel_restart': {'type': 'boolean', 'description': 'Auto-retry only if idempotent (default false).'},
                 },
                 'required': ['code'],
                 'additionalProperties': False,
@@ -346,21 +324,16 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         ),
         LlmToolDefinition(
             name='sandbox_list_files',
-            description='List files and directories under /mnt/user-data/workspace, /uploads, or /outputs.',
+            description='List files under /mnt/user-data/(workspace|uploads|outputs).',
             parameters_json=_schema_json({
                 'type': 'object',
-                'properties': {
-                    'path': {
-                        'type': 'string',
-                        'description': 'Directory path (default: /mnt/user-data/workspace).',
-                    },
-                },
+                'properties': {'path': {'type': 'string', 'description': 'Default /mnt/user-data/workspace.'}},
                 'additionalProperties': False,
             }),
         ),
         LlmToolDefinition(
             name='present_files',
-            description='Publish verified final files from /mnt/user-data/outputs. Check the status of every file.',
+            description='Publish verified final files from /mnt/user-data/outputs (may be batched with update_plan). Check every status.',
             parameters_json=_schema_json({
                 'type': 'object', 'additionalProperties': False, 'required': ['files'],
                 'properties': {'files': {'type': 'array', 'minItems': 1, 'maxItems': max_files,
@@ -370,21 +343,81 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
             }),
         ),
         LlmToolDefinition(
+            name='sandbox_glob',
+            description='Glob files (`*`, `?`, `**`) under /mnt/user-data/*; skips .git/node_modules/__pycache__/.venv.',
+            parameters_json=_schema_json({
+                'type': 'object',
+                'required': ['pattern'],
+                'additionalProperties': False,
+                'properties': {
+                    'pattern': {'type': 'string', 'description': 'Glob pattern (e.g. "**/*.py").'},
+                    'path': {'type': 'string', 'description': 'Base dir (default /mnt/user-data/workspace).'},
+                    'max_results': {'type': 'integer', 'minimum': 1, 'maximum': 200},
+                },
+            }),
+        ),
+        LlmToolDefinition(
+            name='sandbox_grep',
+            description='Search substring/regex across /mnt/user-data/*; returns path, 1-indexed line, and snippet.',
+            parameters_json=_schema_json({
+                'type': 'object',
+                'required': ['query'],
+                'additionalProperties': False,
+                'properties': {
+                    'query': {'type': 'string'},
+                    'path': {'type': 'string'},
+                    'glob': {'type': 'string'},
+                    'regex': {'type': 'boolean', 'default': False},
+                    'case_sensitive': {'type': 'boolean', 'default': True},
+                    'max_matches': {'type': 'integer', 'minimum': 1, 'maximum': 100},
+                },
+            }),
+        ),
+        LlmToolDefinition(
+            name='sandbox_verify_artifact',
+            description=(
+                'Deterministic verifier for PPTX/XLSX/DOCX/HTML/CSV/JSON/MD/code under /mnt/user-data/* '
+                '(overlaps, overflow, formulas, ###, chart alignment, syntax). Verify & fix blocking defects before present_files.'
+            ),
+            parameters_json=_schema_json({
+                'type': 'object',
+                'required': ['path'],
+                'additionalProperties': False,
+                'properties': {
+                    'path': {'type': 'string'},
+                    'render_check': {'type': 'boolean', 'default': False, 'description': 'Also run LibreOffice/pdftoppm check.'},
+                    'capability': {'type': 'string', 'enum': ['coding', 'office', 'full']},
+                },
+            }),
+        ),
+        LlmToolDefinition(
             name='sandbox_read_tool_result',
-            description='Read a spilled session tool result page by byte offset (limit 1..4096). Returns decoded UTF-8 `content` and exact `content_base64`.',
+            description='Read spilled tool result by `query`, 1-indexed `start_line`/`end_line` (<=300), or byte `offset`/`limit`.',
             parameters_json=_schema_json({
                 'type': 'object', 'required': ['result_ref'], 'additionalProperties': False,
-                'properties': {'result_ref': {'type': 'string'}, 'offset': {'type': 'integer', 'minimum': 0},
-                               'limit': {'type': 'integer', 'minimum': 1, 'maximum': 4096}},
+                'properties': {
+                    'result_ref': {'type': 'string'},
+                    'offset': {'type': 'integer', 'minimum': 0},
+                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 4096},
+                    'query': {'type': 'string'},
+                    'regex': {'type': 'boolean', 'default': False},
+                    'case_sensitive': {'type': 'boolean', 'default': False},
+                    'max_matches': {'type': 'integer', 'minimum': 1, 'maximum': 100},
+                    'start_line': {'type': 'integer', 'minimum': 1},
+                    'end_line': {'type': 'integer', 'minimum': 1},
+                    'field': {'type': 'string'},
+                },
             }),
         ),
         LlmToolDefinition(
             name='sandbox_read_file',
-            description='Read a byte page (default 2048, max 4096) with sha256, total_size, next_offset and eof. Use base64 for split UTF-8.',
+            description='Read /mnt/user-data/* via `start_line`/`end_line` (<=800 lines) or byte `offset`/`limit`. Returns `sha256` + `file_version`.',
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
-                    'path': {'type': 'string', 'description': 'Absolute path under /mnt/user-data/*.'},
+                    'path': {'type': 'string'},
+                    'start_line': {'type': 'integer', 'minimum': 1},
+                    'end_line': {'type': 'integer', 'minimum': 1},
                     'offset': {'type': 'integer', 'minimum': 0},
                     'limit': {'type': 'integer', 'minimum': 1, 'maximum': 4096},
                 },
@@ -394,29 +427,47 @@ def builtin_sandbox_tool_definitions(max_files: int = 16) -> Tuple[LlmToolDefini
         ),
         LlmToolDefinition(
             name='sandbox_str_replace',
-            description='Replace exactly one nonempty UTF-8 match at expected_sha256. Keep JSON within 16 KiB.',
+            description='Atomically replace one unique match (`old_str`/`new_str`) or `edits` batch (1..20) checked via `base_version`/`expected_sha256`.',
             parameters_json=_schema_json({
-                'type': 'object', 'additionalProperties': False,
-                'required': ['path', 'old_str', 'new_str', 'expected_sha256'],
-                'properties': {key: {'type': 'string'} for key in ('path', 'old_str', 'new_str', 'expected_sha256')},
+                'type': 'object',
+                'additionalProperties': False,
+                'required': ['path'],
+                'properties': {
+                    'path': {'type': 'string'},
+                    'old_str': {'type': 'string'},
+                    'new_str': {'type': 'string'},
+                    'edits': {
+                        'type': 'array',
+                        'minItems': 1,
+                        'maxItems': 20,
+                        'items': {
+                            'type': 'object',
+                            'additionalProperties': False,
+                            'required': ['old_str', 'new_str'],
+                            'properties': {
+                                'old_str': {'type': 'string'},
+                                'new_str': {'type': 'string'},
+                            },
+                        },
+                    },
+                    'base_version': {'type': 'string'},
+                    'expected_sha256': {'type': 'string'},
+                },
             }),
         ),
         LlmToolDefinition(
             name='sandbox_write_file',
             description=(
-                'Overwrite by default. Append requires expected_sha256 or expected_size from the previous result. '
-                'Supports up to 256 KiB UTF-8 per serialized JSON call (large writes are transparently chunked safely '
-                'on the server). Prefer sandbox_python for programmatic XLSX, PDF, or chart generation.'
+                'Write a complete script/file in ONE call (up to 256 KiB; server chunks safely — NEVER split a normal script '
+                'across many small append=True calls). Append requires `base_version`, `expected_sha256`, or `expected_size`.'
             ),
             parameters_json=_schema_json({
                 'type': 'object',
                 'properties': {
-                    'path': {
-                        'type': 'string',
-                        'description': 'Target path under /mnt/user-data/workspace or /mnt/user-data/outputs.',
-                    },
-                    'content': {'type': 'string', 'description': 'UTF-8 file content to write.'},
+                    'path': {'type': 'string'},
+                    'content': {'type': 'string'},
                     'append': {'type': 'boolean', 'default': False},
+                    'base_version': {'type': 'string'},
                     'expected_sha256': {'type': 'string'},
                     'expected_size': {'type': 'integer', 'minimum': 0},
                 },
@@ -886,10 +937,65 @@ def build_autonomous_tool_dispatcher(
     enable_planner: bool = False,
     load_plan: Optional[Callable] = None,
     result_store: Optional[ToolResultRef] = None,
+    version_store: Optional[Dict[str, Any]] = None,
 ) -> Callable[[str, dict], dict]:
     """Compose built-in sandbox + planner tools (only when explicitly enabled) with governed B08 module fallback."""
     results = result_store or ToolResultStore().session("", "", "")
     plan_state_ref: Dict[str, Any] = {'plan': None}
+    if version_store is None:
+        version_store = {}
+    handle_to_sha: Dict[Tuple[str, str], Optional[str]] = version_store.setdefault('handle_to_sha', {})
+    sha_to_handle: Dict[Tuple[str, str], str] = version_store.setdefault('sha_to_handle', {})
+    version_lock = threading.RLock()
+
+    def _record_file_version(res: Any) -> Any:
+        if isinstance(res, dict) and res.get('ok'):
+            r_path = res.get('path')
+            r_sha = res.get('sha256')
+            if isinstance(r_path, str) and isinstance(r_sha, str) and len(r_sha) == 64:
+                norm_p = normalize_sandbox_workspace_path(r_path)
+                sha_key = (norm_p, r_sha)
+                with version_lock:
+                    existing_h = sha_to_handle.get(sha_key)
+                    if existing_h and handle_to_sha.get((norm_p, existing_h)) == r_sha:
+                        res['file_version'] = existing_h
+                        return res
+                    # Issue an unrebindable session-scoped random handle so identical prefixes never collide.
+                    for _ in range(8):
+                        cand = 'fv_' + secrets.token_hex(8)
+                        h_key = (norm_p, cand)
+                        if h_key not in handle_to_sha:
+                            if len(handle_to_sha) >= 512:
+                                oldest = next(iter(handle_to_sha))
+                                old_sha = handle_to_sha.pop(oldest, None)
+                                if old_sha:
+                                    sha_to_handle.pop((oldest[0], old_sha), None)
+                            handle_to_sha[h_key] = r_sha
+                            sha_to_handle[sha_key] = cand
+                            res['file_version'] = cand
+                            return res
+        return res
+
+    def _resolve_base_version_args(raw_args: dict) -> dict:
+        if 'base_version' not in raw_args:
+            return raw_args
+        bver = raw_args.get('base_version')
+        raw_path = raw_args.get('path')
+        if not isinstance(bver, str) or _FILE_VERSION_RE.fullmatch(bver) is None:
+            raise ValueError('sandbox-file-invalid-version')
+        norm_p = normalize_sandbox_workspace_path(raw_path)
+        h_key = (norm_p, bver)
+        with version_lock:
+            if h_key not in handle_to_sha:
+                raise ValueError('sandbox-file-unknown-version')
+            resolved_sha = handle_to_sha[h_key]
+        if resolved_sha is None:
+            raise ValueError('sandbox-file-version-conflict')
+        if 'expected_sha256' in raw_args and raw_args['expected_sha256'] != resolved_sha:
+            raise ValueError('sandbox-file-version-mismatch')
+        out = {k: v for k, v in raw_args.items() if k != 'base_version'}
+        out['expected_sha256'] = resolved_sha
+        return out
 
     def current_plan():
         if plan_state_ref['plan'] is None and load_plan is not None:
@@ -1215,7 +1321,22 @@ def build_autonomous_tool_dispatcher(
                 if tool_name == 'sandbox_read_tool_result':
                     if 'authorize_result' in sandbox_ops:
                         sandbox_ops['authorize_result']()
-                    return results.read(args.get('result_ref'), args.get('offset', 0), args.get('limit', 2048))
+                    allowed_tr_keys = {
+                        'result_ref', 'offset', 'limit', 'query', 'regex',
+                        'case_sensitive', 'max_matches', 'start_line', 'end_line', 'field',
+                    }
+                    if set(args) - allowed_tr_keys:
+                        raise ValueError('tool-result-invalid-fields')
+                    read_kwargs: Dict[str, Any] = {}
+                    for opt_k in ('query', 'regex', 'case_sensitive', 'max_matches', 'start_line', 'end_line', 'field'):
+                        if opt_k in args and args[opt_k] is not None:
+                            read_kwargs[opt_k] = args[opt_k]
+                    return results.read(
+                        args.get('result_ref'),
+                        args.get('offset', 0),
+                        args.get('limit', 2048),
+                        **read_kwargs,
+                    )
 
                 if tool_name == 'sandbox_exec':
                     cmd = args.get('command')
@@ -1334,6 +1455,7 @@ def build_autonomous_tool_dispatcher(
                         })
                     raw_result_val = inner.get('result')
                     if raw_result_val is not None and not isinstance(raw_result_val, str):
+                        # Reject nested Exec DTO (`{"result": {"exit_code": ...}}`) or invalid non-string result.
                         return _attach_replan_hint({
                             'ok': False,
                             'error': 'sandbox-python-invalid-result',
@@ -1386,26 +1508,55 @@ def build_autonomous_tool_dispatcher(
                     listing = res.get('listing', res)
                     return results.capture({'ok': True, **listing}, source_truncated=bool(listing.get('truncated')))
 
-                if tool_name in ('sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'):
+                if tool_name in ('sandbox_glob', 'sandbox_grep'):
+                    if 'file_op' not in sandbox_ops:
+                        raise ValueError('sandbox-versioned-files-unavailable')
+                    request = prepare_request(tool_name, args)
+                    return sandbox_ops['file_op'](req=request, call_id=tool_call_id)
+
+                if tool_name == 'sandbox_verify_artifact':
+                    default_cap_fn = sandbox_ops.get('default_capability')
+                    default_cap = (
+                        validate_sandbox_capability(str(default_cap_fn()))
+                        if callable(default_cap_fn)
+                        else 'coding'
+                    )
+                    verify_exec = sandbox_ops.get('raw_exec') or sandbox_ops['exec']
                     try:
-                        request = prepare_request(tool_name, args)
+                        vres = execute_verify_artifact(args, verify_exec, default_capability=default_cap)
+                    except SandboxBoundaryError as exc:
+                        _diagnose_unavailable_slot(args.get('capability') or ('office' if args.get('render_check') else None), exc)
+                        raise
+                    return _attach_replan_hint(_record_file_version(vres))
+
+                if tool_name in ('sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace'):
+                    resolved_args = _resolve_base_version_args(args)
+                    try:
+                        request = prepare_request(tool_name, resolved_args)
+                        if tool_name == 'sandbox_write_file':
+                            # Check actual encoded command budget (worker script + base64 payload <= 32 KiB)
+                            file_command(request)
                     except ValueError as prep_exc:
                         if (
                             tool_name == 'sandbox_write_file'
                             and str(prep_exc) == 'sandbox-file-slice-too-large'
                         ):
                             if 'file_op' in sandbox_ops:
-                                return _execute_chunked_write_file(args, sandbox_ops['file_op'], tool_call_id)
-                            meta_req = prepare_request('sandbox_write_file', dict(args, content=''))
-                            if meta_req['operation'] != 'write' or set(args) - {'path', 'content'}:
+                                return _record_file_version(
+                                    _execute_chunked_write_file(resolved_args, sandbox_ops['file_op'], tool_call_id)
+                                )
+                            meta_req = prepare_request('sandbox_write_file', dict(resolved_args, content=''))
+                            if meta_req['operation'] != 'write' or set(resolved_args) - {'path', 'content'}:
                                 raise ValueError('sandbox-versioned-files-unavailable') from prep_exc
                             request = None
                         else:
                             raise
                     if request is not None:
                         if 'file_op' in sandbox_ops:
-                            result = sandbox_ops['file_op'](req=request, call_id=tool_call_id)
+                            result = _record_file_version(sandbox_ops['file_op'](req=request, call_id=tool_call_id))
                             if request['operation'] == 'read':
+                                if result.get('mode') == 'lines':
+                                    return result
                                 text_page = {k: v for k, v in result.items() if k != 'content_base64'}
                                 if result.get('is_text') and len(json.dumps(text_page, ensure_ascii=False)) <= 7400:
                                     return text_page
@@ -1415,13 +1566,13 @@ def build_autonomous_tool_dispatcher(
                                 )):
                                     text_page['note'] = (
                                         'Binary file (not readable as text in this tool). Do NOT read images or Office binaries '
-                                        'with sandbox_read_file; use Python scripts to validate structure/dimensions, or '
-                                        'sandbox_view_image when available.'
+                                        'with sandbox_read_file; use `sandbox_verify_artifact` to validate structure/layout, or '
+                                        '`sandbox_view_image` when available.'
                                     )
                                     return text_page
                                 result.pop('content', None)
                             return result
-                        if request['operation'] not in ('write', 'read') or set(args) - {'path', 'content'}:
+                        if request['operation'] not in ('write', 'read') or set(resolved_args) - {'path', 'content'}:
                             raise ValueError('sandbox-versioned-files-unavailable')
 
                 if tool_name == 'sandbox_read_file':
@@ -1500,7 +1651,7 @@ def build_autonomous_tool_dispatcher(
                             row['idle_detach_ttl_seconds'] = entry['idle_detach_ttl_seconds']
                         candidate_items = [*items, row]
                         # Measure using worst-case boolean serialization (`false` is 5 bytes vs `true` 4 bytes)
-                        # so final compact UTF-8 JSON NEVER exceeds 6144 bytes.
+                        # so final compact UTF-8 JSON NEVER exceeds 6144 bytes (P2-02).
                         candidate_envelope = {
                             'ok': True,
                             'total': total,

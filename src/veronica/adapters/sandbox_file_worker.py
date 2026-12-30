@@ -12,11 +12,16 @@ from contextlib import ExitStack
 DIRECTORY = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
 FILE_LIMIT = 16 * 1024 * 1024
 SESSION_LIMIT = 64 * 1024 * 1024
+MAX_LINE_READ_BYTES = 48 * 1024
 
 
 def require(ok, reason):
     if not ok:
         raise ValueError(reason)
+
+
+def _file_version(digest):
+    return ('fv_' + digest[:12]) if isinstance(digest, str) and len(digest) >= 12 else ''
 
 
 def usage(directory):
@@ -71,7 +76,6 @@ def operate(req, root='/mnt/user-data'):
 
         before = version()
         if op == 'read' and req.get('skip_sha256'):
-            # Fast O(page) streaming read bound to immutable `(dev, ino, size, mtime_ns, ctime_ns)`.
             require(before is not None, 'not-found')
             start = req.get('offset', 0)
             require(start <= before[2], 'invalid-offset')
@@ -89,7 +93,7 @@ def operate(req, root='/mnt/user-data'):
             except UnicodeDecodeError:
                 text = None
             return dict(ok=True, path=path, size=before[2], total_size=before[2], sha256='',
-                        source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                        file_version='', source_version=hashlib.sha256(str(before).encode()).hexdigest(),
                         next_offset=end, eof=end == before[2], is_text=text is not None,
                         content=text, content_base64=base64.b64encode(page).decode())
 
@@ -102,8 +106,78 @@ def operate(req, root='/mnt/user-data'):
                 old = handle.read(FILE_LIMIT + 1)
             require(version() == before and len(old) == before[2], 'source-changed')
         digest = hashlib.sha256(old).hexdigest()
+        fver = _file_version(digest)
         if op == 'read':
             require(before is not None, 'not-found')
+            if 'start_line' in req or 'end_line' in req:
+                try:
+                    full_text = old.decode('utf-8')
+                except UnicodeDecodeError:
+                    return dict(ok=True, path=path, size=len(old), total_size=len(old), sha256=digest,
+                                file_version=fver, source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                                is_text=False, mode='lines', content=None, eof=True)
+                all_lines = full_text.splitlines()
+                total_lines = len(all_lines)
+                start_ln = int(req.get('start_line', 1))
+                end_ln = int(req.get('end_line', min(total_lines, start_ln + 499)))
+                if total_lines == 0:
+                    return dict(ok=True, path=path, size=len(old), total_size=len(old), sha256=digest,
+                                file_version=fver, source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                                is_text=True, mode='lines', start_line=1, end_line=0, total_lines=0,
+                                has_more=False, next_start_line=1, eof=True, content='')
+                require(1 <= start_ln <= total_lines, 'invalid-line-range')
+                eff_end = min(total_lines, end_ln, start_ln + 799)
+                rendered = []
+                used_bytes = 0
+                last_ln = start_ln - 1
+                truncated_by_bytes = False
+                line_truncated = False
+                line_retained_bytes = 0
+                line_total_bytes = 0
+                for lineno in range(start_ln, eff_end + 1):
+                    raw_line = all_lines[lineno - 1]
+                    prefix = f'{lineno}: '
+                    formatted = f'{prefix}{raw_line}'
+                    b_len = len(formatted.encode('utf-8')) + 1
+                    if not rendered and b_len > MAX_LINE_READ_BYTES:
+                        suffix = ' ... [line truncated; use offset/limit byte mode]'
+                        avail = max(64, MAX_LINE_READ_BYTES - len(prefix.encode('utf-8')) - len(suffix.encode('utf-8')) - 1)
+                        raw_lb = raw_line.encode('utf-8')
+                        clipped = raw_lb[:avail]
+                        while clipped and (clipped[-1] & 0xC0) == 0x80:
+                            clipped = clipped[:-1]
+                        if clipped and (clipped[-1] & 0x80):
+                            # Trim incomplete multi-byte lead byte
+                            lead = clipped[-1]
+                            need = 2 if (lead & 0xE0) == 0xC0 else (3 if (lead & 0xF0) == 0xE0 else 4)
+                            if need > 1:
+                                clipped = clipped[:-1]
+                        rendered.append(prefix + clipped.decode('utf-8', 'replace') + suffix)
+                        truncated_by_bytes = True
+                        line_truncated = True
+                        line_retained_bytes = len(clipped)
+                        line_total_bytes = len(raw_lb)
+                        last_ln = lineno
+                        break
+                    if rendered and used_bytes + b_len > MAX_LINE_READ_BYTES:
+                        truncated_by_bytes = True
+                        break
+                    rendered.append(formatted)
+                    used_bytes += b_len
+                    last_ln = lineno
+                has_more = line_truncated or (last_ln < total_lines)
+                out_line = dict(ok=True, path=path, size=len(old), total_size=len(old), sha256=digest,
+                                file_version=fver, source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                                is_text=True, mode='lines', start_line=start_ln, end_line=last_ln,
+                                total_lines=total_lines, has_more=has_more,
+                                next_start_line=(last_ln + 1) if (last_ln < total_lines) else total_lines + 1,
+                                truncated_by_bytes=truncated_by_bytes, line_truncated=line_truncated,
+                                eof=not has_more, content='\n'.join(rendered))
+                if line_truncated:
+                    out_line['line_byte_offset'] = line_retained_bytes
+                    out_line['line_total_bytes'] = line_total_bytes
+                return out_line
+
             start = req.get('offset', 0)
             require(start <= len(old), 'invalid-offset')
             page = old[start:start + req.get('limit', 2048)]
@@ -113,7 +187,7 @@ def operate(req, root='/mnt/user-data'):
             except UnicodeDecodeError:
                 text = None
             return dict(ok=True, path=path, size=len(old), total_size=len(old), sha256=digest,
-                        source_version=hashlib.sha256(str(before).encode()).hexdigest(),
+                        file_version=fver, source_version=hashlib.sha256(str(before).encode()).hexdigest(),
                         next_offset=end, eof=end == len(old), is_text=text is not None,
                         content=text, content_base64=base64.b64encode(page).decode())
 
@@ -121,12 +195,36 @@ def operate(req, root='/mnt/user-data'):
             require(before is not None, 'source-changed')
         require(req.get('expected_sha256', digest) == digest and
                 req.get('expected_size', len(old)) == len(old), 'source-changed')
+        edits_applied = 0
         if op == 'replace':
             old.decode()
-            needle = req['old_str'].encode()
-            pos = old.find(needle)
-            require(needle and pos >= 0 and old.find(needle, pos + 1) < 0, 'non-unique-match')
-            new = old.replace(needle, req['new_str'].encode(), 1)
+            if 'edits' in req:
+                raw_edits = req['edits']
+                require(isinstance(raw_edits, list) and 1 <= len(raw_edits) <= 20, 'invalid-replacement')
+                spans = []
+                for item in raw_edits:
+                    needle = item['old_str'].encode()
+                    pos = old.find(needle)
+                    require(needle and pos >= 0 and old.find(needle, pos + 1) < 0, 'non-unique-match')
+                    spans.append((pos, pos + len(needle), item['new_str'].encode()))
+                spans.sort(key=lambda sp: sp[0])
+                for idx in range(1, len(spans)):
+                    require(spans[idx - 1][1] <= spans[idx][0], 'overlapping-edits')
+                out_chunks = []
+                cursor = 0
+                for start_p, end_p, repl in spans:
+                    out_chunks.append(old[cursor:start_p])
+                    out_chunks.append(repl)
+                    cursor = end_p
+                out_chunks.append(old[cursor:])
+                new = b''.join(out_chunks)
+                edits_applied = len(spans)
+            else:
+                needle = req['old_str'].encode()
+                pos = old.find(needle)
+                require(needle and pos >= 0 and old.find(needle, pos + 1) < 0, 'non-unique-match')
+                new = old.replace(needle, req['new_str'].encode(), 1)
+                edits_applied = 1
         elif op == 'append':
             old.decode()
             new = old + req['content'].encode()
@@ -156,7 +254,12 @@ def operate(req, root='/mnt/user-data'):
                 os.unlink(tmp, dir_fd=parent)
             except FileNotFoundError:
                 pass
-        return dict(ok=True, path=path, bytes_written=len(new), size=len(new), sha256=hashlib.sha256(new).hexdigest())
+        new_digest = hashlib.sha256(new).hexdigest()
+        res = dict(ok=True, path=path, bytes_written=len(new), size=len(new),
+                   sha256=new_digest, file_version=_file_version(new_digest))
+        if op == 'replace':
+            res['edits_applied'] = edits_applied
+        return res
 
 
 if __name__ == '__main__':

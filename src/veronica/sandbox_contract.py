@@ -346,7 +346,7 @@ def normalize_capability_descriptor(raw: Any) -> Optional[NormalizedCapabilityDe
                 if len(tags) >= 8:
                     break
 
-    # NEVER allow untrusted `required_profiles_declared=False` or
+    # P0-06 / P0-C: NEVER allow untrusted `required_profiles_declared=False` or
     # `required_profiles_invalid=False` to hide an actual `required_profiles` key!
     required_profiles: List[str] = []
     has_raw_req = 'required_profiles' in raw
@@ -412,7 +412,7 @@ def normalize_capability_catalog(raw_items: Iterable[Any]) -> Tuple[List[Normali
     for item in raw_items:
         norm = normalize_capability_descriptor(item)
         if norm is None:
-            # NEVER silently drop a malformed descriptor with a valid slot ID
+            # P0-06 / P0-C: NEVER silently drop a malformed descriptor with a valid slot ID
             # (e.g., `enabled="false"` on builtin `coding`) — taint the ID in `conflicted`!
             if isinstance(item, Mapping):
                 raw_id = item.get('id') if item.get('id') is not None else item.get('capability')
@@ -955,7 +955,7 @@ GOVERNED_SANDBOX_OPERATIONS: Mapping[str, GovernedOperationMapping] = {
         operation_id='sandbox.files.read',
         capability_alias='files',
         side_effect_class='read_only',
-        legacy_tool_names=('sandbox_read_file',),
+        legacy_tool_names=('sandbox_read_file', 'sandbox_glob', 'sandbox_grep'),
         default_hitl_required=False,
         required_permissions=('sandbox:use',),
     ),
@@ -981,6 +981,14 @@ GOVERNED_SANDBOX_OPERATIONS: Mapping[str, GovernedOperationMapping] = {
         side_effect_class='mutating',
         legacy_tool_names=('present_files',),
         default_hitl_required=True,
+        required_permissions=('sandbox:use',),
+    ),
+    'sandbox.artifacts.verify': GovernedOperationMapping(
+        operation_id='sandbox.artifacts.verify',
+        capability_alias='files',
+        side_effect_class='read_only',
+        legacy_tool_names=('sandbox_verify_artifact',),
+        default_hitl_required=False,
         required_permissions=('sandbox:use',),
     ),
     'sandbox.browser.open': GovernedOperationMapping(

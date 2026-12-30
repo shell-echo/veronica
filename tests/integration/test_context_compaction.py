@@ -106,7 +106,8 @@ class ContextCompactionTest(unittest.TestCase):
         self.assertGreater(zh_tokens, 12)
         self.assertGreater(en_tokens, 5)
 
-        self.assertEqual(resolve_model_context_window('deepseek-chat'), 64_000)
+        self.assertEqual(resolve_model_context_window('deepseek-chat'), 128_000)
+        self.assertEqual(resolve_model_context_window('gemini-2.5-pro'), 1_000_000)
         self.assertEqual(resolve_model_context_window('claude-sonnet-4'), 200_000)
         self.assertEqual(resolve_model_context_window('gpt-4o-mini'), 128_000)
         self.assertEqual(resolve_model_context_window('deepseek-chat', 32_768), 32_768)

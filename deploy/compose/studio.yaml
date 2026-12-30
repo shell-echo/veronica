@@ -1,4 +1,4 @@
-# Standalone Docker Compose overlay adding Veronica Web Studio (BFF + Enterprise Control Plane UI)
+# Standalone Docker Compose overlay adding Veronica Web Studio (Vite 8 Multi-SPA + Standalone Node 26 BFF)
 # alongside the existing root `compose.yaml` Option A3 stack without altering root compose contracts.
 #
 # Supports Ed25519 (default for root `compose.yaml` `veronica-a3`) or HMAC-SHA256 upstream signing:
@@ -12,6 +12,8 @@ services:
     build:
       context: ../../apps/web
       dockerfile: Dockerfile
+      args:
+        VITE_VERONICA_PLUGIN_PACKS: ${VITE_VERONICA_PLUGIN_PACKS:-}
     depends_on:
       veronica-a3:
         condition: service_started
@@ -25,10 +27,19 @@ services:
       STUDIO_AUTH_MODE: ${STUDIO_AUTH_MODE:-oidc}
       STUDIO_ENABLE_LOCAL_DEV_AUTH: ${STUDIO_ENABLE_LOCAL_DEV_AUTH:-0}
       STUDIO_ALLOW_INSECURE_HTTP_COOKIE: ${STUDIO_ALLOW_INSECURE_HTTP_COOKIE:-0}
+      VERONICA_ISOLATED_PREVIEW_ORIGIN: ${VERONICA_ISOLATED_PREVIEW_ORIGIN:-}
+      CONTROL_PLANE_URL: ${CONTROL_PLANE_URL:-/admin}
+      BFF_ENABLE_PLATFORM_API: ${BFF_ENABLE_PLATFORM_API:-1}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
       OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     ports:
       - "127.0.0.1:3000:3000"
     read_only: true

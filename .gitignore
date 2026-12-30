@@ -3,8 +3,10 @@
 
 # Web Studio template build/runtime outputs
 apps/web/node_modules/
-apps/web/.next/
-apps/web/out/
+apps/web/dist/
+apps/web/public/diagram-library
 apps/web/.veronica-dev/
 apps/web/.env.local
 apps/web/*.tsbuildinfo
+apps/web/templates/minimal-app/node_modules/
+apps/web/templates/minimal-app/dist/

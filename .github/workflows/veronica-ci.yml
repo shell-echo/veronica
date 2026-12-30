@@ -381,7 +381,7 @@ jobs:
           )
 
   web-studio:
-    name: Web Studio BFF & Control Plane Template (Node 26 + pnpm 12)
+    name: Web Studio Multi-SPA & Standalone BFF (Node 26 + Vite 8 + pnpm 12)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -405,7 +405,7 @@ jobs:
           cache: pnpm
           cache-dependency-path: apps/web/pnpm-lock.yaml
 
-      - name: Install dependencies, run BFF security tests, typecheck, and build standalone bundle (default & optional pack)
+      - name: Install dependencies, run BFF & SPA tests, typecheck, and build multi-SPA bundles (default & optional packs)
         working-directory: apps/web
         env:
           VERONICA_ASSERT_EMPTY_EXTENSION_STUBS: ${{ github.repository == 'shell-echo/veronica' && '1' || '0' }}
@@ -413,11 +413,12 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm test
           pnpm typecheck
-          pnpm build
-          NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm test
-          NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
+          pnpm exec tsc -p templates/minimal-app/tsconfig.json --noEmit
+          VITE_VERONICA_PLUGIN_PACKS= pnpm build
+          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm test
+          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
 
-      - name: Run live BFF <-> Veronica Sig v2 + SSE + Tenant Lifecycle E2E smoke test
+      - name: Run live Standalone Node 26 BFF <-> Veronica Sig v2 + Multi-SPA + SSE + Tenant Lifecycle E2E smoke test
         run: |
           node -e "
           const { spawn } = require('node:child_process');
@@ -448,15 +449,37 @@ jobs:
               '--data-dir', dataDir, '--host', '127.0.0.1', '--port', '18891',
               '--require-hmac', '--rbac-policy-file', tPol, '--platform-admin-policy-file', pPol
             ], { cwd: repo, env: { ...process.env, PYTHONPATH: path.join(repo, 'src'), PYTHONDONTWRITEBYTECODE: '1', VERONICA_INTERSERVICE_SECRET: secret }, stdio: 'pipe' });
-            const web = spawn('node', [path.join(repo, 'apps/web/.next/standalone/server.js')], {
-              cwd: path.join(repo, 'apps/web/.next/standalone'),
+            const web = spawn('node', [path.join(repo, 'apps/web/server/standalone/cli.ts')], {
+              cwd: path.join(repo, 'apps/web'),
               env: { ...process.env, PORT: '13891', HOSTNAME: '127.0.0.1', NODE_ENV: 'production', STUDIO_ENABLE_LOCAL_DEV_AUTH: '1', STUDIO_ALLOW_INSECURE_HTTP_COOKIE: '1', STUDIO_AUTH_MODE: 'local-dev', VERONICA_API_BASE_URL: 'http://127.0.0.1:18891', VERONICA_INTERSERVICE_SECRET: secret, STUDIO_SESSION_SECRET: secret },
               stdio: 'pipe'
             });
             try {
               await waitOk('http://127.0.0.1:18891/health');
-              await waitOk('http://127.0.0.1:13891/api/auth/session');
+              await waitOk('http://127.0.0.1:13891/healthz');
               const base = 'http://127.0.0.1:13891';
+              const cfgRes = await fetch(base + '/api/config');
+              assert.equal(cfgRes.status, 200);
+              const cfg = await cfgRes.json();
+              assert.equal(cfg.platformApiEnabled, true);
+              const mfRes = await fetch(base + '/api/config/ui-capabilities');
+              assert.equal(mfRes.status, 200);
+              const mf = await mfRes.json();
+              assert.equal(mf.version, 1);
+              assert.ok(Array.isArray(mf.ui_skills) && mf.ui_skills.length > 0);
+              const diagRes = await fetch(base + '/diagram-library');
+              assert.equal(diagRes.status, 200);
+              assert.ok((await diagRes.text()).length > 100);
+              for (const spaPath of ['/chat', '/admin/tenants', '/share/demo']) {
+                const spaRes = await fetch(base + spaPath);
+                assert.equal(spaRes.status, 200, 'Expected 200 for ' + spaPath);
+                assert.ok((spaRes.headers.get('content-type') || '').includes('text/html'));
+              }
+              const pubHandoff = await fetch(base + '/p/demo');
+              assert.equal(pubHandoff.status, 200);
+              assert.equal(pubHandoff.headers.get('referrer-policy'), 'no-referrer');
+              assert.equal(pubHandoff.headers.get('x-frame-options'), 'DENY');
+              assert.equal(pubHandoff.headers.get('x-robots-tag'), 'noindex, nofollow');
               assert.equal((await fetch(base + '/api/platform/tenants')).status, 401);
               const lr = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: base }, body: JSON.stringify({ personaId: 'platform-admin' }) });
               assert.equal(lr.status, 200);

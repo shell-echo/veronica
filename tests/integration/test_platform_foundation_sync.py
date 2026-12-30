@@ -66,6 +66,13 @@ INTAKE_DOC_PATH = REPO_ROOT / 'docs' / 'PLATFORM_REQUIREMENT_INTAKE.md'
 INTAKE_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'PLATFORM_REQUIREMENT_INTAKE.zh-CN.md'
 SDK_DOC_PATH = REPO_ROOT / 'docs' / 'EXTENSION_SDK_GUIDE.md'
 SDK_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'EXTENSION_SDK_GUIDE.zh-CN.md'
+WEB_DEV_GUIDE_PATH = REPO_ROOT / 'docs' / 'WEB_DEVELOPER_GUIDE.md'
+WEB_DEV_GUIDE_ZH_PATH = REPO_ROOT / 'docs' / 'WEB_DEVELOPER_GUIDE.zh-CN.md'
+BROWSER_CONNECTOR_DOC_PATH = REPO_ROOT / 'docs' / 'BROWSER_CONNECTOR_ARCHITECTURE.md'
+BROWSER_CONNECTOR_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md'
+MINIMAL_TEMPLATE_DIR = REPO_ROOT / 'apps' / 'web' / 'templates' / 'minimal-app'
+MINIMAL_TEMPLATE_README_PATH = MINIMAL_TEMPLATE_DIR / 'README.md'
+MINIMAL_TEMPLATE_README_ZH_PATH = MINIMAL_TEMPLATE_DIR / 'README.zh-CN.md'
 
 _CAP_ID_RE = re.compile(r'^CAP-\d{2}\Z')
 _DOC_CAP_ROW_RE = re.compile(r'^\|\s*`(CAP-\d{2})`\s*\|\s*[^|]+\|\s*`([a-z_]+)`\s*\|', re.MULTILINE)
@@ -92,6 +99,14 @@ _OPEN_FENCE_RE = re.compile(r'^[ ]{0,3}(`{3,}|~{3,})([^\n]*)$')
 _INLINE_CODE_SPAN_RE = re.compile(r'(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)', re.DOTALL)
 _TS_BLOCK_COMMENT_RE = re.compile(r'/\*.*?\*/', re.DOTALL)
 _TS_LINE_COMMENT_RE = re.compile(r'(?m)//[^\n]*$')
+_NEXT_IMPORT_RE = re.compile(
+    r"""(?m)^[ \t]*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]next(?:/[^'"]*)?['"]"""
+    r"""|(?<![A-Za-z0-9_$.])(?:import|require)\(\s*['"]next(?:/[^'"]*)?['"]\s*\)"""
+)
+_REACT_IMPORT_RE = re.compile(
+    r"""(?m)^[ \t]*(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"]react(?:-dom|-router)?(?:/[^'"]*)?['"]"""
+    r"""|(?<![A-Za-z0-9_$.])(?:import|require)\(\s*['"]react(?:-dom|-router)?(?:/[^'"]*)?['"]\s*\)"""
+)
 
 _CAP03_SESSION_PREFIX = '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/'
 _EXPECTED_CAP03_MERMAID_EDGES: frozenset[tuple[str, str]] = frozenset(
@@ -731,6 +746,10 @@ def _validate_ts_exports(ts_sources_by_rel: dict[str, str]) -> list[str]:
         ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+isPrivateOrLocalHandoffHost\b'),
         ('apps/web/components/workspace/PresentationStageChrome.tsx', r'(?m)^\s*export\s+function\s+PresentationStageChrome\b'),
         ('apps/web/components/workspace/LocalQrHandoffModal.tsx', r'(?m)^\s*export\s+function\s+LocalQrHandoffModal\b'),
+        ('apps/web/components/ui/stability.tsx', r'(?m)^\s*export\s+const\s+ScrollViewport\b'),
+        ('apps/web/components/ui/stability.tsx', r'(?m)^\s*export\s+function\s+PageCanvas\b'),
+        ('apps/web/components/ui/stability.tsx', r'(?m)^\s*export\s+function\s+CardGrid\b'),
+        ('apps/web/components/ui/stability.tsx', r'(?m)^\s*export\s+function\s+MetricValue\b'),
     )
     errors: list[str] = []
     for rel_src, pattern in checks:
@@ -827,6 +846,11 @@ class TestPlatformFoundationSync(unittest.TestCase):
             (FOUNDATION_DOC_PATH, FOUNDATION_DOC_ZH_PATH),
             (INTAKE_DOC_PATH, INTAKE_DOC_ZH_PATH),
             (SDK_DOC_PATH, SDK_DOC_ZH_PATH),
+            (WEB_DEV_GUIDE_PATH, WEB_DEV_GUIDE_ZH_PATH),
+            (BROWSER_CONNECTOR_DOC_PATH, BROWSER_CONNECTOR_DOC_ZH_PATH),
+            (MINIMAL_TEMPLATE_README_PATH, MINIMAL_TEMPLATE_README_ZH_PATH),
+            (REPO_ROOT / 'docs' / 'DEPLOYMENT.md', REPO_ROOT / 'docs' / 'DEPLOYMENT.zh-CN.md'),
+            (REPO_ROOT / 'docs' / 'EXAMPLES.md', REPO_ROOT / 'docs' / 'EXAMPLES.zh-CN.md'),
             (REPO_ROOT / 'docs' / 'README.md', REPO_ROOT / 'docs' / 'README.zh-CN.md'),
             (REPO_ROOT / 'README.md', REPO_ROOT / 'README.zh-CN.md'),
             (REPO_ROOT / 'STATUS.md', REPO_ROOT / 'STATUS.zh-CN.md'),
@@ -856,6 +880,18 @@ class TestPlatformFoundationSync(unittest.TestCase):
             INTAKE_DOC_ZH_PATH,
             SDK_DOC_PATH,
             SDK_DOC_ZH_PATH,
+            WEB_DEV_GUIDE_PATH,
+            WEB_DEV_GUIDE_ZH_PATH,
+            BROWSER_CONNECTOR_DOC_PATH,
+            BROWSER_CONNECTOR_DOC_ZH_PATH,
+            MINIMAL_TEMPLATE_README_PATH,
+            MINIMAL_TEMPLATE_README_ZH_PATH,
+            REPO_ROOT / 'docs' / 'DEPLOYMENT.md',
+            REPO_ROOT / 'docs' / 'DEPLOYMENT.zh-CN.md',
+            REPO_ROOT / 'docs' / 'EXAMPLES.md',
+            REPO_ROOT / 'docs' / 'EXAMPLES.zh-CN.md',
+            REPO_ROOT / 'docs' / 'BUSINESS_DEVELOPMENT_GUIDE.md',
+            REPO_ROOT / 'docs' / 'PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md',
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
@@ -901,6 +937,18 @@ class TestPlatformFoundationSync(unittest.TestCase):
             INTAKE_DOC_ZH_PATH,
             SDK_DOC_PATH,
             SDK_DOC_ZH_PATH,
+            WEB_DEV_GUIDE_PATH,
+            WEB_DEV_GUIDE_ZH_PATH,
+            BROWSER_CONNECTOR_DOC_PATH,
+            BROWSER_CONNECTOR_DOC_ZH_PATH,
+            MINIMAL_TEMPLATE_README_PATH,
+            MINIMAL_TEMPLATE_README_ZH_PATH,
+            REPO_ROOT / 'docs' / 'DEPLOYMENT.md',
+            REPO_ROOT / 'docs' / 'DEPLOYMENT.zh-CN.md',
+            REPO_ROOT / 'docs' / 'EXAMPLES.md',
+            REPO_ROOT / 'docs' / 'EXAMPLES.zh-CN.md',
+            REPO_ROOT / 'docs' / 'BUSINESS_DEVELOPMENT_GUIDE.md',
+            REPO_ROOT / 'docs' / 'PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md',
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
@@ -969,6 +1017,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'apps/web/lib/workspace/qrSvg.ts',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+            'apps/web/components/ui/stability.tsx',
         )
         ts_sources = {rel: (REPO_ROOT / rel).read_text(encoding='utf-8') for rel in ts_rels}
         ts_errs = _validate_ts_exports(ts_sources)
@@ -1094,6 +1143,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'apps/web/lib/workspace/qrSvg.ts',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+            'apps/web/components/ui/stability.tsx',
         )
         ts_sources = {rel: (REPO_ROOT / rel).read_text(encoding='utf-8') for rel in ts_rels}
         ts_sources['apps/web/lib/workspace/qrSvg.ts'] = ts_sources['apps/web/lib/workspace/qrSvg.ts'].replace(
@@ -1135,6 +1185,13 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'apps/web/lib/workspace/qrSvg.ts',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+            'apps/web/sdk/index.ts',
+            'apps/web/components/ui/stability.tsx',
+            'apps/web/lib/capabilities/uiCapabilityManifest.ts',
+            'apps/web/server/standalone/router.ts',
+            'apps/web/server/standalone/runtimeConfig.ts',
+            'apps/web/server/standalone/securityHeaders.ts',
+            'apps/web/server/standalone/connectorChannel.ts',
             'src/veronica/session_actions.py',
             'src/veronica/artifact_bundle.py',
             'src/veronica/media_handoff.py',
@@ -1409,6 +1466,141 @@ class TestPlatformFoundationSync(unittest.TestCase):
         ci_text = (REPO_ROOT / '.github' / 'workflows' / 'veronica-ci.yml').read_text(encoding='utf-8')
         self.assertIn('tests.unit.test_telemetry_otlp', ci_text)
         self.assertIn('tests.integration.test_telemetry_trace_e2e', ci_text)
+
+    def test_pure_vite_spa_and_standalone_bff_architecture_sync(self) -> None:
+        """Enforce zero-Next.js cutover, 3-SPA separation, standalone BFF, minimal template, and ops alignment."""
+        web_root = REPO_ROOT / 'apps' / 'web'
+
+        # 1. Zero Next.js dependencies or legacy Next.js files in apps/web
+        web_pkg = json.loads((web_root / 'package.json').read_text(encoding='utf-8'))
+        all_deps = {**web_pkg.get('dependencies', {}), **web_pkg.get('devDependencies', {})}
+        for forbidden_dep in ('next', 'eslint-config-next', '@tailwindcss/postcss'):
+            self.assertNotIn(forbidden_dep, all_deps, msg=f'Legacy dependency must be removed from apps/web/package.json: {forbidden_dep}')
+        for required_dep in ('vite', 'react-router', '@vitejs/plugin-react', '@tailwindcss/vite'):
+            self.assertIn(required_dep, all_deps, msg=f'Expected pure Vite SPA dependency missing: {required_dep}')
+        self.assertIn('server/standalone/cli.ts', web_pkg.get('scripts', {}).get('start', ''))
+
+        for forbidden_path in (
+            web_root / 'app',
+            web_root / 'next.config.ts',
+            web_root / 'next.config.mjs',
+            web_root / 'next.config.js',
+            web_root / 'next-env.d.ts',
+        ):
+            self.assertFalse(
+                forbidden_path.exists(),
+                msg=f'Legacy Next.js artifact must not exist: {forbidden_path.relative_to(REPO_ROOT)}',
+            )
+
+        # 2. Scan all JS/TS sources under apps/web/ for zero next/* imports
+        skip_dirs = {'node_modules', 'dist', '.next', 'vendor'}
+        code_suffixes = {'.ts', '.tsx', '.mts', '.mjs', '.js', '.jsx', '.cjs'}
+        for path in web_root.rglob('*'):
+            if not path.is_file() or path.suffix not in code_suffixes:
+                continue
+            rel_parts = path.relative_to(web_root).parts
+            if any(part in skip_dirs for part in rel_parts):
+                continue
+            stripped = _strip_ts_comments(path.read_text(encoding='utf-8'))
+            self.assertIsNone(
+                _NEXT_IMPORT_RE.search(stripped),
+                msg=f'Forbidden next/* import found in {path.relative_to(REPO_ROOT)}',
+            )
+
+        # 3. Verify 3 independent SPA entrypoints, Vite configs, standalone BFF, and SDK/stability primitives
+        required_web_files = (
+            'vite.shared.ts',
+            'vite.studio.config.ts',
+            'vite.control-plane.config.ts',
+            'vite.public-surfaces.config.ts',
+            'spa/studio/index.html',
+            'spa/studio/main.tsx',
+            'spa/studio/App.tsx',
+            'spa/control-plane/index.html',
+            'spa/control-plane/main.tsx',
+            'spa/control-plane/App.tsx',
+            'spa/public-surfaces/index.html',
+            'spa/public-surfaces/main.tsx',
+            'spa/public-surfaces/App.tsx',
+            'sdk/index.ts',
+            'components/ui/stability.tsx',
+            'components/extensions/ExtensionSlugClient.tsx',
+            'components/handoff/PublicHandoffClient.tsx',
+            'lib/capabilities/uiCapabilityManifest.ts',
+            'styles/globals.css',
+            'scripts/prepare-assets.mjs',
+            'scripts/generate-ui-manifest.mjs',
+            'scripts/dev.mjs',
+            'scripts/bootstrap.mjs',
+            'server/standalone/router.ts',
+            'server/standalone/server.ts',
+            'server/standalone/cli.ts',
+            'server/standalone/runtimeConfig.ts',
+            'server/standalone/securityHeaders.ts',
+            'server/standalone/tsAliasLoader.ts',
+            'server/standalone/connectorChannel.ts',
+            'server/standalone/index.ts',
+            'server/api/auth/session/route.ts',
+            'server/api/config/route.ts',
+            'server/api/config/ui-capabilities/route.ts',
+            'server/api/tenant/[...path]/route.ts',
+            'server/api/platform/[...path]/route.ts',
+            'server/api/stream/[...path]/route.ts',
+            'server/api/share/[token]/[[...path]]/route.ts',
+            'server/api/handoff/[token]/route.ts',
+            'server/api/handoff/[token]/prepare/route.ts',
+            'server/api/handoff/media/[cap]/[filename]/route.ts',
+        )
+        for rel in required_web_files:
+            self.assertTrue((web_root / rel).is_file(), msg=f'Missing required pure-SPA/BFF file: apps/web/{rel}')
+
+        sdk_src = _strip_ts_comments((web_root / 'sdk' / 'index.ts').read_text(encoding='utf-8'))
+        self.assertIsNone(_REACT_IMPORT_RE.search(sdk_src), msg='apps/web/sdk/index.ts must stay React/Router-free')
+
+        # 4. Verify copyable minimal-app starter structure, zero Next dependency, and bilingual README quality
+        template_files = (
+            'README.md',
+            'README.zh-CN.md',
+            'package.json',
+            'vite.config.ts',
+            'tsconfig.json',
+            'index.html',
+            'src/main.tsx',
+            'src/App.tsx',
+            'src/styles.css',
+            'src/veronicaClient.ts',
+        )
+        for rel in template_files:
+            self.assertTrue(
+                (MINIMAL_TEMPLATE_DIR / rel).is_file(),
+                msg=f'Missing minimal-app template file: apps/web/templates/minimal-app/{rel}',
+            )
+        tpl_pkg = json.loads((MINIMAL_TEMPLATE_DIR / 'package.json').read_text(encoding='utf-8'))
+        tpl_deps = {**tpl_pkg.get('dependencies', {}), **tpl_pkg.get('devDependencies', {})}
+        self.assertNotIn('next', tpl_deps)
+        self.assertIn('vite', tpl_deps)
+        for tpl_readme in (MINIMAL_TEMPLATE_README_PATH, MINIMAL_TEMPLATE_README_ZH_PATH):
+            text = tpl_readme.read_text(encoding='utf-8')
+            rel = tpl_readme.relative_to(REPO_ROOT)
+            self.assertRegex(text, r'(?m)^#[ \t]+\S', msg=f'Minimal template README missing H1: {rel}')
+            self.assertGreaterEqual(len(re.findall(r'(?m)^##[ \t]+\S', text)), 2, msg=f'Too few sections in {rel}')
+
+        # 5. Verify Compose overlays and CI workflow align with Vite SPA + standalone BFF + runtime /api/config
+        ci_text = (REPO_ROOT / '.github' / 'workflows' / 'veronica-ci.yml').read_text(encoding='utf-8')
+        self.assertNotIn('.next/standalone', ci_text)
+        self.assertIn('server/standalone/cli.ts', ci_text)
+        self.assertIn('VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note', ci_text)
+        self.assertIn('/healthz', ci_text)
+
+        for compose_rel in (
+            'deploy/compose/studio.yaml',
+            'deploy/compose/preview-isolated.yaml',
+            'deploy/compose/preview-minimal.yaml',
+        ):
+            compose_text = (REPO_ROOT / compose_rel).read_text(encoding='utf-8')
+            self.assertNotIn('NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN', compose_text, msg=f'Stale build-time Next env in {compose_rel}')
+            self.assertIn('VERONICA_ISOLATED_PREVIEW_ORIGIN', compose_text, msg=f'Missing runtime preview origin env in {compose_rel}')
+            self.assertIn('/healthz', compose_text, msg=f'Missing standalone BFF /healthz healthcheck in {compose_rel}')
 
 
 if __name__ == '__main__':

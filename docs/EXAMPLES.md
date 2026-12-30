@@ -180,7 +180,7 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-Official optional first-party packs remain default-off upstream and are enabled at build time via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (see [apps/web/plugins/packs/README.md](../apps/web/plugins/packs/README.md)). For the full customization architecture, BFF/SSE wire contract, and upstream upgrade workflow, see [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) and [Business Secondary Development & Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md).
+Official optional first-party packs (`wechat-article`, `xiaohongshu-note`) remain default-off upstream and are enabled at build time via `VITE_VERONICA_PLUGIN_PACKS` (legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback; see [apps/web/plugins/packs/README.md](../apps/web/plugins/packs/README.md)). Teams building a completely bespoke SPA on the Veronica BFF contract can copy [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md). For the full customization architecture, multi-SPA separation, BFF/SSE wire contract, and upstream upgrade workflow, see [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) and [Business Secondary Development & Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md).
 
 To enable Enterprise OIDC SSO (Okta, Entra ID, Keycloak, Google Workspace), set environment variables on the Web Studio server—no code changes required:
 

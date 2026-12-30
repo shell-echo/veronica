@@ -35,7 +35,7 @@
 `veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
 
 - **三级多租户隔离与企业控制平面（用户 -- 租户（业务层） -- 平台核心层）**：清晰划分终端用户（Principal）、租户业务层（Tenant）与平台核心层（Platform Core）三层职责与隔离边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台核心控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、`BP03R1` 预算恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
-- **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Next.js 16 + TypeScript 7** 的 Web Studio 与企业管理控制台模板（`apps/web/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
+- **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF + TypeScript 7** 的 Web Studio 与企业管理控制台套件（`apps/web/`：隔离的 `spa/studio`、`spa/control-plane`、`spa/public-surfaces` 及可复制 `templates/minimal-app/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
 
 ---
@@ -99,7 +99,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Next.js 16** 的 `http://127.0.0.1:3000`，完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace`（面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）与 `/admin`（覆盖租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、预算恢复与审计快照）。下游业务定制与垂直插件开发请优先复用平台扩展底座并在 `apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` 升级安全区落地（详见 [平台扩展底座能力台账](docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)、[扩展开发 SDK 指南](docs/EXTENSION_SDK_GUIDE.zh-CN.md)、[业务二次开发与升级规范](docs/BUSINESS_DEVELOPMENT_GUIDE.md) 与 [apps/web/README.md](apps/web/README.md)），容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
+单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF** 的 `http://127.0.0.1:3000`，以三套隔离 SPA 完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace` 与 `/chat`（`spa/studio`：面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）、`/admin`（`spa/control-plane`：经纯 JSON `ui-capabilities.manifest.json` 解耦的租户治理与平台核心控制平面）与 `/share/:token`、`/p/:token`（`spa/public-surfaces`）。下游业务定制与垂直插件开发请优先复用平台扩展底座并在 `apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` 升级安全区落地（或直接复制 [apps/web/templates/minimal-app/](apps/web/templates/minimal-app/README.zh-CN.md) 起步模板，详见 [Web 应用模板开发指南](docs/WEB_DEVELOPER_GUIDE.zh-CN.md)、[平台扩展底座能力台账](docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)、[扩展开发 SDK 指南](docs/EXTENSION_SDK_GUIDE.zh-CN.md)、[业务二次开发与升级规范](docs/BUSINESS_DEVELOPMENT_GUIDE.md) 与 [apps/web/README.md](apps/web/README.md)），容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
 
 ### 3. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 
@@ -144,7 +144,7 @@ docker compose up --build
 | 路径 | 职责说明 |
 |---|---|
 | `src/veronica/` | 平台核心运行时、企业控制平面、CLI、多租户 HTTP/ASGI 适配器、Ed25519/HMAC 验签、Agent 网关、MCP 宿主与离线验证器 |
-| `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Node.js 26 Active LTS、Next.js 16、React 19、TypeScript 7、**shadcn/ui** + Radix UI 浅/深色主题、服务端 Sig v2 BFF、OIDC PKCE + 原生 JWKS、`/workspace`、`/admin`、插件与 HITL 策略） |
+| `apps/web/` | 与内核完全解耦、面向开发者二次定制的多 SPA Web Studio 与企业管理控制台套件（Node.js 26 Active LTS、Vite 8、React 19、React Router 8、TypeScript 7、**shadcn/ui** + Radix UI 浅/深色主题、零外部运行时依赖独立 Node 26 Sig v2 BFF、OIDC PKCE + 原生 JWKS、隔离的 `spa/studio` / `spa/control-plane` / `spa/public-surfaces`、`sdk/index.ts`、`templates/minimal-app/`、插件与 HITL 策略） |
 | `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享，以及 OTLP/Langfuse v4 链路树 + 脱敏与 fail-closed 授权边界） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
 | `extensions/` | 内置声明式技能目录（`extensions/skills/`）及面向下游零冲突升级的扩展区（`extensions/modules/` 经 `VERONICA_EXTRA_MODULES_DIR` 加载，外部受治理技能经 `VERONICA_EXTRA_SKILLS_DIR` 加载，详见 [extensions/README.md](extensions/README.md)） |

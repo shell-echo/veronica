@@ -11,7 +11,7 @@ Veronica separates **Upstream Core** (maintained by the Veronica project) from *
 | Path / Layer | Owner | Modification Rule | Upgrade Expectation |
 | :--- | :--- | :--- | :--- |
 | `spec/`, `src/veronica/`, `modules/`, `tools/witness_go/` | Upstream Core | **Read-only** in downstream repos (contribute generic fixes upstream via PR) | Clean upstream merges |
-| `apps/web/app/`, `apps/web/components/`, `apps/web/server/`, `apps/web/plugins/`, `apps/web/studio.config.ts`, `apps/web/studio.policy.ts` | Upstream Core | **Read-only** in downstream repos | Clean upstream merges when upgrading Web Studio |
+| `apps/web/spa/`, `apps/web/styles/`, `apps/web/components/`, `apps/web/sdk/`, `apps/web/server/`, `apps/web/plugins/`, `apps/web/studio.config.ts`, `apps/web/studio.policy.ts` | Upstream Core | **Read-only** in downstream repos | Clean upstream merges when upgrading Web Studio |
 | `apps/web/extensions/index.ts` | Downstream | **CI-checked empty stub upstream**: register branding, plugins, skills, artifact renderers, custom pages, theme tokens, and copy overrides | Upstream CI tests assert this stub stays empty; TypeScript typechecking and startup validation catch any contract changes |
 | `apps/web/extensions/policy.ts` | Downstream | **CI-checked empty stub upstream**: declare server-enforced additive HITL tool names (`EXTENSION_HITL_APPROVAL_TOOLS`) | Imported by both BFF route handlers and client UI; strictly additive over core defaults |
 | `apps/web/extensions/**` | Downstream | Place all custom business plugins, UI components, renderers, and extension pages here | Reserved for downstream code |
@@ -57,7 +57,7 @@ Best when you maintain a completely separate frontend or backend service and tre
 
 ## 3. Frontend Customization Contract (`StudioExtension`)
 
-Do **not** edit `apps/web/studio.config.ts`, `apps/web/studio.policy.ts`, or `apps/web/app/**`. Instead, edit only the extension entry points under `apps/web/extensions/`.
+Do **not** edit `apps/web/studio.config.ts`, `apps/web/studio.policy.ts`, `apps/web/spa/**`, or `apps/web/server/**`. Instead, edit only the extension entry points under `apps/web/extensions/` (or copy the standalone starter in `apps/web/templates/minimal-app/` for a completely bespoke SPA).
 
 ### 3.1 Registering Plugins, Branding, Copy, and Custom Pages (`apps/web/extensions/index.ts`)
 
@@ -112,7 +112,7 @@ export const studioExtension = defineStudioExtension({
 #### Automatic Validation & Fail-Closed Rules
 
 - **Compile-Time & Startup Contract Validation**: `defineStudioExtension` and `applyStudioExtension` leverage TypeScript typechecking (`pnpm typecheck`) plus fail-closed startup validation so any incompatible field or schema change fails fast during build or startup.
-- **Server-Gated Custom Pages (`/ext/<slug>`)**: Every entry in `pages` is automatically mounted at `/ext/<slug>`. The server route (`apps/web/app/ext/[slug]/page.tsx`) verifies the signed session cookie and live Veronica Sig v2 `/rbac/whoami` + `/v1/platform/whoami` permissions before rendering the client extension wrapper (`ExtensionSlugClient` with an isolated `ExtensionPageErrorBoundary`). Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, must be unique, and **must declare a non-empty `permission`**. Extension pages should consume `sessionSummary` (`StudioPageSessionSummary`, which strips `csrfToken` and `tenantId`) and `searchParams` (`sessionId`, `branchLeafId`, `artifactId`, `raw`); legacy `sessionInfo` remains passed solely for backward compatibility. Note: never embed secrets or static confidential data in client component bundles; all sensitive data must still be fetched through authorized backend APIs.
+- **Fail-Closed RBAC-Gated Custom Pages (`/ext/<slug>`)**: Every entry in `pages` is automatically mounted at `/ext/<slug>` inside the Studio SPA (`apps/web/spa/studio/App.tsx`). Before lazy-loading or mounting the extension component (`apps/web/components/extensions/ExtensionSlugClient.tsx` with an isolated `ExtensionPageErrorBoundary`), the route guard verifies live `/api/auth/session` permissions (backed by BFF Sig v2 `/rbac/whoami` + `/v1/platform/whoami`) and fails closed on missing or unverified permissions. Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, must be unique, and **must declare a non-empty `permission`**. Extension pages should consume `sessionSummary` (`StudioPageSessionSummary`, which strips `csrfToken` and `tenantId`) and `searchParams` (`sessionId`, `branchLeafId`, `artifactId`, `raw`); legacy `sessionInfo` remains passed solely for backward compatibility. Note: never embed secrets or static confidential data in client component bundles; all sensitive data must still be fetched through authorized backend APIs.
 - **Plugin Uniqueness**: Plugin IDs, skill IDs, slash commands, artifact renderer IDs, tool renderer IDs, and inspector panel IDs are validated fail-closed for safe formats and global uniqueness.
 
 ### 3.2 Server-Enforced HITL Tool Policy (`apps/web/extensions/policy.ts`)
@@ -126,7 +126,7 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/app/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/app/api/tenant/[...path]/route.ts` covering `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/mcp`, `/sandbox/exec`, `/sandbox/files`, `/uploads`, `/sandbox/capabilities/{cap}/ensure` and `/sandbox/grants` with `access_mode: 'control'`, and `/computer/connections`, `/computer/connections/{cid}/mode`, and `/computer/control`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`.
+Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/server/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/server/api/tenant/[...path]/route.ts` covering `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/mcp`, `/sandbox/exec`, `/sandbox/files`, `/uploads`, `/sandbox/capabilities/{cap}/ensure` and `/sandbox/grants` with `access_mode: 'control'`, and `/computer/connections`, `/computer/connections/{cid}/mode`, and `/computer/control`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`.
 
 Upstream `apps/web/studio.policy.ts` separates tiered defaults from the optional strict sandbox profile:
 

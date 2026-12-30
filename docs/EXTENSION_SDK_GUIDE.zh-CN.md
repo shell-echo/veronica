@@ -17,7 +17,7 @@ Veronica 将前端插件注册严格划分为三个边界：
 | 注册平面 | 代码位置 | 职责说明 | 上游默认状态 |
 | :--- | :--- | :--- | :--- |
 | 核心插件（Core Plugins） | `apps/web/studio.config.ts`（`corePlugins`） | 严格领域无关的平台基础能力（`builtinGovernancePlugin`） | 始终启用 |
-| 官方可选插件包（Official Optional Packs） | `apps/web/plugins/packs/{selection,catalog}.ts` | 通过编译期环境变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` 按需开启的官方垂直插件包（逗号分隔白名单，遇到未知包名 fail-closed 报错） | 默认关闭（`''`） |
+| 官方可选插件包（Official Optional Packs） | `apps/web/plugins/packs/{selection,catalog}.ts` | 通过编译期环境变量 `VITE_VERONICA_PLUGIN_PACKS` 按需开启的官方垂直插件包（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`；逗号分隔白名单，遇到未知包名 fail-closed 报错） | 默认关闭（`''`） |
 | 下游业务扩展（Downstream Extensions） | `apps/web/extensions/index.ts` 与 `policy.ts` | 下游团队私有插件、`/ext/<slug>` 定制页面、内置模板技能覆盖（`disabledStarterSkillIds`）与增量 HITL 审批策略 | 上游保持空桩 |
 
 ### 禁用或替换内置 Starter 技能
@@ -43,7 +43,7 @@ export const studioExtension = defineStudioExtension({
   - **技能（Skills）**：校验 `allowed_ui_skills` 白名单；若该技能归属的插件声明了 `structuredStreamLanguages` 或 `workspacePanels`，还须同时满足 `allowed_ui_extensions`。
   - **工作区面板（Workspace Panels）**：校验 RBAC 权限（`hasPermission(panel.permission)`），并在 `policy.enforced === true` 时同步校验所属插件位于 `allowed_ui_extensions`。
   - **工具/制品渲染器与结构化流语言**：严格按 `allowed_ui_extensions` 过滤。
-- 编译期设置 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article` 仅控制是否将该官方包注册进目录，运行期可见性与执行权限仍由租户/应用授权策略和 RBAC 严格把关。
+- 编译期设置 `VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note` 仅控制是否将该官方包注册进目录（并写入 `dist/studio/ui-capabilities.manifest.json`），运行期可见性与执行权限仍由租户/应用授权策略和 RBAC 严格把关。
 
 ---
 
@@ -460,9 +460,9 @@ my-skills/
 
 凡位于 `apps/web/plugins/<pack>/` 下（并注册于 `apps/web/plugins/packs/catalog.ts`）的官方可选插件包，**必须**附带面向人类读者的 `README.md`（建议配双语 `README.zh-CN.md`），并至少包含：
 
-1. **包与插件身份及启用方式**：包 ID、技能/面板/渲染器 ID、编译期 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` 启用参数及运行期 RBAC / `capabilityUiPolicy` 门禁。
+1. **包与插件身份及启用方式**：包 ID、技能/面板/渲染器 ID、编译期 `VITE_VERONICA_PLUGIN_PACKS` 启用参数（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`）及运行期 RBAC / `capabilityUiPolicy` 门禁。
 2. **复用的平台底座能力**：显式列出所消费的 `CAP-*` 能力编号，证明未在插件内重复实现底层基础设施。
 3. **目录结构与协议说明**：文件职责表、结构化流 / AST 协议概要及领域安全不变量。
 4. **验证命令与诚实边界**：可重复执行的自动化单测/构建命令及人工验收范围。
 
-标准范例见 [apps/web/plugins/wechat/README.zh-CN.md](../apps/web/plugins/wechat/README.zh-CN.md)（[English](../apps/web/plugins/wechat/README.md)）。CI 门禁 [test_platform_foundation_sync.py](../tests/integration/test_platform_foundation_sync.py) 会自动校验配套 README 存在性、章节结构、相对链接完整性与文档整洁规范。
+标准范例见 [apps/web/plugins/wechat/README.zh-CN.md](../apps/web/plugins/wechat/README.zh-CN.md)（[English](../apps/web/plugins/wechat/README.md)）与 [apps/web/plugins/xiaohongshu/README.zh-CN.md](../apps/web/plugins/xiaohongshu/README.zh-CN.md)（[English](../apps/web/plugins/xiaohongshu/README.md)）。CI 门禁 [test_platform_foundation_sync.py](../tests/integration/test_platform_foundation_sync.py) 会自动校验配套 README 存在性、章节结构、相对链接完整性与文档整洁规范。

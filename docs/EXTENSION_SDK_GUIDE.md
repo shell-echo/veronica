@@ -17,7 +17,7 @@ Veronica strictly separates three plugin registration surfaces:
 | Surface | Location | Purpose | Upstream Default |
 | :--- | :--- | :--- | :--- |
 | Core Plugins | `apps/web/studio.config.ts` (`corePlugins`) | Strictly domain-neutral platform capabilities (`builtinGovernancePlugin`) | Always enabled |
-| Official Optional Packs | `apps/web/plugins/packs/{selection,catalog}.ts` | Opt-in first-party vertical packs selected via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (comma-separated allowlist, fail-closed on unknown tokens) | Default-off (`''`) |
+| Official Optional Packs | `apps/web/plugins/packs/{selection,catalog}.ts` | Opt-in first-party vertical packs selected via `VITE_VERONICA_PLUGIN_PACKS` (legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback; comma-separated allowlist, fail-closed on unknown tokens) | Default-off (`''`) |
 | Downstream Customer Extensions | `apps/web/extensions/index.ts` & `policy.ts` | Downstream plugins, `/ext/<slug>` pages, starter skill overrides (`disabledStarterSkillIds`), and additive HITL policy tools | Empty stubs upstream |
 
 ### Disabling or Replacing a Built-In Starter Skill
@@ -43,7 +43,7 @@ All plugin UI surfaces pass through `resolveAuthorizedStudioCapabilities(...)` (
   - **Skills**: gated by `allowed_ui_skills`; if a skill belongs to a plugin that declares `structuredStreamLanguages` or `workspacePanels`, that plugin must also appear in `allowed_ui_extensions`.
   - **Workspace Panels**: gated by RBAC (`hasPermission(panel.permission)`) AND, when `policy.enforced === true`, the owning plugin in `allowed_ui_extensions`.
   - **Tool/Artifact Renderers & Structured Stream Languages**: gated strictly by `allowed_ui_extensions`.
-- Enabling an official pack at build time (`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article`) only registers it in the Studio catalog; runtime visibility remains governed by tenant/app entitlements and RBAC.
+- Enabling an official pack at build time (`VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note`) only registers it in the Studio catalog (and emits it into `dist/studio/ui-capabilities.manifest.json`); runtime visibility remains governed by tenant/app entitlements and RBAC.
 
 ---
 
@@ -459,9 +459,9 @@ For transferring verified PNG/JPEG assets and optional plain-text captions to an
 
 Every official optional plugin pack under `apps/web/plugins/<pack>/` (registered in `apps/web/plugins/packs/catalog.ts`) **must** include a companion `README.md` (and optional `README.zh-CN.md`) covering:
 
-1. **Pack / Plugin Identity & Enablement**: pack ID, skill/panel/renderer IDs, build-time `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` opt-in, and runtime RBAC / `capabilityUiPolicy` gating.
+1. **Pack / Plugin Identity & Enablement**: pack ID, skill/panel/renderer IDs, build-time `VITE_VERONICA_PLUGIN_PACKS` opt-in (with legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback), and runtime RBAC / `capabilityUiPolicy` gating.
 2. **Consumed Platform Capabilities**: explicit `CAP-*` list proving the plugin reuses platform primitives instead of duplicating infrastructure.
 3. **Directory Layout & Protocol**: file map, structured stream / AST schema overview, and domain safety invariants.
 4. **Verification Commands & Honest Boundaries**: exact automated test/build commands plus any manual operator QA boundaries.
 
-Reference example: [apps/web/plugins/wechat/README.md](../apps/web/plugins/wechat/README.md) ([中文](../apps/web/plugins/wechat/README.zh-CN.md)). Compliance (presence, relative link resolution, and human-doc hygiene) is enforced automatically in CI by [test_platform_foundation_sync.py](../tests/integration/test_platform_foundation_sync.py).
+Reference examples: [apps/web/plugins/wechat/README.md](../apps/web/plugins/wechat/README.md) ([中文](../apps/web/plugins/wechat/README.zh-CN.md)) and [apps/web/plugins/xiaohongshu/README.md](../apps/web/plugins/xiaohongshu/README.md) ([中文](../apps/web/plugins/xiaohongshu/README.zh-CN.md)). Compliance (presence, relative link resolution, and human-doc hygiene) is enforced automatically in CI by [test_platform_foundation_sync.py](../tests/integration/test_platform_foundation_sync.py).

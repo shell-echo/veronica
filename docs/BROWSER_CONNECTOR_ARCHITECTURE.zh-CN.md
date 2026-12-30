@@ -6,8 +6,8 @@
 
 > **诚实性与实现状态边界**
 >
-> - **当前已实现（模式 1：云端沙箱浏览器）**：Veronica 已在 `CAP-10`（`partial`）下实现受治理的服务端沙箱浏览与实时人工接管能力：`veronica.sandbox.browser@1.0.0/browser-semantic-v1`、`veronica.sandbox.observation@1.0.0/observation-v1`、`veronica.sandbox.takeover@1.0.0/takeover-v1`、`veronica.sandbox.recording@1.0.0/recording-v1`（[sandbox_contract.py](../src/veronica/sandbox_contract.py)）、[sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py)、[sandbox_interaction.py](../src/veronica/sandbox_interaction.py)、[computer_service.py](../src/veronica/computer_service.py) 及 [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx)。
-> - **规划提案（模式 2：本地用户浏览器连接器）**：下文所述的模式 2、BP02 端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`、BFF 可选 `/api/connector/*` 通道以及 MV3 扩展集成属于**架构设计规范与平台能力缺口提案**，目前**尚未**在本仓库中实现。
+> - **当前已实现（模式 1 + 可选 BFF 通道底座）**：Veronica 已在 `CAP-10`（`partial`）下实现受治理的服务端沙箱浏览与实时人工接管能力：`veronica.sandbox.browser@1.0.0/browser-semantic-v1`、`veronica.sandbox.observation@1.0.0/observation-v1`、`veronica.sandbox.takeover@1.0.0/takeover-v1`、`veronica.sandbox.recording@1.0.0/recording-v1`（[sandbox_contract.py](../src/veronica/sandbox_contract.py)）、[sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py)、[sandbox_interaction.py](../src/veronica/sandbox_interaction.py)、[computer_service.py](../src/veronica/computer_service.py) 及 [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx)，并已提供默认关闭的 BFF `/api/connector/*` 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)，强制 32 位扩展 ID 钉扎、常量时间 HMAC Bearer 验签、吊销注册表，以及 `/events` 与 `/actions` 的 fail-closed `501 connector-upstream-not-configured` 占位响应）。
+> - **规划提案（模式 2 后端端口与 MV3 客户端）**：下文所述的后端 BP02 端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`、将 `/api/connector/{events,actions}` 接入 Veronica 上游执行路由以及 MV3 扩展客户端集成仍属于**架构设计规范与平台能力缺口提案**，目前**尚未**在本仓库中实现。
 > - **治理与信任边界分级**：后续落地的模式 2 端口在通过正式 BP02/BP05 冻结评审前，必须诚实标注为 `experimental`（`application_internal_prototype`、`prototype_only=true`、`production_approved=false`）；绝不可将不受信任的客户端本地浏览器与服务端隔离容器/微虚拟机沙箱混为一谈。
 
 ---
@@ -99,7 +99,7 @@ flowchart TD
 经源码核查，Veronica 现有 BFF 安全策略必然阻止这两种捷径：
 
 1. **Cookie 与 CSRF 拒绝**：`apps/web/server/auth/session.ts` 签发的会话 Cookie 为 `HttpOnly; SameSite=Lax; Secure`（跨站 `chrome-extension://<ext-id>` 的 POST/SSE 请求不会携带），且 `verifySameOrigin` 严格拒绝非 `http:`/`https:` 或非同源的 `Origin` 请求头（返回 `403 csrf-origin-invalid` / `csrf-origin-mismatch`）。
-2. **禁止内嵌且破坏 `ui` 上下文**：`apps/web/next.config.ts` 下发 `X-Frame-Options: DENY`，`apps/web/lib/security/csp.ts` 下发 `frame-ancestors 'none'`。放宽防点击劫持头既不可接受，也会导致侧边栏内嵌的 Studio `<iframe>` 退化为 **`web` 上下文**而非扩展 **`ui` 上下文**，依旧被 `broker.mts` 阻止跨源标签页控制。
+2. **禁止内嵌且破坏 `ui` 上下文**：`apps/web/server/standalone/securityHeaders.ts` 下发 `X-Frame-Options: DENY`，`apps/web/lib/security/csp.ts` 下发 `frame-ancestors 'none'`。放宽防点击劫持头既不可接受，也会导致侧边栏内嵌的 Studio `<iframe>` 退化为 **`web` 上下文**而非扩展 **`ui` 上下文**，依旧被 `broker.mts` 阻止跨源标签页控制。
 
 ### 3.2 专用可选 `/api/connector/*` 通道设计
 
@@ -184,7 +184,7 @@ flowchart TD
 - **现有原语无法满足的原因**：
   - [sandbox_contract.py](../src/veronica/sandbox_contract.py)（`veronica.sandbox.browser@1.0.0/browser-semantic-v1`）与 [sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py) 建模的是服务端隔离容器/微虚拟机浏览器；将客户端本地浏览器复用为该端口会直接违背 [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) §7.3 的三层信任边界。
   - [mcp_client_boundary.py](../src/veronica/adapters/mcp_client_boundary.py) 有意拦截回环与私网地址（`mcp-endpoint-private-host-forbidden`）并默认 `require_read_only=True`，无法在不破坏 `SafeEgressPolicy` 的前提下直接让云端 Veronica 访问用户本地浏览器。
-  - [session.ts](../apps/web/server/auth/session.ts)（`SameSite=Lax` Cookie + `verifySameOrigin` 拒绝 `chrome-extension://`）与 [next.config.ts](../apps/web/next.config.ts)（`X-Frame-Options: DENY`）正当阻止了 MV3 侧边栏复用 Studio Cookie 路由或以 `<iframe>` 嵌套 Studio，因此必须引入独立可选、精确源钉扎的 Bearer 通道（`/api/connector/*`）。
+  - [session.ts](../apps/web/server/auth/session.ts)（`SameSite=Lax` Cookie + `verifySameOrigin` 拒绝 `chrome-extension://`）与 [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts)（`X-Frame-Options: DENY`）正当阻止了 MV3 侧边栏复用 Studio Cookie 路由或以 `<iframe>` 嵌套 Studio，因此必须引入独立可选、精确源钉扎的 Bearer 通道（`/api/connector/*`，其 fail-closed 底座位于 [connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。
 - **领域无关契约设计**：
   - **端口标识**：`veronica.client.browser_connector@1.0.0/mv3-agent-v1`，分级 `experimental`，执行可靠性等级 `single_dispatch_attempt`（强制 `outcome_unknown` 冻结与 `page.observe` 对账，禁止自动重放）。
   - **输入**：作用域绑定的 `(tenant_id, principal_id, session_id, connector_epoch, op_id, method, args_digest, approval_token?)`，按 `apiVersion: 1` 的 16 项领域无关能力 Schema（`workspace.read`、`page.*`、`tabs.*`）校验。

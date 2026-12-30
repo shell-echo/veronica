@@ -49,14 +49,20 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         layer='frontend',
         owner_scope='application_internal_prototype',
         summary=(
-            'Build-time allowlisted optional plugin packs (`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`, default-off, '
-            'fail-closed on unknown pack IDs) keeping `corePlugins` domain-neutral and empty `extensions/` stubs intact, '
-            'paired with centralized fail-closed UI capability authorization across skills, panels, renderers, and live streams.'
+            'Build-time allowlisted optional plugin packs (`VITE_VERONICA_PLUGIN_PACKS`, with legacy '
+            '`NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback; default-off, fail-closed on unknown pack IDs) '
+            'keeping `corePlugins` domain-neutral and empty `extensions/` stubs intact, paired with '
+            'pure-JSON `ui-capabilities.manifest.json` (`GET /api/config/ui-capabilities`) decoupling '
+            'the Control Plane SPA from customizable Studio builds, centralized fail-closed UI capability '
+            'authorization across skills, panels, renderers, and live streams, and the pure-TS developer SDK barrel.'
         ),
         code_refs=(
             'apps/web/plugins/packs/selection.ts',
             'apps/web/plugins/packs/catalog.ts',
             'apps/web/lib/workspace/pluginAuthorization.ts',
+            'apps/web/lib/capabilities/uiCapabilityManifest.ts',
+            'apps/web/scripts/generate-ui-manifest.mjs',
+            'apps/web/sdk/index.ts',
             'apps/web/studio.config.ts',
             'apps/web/plugins/registry.ts',
         ),
@@ -65,6 +71,8 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/plugins-and-workspace.test.ts',
+            'apps/web/tests/ui-capability-manifest.test.ts',
+            'apps/web/tests/spa-architecture.test.ts',
         ),
         deferred_notes=(
             'Code-layer fail-closed session/app/permission gating and build-time isolation are verified; '
@@ -82,13 +90,19 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'session-scoped staleness-guarded `host.workspace` document CAS methods (`listDocuments`, `getDocument`, `saveDocument`), '
             'requester-only action requests (`listActions`, `requestAction`, `cancelAction` without approval/consume privileges), '
             'shared keepAlive/non-keepAlive panel input construction, CSRF-free `sessionSummary` projection, '
-            'and `layout: "fullscreen-studio"` `/ext/<slug>` extension pages.'
+            'fail-closed client RBAC-guarded `layout: "fullscreen-studio"` `/ext/<slug>` pages across the three '
+            'independently built Vite 8 SPAs (`spa/studio`, `spa/control-plane`, `spa/public-surfaces`), reusable '
+            'structural layout-stability primitives (`components/ui/stability.tsx`), and the copyable `templates/minimal-app/` starter.'
         ),
         code_refs=(
             'apps/web/lib/workspace/studioPluginHost.ts',
             'apps/web/components/workspace/PluginPanelHost.tsx',
             'apps/web/components/workspace/InspectorPanelHost.tsx',
-            'apps/web/app/ext/[slug]/ExtensionSlugClient.tsx',
+            'apps/web/components/extensions/ExtensionSlugClient.tsx',
+            'apps/web/spa/studio/App.tsx',
+            'apps/web/spa/control-plane/App.tsx',
+            'apps/web/components/ui/stability.tsx',
+            'apps/web/templates/minimal-app/src/veronicaClient.ts',
         ),
         rbac_refs=('agent:turn:execute',),
         entitlement_refs=('allowed_ui_extensions',),
@@ -96,6 +110,8 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/plugins-and-workspace.test.ts',
             'apps/web/tests/wave2-studio-primitives.test.ts',
+            'apps/web/tests/ui-stability.test.ts',
+            'apps/web/tests/spa-architecture.test.ts',
         ),
         deferred_notes=(
             'Approval and sensitive execution consumption remain strictly inside trusted Studio host UI and server routes; '
@@ -121,12 +137,18 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'src/veronica/adapters/session_action_store.py',
             'src/veronica/session_action_http_router.py',
             'src/veronica/wave2_runtime_mixin.py',
-            'apps/web/app/api/tenant/[...path]/route.ts',
+            'apps/web/server/api/tenant/[...path]/route.ts',
+            'apps/web/server/standalone/router.ts',
+            'apps/web/server/standalone/server.ts',
+            'apps/web/server/standalone/cli.ts',
+            'apps/web/server/standalone/runtimeConfig.ts',
+            'apps/web/server/standalone/securityHeaders.ts',
         ),
         rbac_refs=('agent:turn:execute', 'agent:grant:read', 'agent:grant:write'),
         verification_refs=(
             'tests/integration/test_wave2_platform_foundation.py',
             'apps/web/tests/wave2-studio-primitives.test.ts',
+            'apps/web/tests/standalone-bff.test.ts',
         ),
         deferred_notes=(
             'Mandatory server-side `action_approval` enforcement on `turn.execute` / `handoff.create` is opt-in via '
@@ -300,14 +322,18 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         owner_scope='application_internal_prototype',
         summary=(
             'Composable sandbox slots (`coding`, dynamic `office`, `full`, `desktop`), semantic browser/computer '
-            'observation and takeover leases, and PostgreSQL computer store; third-party multi-provider coordinator '
-            'and pluggable non-Shell-Echo providers remain planned.'
+            'observation and takeover leases, PostgreSQL computer store, and the default-off opt-in BFF '
+            'browser-connector channel foundation (`apps/web/server/standalone/connectorChannel.ts`, '
+            'pinned extension-ID CORS + HMAC Bearer + `501` upstream placeholders); third-party multi-provider '
+            'coordinator, pluggable non-Shell-Echo providers, and the experimental local MV3 browser connector '
+            'BP02 port remain planned.'
         ),
         code_refs=(
             'src/veronica/sandbox_contract.py',
             'src/veronica/adapters/sandbox_boundary.py',
             'src/veronica/adapters/sandbox_tools.py',
             'src/veronica/adapters/postgres_computer_store.py',
+            'apps/web/server/standalone/connectorChannel.ts',
         ),
         rbac_refs=(
             'sandbox:use',
@@ -322,10 +348,14 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'tests/integration/test_sandbox_boundary.py',
             'tests/integration/test_autonomous_sandbox_loop.py',
             'tests/integration/test_computer_replay_and_guard.py',
+            'apps/web/tests/connector-channel.test.ts',
         ),
         deferred_notes=(
             'Multi-provider Sandbox Execution Coordinator and third-party provider adapters are tracked separately '
-            'in `docs/SANDBOX_PROVIDERS.zh-CN.md`.'
+            'in `docs/SANDBOX_PROVIDERS.zh-CN.md`. Mode 2 local user-browser connector (`/api/connector/events` and '
+            '`/api/connector/actions`) returns fail-closed `501 connector-upstream-not-configured` until the formal '
+            'experimental BP02 port `veronica.client.browser_connector@1.0.0/mv3-agent-v1` is ratified '
+            '(see `docs/BROWSER_CONNECTOR_ARCHITECTURE.md`).'
         ),
     ),
     PlatformCapabilityEntry(
@@ -429,10 +459,11 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'src/veronica/adapters/media_handoff_store.py',
             'src/veronica/handoff_http_router.py',
             'apps/web/server/handoff/rateLimiter.ts',
-            'apps/web/app/api/handoff/[token]/route.ts',
-            'apps/web/app/api/handoff/[token]/prepare/route.ts',
-            'apps/web/app/api/handoff/media/[cap]/[filename]/route.ts',
-            'apps/web/app/p/[token]/page.tsx',
+            'apps/web/server/api/handoff/[token]/route.ts',
+            'apps/web/server/api/handoff/[token]/prepare/route.ts',
+            'apps/web/server/api/handoff/media/[cap]/[filename]/route.ts',
+            'apps/web/components/handoff/PublicHandoffClient.tsx',
+            'apps/web/spa/public-surfaces/App.tsx',
         ),
         rbac_refs=('agent:grant:read', 'agent:turn:execute'),
         verification_refs=(

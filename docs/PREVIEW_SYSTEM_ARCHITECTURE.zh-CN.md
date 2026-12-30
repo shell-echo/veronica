@@ -74,7 +74,7 @@ flowchart LR
 
 ## 6. 运维排障要点
 
-1. **交互 HTML 自动降级为静态沙箱**：检查 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` 是否与 Studio 属于不同可注册站点（registrable site）且使用 HTTPS、目标站点 `STUDIO_ORIGIN` 与 `PREVIEW_REQUIRE_HTTPS_STUDIO` 配置是否正确、浏览器是否支持 `credentialless` iframe 以及租户策略中 `allow_interactive_html` 是否显式开启。
+1. **交互 HTML 自动降级为静态沙箱**：检查运行期 `VERONICA_ISOLATED_PREVIEW_ORIGIN`（经独立 BFF `GET /api/config` 动态下发，向后兼容 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN`）是否与 Studio 属于不同可注册站点（registrable site）且使用 HTTPS、目标站点 `STUDIO_ORIGIN` 与 `PREVIEW_REQUIRE_HTTPS_STUDIO` 配置是否正确、浏览器是否支持 `credentialless` iframe 以及租户策略中 `allow_interactive_html` 是否显式开启。
 2. **保存后提示「已保存，预览暂不可用」**：原件写回已安全提交，可检查转换服务 `/healthz` 状态或策略中该格式的安全扫描规则与页数/体积上限。
 3. **擦除后处于 `cleanup_pending`**：访问已在毫秒级彻底阻断，排查共享存储卷写权限后触发清理重试即可迁移至 `verified_erased`。
 4. **启动或转换失败报错 `preview-remote-worker-misconfigured` / `preview-aesgcm-backend-unavailable` / `preview-shared-postgres-adapter-required`**：均为 fail-closed 安全护栏，说明当前部署开启了强隔离/加密/多副本要求但对应依赖或共享适配器尚未就绪，切勿回退至非隔离模式绕过。
@@ -85,7 +85,7 @@ flowchart LR
 
 1. **独立快照作用域与密钥隔离（`scope_id = share:<share_id>`）**：
    - 每次创建分享在 `PreviewShareService` 中固化选定的交付物、对话片段或受权存储对象为独立只读快照，绑定独立的 BP03R2 代际密钥与作用域不透明 ETag / 描述符标识。
-   - 访客接口（`/v1/public/shares/<token>/...` 与 Next.js 独立 BFF `/api/share/[token]/[[...path]]`）绝不返回原始 `tenant_id`、`session_id`、`principal_id`、沙箱路径或底层对象存储直链，并强制禁用编辑（`edit_mode = none`、`save_modes = []`）。
+   - 访客接口（`/v1/public/shares/<token>/...` 与 Node 26 独立 BFF `/api/share/[token]/[[...path]]`）绝不返回原始 `tenant_id`、`session_id`、`principal_id`、沙箱路径或底层对象存储直链，并强制禁用编辑（`edit_mode = none`、`save_modes = []`）。
 2. **默认 fail-closed 策略与三档可见性**：
    - 租户/应用预览策略默认关闭对外分享（`allow_external_share = false`、`allow_public_link_share = false`、`allow_share_download = false`），需管理员在控制平面显式开启。
    - 支持三档可见性：`tenant_internal`（同租户已登录成员）、`invited_principals`（显式 `tenant_id:principal_id` 受邀名单）、`public_link`（256-bit 高熵只读链接 `vshr_...`，服务端仅落库 SHA-256 哈希，明文仅创建时返回一次）。

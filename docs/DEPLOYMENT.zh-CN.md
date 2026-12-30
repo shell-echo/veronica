@@ -15,7 +15,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml` 及 Web Studio 叠加层 `studio.yaml`）统一位于 `deploy/compose/` 目录下。所有清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`apps/web/Dockerfile` 中的可选 Web Studio 容器基于 `node:26-alpine` 并以非 root UID `10001` 运行；`compose.yaml` 中的 `postgres:18-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。如需在不修改根目录 `compose.yaml` 的前提下叠加启动 Web Studio，可执行 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up -d --build`。
+其它专用场景编排清单（`five-process.yaml`、`multitenant.yaml`、`a2.yaml` 及 Web Studio 叠加层 `studio.yaml`）统一位于 `deploy/compose/` 目录下。所有清单中的 Veronica 应用容器均统一强制非 root `USER veronica`（`10001`）、`read_only: true`、`cap_drop: [ALL]` 与 `no-new-privileges:true`（`apps/web/Dockerfile` 中的可选 Web Studio 容器构建三套 Vite 8 SPA —— `studio`、`control-plane`、`public-surfaces` —— 并在 `node:26-alpine` 上以非 root UID `10001` 运行零第三方运行时依赖的独立 Node.js 26 BFF `node server/standalone/cli.ts`，提供 `/healthz` 健康探针、构建期 `VITE_VERONICA_PLUGIN_PACKS` 可选插件包白名单及运行期 `VERONICA_ISOLATED_PREVIEW_ORIGIN` / `CONTROL_PLANE_URL` / `BFF_ENABLE_PLATFORM_API` 经 `GET /api/config` 动态下发；`compose.yaml` 中的 `postgres:18-alpine` 仅使用上游数据库镜像配置与独立持久化数据卷）。如需在不修改根目录 `compose.yaml` 的前提下叠加启动 Web Studio，可执行 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up -d --build`。
 
 常用 CLI 参数与环境变量：
 

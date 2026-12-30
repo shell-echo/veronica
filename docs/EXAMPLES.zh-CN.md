@@ -180,7 +180,7 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-官方可选插件包在上游默认关闭，可通过构建期环境变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` 按需启用（详见 [官方可选插件包目录](../apps/web/plugins/packs/README.md)）。完整的分层定制架构、BFF/SSE 线协议与上游升级 SOP，请参阅 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) 与 [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)。
+官方可选插件包（`wechat-article`、`xiaohongshu-note`）在上游默认关闭，可通过构建期环境变量 `VITE_VERONICA_PLUGIN_PACKS` 按需启用（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`，详见 [官方可选插件包目录](../apps/web/plugins/packs/README.md)）。如需从零构建基于 Veronica BFF 契约的自定义 SPA，可直接复制 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md) 起步模板。完整的分层定制架构、多 SPA 解耦、BFF/SSE 线协议与上游升级 SOP，请参阅 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) 与 [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)。
 
 如需切换为企业 OIDC 单点登录（Okta、Entra ID、Keycloak、Google Workspace），直接通过环境变量启用即可，无需改代码：
 

@@ -32,8 +32,8 @@ This directory maintains long-lived human documentation for developers, architec
 - [Project Status](../STATUS.md) ([中文](../STATUS.zh-CN.md)) — verified subsystem baseline and known follow-ups
 - [Security Policy](../SECURITY.md) ([中文](../SECURITY.zh-CN.md)) — supported trust boundaries, private vulnerability disclosure, and hardening checklist
 - [License](../LICENSE) — MIT License
-- [Web Studio Template](../apps/web/README.md) — Node.js 26 + Next.js 16 Workspace & Control Plane BFF guide
-- [Downstream Web Extensions](../apps/web/extensions/README.md) & [Official Plugin Packs](../apps/web/plugins/packs/README.md) — empty upstream extension stubs and `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` opt-in catalog (reference pack: [WeChat Article Plugin](../apps/web/plugins/wechat/README.md) / [中文](../apps/web/plugins/wechat/README.zh-CN.md))
+- [Web Studio Multi-SPA & Standalone BFF](../apps/web/README.md) — Node.js 26 + Vite 8 three-SPA suite (`studio`, `control-plane`, `public-surfaces`) & zero-dep standalone BFF guide (plus copyable [Minimal App Starter](../apps/web/templates/minimal-app/README.md))
+- [Downstream Web Extensions](../apps/web/extensions/README.md) & [Official Plugin Packs](../apps/web/plugins/packs/README.md) — empty upstream extension stubs and `VITE_VERONICA_PLUGIN_PACKS` opt-in catalog (reference packs: [WeChat Article Plugin](../apps/web/plugins/wechat/README.md) / [中文](../apps/web/plugins/wechat/README.zh-CN.md), [Xiaohongshu Note Plugin](../apps/web/plugins/xiaohongshu/README.md) / [中文](../apps/web/plugins/xiaohongshu/README.zh-CN.md))
 - [Extensions & Skill Catalog](../extensions/README.md) — built-in declarative skills, `VERONICA_EXTRA_SKILLS_DIR`, and `VERONICA_EXTRA_MODULES_DIR`
 - [Governed Modules](../modules/README.md) ([中文](../modules/README.zh-CN.md)) — built-in module catalog, SHA-256 admission, and isolation rules
 - [Optional Runtime Wheel Stack](../tools/runtime/README.md) — Option A2/A3 locked wheel manifests and pure-stdlib offline installers

@@ -32,8 +32,8 @@
 - [当前状态](../STATUS.zh-CN.md)（[English](../STATUS.md)）：各子系统已验证状态与后续规划
 - [安全策略](../SECURITY.zh-CN.md)（[English](../SECURITY.md)）：支持范围、漏洞私密披露流程与生产加固核查清单
 - [开源协议](../LICENSE)：MIT License
-- [Web Studio 模板说明](../apps/web/README.md)：Node.js 26 + Next.js 16 工作台与控制平面 BFF 指南
-- [下游前端扩展区](../apps/web/extensions/README.md) 与 [官方可选插件包目录](../apps/web/plugins/packs/README.md)：上游空桩约束与 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` 启用机制（参考范例：[微信公众号排版插件](../apps/web/plugins/wechat/README.zh-CN.md) / [English](../apps/web/plugins/wechat/README.md)）
+- [Web Studio 多 SPA 与独立 BFF 说明](../apps/web/README.md)：Node.js 26 + Vite 8 三 SPA 套件（`studio`、`control-plane`、`public-surfaces`）与零外部运行时依赖独立 BFF 指南（附可复制 [极简自定义应用模板](../apps/web/templates/minimal-app/README.zh-CN.md)）
+- [下游前端扩展区](../apps/web/extensions/README.md) 与 [官方可选插件包目录](../apps/web/plugins/packs/README.md)：上游空桩约束与 `VITE_VERONICA_PLUGIN_PACKS` 启用机制（参考范例：[微信公众号排版插件](../apps/web/plugins/wechat/README.zh-CN.md) / [English](../apps/web/plugins/wechat/README.md)、[小红书图文笔记插件](../apps/web/plugins/xiaohongshu/README.zh-CN.md) / [English](../apps/web/plugins/xiaohongshu/README.md)）
 - [扩展与声明式技能目录](../extensions/README.md)：内置 5 项技能、`VERONICA_EXTRA_SKILLS_DIR` 与 `VERONICA_EXTRA_MODULES_DIR` 说明
 - [受治理模块说明](../modules/README.zh-CN.md)（[English](../modules/README.md)）：内置模块清单、准入校验与隔离规则
 - [可选锁定运行栈安装说明](../tools/runtime/README.md)：Option A2/A3 锁定 wheel 清单与纯标准库离线安装工具

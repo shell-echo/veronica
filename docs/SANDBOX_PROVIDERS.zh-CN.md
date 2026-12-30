@@ -20,7 +20,7 @@ Veronica 的目标是提供高灵活性、高可扩展性、低耦合且安全�
 - **容器内脚本注入耦合**：文件读写（[sandbox_file_ops.py](../src/veronica/adapters/sandbox_file_ops.py)、[sandbox_file_worker.py](../src/veronica/adapters/sandbox_file_worker.py)）、分片上传（[uploads.py](../src/veronica/uploads.py)、[upload_worker.py](../src/veronica/adapters/upload_worker.py)）、制品快照（[artifact_blob_boundary.py](../src/veronica/adapters/artifact_blob_boundary.py)、[artifact_delivery.py](../src/veronica/artifact_delivery.py)）、PPT 渲染验证（[skills.py](../src/veronica/skills.py)、[slide_render_worker.py](../src/veronica/adapters/slide_render_worker.py)）和浏览器自动化（[sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py)）高度依赖在 `coding`/`full` 槽位内执行 Python 辅助脚本与特定本地工具链；制品分页快照存在重复全文件读取与摘要放大的性能问题。
 - **单机状态与 HA 断层**：[租户运行时](../src/veronica/tenant_runtime.py)仅持有单一提供方，多处存在遇 404 静默重建工作区的路径，并将 Grant 索引、活跃录制与控制锁保存在进程内存字典及线程锁中；[计算机存储](../src/veronica/computer_store.py)以远端 `recording_id`/`lease_id` 直接作为主键且使用覆盖式更新；[PostgreSQL 存储边界](../src/veronica/adapters/postgres_store_boundary.py)尚未覆盖 Sandbox、Computer、上传、制品、[工具结果存储](../src/veronica/adapters/tool_result_store.py)及[上下文存储](../src/veronica/adapters/context_store.py)。
 - **前端、技能与 HITL 耦合**：后端受治理技能包（`SkillPackageRevision`）与前端任务模板（`WorkspaceSkill`）属于两类不同对象；既有[前端审批策略](../apps/web/studio.policy.ts)依赖 `sandbox_exec`、`sandbox_python`、`sandbox_write_file` 等固定工具名称，演进动态工具时不得削弱或绕过默认与下游追加的 HITL 门禁。
-- **蓝图与候选契约基线**：以蓝图 r36 [第 03 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md)、[第 06 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md)、[第 08 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md)和[第 09 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md)为准。当前公开扩展目标为零；`spec/contract/candidates/` 下相关候选契约（分别锁定在不同上游修订，如 r27、r28 及清理契约涉及的 r29）仍属有限内存验证模型，须在阶段 0 按各候选契约实际基线逐项建立向 r36 的差距映射。测试准入（`MinimumTestAdmissionDecision`）与正式业务准入严格分离，不可互相沿用。
+- **蓝图与候选契约基线**：以当前内核蓝图基线 [第 03 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/03_EXTENSION_PROVIDER_MODULE_AND_MODEL.md)、[第 06 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/06_DATA_CONVERSATION_MEMORY_AND_DELETION_GOVERNANCE.md)、[第 08 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/08_CONTROL_PLANE_RELIABILITY_AND_OPERABILITY.md)和[第 09 章](../spec/blueprint/revisions/veronica-blueprint-kernel-v1-revision-0036/09_CAPABILITY_LIFECYCLE_AND_QUALIFICATION.md)为准。当前公开扩展目标为零；`spec/contract/candidates/` 下相关候选契约（分别基于早期上游修订）仍属有限内存验证模型，须在阶段 0 按各候选契约实际基线逐项建立向当前蓝图基线的差距映射。测试准入（`MinimumTestAdmissionDecision`）与正式业务准入严格分离，不可互相沿用。
 
 ## 3. 总体架构与四层领域模型
 
@@ -95,13 +95,13 @@ Veronica 核心应用层只依赖厂商中立的能力 Port；外部传输层长
 | :--- | :--- | :---: | :--- |
 | `LegacyComposableAdapter` | 兼容既有 `VERONICA_SANDBOX_*` 单机环境与本地开发引导（含[本地启动脚本](../apps/web/scripts/bootstrap.mjs)） | 无 | **永久禁止**（受 DR-06 约束，不计入 HA 与生产可靠性资格） |
 | `ShellEchoProviderAdapter` | 内部维护的官方生产传输适配器，优先零修改对接 Shell Echo 契约锁定的 Provider API v1 | 不作为 Veronica 公开扩展协议 | 按实测证据授予（不预授资格，须验证输出读取、去重、fencing 与清理证据） |
-| `NeutralHttpSandboxAdapter` | 第三方开发者与企业内网服务的标准接入路径 | **唯一拟公开的 HTTP 扩展协议**（须经 BP02 修订、独立实现验证与 BP05 冻结） | 按实测证据授予 |
+| `NeutralHttpSandboxAdapter` | 第三方开发者与企业内网服务的标准接入路径 | **唯一拟公开的 HTTP 扩展协议**（须经厂商中立能力契约修订、独立实现验证与生产发布冻结审批） | 按实测证据授予 |
 
 两个生产适配器共用同一套操作账本、授权、租约、清理、审计与资格判断链路；核心层禁止出现厂商名称分支、厂商 DTO 或厂商专属可靠性规则。后续第三方原则上通过中立 HTTP 协议或自行维护的外部适配服务接入。
 
-### 4.2 原子能力 Profile 矩阵与 BP02 身份边界
+### 4.2 原子能力 Profile 矩阵与能力契约身份边界
 
-下表中的短名称（`workspace`、`exec`、`files`、`web_preview` 等）仅为文档与界面展示别名；**后端治理判定与能力交集必须使用不可变、精确的 BP02 `CapabilityPortProfileRef` 与 `CapabilityScopeRef`**，禁止以任意字符串名称替代能力身份。外部能力按小接口组合声明，缺项即隐藏对应工具与入口并在后端 fail-closed 拒绝：
+下表中的短名称（`workspace`、`exec`、`files`、`web_preview` 等）仅为文档与界面展示别名；**后端治理判定与能力交集必须使用不可变、精确的能力契约 `CapabilityPortProfileRef` 与 `CapabilityScopeRef`**，禁止以任意字符串名称替代能力身份。外部能力按小接口组合声明，缺项即隐藏对应工具与入口并在后端 fail-closed 拒绝：
 
 | 展示别名 | 必须证明的语义 | 缺失时的行为 |
 | :--- | :--- | :--- |
@@ -119,11 +119,11 @@ Veronica 核心应用层只依赖厂商中立的能力 Port；外部传输层长
 - **动态工具、HITL 门禁与 Skill 边界**：
   - 区分后端受治理技能包（`SkillPackageRevision`）与前端任务模板（`WorkspaceSkill`），统一通过精确中立能力引用表达必需依赖与推荐工具（逐步退役 `coding` 槽位名）。
   - 服务端按精确能力交集与当前授权动态生成模型可见工具与参数约束。演进动态工具前必须先建立**受治理操作身份、副作用类别与既有 HITL 策略名称的显式映射**，保持旧工具名兼容层直至迁移验收完成；主管理策略与下游追加 HITL 策略共同生效，无法确定风险或策略映射的新操作 fail-closed 拒绝执行。
-- **新能力扩展边界**：符合既有 Profile 的新实现可独立发布；既有 Profile 下的兼容演进按 BP02 兼容关系治理；新增独立计量、调度或业务语义须建立新的 `CapabilityPortId` 与独立 Decision Revision，**禁止通过无治理的任意 `(name, payload)` 通用动作接口绕过 BP02 能力身份约束**；纯无状态外部工具可通过既有受控 MCP 边界接入。
+- **新能力扩展边界**：符合既有 Profile 的新实现可独立发布；既有 Profile 下的兼容演进按能力契约兼容关系治理；新增独立计量、调度或业务语义须建立新的 `CapabilityPortId` 与独立 Decision Revision，**禁止通过无治理的任意 `(name, payload)` 通用动作接口绕过厂商中立能力契约的身份约束**；纯无状态外部工具可通过既有受控 MCP 边界接入。
 
 ### 4.3 `web_preview` 专项安全与权限协议
 
-能够执行任意开发代码并维持双向热更新（HMR/WebSocket）的预览服务属于高风险扩展面，**须拥有独立开关、独立安全验收与独立回滚能力**，且在阶段 0 完成 BP02 能力分类前保持关闭：
+能够执行任意开发代码并维持双向热更新（HMR/WebSocket）的预览服务属于高风险扩展面，**须拥有独立开关、独立安全验收与独立回滚能力**，且在阶段 0 完成能力契约分类前保持关闭：
 
 1. **权限四分（严禁与观察/接管混用）**：
    - `observation`：仅观察媒体输出，禁止输入；
@@ -144,7 +144,7 @@ Veronica 核心应用层只依赖厂商中立的能力 Port；外部传输层长
 
 ### 5.1 执行保证与 Fencing 完整准入矩阵
 
-依据 r36 BP04 第 08 章，执行可靠性保证与实际效果端 fencing 分别记录、取交集准入。**单节点部署、Legacy/本地单机、直接媒体通道、租户显式授权、客户端禁止重试或仅在代理入口校验令牌，均不能替代实际变更端点的 fencing：**
+依据控制面可靠性与运维蓝图（第 08 章），执行可靠性保证与实际效果端 fencing 分别记录、取交集准入。**单节点部署、Legacy/本地单机、直接媒体通道、租户显式授权、客户端禁止重试或仅在代理入口校验令牌，均不能替代实际变更端点的 fencing：**
 
 | 执行可靠性保证 | 无端点 Fencing | 已证明端点 Fencing |
 | :--- | :--- | :--- |
@@ -161,11 +161,11 @@ Veronica 核心应用层只依赖厂商中立的能力 Port；外部传输层长
 ```text
 Provider 受保护观测（accepted / running / 终态 / 异常）
         ↓
-BP04 派发事实与归一化执行结果（校验 op_id / args_digest / 代次 / 必填字段）
+派发事实与归一化执行结果（校验 op_id / args_digest / 代次 / 必填字段）
         ↓
-BP02 能力语义完成判定（completed / failed / cancelled / unresolved）
+能力契约语义完成判定（completed / failed / cancelled / unresolved）
         ↓
-BP01 执行终态 与 独立 Artifact 交付资格判定
+会话与工作单执行终态 与 独立 Artifact 交付资格判定
 ```
 
 ```mermaid
@@ -175,35 +175,35 @@ flowchart TD
     Dispatch --> Obs{"收到受保护观测?"}
     Obs -- "accepted / running" --> Poll["保持在途状态 · 继续受控观测或显式取消"]
     Obs -- "终态响应: 严格校验必填字段" --> Valid{"字段完整且匹配 op_id 与代次?"}
-    Valid -- "是" --> BP04Res["记录 BP04 归一化结果 (缺失或非法 exit_code 绝不默认 0)"]
-    BP04Res --> BP02Comp["交由 BP02 能力完成判定 → BP01 执行态与独立制品资格"]
+    Valid -- "是" --> DispatchRes["记录归一化派发执行结果 (缺失或非法 exit_code 绝不默认 0)"]
+    DispatchRes --> CapComp["交由能力契约完成判定 → 会话执行终态与独立制品资格"]
     Valid -- "否 (畸形或冲突证据)" --> Unknown
     Obs -- "超时 / 断流 / 崩溃" --> Unknown["持久记录未知派发态 (应用展示 outcome_unknown) · 冻结同作用域冲突写入"]
     Unknown --> Tier{"具备可对账或持久去重等级?"}
     Tier -- "是" --> Query["向原绑定按原 op_id 查询对账 (校验参数摘要)"]
     Query --> QRes{"取得权威终态观测?"}
-    QRes -- "是" --> BP04Res
+    QRes -- "是" --> DispatchRes
     QRes -- "否 (过期 / 失联 / 失信)" --> Quar["持续隔离等待受治理对账处置 (禁自动重发 / 禁换目标)"]
     Tier -- "否 (single_dispatch_attempt)" --> Quar
     Quar --> End["仅允许经受治理对账决定解除限制"]
-    BP02Comp --> End
+    CapComp --> End
 ```
 
 关键约束：
 - **先求交集、先持久化再调用**：首次并发创建以 `(tenant_id, session_id)` 条件写入保证仅一次分配胜出；已绑定会话遇远端 404 标记为 `workspace_lost` 并停止操作，严禁自动重建。
 - **不可绕过未决态**：断流仅结束展示；恢复回合、更换 `tool_call_id` 或进程重启均无法绕过未决操作。模型与人工仅可提出处置申请，无权直接将未知态改写为成功、失败或允许重发，必须通过受治理的对账决定解除冻结。
 
-### 5.3 状态分层、排空与 BP04 完整清理授权链
+### 5.3 状态分层、排空与完整清理授权链
 
-- **四类状态严格分离**：明确区分**产品连接管理状态**（`draft` / `active` / `draining` / `disabled` / `archived`）、**BP02 配置与激活状态**、**BP04 资源生命周期状态**与**租户治理状态**。`disabled` 仅表示禁止新使用并触发撤销，不代表远端物理资源已停止或已清理；存在活跃绑定或未结清理义务时严禁物理删除连接。
-- **会话删除与 BP03R2 约束**：会话擦除须遵循 BP03R2 的保留策略、法律保全与语义删除授权。丢弃会话索引前，在同一本地事务原子落盘删除围栏与最小清理义务清单（不含业务正文），但**本地事务提交不代表跨系统物理擦除完成**；清理覆盖清单必须完整涵盖工作区、预览存储、网关缓存、录制、工具结果与上下文派生投影（`ContextStore`）。
-- **BP04 独立清理授权链（严禁复用普通 `exec`）**：
+- **四类状态严格分离**：明确区分**产品连接管理状态**（`draft` / `active` / `draining` / `disabled` / `archived`）、**能力契约配置与激活状态**、**资源生命周期状态**与**租户治理状态**。`disabled` 仅表示禁止新使用并触发撤销，不代表远端物理资源已停止或已清理；存在活跃绑定或未结清理义务时严禁物理删除连接。
+- **会话删除与擦除合规约束**：会话擦除须遵循会话级彻底擦除与隐私隔离的保留策略、法律保全与语义删除授权。丢弃会话索引前，在同一本地事务原子落盘删除围栏与最小清理义务清单（不含业务正文），但**本地事务提交不代表跨系统物理擦除完成**；清理覆盖清单必须完整涵盖工作区、预览存储、网关缓存、录制、工具结果与上下文派生投影（`ContextStore`）。
+- **独立清理授权链（严禁复用普通 `exec`）**：
   ```text
   已有清理义务与当前负向生命周期决定
-    → BP03 授权创建清理绑定
-    → BP04 签发 CleanupExecutorBinding
-    → BP03 最终清理效果授权
-    → BP04 清理准入（唯一准入声明）
+    → 执行治理授权创建清理绑定
+    → 资源生命周期权威签发 CleanupExecutorBinding
+    → 执行治理最终清理效果授权
+    → 清理准入权威签发清理准入（唯一准入声明）
     → 唯一派发声明
     → 实际端点验证与执行（校验绑定、代次与 fencing）
     → 生命周期权威对账确认
@@ -222,14 +222,14 @@ flowchart TD
   - **多副本禁用本地盘溢写**：多副本且未配置共享字节存储时，本地临时文件实现的 `ToolResultStore` 不得参与执行链，禁止生成不可跨副本回读的 `result_ref`；上传、制品交付、截图与录制继续诚实 fail-closed，绝不伪造 HA。
 - **阶段 4（共享字节存储解锁）**：
   - 引入零强制依赖的 `ProtectedBlobStorePort` 与可选 S3 兼容适配器；须通过独立存储资格验证（租户隔离、授权读取、完整性校验、保留与擦除、孤儿对象对账与跨副本恢复）后，逐项解锁多副本大结果、上传、制品、截图与录制。
-- **四类数据消费边界分离**：显式区分**安全审计事件**、**用户计算机回放**、**模型上下文/工具结果**与**故障诊断信息**，分别定义脱敏、访问权限、保留期限与 BP03R2 擦除覆盖规则。
+- **四类数据消费边界分离**：显式区分**安全审计事件**、**用户计算机回放**、**模型上下文/工具结果**与**故障诊断信息**，分别定义脱敏、访问权限、保留期限与会话级彻底擦除覆盖规则。
 
 ## 7. 控制面复用、权限体系与安全交互边界
 
 ### 7.1 控制面复用与治理内化
 
 - 复用[控制面存储边界](../src/veronica/adapters/control_plane_boundary.py)的双后端存储、CAS 并发控制、哈希链审计、租户状态联动（如租户 `suspended` 阻断写操作与受保护执行、`archived` 终止访问）及健康/熔断观测底座；**不复用** Model Provider 的故障自动切换路由与直接记录删除。
-- BP02 定义、外部服务投影、绑定依据、绑定修订、运行配置与激活决策链由系统内部自动编排生成与校验；对管理员提供清晰的登记、预检、审批、排空与停用工作流，不省略任何必要授权判定。
+- 厂商中立能力契约定义、外部服务投影、绑定依据、绑定修订、运行配置与激活决策链由系统内部自动编排生成与校验；对管理员提供清晰的登记、预检、审批、排空与停用工作流，不省略任何必要授权判定。
 
 ### 7.2 统一三级权限模型与两种部署体验
 
@@ -253,7 +253,7 @@ flowchart TD
    - 发送前明示第三方数据去向及敏感数据限制；外部返回的工具说明、输出、日志、文件与地址一律作为不可信输入处理。
 2. **连接期外联安全契约与逻辑凭据红线**：
    - 目标须来自已批准的不可变修订；注册期与连接期均须执行地址校验，覆盖 DNS 解析、DNS 重绑定、IPv4/IPv6 与 IPv4-mapped IPv6 的回环/私有/链路本地/元数据地址、TLS 原始服务身份、禁止自动重定向与隐式环境代理，覆盖探测、执行、流式、下载与健康检查全路径。实现可选受控出口网关、经审查的可选网络适配器或零依赖安全连接器。
-   - `logical_secret_id` 强绑定租户、目标服务身份、用途与允许认证方式，禁止跨目标复用；**严禁租户或用户侧输入 `env://`、`file://` 或任何宿主路径**。预检本身属于受治理外联，须先取得适用测试准入与独立 BP03 授权。
+   - `logical_secret_id` 强绑定租户、目标服务身份、用途与允许认证方式，禁止跨目标复用；**严禁租户或用户侧输入 `env://`、`file://` 或任何宿主路径**。预检本身属于受治理外联，须先取得适用测试准入与独立执行治理授权。
 3. **完整细粒度 RBAC 集合（实施前置落入后端角色映射）**：
    - 治理与执行权限：`sandbox:provider:manage`、`sandbox:catalog:discover`、`sandbox:use`、`sandbox:exec`、`sandbox:files:write`、`sandbox:cleanup`；
    - 观察、接管与预览独立权限：`sandbox:observe`、`sandbox:takeover`、`sandbox:web_preview:view`、`sandbox:web_preview:interact`。
@@ -267,12 +267,12 @@ flowchart TD
 | DR-01 | 核心架构 | 中立能力 Port + 四层身份模型 | 精确 `CapabilityPortProfileRef` 与作用域引用；厂商对象不得泄漏至核心公共语义 |
 | DR-02 | 传输适配 | 长期保留 `ShellEchoProviderAdapter` 与 `NeutralHttpSandboxAdapter` | 共用治理链路，无官方资格豁免，不扩张内置厂商适配器 |
 | DR-03 | Legacy 定位 | `/composable/*` 永久限定本地兼容 | 禁止 HA 与生产可靠性资格，且受 DR-06 约束 |
-| DR-04 | 公开协议 | 仅中立 HTTP Profile 作为拟公开扩展目标 | r36 公开目标保持为零，须经 BP02 修订与 BP05 冻结 |
+| DR-04 | 公开协议 | 仅中立 HTTP Profile 作为拟公开扩展目标 | 当前内核基线公开目标保持为零，须经能力契约修订与生产发布冻结审批 |
 | DR-05 | 弱保证准入 | `single_dispatch_attempt` / `reconcilable_exec` 可申请受限执行资格 | 须具备已证明的实际效果端 fencing、正式准入与租户显式授权 |
 | DR-06 | 无 Fencing | **任何无实际效果端 fencing 的实现一律禁止受治理业务执行** | 单节点、Legacy、直接媒体通道、租户授权与禁重试均不能替代端点 fencing |
 | DR-07 | HA 资格 | `durable_dedup_exec + endpoint_fencing` 为必要条件 | 完整治理、恢复、清理与独立验证通过后方可授予 |
 | DR-08 | 未知结果 | 持久记录未知派发态并冻结冲突操作，分离派发结果与语义完成 | 禁止自动重发、透明切换及绕过受治理对账改写事实 |
-| DR-09 | 清理销毁 | BP04 完整清理链（两次 BP03 授权 + 清理绑定 + 准入 + 单次派发 + 端点验证 + 对账） | 失败或未知持续隔离，覆盖预览/缓存/录制，禁止伪造不存在或盲目重发 |
+| DR-09 | 清理销毁 | 完整清理授权链（两次独立执行治理授权 + 清理绑定 + 准入 + 单次派发 + 端点验证 + 对账） | 失败或未知持续隔离，覆盖预览/缓存/录制，禁止伪造不存在或盲目重发 |
 | DR-10 | 阶段 2–3 存储 | PG 18 存治理元数据与受限内联结果 | 无共享字节存储时禁止跨副本本地文件依赖 |
 | DR-11 | 超限输出 | 可截断文本采集期有界返回，显式声明完整性 | 不生成虚假引用，不自动重跑，缺少完整保存能力时对完整结果需求派发前拒绝 |
 | DR-12 | 阶段 4 存储 | `ProtectedBlobStorePort` + 可选 S3 兼容适配器 | 通过独立存储资格验证后逐项解锁大对象能力 |
@@ -286,11 +286,11 @@ flowchart TD
 
 | 阶段 | Sandbox 交付范围 | 退出与验收证据 | 回滚策略 |
 | :--- | :--- | :--- | :--- |
-| **阶段 0：契约差距闭合** | 完成各候选契约按实际基线（r27/r28/r29）向 r36 的差距映射、BP02 精确能力身份与 `web_preview` 分类威胁模型、Shell Echo Provider v1 逐项语义映射 | 关闭全部 P0 架构歧义，交付机器可读差距表与责任归属矩阵 | 纯文档与契约草案，零运行时影响 |
+| **阶段 0：契约差距闭合** | 完成各候选契约按实际基线向当前内核蓝图基线的差距映射、精确能力契约身份与 `web_preview` 分类威胁模型、Shell Echo Provider v1 逐项语义映射 | 关闭全部关键架构歧义，交付机器可读差距表与责任归属矩阵 | 纯文档与契约草案，零运行时影响 |
 | **阶段 1：收敛现有执行链** | 修复缺失 `exit_code` 默认 0 漏洞；切断远端 `network_policy_ref` 反向授权；消除 6 处 404 自动重建；隔离清理与普通 `exec`；建立动态工具与既有 HITL 门禁的显式映射兼容层 | 畸形或缺失退出码响应被拒；既有绑定 404 转 `workspace_lost`；重命名或动态生成工具不削弱既有 HITL 策略；既有回归全绿 | 局部功能开关回退，**安全修复项不可通过回滚重新放开** |
-| **阶段 2：最小 HA 执行闭环（内部验证）** | 落地 SQLite + PG 18 共享元数据与本地不透明句柄；接入连接期外联安全、逻辑凭据与细粒度 RBAC；实现受限真实端点 fencing、有界内联输出、未知态隔离与 BP04 完整清理链 | 双副本共享 PG 18 通过并发首次分配、迟到请求被端点 fencing 拒绝、跨 Provider 同名 ID 隔离、崩溃后清理对账、多副本无本地盘依赖验证 | 关闭新分配开关，保留对账与清理消费通道排空后回退 |
+| **阶段 2：最小 HA 执行闭环（内部验证）** | 落地 SQLite + PG 18 共享元数据与本地不透明句柄；接入连接期外联安全、逻辑凭据与细粒度 RBAC；实现受限真实端点 fencing、有界内联输出、未知态隔离与完整清理授权链 | 双副本共享 PG 18 通过并发首次分配、迟到请求被端点 fencing 拒绝、跨 Provider 同名 ID 隔离、崩溃后清理对账、多副本无本地盘依赖验证 | 关闭新分配开关，保留对账与清理消费通道排空后回退 |
 | **阶段 3：双真实独立实现验收（受限试点）** | 交付 `ShellEchoProviderAdapter`、`NeutralHttpSandboxAdapter`、离线一致性校验器（CTK）及独立维护的第二个最小执行服务（无槽位、无 Python、无 `/mnt/user-data`、具备端点 fencing） | 同一 Veronica 构建完成双实现最小算例、响应丢失对账、独立原地升级与回退、能力收缩阻断；测试身份与业务身份严格隔离 | 试点连接转 `draining -> disabled`，旧会话排空清理 |
-| **阶段 4：逐项开放高级能力（正式业务渐进开放）** | 落地 `ProtectedBlobStorePort` 与可选 S3 适配；按顺序渐进开放原生流式 `files`、上传/制品、Python、`browser`（迁出容器内 CDP 驱动）、`observation`/`takeover`、`recording` 与独立开关的 `web_preview`；按 BP02/BP05 推进公开目标治理 | 各高级能力独立通过权限、边界、跨副本恢复与安全验收；双实现验证不自动授予正式业务开放资格 | 按能力 Profile、前端面板与 `web_preview` 独立开关回退 |
+| **阶段 4：逐项开放高级能力（正式业务渐进开放）** | 落地 `ProtectedBlobStorePort` 与可选 S3 适配；按顺序渐进开放原生流式 `files`、上传/制品、Python、`browser`（迁出容器内 CDP 驱动）、`observation`/`takeover`、`recording` 与独立开关的 `web_preview`；按能力契约修订与生产发布冻结流程推进公开目标治理 | 各高级能力独立通过权限、边界、跨副本恢复与安全验收；双实现验证不自动授予正式业务开放资格 | 按能力 Profile、前端面板与 `web_preview` 独立开关回退 |
 
 ### 9.2 独立升级与迁移回退
 

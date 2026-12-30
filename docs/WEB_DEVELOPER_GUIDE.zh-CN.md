@@ -35,8 +35,8 @@ Veronica 严格遵循单向架构权威（`Blueprint -> Contract -> Application 
 | `apps/web/spa/`、`apps/web/styles/`、`apps/web/components/`、`apps/web/lib/`、`apps/web/sdk/`、`apps/web/server/`、`apps/web/studio.config.ts`、`apps/web/studio.policy.ts`、`apps/web/plugins/{builtins,starterTemplates,registry}.ts` | 上游核心 | 下游**只读**；**严禁直接编辑** `studio.config.ts` 或 `studio.policy.ts` | `test_platform_foundation_sync.py` 零 Next、领域无关与导出符号门禁 |
 | `apps/web/plugins/packs/{selection,catalog}.ts` 与 `apps/web/plugins/<pack>/` | 官方可选插件包 | 上游默认关闭（`VITE_VERONICA_PLUGIN_PACKS=''`），遇到未知包名 fail-closed；每个插件包必须附带干净的 `README.md` | CI 验证默认构建与插件包构建，并校验插件包 README 卫生 |
 | `apps/web/extensions/index.ts` 与 `apps/web/extensions/policy.ts` | **下游业务开发者** | **上游 CI 强制检查为空桩**（`VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1`）；用于注册品牌、插件、`/ext/<slug>` 页面、主题变量、文案覆盖与增量 HITL 工具名 | `pnpm typecheck` + 启动期 fail-closed 契约校验（`applyStudioExtension`） |
-| `extensions/modules/<module_dir>/` 与外部声明式技能目录 | **下游业务开发者** | 通过 `VERONICA_EXTRA_MODULES_DIR`（SHA-256 准入、反遮蔽）与 `VERONICA_EXTRA_SKILLS_DIR` + 钉扎 `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`）加载 | `GovernedModuleHost` 与 `CAP-08` 摘要/符号链接防护 |
-| 运行期控制平面（`/admin`、`/v1/platform/*`、`/v1/tenants/*`） | 平台 / 租户管理员 | 免改代码动态管理租户、RBAC、模型 Provider、CT42 路由规则、能力授权、预算 Grant、模块准入及预览/沙箱策略 | SQLite / PostgreSQL 18 持久化 + 哈希链审计 |
+| `extensions/modules/<module_dir>/` 与外部声明式技能目录 | **下游业务开发者** | 通过 `VERONICA_EXTRA_MODULES_DIR`（SHA-256 准入、反遮蔽）与 `VERONICA_EXTRA_SKILLS_DIR` + 钉扎 `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`）加载 | `GovernedModuleHost` 与 `CAP-08`（声明式外部技能清单）摘要/符号链接防护 |
+| 运行期控制平面（`/admin`、`/v1/platform/*`、`/v1/tenants/*`） | 平台 / 租户管理员 | 免改代码动态管理租户、RBAC、模型 Provider、动态模型路由规则、能力授权、预算 Grant、受治理模块准入及预览/沙箱策略 | SQLite / PostgreSQL 18 持久化 + 哈希链审计 |
 
 ### 2.1 端到端下游定制实战配方（当前可用）
 
@@ -148,7 +148,7 @@ flowchart LR
 
 | 平面 / 界面面 | 当前对应模块（`apps/web/`） | 对应 API 面 | 所有权与升级特征 |
 | :--- | :--- | :--- | :--- |
-| **平台核心控制平面（`spa/control-plane`）** | `AdminConsoleClient.tsx`（`platform-*` 页签）、`ModelOfferingsPanel.tsx`（模型角色、Offering、CT42 路由规则与分析）、`CapabilityGovernancePanel.tsx`（`PlatformEntitlementsPanel`） | `/api/platform/*` -> `/v1/platform/*`（`platform:*` RBAC） | 上游平台基础设施，构建为独立 Vite 8 SPA（`dist/control-plane/`，基础路径 `/admin/`） |
+| **平台核心控制平面（`spa/control-plane`）** | `AdminConsoleClient.tsx`（`platform-*` 页签）、`ModelOfferingsPanel.tsx`（模型角色、Offering、动态模型路由规则与分析）、`CapabilityGovernancePanel.tsx`（`PlatformEntitlementsPanel`） | `/api/platform/*` -> `/v1/platform/*`（`platform:*` RBAC） | 上游平台基础设施，构建为独立 Vite 8 SPA（`dist/control-plane/`，基础路径 `/admin/`） |
 | **租户治理控制平面（`spa/control-plane`）** | `AdminConsoleClient.tsx`（`tenant-*` 页签）、`CapabilityGovernancePanel.tsx`（`TenantApplicationsPanel`、`TenantSandboxConnectionsPanel`）、`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`、`PreviewPolicyCard.tsx`、`SandboxInteractionPolicyCard.tsx`、`StorageConnectionsPanel.tsx`、`ExternalMcpServersPanel.tsx` | `/api/tenant/*` -> `/v1/tenants/{tid}/*`（租户管理 RBAC） | 上游租户治理界面；零导入 `WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco |
 | **能力中心解耦（`/capabilities` 与 `/admin/tenant-capabilities`）** | 只读能力目录与启动入口（`CapabilityHubClient.tsx`、`CapabilityDetailDialog.tsx`）留在 `spa/studio/`；租户能力编排与模块/沙箱变更（`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`）归属 `spa/control-plane/` | `/api/tenant/capabilities/*`、`/api/tenant/modules/*`、`/api/tenant/sandbox/connections/*` | 上层应用仅保留只读发现与启动，并通过 `controlPlaneUrl` 跳转至控制平面编排 |
 | **上层业务应用（`spa/studio`）** | `WorkspaceClient.tsx`、`SandboxPanel.tsx`、`ComputerLiveViewer.tsx`、`VideoReplayPlayer.tsx`、`ArtifactsPanel.tsx`、`ProjectsHubClient.tsx`、`ArtifactsLibraryClient.tsx`、`ExtensionSlugClient.tsx`、`extensions/*` 与可选插件包 | `/api/tenant/agent/*`、`/api/stream/*`、`/api/tenant/projects/*`、`/api/tenant/preview/*`、`/api/tenant/capabilities/catalog` | 开发者核心二次定制区域（`dist/studio/`，零导入 `components/admin/**`） |
@@ -200,7 +200,7 @@ flowchart LR
 | `POST /api/stream/[...path]` | `api/stream/[...path]/route.ts` | 会话 + CSRF + 同源 + HITL | 仅白名单放行 `/agent/sessions/{sid}/turns/stream`、`/openai/v1/chat/completions`、`/openai/v1/responses`；限制 1 MiB 请求体；校验 `X-Veronica-Grant-Id`；零缓冲 `ReadableStream` 透传并向后端联动传播客户端断连 `AbortController` |
 | `* /api/share/[token]/[[...path]]` | `api/share/[token]/[[...path]]/route.ts` | 匿名 / 口令解锁 Cookie | 使用强制 Sig v2 转发 `/v1/public/shares/*`；签发 `HttpOnly; SameSite=Strict` 访客 SID 与口令 Cookie 及 `X-Veronica-Share-Visitor-Sig`；强制三层 LRU 限流与 `SAFE_INLINE_SHARE_MIMES` |
 | `GET /api/handoff/[token]`、`POST /api/handoff/[token]/prepare`、`GET\|HEAD /api/handoff/media/[cap]/[filename]` | `api/handoff/**/route.ts` | 匿名能力令牌（`X-Veronica-Handoff-Access: public`） | 使用强制 Sig v2 转发 `/v1/public/handoff/*`；强制 `defaultHandoffRateLimiter` 与 `ALLOWED_HANDOFF_MEDIA_MIMES`（仅验真 PNG/JPEG） |
-| `/api/connector/*`（按需开启，默认关闭） | `standalone/connectorChannel.ts` | 精确钉扎 `chrome-extension://<32位ID>` 源 + HMAC Bearer（零 Cookie） | 默认关闭底座（`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`）；处理 `/health`、`/session`、`/revoke-all`，`/events` 与 `/actions` 在实验性 BP02 端口批准前保持 fail-closed `501` |
+| `/api/connector/*`（按需开启，默认关闭） | `standalone/connectorChannel.ts` | 精确钉扎 `chrome-extension://<32位ID>` 源 + HMAC Bearer（零 Cookie） | 默认关闭底座（`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`）；处理 `/health`、`/session`、`/revoke-all`，`/events` 与 `/actions` 在实验性能力契约端口批准前保持 fail-closed `501` |
 
 ### 4.3 HITL 工具审批分层策略（`apps/web/studio.policy.ts`）
 
@@ -216,7 +216,7 @@ flowchart LR
 浏览器侧通过 [studioApi.ts](../apps/web/lib/studioApi.ts) 的 `apiJson<T>(url, options)` 与 `consumeSseStream(response, onEvent, options)` 访问 BFF：
 
 - `apiJson` 固定携带 `credentials: 'same-origin'`，在非 `GET` 请求自动附加 `X-Studio-Csrf-Token`，准确区分 `204`/`205` 空响应与非法 JSON，并返回结构化 `{ ok, status, data, error, errorKind }`（`'network' | 'abort' | 'http' | 'invalid-json'`）。
-- `consumeSseStream` 以增量流方式解析 UTF-8 `text/event-stream`（默认单事件上限 `maxEventBytes` 为 4 MiB），在 EOF 刷新多字节 UTF-8 尾字节，并在 `AbortSignal` 触发时立即取消 reader，联动后端协同取消与 BP03R1 预算对账。
+- `consumeSseStream` 以增量流方式解析 UTF-8 `text/event-stream`（默认单事件上限 `maxEventBytes` 为 4 MiB），在 EOF 刷新多字节 UTF-8 尾字节，并在 `AbortSignal` 触发时立即取消 reader，联动后端协同取消与预算冻结对账。
 
 #### 已核实的 SSE 事件类型（`POST /api/stream/agent/sessions/{session_id}/turns/stream`）
 
@@ -248,15 +248,15 @@ flowchart LR
 | `CAP-02` | `partial` | `StudioPluginHost`、`PluginPanelHost`、`InspectorPanelHost`、`/ext/<slug>`（`sessionSummary`、`searchParams`、`layout: 'fullscreen-studio'`） | 向插件透传 `csrfToken`/`tenantId` 或不带 `scopeEpoch` 的手写 `keepAlive` 缓存 |
 | `CAP-03` | `partial` | 会话 CAS 文档（`If-Match`、`expected_revision`、512 KiB / 64 文档）与服务端 Action/HITL 状态机（`approval_token`、SoD） | 绕过 `action_approval` 的插件本地审批框或无版本控制的 JSON 写入 |
 | `CAP-04` | `ready` | `StructuredStreamParser`、`reduceStructuredDocumentSnapshots`、`liveArtifacts`、`inspectorArbitration` | 私有 NDJSON/JSONL 流式解析器或独立 CoW 状态归约器 |
-| `CAP-05` | `ready` | `CompilerOnlyScriptlessFrame`（Track 2 严格 CSP）、`LiveCanvasShell`、`PresentationStageChrome`、`qrSvg`、`LocalQrHandoffModal` | 未隔离的 `dangerouslySetInnerHTML`、第三方二维码 CDN 或自建演示放映壳 |
+| `CAP-05` | `ready` | `CompilerOnlyScriptlessFrame`（编译器级无脚本 HTML/SVG 隔离沙箱与严格 CSP）、`LiveCanvasShell`、`PresentationStageChrome`、`qrSvg`、`LocalQrHandoffModal` | 未隔离的 `dangerouslySetInnerHTML`、第三方二维码 CDN 或自建演示放映壳 |
 | `CAP-06` | `ready` | `ArtifactDelivery` + `liveDeliveries` 临时交付对账 | 未经权威对账的前端自维护下载列表 |
-| `CAP-07` | `ready` | B08 自描述 `manifest.json`（`description`、`input_schema`、`annotations`、`side_effect_level`） | MCP 与 Agent 侧两套不一致的工具 Schema |
+| `CAP-07` | `ready` | 受治理扩展模块自描述 `manifest.json`（`description`、`input_schema`、`annotations`、`side_effect_level`） | MCP 与 Agent 侧两套不一致的工具 Schema |
 | `CAP-08` | `partial` | `VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`） | monkey-patch 内置技能发现逻辑 |
 | `CAP-09` | `ready` | 三边界 20 格式 `PreviewHost`、边界 2 `/frame`、边界 4 Office 套件、`/share/[token]` | 在 Studio 同源内联渲染不可信 HTML/SVG/Office |
 | `CAP-10` | `partial` | 可组合沙箱能力槽（`coding`/`office`/`full`/`desktop`）、`ComputerLiveViewer`、接管租约 | 未经治理的命令执行或浏览器桥接 |
 | `CAP-11` | `ready` | 通过 `host.view.streamMode` 透出的 `stream_mode`（`incremental` \| `buffered_fallback` \| `unknown`） | 仅靠前端分片时间猜测流式状态 |
 | `CAP-12` | `planned` | 规划中的交互式视觉叠加层 / 页面契约面 | 未提交缺口提案即私自引入跨页面 DOM 叠加契约 |
-| `CAP-13` | `partial` | 零依赖 OTLP 链路核 + Langfuse v3/v4 投影 + BP03R2 导出授权 | 浏览器直接向外部观测 SaaS 上报明文 Prompt 或密钥 |
+| `CAP-13` | `partial` | 零依赖 OTLP 链路核 + Langfuse v3/v4 投影 + 隐私合规导出授权 | 浏览器直接向外部观测 SaaS 上报明文 Prompt 或密钥 |
 | `CAP-14` | `partial` | `POST .../artifacts/bundle.zip` 与隔离的 `/p/[token]` 手机端 PNG/JPEG 交接 | 客户端未验真打包或绕过 `TenantPreviewPolicy` 外发配额 |
 
 发现底座无法覆盖的通用能力缺口时，必须先按 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提炼为领域无关提案并沉淀至底座；严禁向 `src/veronica/`、`apps/web/studio.config.ts` 的 `corePlugins`、`apps/web/lib/workspace/` 或 `apps/web/components/workspace/` 注入垂直行业术语。
@@ -307,7 +307,7 @@ flowchart LR
 
 单个 HTTPS 源站同时承载上层工作区（`/`）、控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），同时将边界 2 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
 
-- **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供边界 4 Collabora/ONLYOFFICE 与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及 Docker Compose A3 开箱即用对齐。
+- **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供边界 4 Collabora/ONLYOFFICE 与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及容器化 Docker Compose 开箱即用对齐。
 - **必备安全响应头**（由 [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) 与 [csp.ts](../apps/web/lib/security/csp.ts) 在所有响应上强制下发，并在入口反代保持一致）：
   - 全局 `/*`：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` 以及 CSP（`frame-ancestors 'none'`）。
   - 公开媒体交接 `/p/*`（及私有分享令牌页）：`Referrer-Policy: no-referrer`、`Cache-Control: no-store, private`、`X-Robots-Tag: noindex, nofollow`。
@@ -363,16 +363,16 @@ flowchart LR
    # 4. Web Studio 单测、严格 TypeScript 类型检查与生产构建
    (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
    ```
-4. **重新准入自定义 B08 模块并验证预发环境**：若更新了 `extensions/modules/` 下的自定义模块，请重新计算 `manifest_digest` 并经 `/admin` 或 `/v1/tenants/{tid}/modules/{module_dir}/admit` 重新准入；在预发环境逐项确认 `/health`、`/ready`、`/workspace`、`/admin`、`/ext/<slug>`、HITL 门禁以及各筛选态零水平抖动后再发布生产。
+4. **重新准入自定义受治理扩展模块并验证预发环境**：若更新了 `extensions/modules/` 下的自定义模块，请重新计算 `manifest_digest` 并经 `/admin` 或 `/v1/tenants/{tid}/modules/{module_dir}/admit` 重新准入；在预发环境逐项确认 `/health`、`/ready`、`/workspace`、`/admin`、`/ext/<slug>`、HITL 门禁以及各筛选态零水平抖动后再发布生产。
 
 ---
 
 ## 9. 关联文档
 
-- [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)：所有权边界表、下游 B08 模块隔离（`VERONICA_EXTRA_MODULES_DIR`）与治理红线
-- [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)（[English](EXTENSION_SDK_GUIDE.md)）：`StudioPluginHost`、`CAP-03` CAS 文档与动作、`CAP-04` CoW 流式归约、`CAP-05` Track 2/放映舞台/二维码、`CAP-07` B08 清单、`CAP-08` 外部技能与 `CAP-14` ZIP/媒体交接完整配方
+- [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)：所有权边界表、下游受治理扩展模块隔离（`VERONICA_EXTRA_MODULES_DIR`）与治理红线
+- [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)（[English](EXTENSION_SDK_GUIDE.md)）：`StudioPluginHost`、`CAP-03` CAS 文档与动作、`CAP-04` CoW 流式归约、`CAP-05` 编译器级无脚本预览/放映舞台/二维码、`CAP-07` 受治理扩展模块清单、`CAP-08` 声明式外部技能与 `CAP-14` ZIP/媒体交接完整配方
 - [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)（[English](PLATFORM_EXTENSION_FOUNDATION.md)）：`CAP-01`–`CAP-14` 权威能力状态与验证边界
 - [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)（[English](PLATFORM_REQUIREMENT_INTAKE.md)）：跨团队提交领域无关底座缺口的标准模板与红线
 - [统一双模式浏览器与本地浏览器连接器架构规范](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md)（[English](BROWSER_CONNECTOR_ARCHITECTURE.md)）：模式 1 云端沙箱浏览器与模式 2 本地 MV3 浏览器连接器的架构设计与底座准入提案
 - [实机演示与可运行示例](EXAMPLES.zh-CN.md)（[English](EXAMPLES.md)）：一键启动脚本、零依赖 Python 演示与扩展区定制示例
-- [部署与运维指南](DEPLOYMENT.zh-CN.md)（[English](DEPLOYMENT.md)）：Option A3 Docker Compose、PostgreSQL 18 高可用、Ed25519 轮换与 Kubernetes 清单
+- [部署与运维指南](DEPLOYMENT.zh-CN.md)（[English](DEPLOYMENT.md)）：容器化 Docker Compose、PostgreSQL 18 高可用、Ed25519 轮换与 Kubernetes 清单

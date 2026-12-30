@@ -14,7 +14,7 @@
    - 需要增量结构化流式解析与 CoW 版本归约？使用 `CAP-04`（`StructuredStreamParser` + `reduceStructuredDocumentSnapshots` + `liveArtifacts`）。
    - 需要编译器产出的无脚本 HTML/SVG 预览、双 MIME 复制、全屏演示放映舞台或本地离线二维码交接弹窗？使用 `CAP-05`（`CompilerOnlyScriptlessFrame` + `LiveCanvasShell` + `PresentationStageChrome` + `qrSvg` + `LocalQrHandoffModal`）。
    - 需要会话中交付进度对账、多产物受控 ZIP 导出或隔离公开手机端 PNG/JPEG 媒体交接？使用 `CAP-06` + `CAP-14`（`liveDeliveries`、`POST .../artifacts/bundle.zip`、`/v1/public/handoff/*`、`/p/[token]`）。
-   - 需要同时暴露给 MCP 与 Agent 会话的受治理后端工具？使用 `CAP-07`（B08 自描述 `manifest.json`）。
+   - 需要同时暴露给 MCP 与 Agent 会话的受治理后端工具？使用 `CAP-07`（受治理扩展模块自描述 `manifest.json`）。
    - 需要按需加载、带摘要钉扎与吊销机制的外部声明式技能目录？使用 `CAP-08`（`VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`）。
    - 需要原生 Office 预览/编辑或面向人类查看的受控文档分享？使用 `CAP-09`。
    - 需要隔离执行环境、沙箱文件或桌面/浏览器观测？使用 `CAP-10`。
@@ -38,7 +38,7 @@
 - **目标 CAP 编号**：（扩展已有 `CAP-XX` 或提议新增 `CAP-XX`）
 - **现有原语无法满足的原因**：（引用已核对的具体文件与契约）
 - **领域无关契约设计**：（输入、输出、状态机、失败语义——不得包含垂直业务名词）
-- **安全、RBAC 与权限边界**：（所需权限、租户/应用收窄、CSRF/沙箱/CSP/BP03R2 擦除影响）
+- **安全、RBAC 与权限边界**：（所需权限、租户/应用收窄、CSRF/沙箱/CSP/会话级彻底擦除影响）
 - **诚实性与兼容性影响**：（对既有测试、内置清单与零外部依赖内核的兼容影响）
 - **验收标准**：（单测、集成测试及必要时的浏览器/端到端验证步骤）
 ```
@@ -47,5 +47,5 @@
 
 - 向 `src/veronica/`、`apps/web/studio.config.ts` 的 `corePlugins`、`apps/web/lib/workspace/` 或 `apps/web/components/workspace/` 注入垂直业务逻辑或行业术语。
 - 在核心工作台组件中硬编码特定插件的 `op` 名称、制品 Schema 或特定平台的 HTML/CSS 转换规则。
-- 削弱 fail-closed 授权裁剪、B08 准入/吊销门禁、RBAC 校验、BP03R2 擦除屏障或 Track 2 无脚本 CSP 隔离。
+- 削弱 fail-closed 授权裁剪、受治理扩展模块准入/吊销门禁、RBAC 校验、会话级彻底擦除屏障或编译器级无脚本 CSP 隔离。
 - 在 [PLATFORM_EXTENSION_FOUNDATION.zh-CN.md](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)（[English](PLATFORM_EXTENSION_FOUNDATION.md)）或 [platform_foundation_registry.py](../tools/platform_foundation_registry.py) 中写入未经实证的能力宣称。

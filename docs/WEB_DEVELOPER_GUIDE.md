@@ -35,8 +35,8 @@ Veronica enforces strict unidirectional architecture (`Blueprint -> Contract -> 
 | `apps/web/spa/`, `apps/web/styles/`, `apps/web/components/`, `apps/web/lib/`, `apps/web/sdk/`, `apps/web/server/`, `apps/web/studio.config.ts`, `apps/web/studio.policy.ts`, `apps/web/plugins/{builtins,starterTemplates,registry}.ts` | Upstream Core | **Read-only** downstream; never edit `studio.config.ts` or `studio.policy.ts` directly | `test_platform_foundation_sync.py` zero-Next, domain-neutrality & export gates |
 | `apps/web/plugins/packs/{selection,catalog}.ts` & `apps/web/plugins/<pack>/` | Upstream Optional Packs | Default-off (`VITE_VERONICA_PLUGIN_PACKS=''`), fail-closed on unknown tokens; every pack requires a clean `README.md` | CI builds default + pack variants and verifies pack READMEs |
 | `apps/web/extensions/index.ts` & `apps/web/extensions/policy.ts` | **Downstream Developer** | **CI-checked empty stubs upstream** (`VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1`); register branding, plugins, `/ext/<slug>` pages, theme tokens, i18n overrides, and additive HITL tool names | `pnpm typecheck` + fail-closed startup validation (`applyStudioExtension`) |
-| `extensions/modules/<module_dir>/` & external skill catalogs | **Downstream Developer** | Loaded via `VERONICA_EXTRA_MODULES_DIR` (SHA-256 admission, anti-shadowing) and `VERONICA_EXTRA_SKILLS_DIR` + pinned `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` (`ext.<ns>.<name>`) | `GovernedModuleHost` + `CAP-08` digest/symlink checks |
-| Runtime Control Plane (`/admin`, `/v1/platform/*`, `/v1/tenants/*`) | Platform / Tenant Admin | Manage tenants, RBAC, Model Providers, CT42 routing rules, entitlements, grants, modules, and preview/sandbox policies without code changes | Persistent SQLite / PostgreSQL 18 + hash-chained audit |
+| `extensions/modules/<module_dir>/` & external skill catalogs | **Downstream Developer** | Loaded via `VERONICA_EXTRA_MODULES_DIR` (SHA-256 admission, anti-shadowing) and `VERONICA_EXTRA_SKILLS_DIR` + pinned `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` (`ext.<ns>.<name>`) | `GovernedModuleHost` + `CAP-08` (Declarative External Skill Catalog) digest/symlink checks |
+| Runtime Control Plane (`/admin`, `/v1/platform/*`, `/v1/tenants/*`) | Platform / Tenant Admin | Manage tenants, RBAC, Model Providers, dynamic model routing rules, entitlements, grants, governed modules, and preview/sandbox policies without code changes | Persistent SQLite / PostgreSQL 18 + hash-chained audit |
 
 ### 2.1 End-to-End Downstream Customization Recipe (Available Today)
 
@@ -148,7 +148,7 @@ flowchart LR
 
 | Plane / Surface | Current Modules (`apps/web/`) | API Surface | Ownership & Upgrade Profile |
 | :--- | :--- | :--- | :--- |
-| **Platform Core Control Plane (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`platform-*` tabs), `ModelOfferingsPanel.tsx` (roles, offerings, CT42 routing rules/analytics), `CapabilityGovernancePanel.tsx` (`PlatformEntitlementsPanel`) | `/api/platform/*` -> `/v1/platform/*` (`platform:*` RBAC) | Upstream platform infrastructure; built as an independent Vite 8 SPA (`dist/control-plane/`, base `/admin/`) |
+| **Platform Core Control Plane (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`platform-*` tabs), `ModelOfferingsPanel.tsx` (roles, offerings, dynamic model routing rules & analytics), `CapabilityGovernancePanel.tsx` (`PlatformEntitlementsPanel`) | `/api/platform/*` -> `/v1/platform/*` (`platform:*` RBAC) | Upstream platform infrastructure; built as an independent Vite 8 SPA (`dist/control-plane/`, base `/admin/`) |
 | **Tenant Governance Control Plane (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`tenant-*` tabs), `CapabilityGovernancePanel.tsx` (`TenantApplicationsPanel`, `TenantSandboxConnectionsPanel`), `TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`, `PreviewPolicyCard.tsx`, `SandboxInteractionPolicyCard.tsx`, `StorageConnectionsPanel.tsx`, `ExternalMcpServersPanel.tsx` | `/api/tenant/*` -> `/v1/tenants/{tid}/*` (tenant admin RBAC) | Upstream tenant governance UI; zero imports from `WorkspaceClient`, `studio.config.ts`, optional packs, or Monaco |
 | **Capability Hub Split (`/capabilities` vs `/admin/tenant-capabilities`)** | Read-only catalog discovery & launcher (`CapabilityHubClient.tsx`, `CapabilityDetailDialog.tsx`) in `spa/studio/`; authoring & module/sandbox mutations (`TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`) in `spa/control-plane/` | `/api/tenant/capabilities/*`, `/api/tenant/modules/*`, `/api/tenant/sandbox/connections/*` | Read-only discovery stays in Upper-Layer App with a `controlPlaneUrl` deep link to Control Plane authoring |
 | **Upper-Layer Application (`spa/studio`)** | `WorkspaceClient.tsx`, `SandboxPanel.tsx`, `ComputerLiveViewer.tsx`, `VideoReplayPlayer.tsx`, `ArtifactsPanel.tsx`, `ProjectsHubClient.tsx`, `ArtifactsLibraryClient.tsx`, `ExtensionSlugClient.tsx`, `extensions/*`, optional packs | `/api/tenant/agent/*`, `/api/stream/*`, `/api/tenant/projects/*`, `/api/tenant/preview/*`, `/api/tenant/capabilities/catalog` | Primary developer customization surface (`dist/studio/`, zero imports from `components/admin/**`) |
@@ -200,7 +200,7 @@ Browser clients **must never** talk directly to `src/veronica/` in production or
 | `POST /api/stream/[...path]` | `api/stream/[...path]/route.ts` | Session + CSRF + Same-Origin + HITL | Allowlists strictly `/agent/sessions/{sid}/turns/stream`, `/openai/v1/chat/completions`, `/openai/v1/responses`; bounded 1 MiB JSON body; validates `X-Veronica-Grant-Id`; proxies zero-buffer `ReadableStream` with client disconnect `AbortController` propagation |
 | `* /api/share/[token]/[[...path]]` | `api/share/[token]/[[...path]]/route.ts` | Anonymous / Passcode cookie | Signs `/v1/public/shares/*` with Sig v2; mints `HttpOnly; SameSite=Strict` visitor SID & unlock cookies; attaches `X-Veronica-Share-Visitor-Sig`; enforces 3-layer LRU rate limiter & `SAFE_INLINE_SHARE_MIMES` |
 | `GET /api/handoff/[token]`, `POST /api/handoff/[token]/prepare`, `GET\|HEAD /api/handoff/media/[cap]/[filename]` | `api/handoff/**/route.ts` | Anonymous capability token (`X-Veronica-Handoff-Access: public`) | Signs `/v1/public/handoff/*` with Sig v2; enforces `defaultHandoffRateLimiter` & `ALLOWED_HANDOFF_MEDIA_MIMES` (verified PNG/JPEG only) |
-| `/api/connector/*` (Opt-in, default-off) | `standalone/connectorChannel.ts` | Pinned `chrome-extension://<32-char>` origin + HMAC Bearer (zero cookies) | Default-off foundation (`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`); handles `/health`, `/session`, `/revoke-all`, and fail-closed `501` placeholders for `/events` & `/actions` until the experimental BP02 port is ratified |
+| `/api/connector/*` (Opt-in, default-off) | `standalone/connectorChannel.ts` | Pinned `chrome-extension://<32-char>` origin + HMAC Bearer (zero cookies) | Default-off foundation (`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`); handles `/health`, `/session`, `/revoke-all`, and fail-closed `501` placeholders for `/events` & `/actions` until the experimental capability contract port is ratified |
 
 ### 4.3 HITL Tool Approval Tiers (`apps/web/studio.policy.ts`)
 
@@ -216,7 +216,7 @@ Both `/api/stream/[...path]` and `/api/tenant/[...path]` evaluate `resolveHitlAp
 Browser code uses `apiJson<T>(url, options)` and `consumeSseStream(response, onEvent, options)` from [studioApi.ts](../apps/web/lib/studioApi.ts):
 
 - `apiJson` sends `credentials: 'same-origin'`, attaches `X-Studio-Csrf-Token` automatically on non-`GET` requests, distinguishes `204`/`205` empty responses from malformed JSON, and returns typed `{ ok, status, data, error, errorKind }` (`'network' | 'abort' | 'http' | 'invalid-json'`).
-- `consumeSseStream` incrementally decodes UTF-8 `text/event-stream` frames without unbounded buffering (default `maxEventBytes`: 4 MiB), flushes multi-byte decoder tails on EOF, cancels the stream reader on `AbortSignal`, and triggers backend cooperative cancellation + BP03R1 budget reconciliation when the connection closes.
+- `consumeSseStream` incrementally decodes UTF-8 `text/event-stream` frames without unbounded buffering (default `maxEventBytes`: 4 MiB), flushes multi-byte decoder tails on EOF, cancels the stream reader on `AbortSignal`, and triggers backend cooperative cancellation + budget freeze reconciliation when the connection closes.
 
 #### Verified SSE Event Types (`POST /api/stream/agent/sessions/{session_id}/turns/stream`)
 
@@ -248,15 +248,15 @@ Per [AGENTS.md](../AGENTS.md) and [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQU
 | `CAP-02` | `partial` | `StudioPluginHost`, `PluginPanelHost`, `InspectorPanelHost`, `/ext/<slug>` (`sessionSummary`, `searchParams`, `layout: 'fullscreen-studio'`) | Passing `csrfToken`/`tenantId` into plugins or hand-rolling `keepAlive` cache keys without `scopeEpoch` |
 | `CAP-03` | `partial` | Session CAS Documents (`If-Match`, `expected_revision`, 512 KiB / 64 docs) & Server Action/HITL State Machine (`approval_token`, SoD) | Plugin-local approval dialogs bypassing `action_approval` or unversioned JSON blobs |
 | `CAP-04` | `ready` | `StructuredStreamParser`, `reduceStructuredDocumentSnapshots`, `liveArtifacts`, `inspectorArbitration` | Custom NDJSON/JSONL fence parsers or ad-hoc CoW state reducers |
-| `CAP-05` | `ready` | `CompilerOnlyScriptlessFrame` (Track 2 strict CSP), `LiveCanvasShell`, `PresentationStageChrome`, `qrSvg`, `LocalQrHandoffModal` | Unsandboxed `dangerouslySetInnerHTML`, third-party QR CDN calls, or custom full-stage chrome |
+| `CAP-05` | `ready` | `CompilerOnlyScriptlessFrame` (compiler-scoped scriptless HTML/SVG sandbox with strict CSP), `LiveCanvasShell`, `PresentationStageChrome`, `qrSvg`, `LocalQrHandoffModal` | Unsandboxed `dangerouslySetInnerHTML`, third-party QR CDN calls, or custom full-stage chrome |
 | `CAP-06` | `ready` | `ArtifactDelivery` + `liveDeliveries` provisional reconciliation | Unreconciled client-only download lists |
-| `CAP-07` | `ready` | B08 self-describing `manifest.json` (`description`, `input_schema`, `annotations`, `side_effect_level`) | Divergent MCP vs. Agent tool schemas |
+| `CAP-07` | `ready` | Governed extension module self-describing `manifest.json` (`description`, `input_schema`, `annotations`, `side_effect_level`) | Divergent MCP vs. Agent tool schemas |
 | `CAP-08` | `partial` | `VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` (`ext.<ns>.<name>`) | Monkey-patching built-in skill discovery |
 | `CAP-09` | `ready` | 3-boundary 20-format `PreviewHost`, Boundary-2 `/frame`, Boundary-4 Office Studio, `/share/[token]` | Rendering untrusted HTML/SVG/Office inline on the Studio origin |
 | `CAP-10` | `partial` | Composable sandbox slots (`coding`/`office`/`full`/`desktop`), `ComputerLiveViewer`, takeover leases | Unaudited exec/browser bridges |
 | `CAP-11` | `ready` | `stream_mode` (`incremental` \| `buffered_fallback` \| `unknown`) via `host.view.streamMode` | Guessing streaming fidelity from client chunk timings |
 | `CAP-12` | `planned` | Deferred interactive visual overlay / page contract surface | Private cross-page DOM overlay contracts without a gap proposal |
-| `CAP-13` | `partial` | Zero-dep OTLP trace core + Langfuse v3/v4 projection + BP03R2 export authz | Sending raw prompts/secrets from browser directly to external telemetry SaaS |
+| `CAP-13` | `partial` | Zero-dep OTLP trace core + Langfuse v3/v4 projection + privacy-gated export authorization | Sending raw prompts/secrets from browser directly to external telemetry SaaS |
 | `CAP-14` | `partial` | `POST .../artifacts/bundle.zip` & isolated `/p/[token]` PNG/JPEG mobile handoff | Client-side unverified ZIP hacks or bypassing `TenantPreviewPolicy` outbound quotas |
 
 If a required generic capability is missing, submit a domain-neutral gap proposal using [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md) before writing platform code. Never inject vertical business terms into `src/veronica/`, `apps/web/studio.config.ts` `corePlugins`, `apps/web/lib/workspace/`, or `apps/web/components/workspace/`.
@@ -307,7 +307,7 @@ Auditing `apps/web/` exposed a recurring class of horizontal jumps and CLS flash
 
 A single HTTPS origin serves the Upper-Layer Workspace (`/`), Control Plane (`/admin`), Public Surfaces (`/share/*`, `/p/*`), and BFF (`/api/*`), while Boundary-2 Isolated Preview (`scripts/preview-server.ts`) runs on a **separate cross-site HTTPS origin** (never under the Studio cookie domain):
 
-- **Strengths**: Zero CORS overhead, single OIDC client/callback (`OIDC_REDIRECT_URI`), single `STUDIO_SITE_ORIGIN` for Boundary-4 Collabora/ONLYOFFICE and Sandbox Live Viewer `[composable.live].allowed_origins`, and seamless local `pnpm bootstrap` / Docker Compose A3 startup.
+- **Strengths**: Zero CORS overhead, single OIDC client/callback (`OIDC_REDIRECT_URI`), single `STUDIO_SITE_ORIGIN` for Boundary-4 Collabora/ONLYOFFICE and Sandbox Live Viewer `[composable.live].allowed_origins`, and seamless local `pnpm bootstrap` / containerized Docker Compose startup.
 - **Security Headers** (enforced on every response by [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) and [csp.ts](../apps/web/lib/security/csp.ts), and preserved across reverse proxies):
   - Global `/*`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and CSP (`frame-ancestors 'none'`).
   - Public handoff `/p/*` (and `/share/*` private tokens): `Referrer-Policy: no-referrer`, `Cache-Control: no-store, private`, `X-Robots-Tag: noindex, nofollow`.
@@ -363,16 +363,16 @@ Follow this repeatable checklist whenever upgrading a downstream fork to a new u
    # 4. Web Studio unit tests, strict TypeScript typecheck & production build
    (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
    ```
-4. **Re-admit updated custom B08 modules & validate staging**: Recompute `manifest_digest` for any modified module under `extensions/modules/`, re-admit via `/admin` or `/v1/tenants/{tid}/modules/{module_dir}/admit`, and verify `/health`, `/ready`, `/workspace`, `/admin`, `/ext/<slug>`, HITL gating, and zero horizontal layout shift across filter states before promoting to production.
+4. **Re-admit updated custom governed extension modules & validate staging**: Recompute `manifest_digest` for any modified module under `extensions/modules/`, re-admit via `/admin` or `/v1/tenants/{tid}/modules/{module_dir}/admit`, and verify `/health`, `/ready`, `/workspace`, `/admin`, `/ext/<slug>`, HITL gating, and zero horizontal layout shift across filter states before promoting to production.
 
 ---
 
 ## 9. Related Guides
 
-- [Business Secondary Development & Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md) — ownership table, downstream B08 module isolation (`VERONICA_EXTRA_MODULES_DIR`), and governance redlines
-- [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — detailed TypeScript/HTTP/JSON recipes for `StudioPluginHost`, `CAP-03` CAS documents & actions, `CAP-04` CoW streams, `CAP-05` Track 2/Stage/QR, `CAP-07` B08 manifests, `CAP-08` external skills, and `CAP-14` ZIP/media handoff
+- [Business Secondary Development & Upgrade Specification](BUSINESS_DEVELOPMENT_GUIDE.md) — ownership table, downstream governed extension module isolation (`VERONICA_EXTRA_MODULES_DIR`), and governance redlines
+- [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — detailed TypeScript/HTTP/JSON recipes for `StudioPluginHost`, `CAP-03` CAS documents & actions, `CAP-04` CoW streams, `CAP-05` compiler-scoped scriptless preview/Stage/QR, `CAP-07` governed module manifests, `CAP-08` declarative external skills, and `CAP-14` ZIP/media handoff
 - [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) ([简体中文](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)) — authoritative `CAP-01`–`CAP-14` capability ledger and verification scope
 - [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) ([简体中文](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)) — cross-team workflow and proposal template for domain-neutral platform gaps
 - [Unified Two-Mode Browser & Local Browser Connector Architecture](BROWSER_CONNECTOR_ARCHITECTURE.md) ([简体中文](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md)) — Mode 1 cloud sandbox browser vs. Mode 2 local MV3 user-browser connector specification and intake proposal
 - [Live Demos & Runnable Examples](EXAMPLES.md) ([简体中文](EXAMPLES.zh-CN.md)) — local bootstrap, runnable Python demos, and extension customization examples
-- [Deployment & Operations](DEPLOYMENT.md) ([简体中文](DEPLOYMENT.zh-CN.md)) — Option A3 Docker Compose, PostgreSQL 18 HA, Ed25519 rotation, and Kubernetes manifests
+- [Deployment & Operations](DEPLOYMENT.md) ([简体中文](DEPLOYMENT.zh-CN.md)) — containerized Docker Compose, PostgreSQL 18 HA, Ed25519 rotation, and Kubernetes manifests

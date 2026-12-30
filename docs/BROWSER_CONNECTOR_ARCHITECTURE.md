@@ -2,13 +2,13 @@
 
 # Unified Two-Mode Browser & Local Browser Connector Architecture
 
-This document defines Veronica's **Unified Two-Mode Browser Architecture** and submits a [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md)-aligned Platform Capability Gap Proposal for connecting a hardened client-side browser extension (`shell-echo/browser-client-monorepo`, Chrome/Edge Manifest V3) to Veronica's governed runtime without weakening any existing sandbox, BFF, CSRF, egress, HITL, or BP03R2 erasure invariant.
+This document defines Veronica's **Unified Two-Mode Browser Architecture** and submits a [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md)-aligned Platform Capability Gap Proposal for connecting a hardened client-side browser extension (`shell-echo/browser-client-monorepo`, Chrome/Edge Manifest V3) to Veronica's governed runtime without weakening any existing sandbox, BFF, CSRF, egress, HITL, or verified session erasure and privacy isolation invariant.
 
 > **Honesty & Implementation Status Boundary**
 >
 > - **Implemented today (Mode 1 + Opt-In BFF Channel Foundation)**: Veronica already ships governed server-side sandbox browsing and live human takeover under `CAP-10` (`partial`): `veronica.sandbox.browser@1.0.0/browser-semantic-v1`, `veronica.sandbox.observation@1.0.0/observation-v1`, `veronica.sandbox.takeover@1.0.0/takeover-v1`, `veronica.sandbox.recording@1.0.0/recording-v1` ([sandbox_contract.py](../src/veronica/sandbox_contract.py)), [sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py), [sandbox_interaction.py](../src/veronica/sandbox_interaction.py), [computer_service.py](../src/veronica/computer_service.py), and [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx), alongside the default-off opt-in BFF `/api/connector/*` security channel foundation ([connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts), enforcing strict 32-char extension-ID pinning, timing-safe HMAC Bearer verification, revocation registry, and fail-closed `501 connector-upstream-not-configured` placeholders for `/events` and `/actions`).
-> - **Proposed specification (Mode 2 Backend Port & MV3 Client)**: The backend BP02 port `veronica.client.browser_connector@1.0.0/mv3-agent-v1`, wiring `/api/connector/{events,actions}` to upstream Veronica execution routes, and the MV3 extension client described below remain a **design specification and platform intake proposal** — they are **not yet implemented** in this repository.
-> - **Governance & trust-boundary classification**: Any future Mode 2 port carries explicit `experimental` classification (`application_internal_prototype`, `prototype_only=true`, `production_approved=false`) until formal BP02/BP05 qualification. An untrusted user browser is **never** conflated with an isolated server-side container or microVM sandbox.
+> - **Proposed specification (Mode 2 Backend Port & MV3 Client)**: The backend vendor-neutral capability contract port `veronica.client.browser_connector@1.0.0/mv3-agent-v1`, wiring `/api/connector/{events,actions}` to upstream Veronica execution routes, and the MV3 extension client described below remain a **design specification and platform intake proposal** — they are **not yet implemented** in this repository.
+> - **Governance & trust-boundary classification**: Any future Mode 2 port carries explicit `experimental` classification (`application_internal_prototype`, `prototype_only=true`, `production_approved=false`) until formal capability-contract qualification and production release freeze approval. An untrusted user browser is **never** conflated with an isolated server-side container or microVM sandbox.
 
 ---
 
@@ -19,7 +19,7 @@ Enterprise and developer agents require two fundamentally different browser exec
 | Dimension | Mode 1: Cloud / Sandbox Browser (Implemented Today, `CAP-10`) | Mode 2: Local User-Browser Connector (Proposed Specification) |
 | :--- | :--- | :--- |
 | **Execution Host** | Isolated server-side container / microVM (`shell-echo/sandbox` or admitted third-party sandbox provider) | User's own Chrome / Edge desktop browser via hardened MV3 Extension (`shell-echo/browser-client-monorepo`) |
-| **BP02 Port Identity** | `veronica.sandbox.browser@1.0.0/browser-semantic-v1` (`internal`) + `observation` / `takeover` / `recording` | `veronica.client.browser_connector@1.0.0/mv3-agent-v1` (`experimental`, proposed) |
+| **Capability Contract Port Identity** | `veronica.sandbox.browser@1.0.0/browser-semantic-v1` (`internal`) + `observation` / `takeover` / `recording` | `veronica.client.browser_connector@1.0.0/mv3-agent-v1` (`experimental`, proposed) |
 | **Trust Boundary** | Server-enforced container isolation, egress allowlist, isolated filesystem | **Untrusted client-side host**; self-claims are diagnostic only and cannot enlarge server permissions or imply container isolation |
 | **User Cookies & Sessions** | Ephemeral sandbox profile; requires explicit human login during takeover | **Never leave Chrome**; operates directly inside user-approved tabs with split-incognito isolation |
 | **Live Viewport & Takeover** | `ComputerLiveViewer.tsx` (`product-rfb.v1` / WebRTC) with exclusive `control_lease_id` + `control_fence` hot-switching | **Native**: user watches their real browser tab beside the Side Panel and has one-click `control.pause` / `control.revokeAll` |
@@ -27,7 +27,7 @@ Enterprise and developer agents require two fundamentally different browser exec
 
 ```mermaid
 flowchart TD
-    CORE["Veronica Python ASGI Core (BP02 / BP03 / BP04 / HITL / Audit / BP03R2)"]
+    CORE["Veronica Python ASGI Core (Capability Contracts / Grants / HITL / Audit Trail / Verified Erasure)"]
 
     subgraph Mode1["Mode 1: Cloud Sandbox Browser (Implemented - CAP-10)"]
         SBX_AD["Sandbox Boundary & Computer Service"]
@@ -65,18 +65,18 @@ Therefore, Veronica adopts a **Hybrid Integration Model**:
 
 ---
 
-## 2. BP02 Capability Port, Broker Scoping & Three-Layer Trust Boundary
+## 2. Vendor-Neutral Capability Port, Broker Scoping & Three-Layer Trust Boundary
 
-### 2.1 Honest BP02 Port Identity
+### 2.1 Honest Capability Contract Port Identity
 
-Mode 2 must register as a distinct BP02 port separate from `veronica.sandbox.browser`:
+Mode 2 must register as a distinct vendor-neutral capability contract port separate from `veronica.sandbox.browser`:
 
 - **Canonical Ref**: `veronica.client.browser_connector@1.0.0/mv3-agent-v1`
 - **Classification**: `experimental` (default-disabled; requires explicit platform/tenant entitlement and RBAC admission; never promotes `production_approved` or implies Kernel-v1 freeze)
 - **Three-Layer Trust Boundary (per [SANDBOX_PROVIDERS.zh-CN.md](SANDBOX_PROVIDERS.zh-CN.md) §7.3)**:
   1. **Client / Extension Self-Claims** (reported extension version, declared capabilities, tab titles): strictly discovery and diagnostic metadata; **never** allowed to widen Veronica RBAC, bypass tenant entitlements, or claim server-side network/container isolation.
   2. **Controlled Verification Evidence**: protocol version negotiation, pinned extension ID allowlisting, OIDC PKCE bearer binding, and schema validation.
-  3. **Trusted Control Boundary Evidence**: Veronica server-side RBAC, `CAP-03` HITL approval records, BP04 operation intent/dispatch ledger, and hash-chained audit entries.
+  3. **Trusted Control Boundary Evidence**: Veronica server-side RBAC, `CAP-03` (Session Action & HITL) approval records, operation intent/dispatch ledger, and tamper-evident hash-chained audit entries.
 
 ### 2.2 Critical `@browser-client/extension-sdk` Broker Scoping Constraint
 
@@ -113,7 +113,7 @@ Path 2A preserves **100% of existing Studio security headers and cookie semantic
   - The token is stored **exclusively in `chrome.storage.session`** (memory-only, cleared when the browser closes, never written to `localStorage` or `chrome.storage.local`). Because requests authenticate strictly with `Authorization: Bearer <token>` and never rely on ambient cookies, there is no `SameSite=None` downgrade and no ambient-cookie CSRF vector.
   - On the BFF, every Connector token is cryptographically bound to `(tenant_id, principal_id, ext_id, policy_version, connector_epoch)` and translated server-side into `X-Veronica-Sig-Version: 2` upstream calls.
 - **Immediate Revocation & Active Stream Termination**:
-  - Any RBAC `policy_version` rotation, logout, tenant suspension (`423`), tenant archival (`410`), extension kill-switch (`control.revokeAll`), or BP03R2 session erasure immediately invalidates the Connector token and actively closes all open `/api/connector/*` SSE/streaming connections.
+  - Any RBAC `policy_version` rotation, logout, tenant suspension (`423`), tenant archival (`410`), extension kill-switch (`control.revokeAll`), or verified session erasure immediately invalidates the Connector token and actively closes all open `/api/connector/*` SSE/streaming connections.
 - **Cloud-Friendly Outbound Topology**:
   - Because the Side Panel initiates outbound HTTPS/SSE connections to the BFF, cloud-hosted Veronica never needs inbound access to a user's workstation and never touches Veronica's `mcp_client_boundary.py` private-host egress blocks.
 
@@ -158,16 +158,16 @@ Every high-impact browser mutation passes **two independent approval boundaries*
 
 ### 5.4 `outcome_unknown` Fencing & Anti-Replay Discipline
 
-`@browser-client/extension-sdk` explicitly forbids automatic replay on ambiguous outcomes (`TIMEOUT`, `DISCONNECTED`, `EDITOR_RESULT_UNKNOWN`, signaled via `classifyBridgeError().requiresReread === true`). Veronica aligns this directly with BP04 reconciliation discipline ([SANDBOX_PROVIDERS.zh-CN.md](SANDBOX_PROVIDERS.zh-CN.md) §5.2):
+`@browser-client/extension-sdk` explicitly forbids automatic replay on ambiguous outcomes (`TIMEOUT`, `DISCONNECTED`, `EDITOR_RESULT_UNKNOWN`, signaled via `classifyBridgeError().requiresReread === true`). Veronica aligns this directly with its observability and dispatch reconciliation discipline ([SANDBOX_PROVIDERS.zh-CN.md](SANDBOX_PROVIDERS.zh-CN.md) §5.2):
 
 - Every dispatched browser operation persists an intent record binding `(tenant_id, session_id, op_id, args_digest, connector_epoch)` before dispatch.
 - If the extension disconnects, pauses (`PAUSED` / `DISCONNECTED`), times out, or returns `EDITOR_RESULT_UNKNOWN`, Veronica transitions the operation to `outcome_unknown`, freezes conflicting writes on the same scope, **strictly forbids automatic retry or silent re-dispatch**, and requires a fresh `page.observe` plus explicit reconciled disposition before continuing.
 
-### 5.5 Hash-Chained Audit Trail & BP03R2 Erasure
+### 5.5 Tamper-Evident Audit Trail & Verified Session Erasure
 
 - **Safe Diagnostic Telemetry**: The extension's `createClient({ onDiagnostic })` callback emits only connection state, worker epoch, method name, canonical outcome code (from the 38 `browserAgentErrorCodes`), and duration — guaranteed free of page HTML, screenshots, URLs, or form values.
 - **Control-Plane Audit Ledger**: Veronica records tool-call argument digests, HITL approval IDs, `connector_epoch`, target origin (redacted per tenant audit policy), and outcome codes in its hash-chained audit trail.
-- **Ephemeral Screenshots & BP03R2 Erasure**: Raw viewport screenshots are ephemeral by default (never persisted by `extension-sdk`). If a user or workflow explicitly saves a screenshot as a session artifact, it enters Veronica's governed artifact lifecycle and is wiped atomically behind BP03R2 session erasure barriers (`sqlite-secure-delete-and-wal-checkpoint` / compliance erasure).
+- **Ephemeral Screenshots & Verified Session Erasure**: Raw viewport screenshots are ephemeral by default (never persisted by `extension-sdk`). If a user or workflow explicitly saves a screenshot as a session artifact, it enters Veronica's governed artifact lifecycle and is wiped atomically behind verified session erasure barriers (`sqlite-secure-delete-and-wal-checkpoint` / compliance erasure).
 
 ---
 
@@ -211,13 +211,13 @@ The following proposal conforms verbatim to [PLATFORM_REQUIREMENT_INTAKE.md](PLA
   - Fine-grained RBAC permissions: `browser_connector:observe` and `browser_connector:act`, gated additionally by tenant/application capability entitlements (default-disabled).
   - Dual-gate HITL: Veronica `studio.policy.ts` + `CAP-03` `action_approval` before dispatch, plus MV3 extension `sites.allow` / `(origin, tabId, documentId, incognito)` grants / kill-switch.
   - BFF channel isolation: `/api/connector/*` default-disabled; enabled only via explicit `BFF_ALLOWED_EXTENSION_IDS`; OIDC PKCE short-lived Bearer tokens in `chrome.storage.session` only; existing Studio `SameSite=Lax`, `verifySameOrigin`, `X-Frame-Options: DENY`, `frame-ancestors 'none'`, and `SafeEgressPolicy` remain 100% unchanged.
-  - BP03R2 erasure: Active connector tokens and streams terminate immediately on session erasure or policy rotation; any artifact saved from a capture is cleared by BP03R2 erasure barriers.
+  - Verified session erasure & privacy isolation: Active connector tokens and streams terminate immediately on session erasure or policy rotation; any artifact saved from a capture is cleared by verified session erasure barriers.
 - **Honesty & Compatibility Impact**:
-  - Zero impact on Python (`pyproject.toml`) or Go (`tools/witness_go/go.mod`) zero-external-dependency invariants; built-in B08 manifests, built-in 5 skills, and existing Mode 1 sandbox contracts remain completely unchanged.
+  - Zero impact on Python (`pyproject.toml`) or Go (`tools/witness_go/go.mod`) zero-external-dependency invariants; built-in governed extension module manifests, built-in 5 skills, and existing Mode 1 sandbox contracts remain completely unchanged.
   - Port classification stays `experimental` (`prototype_only=true`, `production_approved=false`) and is tracked in `tools/platform_foundation_registry.py` + `tests/integration/test_platform_foundation_sync.py` once implementation begins.
 - **Acceptance Criteria**:
   1. **Unit & Contract Tests**: Port registration & classification checks, RBAC fail-closed checks, dual-gate HITL enforcement, `outcome_unknown` freeze & anti-replay state machine tests, untrusted-content & secret-redaction tests, and zero-PII diagnostic scrubbing.
-  2. **Adversarial BFF Security Tests**: Verify `/api/connector/*` returns `403`/`404` when `BFF_ALLOWED_EXTENSION_IDS` is unset or mismatched; verify Studio `/api/tenant/*` & `/api/platform/*` still reject `chrome-extension://` origins and preserve `SameSite=Lax` + `X-Frame-Options: DENY`; verify immediate bearer/stream eviction on `policy_version` rotation, tenant suspension (`423`), archival (`410`), and BP03R2 erasure; verify remote HTTP MCP `SafeEgressPolicy` still rejects loopback/private hosts.
+  2. **Adversarial BFF Security Tests**: Verify `/api/connector/*` returns `403`/`404` when `BFF_ALLOWED_EXTENSION_IDS` is unset or mismatched; verify Studio `/api/tenant/*` & `/api/platform/*` still reject `chrome-extension://` origins and preserve `SameSite=Lax` + `X-Frame-Options: DENY`; verify immediate bearer/stream eviction on `policy_version` rotation, tenant suspension (`423`), archival (`410`), and verified session erasure; verify remote HTTP MCP `SafeEgressPolicy` still rejects loopback/private hosts.
   3. **Real Browser / MV3 E2E Verification**: Automated Playwright Chromium test loading the packaged MV3 Side Panel extension against a live BFF + Veronica runtime covering OIDC/token binding, `sites.allow` approval, `page.observe`, dual-gate HITL `page.click`, `control.pause` -> `outcome_unknown` fencing, and `control.revokeAll` immediate stream termination.
 
 ---
@@ -227,5 +227,5 @@ The following proposal conforms verbatim to [PLATFORM_REQUIREMENT_INTAKE.md](PLA
 - [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) ([简体中文](WEB_DEVELOPER_GUIDE.zh-CN.md)) — Web customization layers, BFF + SSE wire contract, UI layout stability invariants, and deployment topologies
 - [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) ([简体中文](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)) — intake protocol and redlines governing all new platform primitives
 - [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) ([简体中文](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)) — authoritative `CAP-01`–`CAP-14` capability ledger
-- [Custom Sandbox Providers Proposal](SANDBOX_PROVIDERS.zh-CN.md) — BP04 execution guarantees, §5.2 `outcome_unknown` reconciliation, and §7.3 three-layer trust boundary (Chinese)
+- [Custom Sandbox Providers Proposal](SANDBOX_PROVIDERS.zh-CN.md) — execution reliability guarantees, §5.2 `outcome_unknown` reconciliation, and §7.3 three-layer trust boundary (Chinese)
 - [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — `CAP-03` server-side `action_approval` protocol and `StudioPluginHost` contracts

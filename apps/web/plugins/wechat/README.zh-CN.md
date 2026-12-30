@@ -25,7 +25,7 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 | `CAP-01` | 官方可选插件包注册机制（[catalog.ts](../packs/catalog.ts)）与集中 fail-closed 权限解析（[pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)） |
 | `CAP-02` | 只读 `StudioPluginHost`（`host.view` 会话/分支作用域与 `host.actions.prefillComposer`），支持模块级一键填入改稿提示 |
 | `CAP-04` | 增量结构化流解析器（[structuredStream.ts](../../lib/workspace/structuredStream.ts)）、通用 CoW 归约器（[structuredDocumentReducer.ts](../../lib/workspace/structuredDocumentReducer.ts)）与多会话/分支隔离存储（[liveArtifacts.ts](../../lib/workspace/liveArtifacts.ts)） |
-| `CAP-05` | 编译器作用域 Track 2 无脚本安全帧（[CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)）、`CompilerOutputPolicy.validateElement` 单调校验钩子、`LiveCanvasShell`、`useStickyScroll`、离线 `encodeQrMatrix`（[qrSvg.ts](../../lib/workspace/qrSvg.ts)）与双 MIME 剪贴板/安全 HTML 下载工具 |
+| `CAP-05` | 编译器级无脚本 HTML/SVG 安全预览帧（[CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)）、`CompilerOutputPolicy.validateElement` 单调校验钩子、`LiveCanvasShell`、`useStickyScroll`、离线 `encodeQrMatrix`（[qrSvg.ts](../../lib/workspace/qrSvg.ts)）与双 MIME 剪贴板/安全 HTML 下载工具 |
 
 ## 仿真公众号手机/PC 布局与实时流式施工模式
 
@@ -35,7 +35,7 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 - **PC 预览（`PC`，677px `mp.weixin.qq.com` 网页排版）**：还原 `#f5f5f5`（浅色）/ `#111111`（暗黑）外层页面画布、居中 `677px` 白底（`#ffffff` / `#191919`）正文卡片（`32px 40px` 内边距与细描边阴影）、`mp.weixin.qq.com` 标题元信息区与底部阅读互动栏，并在宽度充足时在右侧展示「微信扫一扫关注该公众号」悬浮示意卡片（通过 `CAP-05` `encodeQrMatrix` 100% 本地矢量 SVG 生成，零外部 URL/图片）。
 - **五种画布模式（`实时互动 / SMIL终检 / 静态粘贴版 / 实时源码 / 分屏施工`）**：
   - `实时互动`：仿真手机/PC 实时预览，流式生成时带柔和模块入场动效与 `0 / 20,000` 实时字符预算进度条，提交后支持模块级定点改稿回填。
-  - `SMIL终检`：在 Track-2 无脚本沙箱 iframe 内验证编译后 SVG SMIL 动画。
+  - `SMIL终检`：在编译器级无脚本沙箱 iframe 内验证编译后 SVG SMIL 动画。
   - `静态粘贴版`：展示与 `staticHtml` 一致的无损静态降级排版。
   - `实时源码`：支持在 `JSONL 实时流` 与 `编译 HTML` 间切换，内置吸底自动跟随与实时 `0 / 20,000` 字符预算条。
   - `分屏施工`：左侧（窄屏顶部）实时滚动展示 JSONL / 编译 HTML 源码施工，右侧（窄屏底部）同步生长仿真公众号手机/PC 推文。
@@ -58,7 +58,7 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 | [reducer.ts](reducer.ts) | 基于 `reduceStructuredDocumentSnapshots` 的薄适配层，以及复用权威归约器的 `computeWeChatArticleScopeKey` 文章谱系作用域隔离 |
 | [svgTextLayout.ts](svgTextLayout.ts) | 移动端 SVG 排版引擎：Unicode 字素簇安全截断、中文避头尾禁则与动态胶囊徽章宽度计算 |
 | [compiler.ts](compiler.ts) | 确定性 HTML + SVG/SMIL 编译器、WCAG AA 深浅色图表样式、超长互动模块无损静态降级与剪贴板纯文本 Markdown 触发净化 |
-| [validator.ts](validator.ts) | 微信规范 Tier-1 校验器（`#1.3 line-height`、SMIL 安全、孤立代理对检测、渐变容器标签栈检测）与 Track-2 全链路导出门禁 |
+| [validator.ts](validator.ts) | 微信规范 Tier-1 校验器（`#1.3 line-height`、SMIL 安全、孤立代理对检测、渐变容器标签栈检测）与编译器级无脚本全链路导出门禁 |
 | [previewChromeModel.ts](previewChromeModel.ts) | 纯 TypeScript 仿真手机/PC 配色与尺寸契约、日期与 IP 属地格式化、实时 `0 / 20,000` 字符预算计算、离线二维码负载与 JSONL 实时源码投影 |
 | [WeChatArticleChrome.tsx](WeChatArticleChrome.tsx) | 高保真手机（375px）与 PC（677px）公众号壳组件、本地矢量二维码悬浮卡片、实时预算条、模块入场动效与吸底源码面板 |
 | [WeChatArticleStudio.tsx](WeChatArticleStudio.tsx) | 实时互动预览工作室（仿真手机/PC 切换、浅/暗模式模拟、五种预览与分屏施工模式、主按钮「复制互动富文本」与模块级改稿回填） |
@@ -81,7 +81,7 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 - **经实测验证的线性 SMIL 基线**：点击交互模块输出双触发 `begin="touchstart; click"` 透明度动画并配合 `<set attributeName="visibility" to="hidden" begin="touchstart+<dur>; click+<dur>" fill="freeze"/>`（`flip_card` 为 `0.45s`、`expand_drawer` 为 `0.4s`、`quiz_card` 为 `0.3s`），确保粘贴到新版公众号后台并保存草稿后保留真实点击翻卡/展开交互。
 - **消除“检测到 markdown 语法”误报**：仅在剪贴板 `text/plain` 层净化行首 Markdown 触发符（`- `、`---`、`# `、`1. `、代码围栏），`text/html` 正文内容 100% 原样保留。
 - **超长互动模块无损降级**：超出 SVG 视口承载上限的 `flip_card`、`expand_drawer`、`quiz_card`、`svg_chart` 自动降级为静态 HTML 卡片，完整保留标题、正文与实质性多行自定义提示。
-- **仅已提交状态允许导出**：所有复制与 HTML 下载动作均严格要求无冲突 `committed` 状态并通过 Track-2 结构/DOM 与 Unicode 完好性门禁；其中双 MIME 富文本复制（`interactive_rich_copy`、`static_copy`）额外检测 `ClipboardItem` 与 `navigator.clipboard.write` 能力（纯 HTML 源码复制与 `.html` 文件下载不依赖 `ClipboardItem`）。
+- **仅已提交状态允许导出**：所有复制与 HTML 下载动作均严格要求无冲突 `committed` 状态并通过编译器级无脚本结构/DOM 与 Unicode 完好性门禁；其中双 MIME 富文本复制（`interactive_rich_copy`、`static_copy`）额外检测 `ClipboardItem` 与 `navigator.clipboard.write` 能力（纯 HTML 源码复制与 `.html` 文件下载不依赖 `ClipboardItem`）。
 
 ## 本地验证命令与诚实边界
 
@@ -101,7 +101,7 @@ NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_platform_foundation_sync
 ```
 
-**验证边界**：自动化测试覆盖 Schema 完整性、手机/PC 仿真布局模型、技能提示词与路由契约、Unicode 与中文排版、对比度计算、Track-2 结构/DOM 门禁、文章作用域隔离与双模式构建；涉及编译模板视觉调整时，仍需在公众号后台草稿箱及微信 iOS/Android 真机深浅色模式下做最终人工验收。
+**验证边界**：自动化测试覆盖 Schema 完整性、手机/PC 仿真布局模型、技能提示词与路由契约、Unicode 与中文排版、对比度计算、编译器级无脚本结构/DOM 门禁、文章作用域隔离与双模式构建；涉及编译模板视觉调整时，仍需在公众号后台草稿箱及微信 iOS/Android 真机深浅色模式下做最终人工验收。
 
 ## 相关文档
 

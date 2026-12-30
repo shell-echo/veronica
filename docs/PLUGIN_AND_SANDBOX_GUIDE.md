@@ -88,7 +88,7 @@ Assistant responses may include an optional fenced JSON block:
 
 ### Built-in Reference Starter Plugins
 
-- `apps/web/plugins/builtins.tsx` (`plugin.builtin-governance`): `/audit` compliance check skill + structured B08 tool result cards.
+- `apps/web/plugins/builtins.tsx` (`plugin.builtin-governance`): `/audit` compliance check skill + structured governed extension module tool result cards.
 - `apps/web/plugins/starterTemplates.tsx` (`plugin.starter-templates`): domain-neutral reference templates demonstrating all `StudioPlugin` extension points — `/brief` (`structured-doc`), `/research` (`research-report`, `coding+browser`), `/deck` (`slide-deck`), and `/workflow` (`workflow-spec`, `coding+desktop`). Copy this file as a blueprint when authoring your own downstream business plugins.
 
 ---
@@ -124,7 +124,7 @@ a shell request has no confirmed live page, so provide the data or choose anothe
 2. **Deterministic Collision-Resistant Workspace IDs**: Each `(tenant_id, session_id)` maps to a deterministic, path-safe workspace identifier (`vrn-<digest>`), preventing cross-tenant workspace collisions or ID guessing.
 3. **SSRF & Redirect Isolation**: Non-loopback plain `http://` URLs and embedded credentials are rejected at adapter construction; HTTP redirects are disabled so Bearer tokens cannot leak.
 4. **Session-Scoped Grant Ownership**: One-time Web Gateway grants issued for `browser` / `desktop` / `vscode` slots are bound to `(tenant_id, session_id)` so foreign sessions or principals cannot revoke or enumerate another session's grants.
-5. **Automatic BP03R2 Erasure Teardown**: Erasing a session via `DELETE /v1/tenants/{tenant_id}/agent/sessions/{session_id}` automatically revokes tracked sandbox grants and destroys the attached sandbox workspace (best-effort so immutable BP03R2 tombstones always succeed).
+5. **Automatic Verified Session Erasure Teardown**: Erasing a session via `DELETE /v1/tenants/{tenant_id}/agent/sessions/{session_id}` automatically revokes tracked sandbox grants and destroys the attached sandbox workspace (best-effort so immutable session-erasure tombstones always succeed).
 
 ### Tenant Sandbox API Endpoints
 
@@ -150,4 +150,4 @@ Passing `enable_sandbox_tools: true` and `enable_planner: true` (with `max_steps
 - **Sandbox Tools**: `sandbox_exec`, `sandbox_python` (persistent stateful code interpreter), `sandbox_list_files`, `sandbox_read_file`, `sandbox_write_file`, and `sandbox_ensure_capability`.
 - **Live Planner Tool**: `update_plan` updates the session's structured task checklist and streams `plan_update` SSE events to `/workspace`.
 - **Automatic Context Compaction**: Long multi-step loops automatically summarize older middle turns while preserving the system prompt, initial user goal, and trailing tool-call pairs, emitting transparent `context_compacted` SSE events.
-- **Governance Unchanged**: Every tool call remains bounded by BP03 atomic budget reservations, active grant checks, session CAS fencing, single-flight tool-call claims, optional HITL approval, and BP03R2 erasure cleanup.
+- **Governance Unchanged**: Every tool call remains bounded by atomic budget-grant reservations, active grant checks, session CAS fencing, single-flight tool-call claims, optional HITL approval, and verified session-erasure cleanup.

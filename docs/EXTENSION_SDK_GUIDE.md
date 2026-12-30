@@ -151,7 +151,7 @@ An `ExtensionPageDefinition` may opt into `layout: 'fullscreen-studio'` to occup
 
 ## 3. Session Structured Documents & Server-Side Action / HITL Protocol (`CAP-03`)
 
-`CAP-03` provides durable session-scoped JSON documents with optimistic CAS plus a server-authoritative action state machine with one-time `approval_token` issuance, optional Separation of Duties (SoD), and BP03R2 session-erasure tombstones (`src/veronica/session_actions.py`, `src/veronica/adapters/session_action_store.py`).
+`CAP-03` provides durable session-scoped JSON documents with optimistic CAS plus a server-authoritative action state machine with one-time `approval_token` issuance, optional Separation of Duties (SoD), and verified session-erasure tombstones (`src/veronica/session_actions.py`, `src/veronica/adapters/session_action_store.py`).
 
 ### HTTP Endpoints (Tenant-Authenticated, Sig v2)
 
@@ -214,7 +214,7 @@ stateDiagram-v2
     - `turn.execute` checks the canonical payload digest of `{ model, work_order_id, message_sha256, allowed_tools }`, where `model` is the post-routing `resolved_model`, `work_order_id` is coerced to string (`""` if omitted), `message_sha256` is the SHA-256 of the post-skill-expansion `effective_user_message` (which can differ from the raw request when auto-routing or skill expansion applies), and `allowed_tools` is the sorted unique effective tool list.
     - `handoff.create` checks the canonical payload digest of `{ revision_ids, title, plain_text, ttl_seconds }` using trimmed `revision_ids`, trimmed `title` (default `""`), `plain_text` (default `""`), and `ttl_seconds` (default `900`).
     - `app_id` always binds; branch binding (`action-branch-binding-mismatch`) is enforced when the created action specifies `expected_branch_leaf_id`.
-- **BP03R2 Session Erasure**: Erasing a session purges all session documents, actions, idempotency records, and token hashes and installs an erasure tombstone; subsequent reads or writes fail closed with `410 session-erased`.
+- **Verified Session Erasure**: Erasing a session purges all session documents, actions, idempotency records, and token hashes and installs an erasure tombstone; subsequent reads or writes fail closed with `410 session-erased`.
 
 ### Common Error Codes (`CAP-03`)
 
@@ -224,7 +224,7 @@ stateDiagram-v2
 | `403` | `action-approval-required`, `action-invalid-approval-token`, `action-owner-mismatch`, `action-sod-rbac-required`, `action-sod-violation` | Missing approval, invalid/revoked token, cross-principal access, or SoD policy denial |
 | `404` | `action-not-found` | Action does not exist in this `(tenant_id, session_id)` |
 | `409` | `revision-conflict`, `branch-leaf-conflict`, `idempotency-key-payload-mismatch`, `action-already-consumed`, `action-expired`, `action-document-revision-drift`, `action-payload-digest-mismatch`, `session-document-limit-exceeded`, `session-action-limit-exceeded` | Optimistic CAS conflict, stale branch/doc revision, expired/consumed action, or per-session cap reached |
-| `410` | `session-erased` | Session has been erased under BP03R2; do not retry |
+| `410` | `session-erased` | Session has been erased under verified session erasure; do not retry |
 | `412` | `document-if-match-failed` | Strong `If-Match` ETag did not match current document revision or digest |
 
 ---
@@ -245,9 +245,9 @@ Use the shared streaming and copy-on-write (CoW) reducer stack for incremental s
 
 ---
 
-## 5. Compiler-Scoped Track 2 Preview & Shared Canvas Kit (`CAP-05`)
+## 5. Compiler-Scoped Scriptless Preview & Shared Canvas Kit (`CAP-05`)
 
-### Track 2 Scriptless Preview Guard & Frame
+### Compiler-Scoped Scriptless Preview Guard & Frame
 
 For deterministic compiler-emitted scriptless HTML/SVG previews:
 
@@ -255,7 +255,7 @@ For deterministic compiler-emitted scriptless HTML/SVG previews:
 - **`verifyCompiledFragmentInBrowserDom(input, policy)`** ([compilerOutputGuard.ts](../apps/web/lib/workspace/compilerOutputGuard.ts)): Runs `verifyCompiledScriptlessHtml` followed by standard browser `DOMParser` validation verifying `namespaceURI` (`xhtml` vs `svg`) and tree depth. Invoked automatically by `CompilerOnlyScriptlessFrame`.
 - **`CompilerOnlyScriptlessFrame`** ([CompilerOnlyScriptlessFrame.tsx](../apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx)): Defaults to the conservative semantic-prose `CONSERVATIVE_SCRIPTLESS_POLICY`; vertical domain plugins pass their own domain-scoped policy explicitly (including optional `validateElement` hooks for domain-specific SMIL constraints). Mounts verified fragments inside `<iframe sandbox="" referrerPolicy="no-referrer">` with strict CSP (`default-src 'none'; script-src 'none'; connect-src 'none'`).
 
-> **Security Note**: Track 2 is strictly for deterministic compiler-emitted output. Never pass arbitrary untrusted third-party HTML directly to `CompilerOnlyScriptlessFrame` as a general sanitizer.
+> **Security Note**: This compiler-scoped scriptless HTML/SVG sandbox is strictly for deterministic compiler-emitted output. Never pass arbitrary untrusted third-party HTML directly to `CompilerOnlyScriptlessFrame` as a general sanitizer.
 
 ### Shared Canvas, Presentation Stage & Local QR Kit
 
@@ -303,11 +303,11 @@ import { LocalQrHandoffModal } from '@/components/workspace/LocalQrHandoffModal'
 
 ---
 
-## 6. Self-Describing B08 Modules & External Governed Skill Catalog (`CAP-07`, `CAP-08`)
+## 6. Self-Describing Governed Extension Modules & External Governed Skill Catalog (`CAP-07`, `CAP-08`)
 
-### Self-Describing B08 Governed Modules (`CAP-07`)
+### Self-Describing Governed Extension Modules (`CAP-07`)
 
-A governed B08 module under `modules/<module_dir>/` or `VERONICA_EXTRA_MODULES_DIR` may declare four optional self-describing fields in `manifest.json` (sealed inside `manifest_digest`):
+A governed extension module under `modules/<module_dir>/` or `VERONICA_EXTRA_MODULES_DIR` may declare four optional self-describing fields in `manifest.json` (sealed inside `manifest_digest`):
 
 ```json
 {
@@ -339,7 +339,7 @@ A governed B08 module under `modules/<module_dir>/` or `VERONICA_EXTRA_MODULES_D
 }
 ```
 
-**Fail-Closed B08 Validation Rules**:
+**Fail-Closed Module Manifest Validation Rules**:
 
 - Manifest file size `<= 64 KiB`, strict UTF-8, duplicate JSON keys rejected, non-finite numbers (`NaN`/`Infinity`) rejected.
 - `description`: non-empty string `<= 512` chars, no NUL bytes.

@@ -15,8 +15,8 @@ Veronica separates **Upstream Core** (maintained by the Veronica project) from *
 | `apps/web/extensions/index.ts` | Downstream | **CI-checked empty stub upstream**: register branding, plugins, skills, artifact renderers, custom pages, theme tokens, and copy overrides | Upstream CI tests assert this stub stays empty; TypeScript typechecking and startup validation catch any contract changes |
 | `apps/web/extensions/policy.ts` | Downstream | **CI-checked empty stub upstream**: declare server-enforced additive HITL tool names (`EXTENSION_HITL_APPROVAL_TOOLS`) | Imported by both BFF route handlers and client UI; strictly additive over core defaults |
 | `apps/web/extensions/**` | Downstream | Place all custom business plugins, UI components, renderers, and extension pages here | Reserved for downstream code |
-| `extensions/modules/<name>/` | Downstream | Place custom B08 governed Python modules here and load via `VERONICA_EXTRA_MODULES_DIR` | Reserved for downstream code; fail-closed anti-shadowing protects built-in `modules/` and peer roots |
-| Runtime Control Plane (SQLite / PostgreSQL + env vars) | Operations / Tenant Admin | Manage tenants, RBAC bindings, Model Provider Registry, CT42 routing rules, budget grants, and module admissions dynamically via `/v1/platform/*` and `/admin` | Zero code changes required; survives upgrades via persistent state |
+| `extensions/modules/<name>/` | Downstream | Place custom governed Python extension modules here and load via `VERONICA_EXTRA_MODULES_DIR` | Reserved for downstream code; fail-closed anti-shadowing protects built-in `modules/` and peer roots |
+| Runtime Control Plane (SQLite / PostgreSQL + env vars) | Operations / Tenant Admin | Manage tenants, RBAC bindings, Model Provider Registry, dynamic model routing rules, budget grants, and module admissions dynamically via `/v1/platform/*` and `/admin` | Zero code changes required; survives upgrades via persistent state |
 
 ---
 
@@ -26,7 +26,7 @@ Pick the integration depth that matches your requirements:
 
 ### Mode A: Fork + Extension Overlay (Recommended for Custom Branded Products)
 
-Best when you want a custom-branded Web Studio, custom skills/slash commands, custom artifact preview renderers, extra `/ext/<slug>` pages, and custom B08 backend modules while continuously pulling upstream improvements.
+Best when you want a custom-branded Web Studio, custom skills/slash commands, custom artifact preview renderers, extra `/ext/<slug>` pages, and custom governed backend extension modules while continuously pulling upstream improvements.
 
 1. Fork or clone Veronica and configure the upstream remote:
    ```bash
@@ -34,16 +34,16 @@ Best when you want a custom-branded Web Studio, custom skills/slash commands, cu
    git fetch upstream
    ```
 2. Put all frontend customizations strictly inside `apps/web/extensions/**`.
-3. Put all custom backend B08 modules strictly inside `extensions/modules/**` and set `VERONICA_EXTRA_MODULES_DIR=./extensions/modules` (or an absolute container mount path).
+3. Put all custom governed backend extension modules strictly inside `extensions/modules/**` and set `VERONICA_EXTRA_MODULES_DIR=./extensions/modules` (or an absolute container mount path).
 4. Configure models, routing policies, RBAC, and tenants via environment variables and Control Plane APIs (`/admin` or `/v1/platform/*`).
 
 ### Mode B: Zero-Fork Runtime Mount (Recommended for Operations-Driven Deployments)
 
 Best when you run upstream Veronica container images unchanged and only inject capabilities at runtime:
 
-- Mount custom B08 modules read-only into the container (for example `/opt/veronica/ext-modules`) and set `VERONICA_EXTRA_MODULES_DIR=/opt/veronica/ext-modules`.
+- Mount custom governed extension modules read-only into the container (for example `/opt/veronica/ext-modules`) and set `VERONICA_EXTRA_MODULES_DIR=/opt/veronica/ext-modules`.
 - Attach external tools via MCP (`HTTP` or `stdio`) without modifying Veronica source code.
-- Configure providers, CT42 routing rules, tenant budgets, and RBAC through `/v1/platform/*`.
+- Configure providers, dynamic model routing rules, tenant budgets, and RBAC through `/v1/platform/*`.
 - Upgrade by bumping the upstream container image tag.
 
 ### Mode C: Independent Application via Governed APIs
@@ -117,7 +117,7 @@ export const studioExtension = defineStudioExtension({
 
 ### 3.2 Server-Enforced HITL Tool Policy (`apps/web/extensions/policy.ts`)
 
-To require explicit Human-in-the-Loop approval before a custom tool or B08 module executes, add its tool name to `apps/web/extensions/policy.ts`:
+To require explicit Human-in-the-Loop approval before a custom tool or governed extension module executes, add its tool name to `apps/web/extensions/policy.ts`:
 
 ```ts
 export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
@@ -165,7 +165,7 @@ export VERONICA_EXTRA_MODULES_DIR="/app/extensions/modules"
 
 1. **Cross-Root Anti-Shadowing (Fail-Closed)**: No extension module may share a directory name or `module_id` with any built-in module in `modules/` or with another directory across any `VERONICA_EXTRA_MODULES_DIR` root. Collisions fail closed during both `load_manifest()` (blocking direct `admit_and_activate()`) and `list_modules()`.
 2. **Symlink & Path-Traversal Rejection**: Symlinked `VERONICA_EXTRA_MODULES_DIR` root entries, module directories, `manifest.json` files, or entrypoints — as well as any module path escaping its root directory after canonical resolution — are rejected fail-closed. Module entrypoints are compiled directly from SHA-256-verified source bytes (never loaded from `.pyc` bytecode caches).
-3. **SHA-256 Digest Admission**: Extension modules are **never auto-admitted**. A tenant administrator must explicitly admit the module via `POST /v1/tenants/{tenant_id}/modules/{module_dir}/admit` (or `/admin`), which verifies `manifest.json`'s canonical `manifest_digest` and `entrypoint_sha256` server-side and commits the admitted digest to BP02 `FormalAdmissionStore` before any Agent turn or WorkOrder can invoke it.
+3. **SHA-256 Digest Admission**: Extension modules are **never auto-admitted**. A tenant administrator must explicitly admit the module via `POST /v1/tenants/{tenant_id}/modules/{module_dir}/admit` (or `/admin`), which verifies `manifest.json`'s canonical `manifest_digest` and `entrypoint_sha256` server-side and commits the admitted digest to the capability contract `FormalAdmissionStore` before any Agent turn or WorkOrder can invoke it.
 4. **Provenance Visibility**: `GET /v1/tenants/{tenant_id}/modules` labels every discovered module with `"source": "builtin"` or `"source": "extension"`.
 5. **Subprocess Isolation Default**: Extension modules run in stripped-environment subprocess isolation with timeouts, output caps, and process-group reaping by default. Hostile untrusted third-party code still requires an external container or microVM boundary (such as `shell-echo/sandbox`).
 
@@ -207,7 +207,7 @@ Keeping downstream edits isolated inside `apps/web/extensions/**` and `extension
    ```bash
    (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
    ```
-4. **Module Admission Check**: If any custom B08 module under `extensions/modules/` was updated, recompute its manifest digest and re-admit via the tenant governance API.
+4. **Module Admission Check**: If any custom governed extension module under `extensions/modules/` was updated, recompute its manifest digest and re-admit via the tenant governance API.
 5. **Staging Rollout**: Verify `/health`, `/ready`, `/workspace`, `/admin`, all custom `/ext/<slug>` routes, and HITL gating before promoting to production.
 
 ---
@@ -218,7 +218,7 @@ Downstream customizations **must never** violate Veronica's core authority and g
 
 - **Never weaken HITL defaults**: `EXTENSION_HITL_APPROVAL_TOOLS` and `STUDIO_HITL_APPROVAL_TOOLS` are strictly additive. Upstream sandbox and policy-evaluation tools remain enforced in both the server BFF and Workspace UI.
 - **Never bypass RBAC or Sig v2**: Custom pages (`/ext/<slug>`), inspector panels, and plugin navigation items must always declare explicit permissions checked fail-closed; server-to-runtime calls must always flow through the authenticated Sig v2 BFF or signed client.
-- **Never bypass BP03 Budget or BP03R2 Erasure**: All custom Agent turns and skills must execute through Veronica's governed turn endpoints so pre-call budget reservations, circuit breaking, and full-tree erasure tombstones remain intact.
+- **Never bypass Agent Grant & Budget Governance or Verified Session Erasure**: All custom Agent turns and skills must execute through Veronica's governed turn endpoints so pre-call budget reservations, circuit breaking, and full-tree erasure tombstones remain intact.
 - **Never tamper with governance or maturity markers**: Keep formal governance artifacts under `plans/` and honest runtime maturity flags untouched.
 - **Keep upstream core domain-neutral**: Generic harness improvements belong in upstream PRs; vertical domain logic, proprietary prompts, and custom branding belong exclusively in your downstream extension zones.
 
@@ -227,9 +227,9 @@ Downstream customizations **must never** violate Veronica's core authority and g
 ## Related Guides
 
 - [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) ([简体中文](WEB_DEVELOPER_GUIDE.zh-CN.md)) — complete developer manual for customizing Veronica Web as an application template, Control Plane vs. App boundaries, BFF + SSE wire protocol, UI layout stability invariants, and co-hosted vs. split-origin deployment.
-- [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — TypeScript/HTTP/JSON recipes for `StudioPluginHost` (`CAP-02`), CAS documents & server HITL actions (`CAP-03`), CoW streaming (`CAP-04`), Track 2 & QR primitives (`CAP-05`), B08 modules (`CAP-07`), external skills (`CAP-08`), and ZIP/media handoff (`CAP-14`).
+- [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) ([简体中文](EXTENSION_SDK_GUIDE.zh-CN.md)) — TypeScript/HTTP/JSON recipes for `StudioPluginHost` (`CAP-02`), CAS documents & server HITL actions (`CAP-03`), CoW streaming (`CAP-04`), compiler-scoped scriptless preview & QR primitives (`CAP-05`), governed extension modules (`CAP-07`), declarative external skills (`CAP-08`), and ZIP/media handoff (`CAP-14`).
 - [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) ([简体中文](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)) — authoritative ledger of `CAP-01`–`CAP-14` platform capabilities and verification scope.
 - [Unified Two-Mode Browser & Local Browser Connector Architecture](BROWSER_CONNECTOR_ARCHITECTURE.md) ([简体中文](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md)) — architecture specification and platform intake proposal for Mode 1 cloud sandbox browsing vs. Mode 2 local MV3 user-browser connector.
 - [Extensible Workspace Plugins & Security Sandbox Guide](PLUGIN_AND_SANDBOX_GUIDE.md) — `StudioPlugin` authoring, `veronica-followup` protocol, `shell-echo/sandbox` integration, and autonomous sandbox tool loops.
 - [Architecture](ARCHITECTURE.md) — System layers, RBAC permission matrix, and persistence boundaries.
-- [Deployment & Operations](DEPLOYMENT.md) — Option A3 containers, PostgreSQL 18 HA, Ed25519 key rotation, and Kubernetes manifests.
+- [Deployment & Operations](DEPLOYMENT.md) — Containerized deployments, PostgreSQL 18 HA, Ed25519 key rotation, and Kubernetes manifests.

@@ -14,7 +14,7 @@ Before designing or implementing any new vertical plugin, skill, module, or cust
    - Need incremental structured streaming + CoW revision state? Use `CAP-04` (`StructuredStreamParser` + `reduceStructuredDocumentSnapshots` + `liveArtifacts`).
    - Need deterministic compiler HTML/SVG preview, dual-MIME copy, fullscreen presentation stage chrome, or local offline QR handoff UI? Use `CAP-05` (`CompilerOnlyScriptlessFrame` + `LiveCanvasShell` + `PresentationStageChrome` + `qrSvg` + `LocalQrHandoffModal`).
    - Need governed active-branch delivery progress or verified multi-artifact ZIP / isolated mobile PNG/JPEG handoff? Use `CAP-06` + `CAP-14` (`liveDeliveries`, `POST .../artifacts/bundle.zip`, `/v1/public/handoff/*`, `/p/[token]`).
-   - Need a governed backend tool visible identically in MCP and Agent sessions? Use `CAP-07` (B08 self-describing `manifest.json`).
+   - Need a governed backend tool visible identically in MCP and Agent sessions? Use `CAP-07` (governed extension module self-describing `manifest.json`).
    - Need opt-in external declarative skill packages with digest pinning and revocation? Use `CAP-08` (`VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`).
    - Need Office preview/edit or governed human document sharing? Use `CAP-09`.
    - Need isolated execution, files, or browser observation? Use `CAP-10`.
@@ -38,7 +38,7 @@ When a genuine platform gap exists, document the requirement using this template
 - **Target CAP ID**: (Existing `CAP-XX` extension or proposed new `CAP-XX`)
 - **Why Existing Primitives Cannot Serve It**: (Cite specific files/contracts checked)
 - **Domain-Neutral Contract**: (Describe inputs, outputs, state machine, failure modes — zero domain nouns)
-- **Security, RBAC & Entitlement Boundary**: (Required permissions, tenant/app narrowing, CSRF/sandbox/CSP/BP03R2 implications)
+- **Security, RBAC & Entitlement Boundary**: (Required permissions, tenant/app narrowing, CSRF/sandbox/CSP/verified session erasure implications)
 - **Honesty & Compatibility Impact**: (Backwards compatibility with existing tests, built-in manifests, and zero-dependency core)
 - **Acceptance Criteria**: (Unit tests, integration tests, and real browser/E2E verification steps)
 ```
@@ -47,5 +47,5 @@ When a genuine platform gap exists, document the requirement using this template
 
 - Importing vertical business logic or domain nouns into `src/veronica/`, `apps/web/studio.config.ts` `corePlugins`, `apps/web/lib/workspace/`, or `apps/web/components/workspace/`.
 - Hardcoding plugin-specific `op` names, artifact schemas, or CSS/HTML transforms inside core workspace components.
-- Weakening fail-closed authorization, B08 admission/revocation guards, RBAC checks, BP03R2 erasure barriers, or Track 2 scriptless CSP isolation.
+- Weakening fail-closed authorization, governed module admission/revocation guards, RBAC checks, verified session erasure barriers, or compiler-scoped scriptless CSP isolation.
 - Shipping unverified capability claims in [PLATFORM_EXTENSION_FOUNDATION.md](PLATFORM_EXTENSION_FOUNDATION.md) ([简体中文](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)) or [platform_foundation_registry.py](../tools/platform_foundation_registry.py).

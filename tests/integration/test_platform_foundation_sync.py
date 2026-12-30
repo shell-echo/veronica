@@ -86,6 +86,9 @@ _DISALLOWED_TOOL_NAMES_RE = re.compile(
     + r')\b|\bcursor(?:\s+(?:ide|editor|ai|agent|composer|rules)|\.sh|\.com)\b)'
     + r'|(?<![a-z0-9_-])Cursor(?![a-z0-9_-])',
 )
+_INTERNAL_JARGON_RE = re.compile(
+    r'\b(?:BP0[1-9](?:R\d+)?|B0[78]|CT\d{2,3}|Track[- ]?2|Wave\s*\d+[A-Za-z]?|P[0-2]-\d{2})\b'
+)
 _V1_PATH_RE = re.compile(r'(/v1/[A-Za-z0-9_{}/.*-]+)')
 _METHOD_AND_V1_ROUTE_RE = re.compile(
     r'`((?:GET|POST|PUT|PATCH|DELETE|HEAD)(?:\\?\|(?:GET|POST|PUT|PATCH|DELETE|HEAD))*)\s+(/v1/[A-Za-z0-9_{}/.*-]+)`'
@@ -182,6 +185,18 @@ def _strip_code_spans_and_fences(text: str) -> str:
     """Strip fenced code blocks and inline code spans across the FULL document while preserving line numbers."""
     without_fences = _strip_fenced_code_blocks(text)
     return _INLINE_CODE_SPAN_RE.sub(lambda m: '\n' * m.group(0).count('\n'), without_fences)
+
+
+def _validate_human_doc_no_internal_jargon(text: str, *, doc_label: str) -> list[str]:
+    """Reject internal blueprint/contract/remediation/wave jargon in human-facing Markdown prose."""
+    prose = _strip_code_spans_and_fences(text)
+    errors: list[str] = []
+    for m in _INTERNAL_JARGON_RE.finditer(prose):
+        line_no = prose.count('\n', 0, m.start()) + 1
+        errors.append(
+            f'{doc_label}:{line_no}: internal jargon {m.group(0)!r} found in human-facing prose'
+        )
+    return errors
 
 
 def _extract_mermaid_state_blocks(text: str) -> list[str]:
@@ -891,7 +906,10 @@ class TestPlatformFoundationSync(unittest.TestCase):
             REPO_ROOT / 'docs' / 'EXAMPLES.md',
             REPO_ROOT / 'docs' / 'EXAMPLES.zh-CN.md',
             REPO_ROOT / 'docs' / 'BUSINESS_DEVELOPMENT_GUIDE.md',
+            REPO_ROOT / 'docs' / 'PLUGIN_AND_SANDBOX_GUIDE.md',
+            REPO_ROOT / 'docs' / 'CAPABILITY_HUB.zh-CN.md',
             REPO_ROOT / 'docs' / 'PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md',
+            REPO_ROOT / 'docs' / 'SANDBOX_PROVIDERS.zh-CN.md',
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
@@ -943,32 +961,58 @@ class TestPlatformFoundationSync(unittest.TestCase):
             BROWSER_CONNECTOR_DOC_ZH_PATH,
             MINIMAL_TEMPLATE_README_PATH,
             MINIMAL_TEMPLATE_README_ZH_PATH,
+            REPO_ROOT / 'docs' / 'ARCHITECTURE.md',
+            REPO_ROOT / 'docs' / 'ARCHITECTURE.zh-CN.md',
+            REPO_ROOT / 'docs' / 'QUICKSTART.md',
+            REPO_ROOT / 'docs' / 'QUICKSTART.zh-CN.md',
+            REPO_ROOT / 'docs' / 'ROADMAP.md',
+            REPO_ROOT / 'docs' / 'ROADMAP.zh-CN.md',
+            REPO_ROOT / 'docs' / 'VERIFICATION.md',
+            REPO_ROOT / 'docs' / 'VERIFICATION.zh-CN.md',
+            REPO_ROOT / 'docs' / 'REFERENCES.md',
+            REPO_ROOT / 'docs' / 'REFERENCES.zh-CN.md',
+            REPO_ROOT / 'docs' / 'TERMINOLOGY.md',
+            REPO_ROOT / 'docs' / 'TERMINOLOGY.zh-CN.md',
             REPO_ROOT / 'docs' / 'DEPLOYMENT.md',
             REPO_ROOT / 'docs' / 'DEPLOYMENT.zh-CN.md',
             REPO_ROOT / 'docs' / 'EXAMPLES.md',
             REPO_ROOT / 'docs' / 'EXAMPLES.zh-CN.md',
             REPO_ROOT / 'docs' / 'BUSINESS_DEVELOPMENT_GUIDE.md',
+            REPO_ROOT / 'docs' / 'PLUGIN_AND_SANDBOX_GUIDE.md',
+            REPO_ROOT / 'docs' / 'CAPABILITY_HUB.zh-CN.md',
             REPO_ROOT / 'docs' / 'PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md',
+            REPO_ROOT / 'docs' / 'SANDBOX_PROVIDERS.zh-CN.md',
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
+            REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
             REPO_ROOT / 'apps' / 'web' / 'extensions' / 'README.md',
             REPO_ROOT / 'apps' / 'web' / 'plugins' / 'packs' / 'README.md',
             REPO_ROOT / 'apps' / 'web' / 'README.md',
+            REPO_ROOT / 'examples' / 'README.md',
             REPO_ROOT / 'extensions' / 'README.md',
+            REPO_ROOT / 'modules' / 'README.md',
+            REPO_ROOT / 'modules' / 'README.zh-CN.md',
             REPO_ROOT / 'tools' / 'runtime' / 'README.md',
+            REPO_ROOT / 'tools' / 'witness_go' / 'README.md',
+            REPO_ROOT / 'tools' / 'witness_go' / 'README.zh-CN.md',
             REPO_ROOT / 'README.md',
             REPO_ROOT / 'README.zh-CN.md',
+            REPO_ROOT / 'SECURITY.md',
+            REPO_ROOT / 'SECURITY.zh-CN.md',
             REPO_ROOT / 'STATUS.md',
             REPO_ROOT / 'STATUS.zh-CN.md',
             REPO_ROOT / 'AGENTS.md',
         )
+        jargon_errors: list[str] = []
         for doc_path in human_docs:
             text = doc_path.read_text(encoding='utf-8')
             rel = doc_path.relative_to(REPO_ROOT)
             self.assertIsNone(_HEX40_OR_64_RE.search(text), msg=f'Raw 40/64-hex hash found in {rel}')
             self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
             self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
+            jargon_errors.extend(_validate_human_doc_no_internal_jargon(text, doc_label=str(rel)))
+        self.assertEqual(jargon_errors, [], msg='\n'.join(jargon_errors))
 
     def test_source_driven_protocol_and_metadata_sync(self) -> None:
         openapi_methods = _openapi_methods_by_path()
@@ -1151,6 +1195,31 @@ class TestPlatformFoundationSync(unittest.TestCase):
         )
         ts_errs = _validate_ts_exports(ts_sources)
         self.assertTrue(any('encodeQrMatrix' in e for e in ts_errs), msg=f'Expected commented TS export failure, got: {ts_errs}')
+
+        # Internal jargon guard must reject cryptic internal codes in prose while allowing code spans/fences & CAP-xx IDs
+        for bad_sample in (
+            'This guide relies on BP01 state authority.',
+            'Enforces BP03R2 erasure and BP03R3 scanning.',
+            'Registers a custom B08 module and B07 skill catalog.',
+            'Configure CT42 routing rules in the console.',
+            'Use Track 2 or Track-2 scriptless framing.',
+            'Delivered in Wave 3 and tracked as P0-01 / P1-12.',
+            'Split across lines:\nWave\n2 rollout.',
+        ):
+            errs = _validate_human_doc_no_internal_jargon(bad_sample, doc_label='counterexample.md')
+            self.assertTrue(errs, msg=f'Jargon counterexample unexpectedly passed: {bad_sample!r}')
+
+        clean_sample = (
+            'Veronica enforces verified session erasure (`CAP-03`, `CAP-14`) and compiler-scoped scriptless preview (`CAP-05`).\n'
+            'Exact wire error codes like `share-item-bp03r3-blocked`, `b08_module`, and `WECHAT_TRACK2_POLICY` live in code spans.\n'
+            '```json\n'
+            '{"error": "BP03R2", "source": "B08", "route": "CT42", "wave": "Wave 2"}\n'
+            '```\n'
+        )
+        self.assertEqual(
+            _validate_human_doc_no_internal_jargon(clean_sample, doc_label='clean.md'),
+            [],
+        )
 
     def test_domain_neutral_core_plugin_registration_and_empty_upstream_stubs(self) -> None:
         studio_cfg = (REPO_ROOT / 'apps' / 'web' / 'studio.config.ts').read_text(encoding='utf-8')
@@ -1372,6 +1441,8 @@ class TestPlatformFoundationSync(unittest.TestCase):
                 self.assertIsNone(_HEX40_OR_64_RE.search(text), msg=f'Raw 40/64-hex SHA hash found in {rel}')
                 self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
                 self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
+                jargon_errs = _validate_human_doc_no_internal_jargon(text, doc_label=str(rel))
+                self.assertEqual(jargon_errs, [], msg='\n'.join(jargon_errs))
 
                 all_links = _extract_markdown_links(text) + _extract_html_anchor_hrefs(text)
                 for raw_link in all_links:

@@ -2,13 +2,13 @@
 
 # 统一双模式浏览器与本地浏览器连接器架构规范
 
-本文档定义 Veronica 的**统一双模式浏览器架构（Unified Two-Mode Browser Architecture）**，并严格按照 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交平台能力缺口提案，说明如何将基于 `shell-echo/browser-client-monorepo`（Chrome/Edge Manifest V3 扩展与 `@browser-client/{browser-agent,extension-sdk}`）的本地用户浏览器连接器接入 Veronica 受治理运行时，同时 100% 保持现有沙箱、BFF、CSRF、出站安全策略、HITL 与 BP03R2 擦除不变量不受削弱。
+本文档定义 Veronica 的**统一双模式浏览器架构（Unified Two-Mode Browser Architecture）**，并严格按照 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交平台能力缺口提案，说明如何将基于 `shell-echo/browser-client-monorepo`（Chrome/Edge Manifest V3 扩展与 `@browser-client/{browser-agent,extension-sdk}`）的本地用户浏览器连接器接入 Veronica 受治理运行时，同时 100% 保持现有沙箱、BFF、CSRF、出站安全策略、HITL 与会话级彻底擦除及隐私隔离不变量不受削弱。
 
 > **诚实性与实现状态边界**
 >
 > - **当前已实现（模式 1 + 可选 BFF 通道底座）**：Veronica 已在 `CAP-10`（`partial`）下实现受治理的服务端沙箱浏览与实时人工接管能力：`veronica.sandbox.browser@1.0.0/browser-semantic-v1`、`veronica.sandbox.observation@1.0.0/observation-v1`、`veronica.sandbox.takeover@1.0.0/takeover-v1`、`veronica.sandbox.recording@1.0.0/recording-v1`（[sandbox_contract.py](../src/veronica/sandbox_contract.py)）、[sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py)、[sandbox_interaction.py](../src/veronica/sandbox_interaction.py)、[computer_service.py](../src/veronica/computer_service.py) 及 [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx)，并已提供默认关闭的 BFF `/api/connector/*` 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)，强制 32 位扩展 ID 钉扎、常量时间 HMAC Bearer 验签、吊销注册表，以及 `/events` 与 `/actions` 的 fail-closed `501 connector-upstream-not-configured` 占位响应）。
-> - **规划提案（模式 2 后端端口与 MV3 客户端）**：下文所述的后端 BP02 端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`、将 `/api/connector/{events,actions}` 接入 Veronica 上游执行路由以及 MV3 扩展客户端集成仍属于**架构设计规范与平台能力缺口提案**，目前**尚未**在本仓库中实现。
-> - **治理与信任边界分级**：后续落地的模式 2 端口在通过正式 BP02/BP05 冻结评审前，必须诚实标注为 `experimental`（`application_internal_prototype`、`prototype_only=true`、`production_approved=false`）；绝不可将不受信任的客户端本地浏览器与服务端隔离容器/微虚拟机沙箱混为一谈。
+> - **规划提案（模式 2 后端端口与 MV3 客户端）**：下文所述的后端厂商中立能力契约端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`、将 `/api/connector/{events,actions}` 接入 Veronica 上游执行路由以及 MV3 扩展客户端集成仍属于**架构设计规范与平台能力缺口提案**，目前**尚未**在本仓库中实现。
+> - **治理与信任边界分级**：后续落地的模式 2 端口在通过正式能力契约评审与生产发布冻结审批前，必须诚实标注为 `experimental`（`application_internal_prototype`、`prototype_only=true`、`production_approved=false`）；绝不可将不受信任的客户端本地浏览器与服务端隔离容器/微虚拟机沙箱混为一谈。
 
 ---
 
@@ -19,7 +19,7 @@
 | 对比维度 | 模式 1：云端沙箱浏览器（当前已实现，`CAP-10`） | 模式 2：本地用户浏览器连接器（规划提案） |
 | :--- | :--- | :--- |
 | **执行宿主** | 服务端隔离容器 / 微虚拟机（`shell-echo/sandbox` 或已准入的第三方沙箱 Provider） | 用户本机 Chrome / Edge 浏览器内的受加固 MV3 扩展（基于 `shell-echo/browser-client-monorepo`） |
-| **BP02 端口标识** | `veronica.sandbox.browser@1.0.0/browser-semantic-v1`（`internal`）+ `observation` / `takeover` / `recording` | `veronica.client.browser_connector@1.0.0/mv3-agent-v1`（`experimental`，提案） |
+| **能力契约端口标识** | `veronica.sandbox.browser@1.0.0/browser-semantic-v1`（`internal`）+ `observation` / `takeover` / `recording` | `veronica.client.browser_connector@1.0.0/mv3-agent-v1`（`experimental`，提案） |
 | **信任边界** | 服务端强制容器隔离、出站白名单与独立文件系统 | **非受信任客户端宿主**：客户端自声明仅用于发现与诊断，严禁扩大服务端权限或冒充容器隔离 |
 | **用户 Cookie 与登录态** | 临时沙箱配置目录；需在接管时显式登录 | **永不离开 Chrome**：直接在用户已授权标签页内协作，并保持无痕/常规分上下文隔离 |
 | **实时画面与人工接管** | `ComputerLiveViewer.tsx`（`product-rfb.v1` / WebRTC）配合独占 `control_lease_id` + `control_fence` 热切换 | **原生无缝**：用户直接在侧边栏旁观看真实标签页并随时介入操作，侧边栏内置一键 `control.pause` / `control.revokeAll` 急停 |
@@ -27,7 +27,7 @@
 
 ```mermaid
 flowchart TD
-    CORE["Veronica Python ASGI 内核 (BP02 / BP03 / BP04 / HITL / 审计 / BP03R2)"]
+    CORE["Veronica Python ASGI 内核 (能力契约 / 授权治理 / HITL / 不可篡改审计 / 会话擦除)"]
 
     subgraph Mode1["模式 1：云端沙箱浏览器 (当前已实现 - CAP-10)"]
         SBX_AD["沙箱边界与 Computer Service"]
@@ -65,9 +65,9 @@ flowchart TD
 
 ---
 
-## 2. BP02 能力端口、Broker 作用域约束与三层信任模型
+## 2. 厂商中立能力端口、Broker 作用域约束与三层信任模型
 
-### 2.1 诚实的 BP02 端口标识
+### 2.1 诚实的能力契约端口标识
 
 模式 2 必须作为独立于 `veronica.sandbox.browser` 的新端口声明：
 
@@ -76,7 +76,7 @@ flowchart TD
 - **三层信任边界（遵循 [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) §7.3）**：
   1. **客户端 / 扩展自声明**（扩展版本、宣称能力、标签页标题）：仅作发现与诊断信息，**严禁**据此扩大 Veronica 服务端权限、绕过租户能力边界或推断容器隔离。
   2. **受控验证证据**：协议版本协商、固定扩展 ID 白名单校验、OIDC PKCE Bearer 令牌绑定与 Schema 校验。
-  3. **受信控制边界证据**：Veronica 服务端 RBAC、`CAP-03` HITL 审批记录、BP04 操作意图与派发账本及哈希链审计记录。
+  3. **受信控制边界证据**：Veronica 服务端 RBAC、`CAP-03`（会话动作与 HITL）审批记录、操作意图与派发账本及不可篡改哈希链审计记录。
 
 ### 2.2 `@browser-client/extension-sdk` Broker 的关键作用域约束
 
@@ -113,7 +113,7 @@ flowchart TD
   - 令牌**仅存于 `chrome.storage.session`**（纯内存、浏览器关闭即销毁，严禁写入 `localStorage` 或 `chrome.storage.local`）。由于请求仅凭 `Authorization: Bearer <token>` 鉴权、不依赖浏览器自动携带的 Cookie，因此无需降级为 `SameSite=None`，也不引入环境 Cookie CSRF 风险。
   - BFF 服务端将 Connector 令牌密码学绑定到 `(tenant_id, principal_id, ext_id, policy_version, connector_epoch)`，并以 `X-Veronica-Sig-Version: 2` 签名转发至 Veronica 内核。
 - **即时撤销与主动断流**：
-  - 一旦发生 RBAC `policy_version` 轮换、用户登出、租户冻结（`423`）、租户归档（`410`）、扩展急停（`control.revokeAll`）或 BP03R2 会话擦除，BFF 立即吊销 Connector 令牌并主动关闭所有已建立的 `/api/connector/*` SSE/流式连接。
+  - 一旦发生 RBAC `policy_version` 轮换、用户登出、租户冻结（`423`）、租户归档（`410`）、扩展急停（`control.revokeAll`）或会话级彻底擦除，BFF 立即吊销 Connector 令牌并主动关闭所有已建立的 `/api/connector/*` SSE/流式连接。
 - **云端友好出站拓扑**：
   - 侧边栏主动向外发起 HTTPS/SSE 连接到 BFF，云端部署的 Veronica 无需反向访问用户办公机，也完全不触发 `mcp_client_boundary.py` 的私网/回环出口拦截。
 
@@ -131,7 +131,7 @@ flowchart TD
 
 ---
 
-## 5. 治理映射：双门禁 HITL、隐私隔离、`outcome_unknown` 围栏与 BP03R2 审计擦除
+## 5. 治理映射：双门禁 HITL、隐私隔离、`outcome_unknown` 围栏与审计擦除
 
 ### 5.1 能力映射与细粒度 RBAC
 
@@ -158,16 +158,16 @@ flowchart TD
 
 ### 5.4 `outcome_unknown` 围栏与禁自动重放对齐
 
-`@browser-client/extension-sdk` 对不确定结果（`TIMEOUT`、`DISCONNECTED`、`EDITOR_RESULT_UNKNOWN`，由 `classifyBridgeError().requiresReread === true` 标识）严格禁止自动重放。Veronica 将其与 BP04 对账纪律（[自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) §5.2）直接对齐：
+`@browser-client/extension-sdk` 对不确定结果（`TIMEOUT`、`DISCONNECTED`、`EDITOR_RESULT_UNKNOWN`，由 `classifyBridgeError().requiresReread === true` 标识）严格禁止自动重放。Veronica 将其与派发追踪与对账纪律（[自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) §5.2）直接对齐：
 
 - 每次派发浏览器操作前先在 Veronica 操作账本持久化意图记录 `(tenant_id, session_id, op_id, args_digest, connector_epoch)`。
 - 发生断连、用户暂停（`PAUSED` / `DISCONNECTED`）、超时或 `EDITOR_RESULT_UNKNOWN` 时，Veronica 将该操作标记为 `outcome_unknown`、冻结同作用域冲突写入、**严禁自动重试或静默重发**，必须执行全新的 `page.observe` 并经受治理对账处置后方可继续。
 
-### 5.5 哈希链审计轨迹与 BP03R2 加密擦除
+### 5.5 不可篡改审计轨迹与会话级加密擦除
 
 - **零 PII 诊断遥测**：扩展 `createClient({ onDiagnostic })` 仅上报连接状态、Worker 代次、方法名、规范结果码（38 项 `browserAgentErrorCodes`）与耗时，保证不含页面 HTML、截图、URL 或表单载荷。
 - **控制平面审计账本**：Veronica 将工具调用参数摘要、HITL 审批 ID、`connector_epoch`、目标源站（按租户审计策略脱敏）及结果码写入哈希链审计日志。
-- **临时截图与 BP03R2 擦除**：原始视口截图默认纯临时（`extension-sdk` 不做持久化）；若用户或工作流显式将截图保存为会话制品，则纳入 Veronica 受治理制品生命周期，并随 BP03R2 会话擦除屏障（`sqlite-secure-delete-and-wal-checkpoint` / 合规擦除）一并原子清除。
+- **临时截图与会话级彻底擦除**：原始视口截图默认纯临时（`extension-sdk` 不做持久化）；若用户或工作流显式将截图保存为会话制品，则纳入 Veronica 受治理制品生命周期，并随会话级彻底擦除屏障（`sqlite-secure-delete-and-wal-checkpoint` / 合规擦除）一并原子清除。
 
 ---
 
@@ -211,13 +211,13 @@ flowchart TD
   - 细粒度 RBAC 权限：`browser_connector:observe` 与 `browser_connector:act`，并受租户/应用能力授权默认关闭约束。
   - 双门禁 HITL：派发前须经 Veronica `studio.policy.ts` + `CAP-03` `action_approval` 校验，执行前再经 MV3 扩展 `sites.allow` / `(origin, tabId, documentId, incognito)` 授权与一键急停。
   - BFF 通道隔离：`/api/connector/*` 默认关闭，仅在显式配置 `BFF_ALLOWED_EXTENSION_IDS` 时开启；仅接受存于 `chrome.storage.session` 的 OIDC PKCE 短时效 Bearer 令牌；既有 Studio 的 `SameSite=Lax`、`verifySameOrigin`、`X-Frame-Options: DENY`、`frame-ancestors 'none'` 与 `SafeEgressPolicy` 保持 100% 不变。
-  - BP03R2 擦除：会话擦除或策略轮换立即吊销 Connector 令牌并断开活跃流；任何显式保存为会话制品的截图均受 BP03R2 擦除屏障覆盖。
+  - 会话级彻底擦除与隐私隔离：会话擦除或策略轮换立即吊销 Connector 令牌并断开活跃流；任何显式保存为会话制品的截图均受会话级彻底擦除屏障覆盖。
 - **诚实性与兼容性影响**：
-  - 保持 Python 内核（`pyproject.toml`）与 Go Witness（`tools/witness_go/go.mod`）零外部依赖；不改动内置 B08 清单、内置 5 项技能与现有模式 1 沙箱契约。
+  - 保持 Python 内核（`pyproject.toml`）与 Go Witness（`tools/witness_go/go.mod`）零外部依赖；不改动内置受治理扩展模块清单、内置 5 项技能与现有模式 1 沙箱契约。
   - 端口分级保持 `experimental`（`prototype_only=true`、`production_approved=false`），实施时同步登记至 `tools/platform_foundation_registry.py` 并纳入 `tests/integration/test_platform_foundation_sync.py` 门禁。
 - **验收标准**：
   1. **单元与契约测试**：端口注册与分级检查、RBAC fail-closed 校验、双门禁 HITL 强制拦截、`outcome_unknown` 冻结与禁自动重放状态机测试、不可信内容包裹与脱敏测试、零 PII 诊断字段核验。
-  2. **对抗性 BFF 安全测试**：验证未配置或扩展 ID 不匹配时 `/api/connector/*` 返回 `403`/`404`；验证 Studio `/api/tenant/*` 与 `/api/platform/*` 继续拒绝 `chrome-extension://` 源并保留 `SameSite=Lax` + `X-Frame-Options: DENY`；验证 `policy_version` 轮换、租户冻结（`423`）、归档（`410`）与 BP03R2 擦除时立即驱逐令牌并断流；验证远端 HTTP MCP 的 `SafeEgressPolicy` 依旧阻断回环与私网地址。
+  2. **对抗性 BFF 安全测试**：验证未配置或扩展 ID 不匹配时 `/api/connector/*` 返回 `403`/`404`；验证 Studio `/api/tenant/*` 与 `/api/platform/*` 继续拒绝 `chrome-extension://` 源并保留 `SameSite=Lax` + `X-Frame-Options: DENY`；验证 `policy_version` 轮换、租户冻结（`423`）、归档（`410`）与会话级彻底擦除时立即驱逐令牌并断流；验证远端 HTTP MCP 的 `SafeEgressPolicy` 依旧阻断回环与私网地址。
   3. **真实浏览器 / MV3 端到端测试**：通过 Playwright Chromium 加载打包后的 MV3 侧边栏扩展对接真实 BFF + Veronica 运行时，端到端验证 OIDC/令牌绑定、`sites.allow` 授权、`page.observe`、双门禁 HITL `page.click`、`control.pause` 触发 `outcome_unknown` 围栏以及 `control.revokeAll` 即时断流。
 
 ---
@@ -227,5 +227,5 @@ flowchart TD
 - [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md)（[English](WEB_DEVELOPER_GUIDE.md)）：Web 定制分层、BFF 与 SSE 线协议、UI 布局稳定性不变量与部署拓扑
 - [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)（[English](PLATFORM_REQUIREMENT_INTAKE.md)）：所有新增平台原语必须遵循的准入流程与红线
 - [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)（[English](PLATFORM_EXTENSION_FOUNDATION.md)）：`CAP-01`–`CAP-14` 权威能力台账
-- [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md)：BP04 执行保证、§5.2 `outcome_unknown` 对账纪律与 §7.3 三层信任模型
+- [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md)：执行可靠性保证、§5.2 `outcome_unknown` 对账纪律与 §7.3 三层信任模型
 - [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)（[English](EXTENSION_SDK_GUIDE.md)）：`CAP-03` 服务端 `action_approval` 协议与 `StudioPluginHost` 契约

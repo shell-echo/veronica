@@ -151,7 +151,7 @@ async function saveAndRequestExport(host: StudioPluginHost, docId: string, nextP
 
 ## 3. 会话结构化文档与服务端动作 / HITL 审批协议（`CAP-03`）
 
-`CAP-03` 在服务端提供带乐观锁 CAS 的会话级结构化 JSON 文档存储，以及带一次性 `approval_token` 签发、可选职责分离（SoD）与 BP03R2 会话擦除墓碑的受治理动作协议（`src/veronica/session_actions.py`、`src/veronica/adapters/session_action_store.py`）。
+`CAP-03` 在服务端提供带乐观锁 CAS 的会话级结构化 JSON 文档存储，以及带一次性 `approval_token` 签发、可选职责分离（SoD）与会话级彻底擦除墓碑的受治理动作协议（`src/veronica/session_actions.py`、`src/veronica/adapters/session_action_store.py`）。
 
 ### HTTP 接口清单（租户鉴权，Sig v2）
 
@@ -214,7 +214,7 @@ stateDiagram-v2
     - `turn.execute` 校验 `{ model, work_order_id, message_sha256, allowed_tools }` 的规范载荷摘要：其中 `model` 为自动路由后的 `resolved_model`、`work_order_id` 转为字符串（缺省为 `""`）、`message_sha256` 为技能展开后 `effective_user_message` 的 SHA-256（若启用自动路由或技能展开，可能与原始请求不同），`allowed_tools` 为去重排序后的有效工具列表。
     - `handoff.create` 校验 `{ revision_ids, title, plain_text, ttl_seconds }` 的规范载荷摘要：使用去除首尾空白后的 `revision_ids` 与 `title`（缺省为 `""`）、`plain_text`（缺省为 `""`）以及 `ttl_seconds`（缺省为 `900`）。
     - 始终核验 `app_id` 绑定；当创建动作时显式设置了 `expected_branch_leaf_id`，消费时还会核验分支绑定（`action-branch-binding-mismatch`）。
-- **BP03R2 会话擦除**：执行会话擦除会同步清理全部文档、动作、幂等记录与令牌哈希并写入擦除墓碑；此后任何读写统一返回 `410 session-erased`。
+- **会话级彻底擦除**：执行会话擦除会同步清理全部文档、动作、幂等记录与令牌哈希并写入擦除墓碑；此后任何读写统一返回 `410 session-erased`。
 
 ### 常见错误码（`CAP-03`）
 
@@ -224,7 +224,7 @@ stateDiagram-v2
 | `403` | `action-approval-required`、`action-invalid-approval-token`、`action-owner-mismatch`、`action-sod-rbac-required`、`action-sod-violation` | 缺少有效审批、令牌无效/已作废、跨主体访问或违反 SoD 策略 |
 | `404` | `action-not-found` | 当前 `(tenant_id, session_id)` 下不存在该动作 |
 | `409` | `revision-conflict`、`branch-leaf-conflict`、`idempotency-key-payload-mismatch`、`action-already-consumed`、`action-expired`、`action-document-revision-drift`、`action-payload-digest-mismatch`、`session-document-limit-exceeded`、`session-action-limit-exceeded` | 乐观锁冲突、分支或文档版本漂移、动作已消费/过期，或超出单会话配额 |
-| `410` | `session-erased` | 会话已依据 BP03R2 擦除，不可重试 |
+| `410` | `session-erased` | 会话已完成彻底擦除，不可重试 |
 | `412` | `document-if-match-failed` | 强 `If-Match` ETag 与当前文档版本或摘要不匹配 |
 
 ---
@@ -245,9 +245,9 @@ stateDiagram-v2
 
 ---
 
-## 5. 编译器 Track 2 安全预览与通用画布组件库（`CAP-05`）
+## 5. 编译器级无脚本安全预览与通用画布组件库（`CAP-05`）
 
-### Track 2 无脚本预览校验与隔离框
+### 编译器级无脚本预览校验与隔离框
 
 面向确定性编译器产出的无脚本 HTML/SVG 片段：
 
@@ -255,7 +255,7 @@ stateDiagram-v2
 - **`verifyCompiledFragmentInBrowserDom(input, policy)`**（[compilerOutputGuard.ts](../apps/web/lib/workspace/compilerOutputGuard.ts)）：先运行 `verifyCompiledScriptlessHtml`，再使用浏览器原生 `DOMParser` 核验 `namespaceURI`（`xhtml` vs `svg`）与真实树深度；由 `CompilerOnlyScriptlessFrame` 自动触发。
 - **`CompilerOnlyScriptlessFrame`**（[CompilerOnlyScriptlessFrame.tsx](../apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx)）：默认启用保守语义散文策略 `CONSERVATIVE_SCRIPTLESS_POLICY`；垂直业务插件须显式传入自身领域白名单策略（可附带 `validateElement` 钩子校验领域级 SMIL 约束）。校验通过后挂载至 `<iframe sandbox="" referrerPolicy="no-referrer">` 并施加严格 CSP（`default-src 'none'; script-src 'none'; connect-src 'none'`）。
 
-> **安全边界提示**：Track 2 仅适用于确定性编译器输出。切勿将任意不可信第三方 HTML 直接传入 `CompilerOnlyScriptlessFrame` 充当通用清洗器。
+> **安全边界提示**：编译器级无脚本 HTML/SVG 隔离沙箱仅适用于确定性编译器输出。切勿将任意不可信第三方 HTML 直接传入 `CompilerOnlyScriptlessFrame` 充当通用清洗器。
 
 ### 通用画布壳、演示放映舞台与本地二维码交接套件
 
@@ -304,11 +304,11 @@ import { LocalQrHandoffModal } from '@/components/workspace/LocalQrHandoffModal'
 
 ---
 
-## 6. 自描述 B08 受治理模块与外部受治理技能目录（`CAP-07`、`CAP-08`）
+## 6. 自描述受治理扩展模块与外部受治理技能目录（`CAP-07`、`CAP-08`）
 
-### 自描述 B08 受治理模块（`CAP-07`）
+### 自描述受治理扩展模块（`CAP-07`）
 
-位于 `modules/<module_dir>/` 或 `VERONICA_EXTRA_MODULES_DIR` 下的受治理 B08 模块可在 `manifest.json` 中声明 4 个可选自描述字段（同样受 `manifest_digest` 完整性封印）：
+位于 `modules/<module_dir>/` 或 `VERONICA_EXTRA_MODULES_DIR` 下的受治理扩展模块可在 `manifest.json` 中声明 4 个可选自描述字段（同样受 `manifest_digest` 完整性封印）：
 
 ```json
 {

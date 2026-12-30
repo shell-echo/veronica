@@ -25,7 +25,7 @@ This plugin is designed as a **thin vertical domain shell** strictly outside `co
 | `CAP-01` | Opt-in official plugin pack registry ([catalog.ts](../packs/catalog.ts)) and centralized fail-closed UI authorization ([pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)) |
 | `CAP-02` | Read-only `StudioPluginHost` (`host.view` session/branch scope + `host.actions.prefillComposer`) for block-level revision prompts |
 | `CAP-04` | Incremental structured stream parsing ([structuredStream.ts](../../lib/workspace/structuredStream.ts)), generic CoW op-log reducer ([structuredDocumentReducer.ts](../../lib/workspace/structuredDocumentReducer.ts)), and scoped live artifact isolation ([liveArtifacts.ts](../../lib/workspace/liveArtifacts.ts)) |
-| `CAP-05` | Track 2 compiler-scoped scriptless preview frame ([CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)), `CompilerOutputPolicy.validateElement` hook, `LiveCanvasShell`, `useStickyScroll`, offline `encodeQrMatrix` ([qrSvg.ts](../../lib/workspace/qrSvg.ts)), and dual-MIME clipboard / safe HTML download utilities |
+| `CAP-05` | Compiler-scoped scriptless HTML/SVG preview frame ([CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)), `CompilerOutputPolicy.validateElement` hook, `LiveCanvasShell`, `useStickyScroll`, offline `encodeQrMatrix` ([qrSvg.ts](../../lib/workspace/qrSvg.ts)), and dual-MIME clipboard / safe HTML download utilities |
 
 ## Authentic WeChat Layouts & Live Streaming Modes
 
@@ -35,7 +35,7 @@ The studio canvas supports instant switching across viewports, Light/Dark WeChat
 - **PC Layout (`PC`, 677px `mp.weixin.qq.com`)**: authentic `#f5f5f5` (light) / `#111111` (dark) outer page canvas, centered `677px` white (`#ffffff` / `#191919`) article sheet (`32px 40px` padding, hairline border), authentic `mp.weixin.qq.com` meta header and bottom read/like bar, plus a responsive right-side floating "微信扫一扫关注该公众号" preview widget rendered locally with `CAP-05` `encodeQrMatrix` (zero external URLs or images).
 - **Five Studio Modes (`实时互动 / SMIL终检 / 静态粘贴版 / 实时源码 / 分屏施工`)**:
   - `实时互动` (`Live`): authentic Mobile/PC React preview with SMIL-aligned one-way reveal semantics, smooth block entrance motion during streaming, live `0 / 20,000` character budget bar, and per-block composer edit prefill.
-  - `SMIL终检` (`SMIL`): Track-2 zero-script sandboxed iframe verifying compiled SVG SMIL under `WECHAT_TRACK2_POLICY`.
+  - `SMIL终检` (`SMIL`): Compiler-scoped scriptless sandboxed iframe verifying compiled SVG SMIL under `WECHAT_TRACK2_POLICY`.
   - `静态粘贴版` (`Static`): lossless static degradation preview matching `staticHtml`.
   - `实时源码` (`Source`): live sticky-scrolling code inspector with `JSONL 实时流` / `编译 HTML` switcher and live `0 / 20,000` budget meter.
   - `分屏施工` (`Split`): side-by-side (or stacked on narrow panes) live JSONL/compiled HTML stream paired with the real-time growing authentic Mobile/PC WeChat article.
@@ -60,11 +60,11 @@ Official optional plugin packs are **disabled by default** in upstream Veronica 
 | [reducer.ts](reducer.ts) | Thin adapter over `reduceStructuredDocumentSnapshots` plus authoritative reducer-backed `computeWeChatArticleScopeKey` lineage isolation |
 | [svgTextLayout.ts](svgTextLayout.ts) | Mobile-calibrated SVG typography engine: Unicode grapheme-safe truncation, CJK kinsoku line-breaking, and dynamic badge sizing |
 | [compiler.ts](compiler.ts) | Deterministic HTML + SVG/SMIL compiler, WCAG AA dark/light chart styling, lossless static degradation for oversized interactive blocks, and clipboard `text/plain` Markdown neutralization |
-| [validator.ts](validator.ts) | Domain Tier-1 validator (WeChat `#1.3 line-height`, SMIL safety, lone-surrogate checks, gradient-text tag-stack checks) and Track-2 export gates (`interactive_rich_copy`, `static_copy`, `interactive_copy`, `download_html`) |
+| [validator.ts](validator.ts) | Domain Tier-1 validator (WeChat `#1.3 line-height`, SMIL safety, lone-surrogate checks, gradient-text tag-stack checks) and compiler-scoped scriptless export gates (`interactive_rich_copy`, `static_copy`, `interactive_copy`, `download_html`) |
 | [previewChromeModel.ts](previewChromeModel.ts) | Pure-TypeScript Mobile/PC authentic chrome color tokens, publish/IP metadata formatter, live `0 / 20,000` budget meter, offline QR payload helper, and live JSONL source projector |
 | [WeChatArticleChrome.tsx](WeChatArticleChrome.tsx) | Pixel-faithful Mobile (375px) & PC (677px) WeChat article frames, local SVG QR preview widget, live budget strip, block entrance motion, and sticky-scroll live JSONL/HTML code pane |
 | [WeChatArticleStudio.tsx](WeChatArticleStudio.tsx) | Live studio canvas integrating authentic Mobile/PC layouts, Light/Dark simulator, 5 preview/split/source modes, primary dual-MIME interactive copy, and per-block composer prefill |
-| [WeChatSmilPreview.tsx](WeChatSmilPreview.tsx) | Sandboxed Track-2 SMIL preview wrapping `CompilerOnlyScriptlessFrame` with `WECHAT_TRACK2_POLICY` |
+| [WeChatSmilPreview.tsx](WeChatSmilPreview.tsx) | Sandboxed compiler-scoped scriptless SMIL preview wrapping `CompilerOnlyScriptlessFrame` with `WECHAT_TRACK2_POLICY` |
 | [wechat-live-studio.test.ts](../../tests/wechat-live-studio.test.ts) | Core regression suite covering layout, Unicode, chart/quiz integrity, AA contrast, export gates, and scope-key lineage isolation |
 | [wechat-plugin.test.ts](../../tests/wechat-plugin.test.ts) | Unit tests covering authentic Mobile/PC chrome models, live JSONL/budget projection, prompt/routing rules, continuation flow, and scriptless hygiene |
 
@@ -83,7 +83,7 @@ Models emit fenced ```` ```wechat-article ```` NDJSON lines (never raw HTML, CSS
 - **Verified linear SMIL baseline**: click-triggered blocks emit dual `begin="touchstart; click"` opacity animations paired with `<set attributeName="visibility" to="hidden" begin="touchstart+<dur>; click+<dur>" fill="freeze"/>` (`0.45s` for `flip_card`, `0.4s` for `expand_drawer`, `0.3s` for `quiz_card`), preserving interactive reveals across paste and WeChat draft save.
 - **No false Markdown paste banners**: line-start Markdown syntax (`- `, `---`, `# `, `1. `, fences) is neutralized only in clipboard `text/plain`, leaving `text/html` prose verbatim.
 - **Lossless static fallback**: oversized `flip_card`, `expand_drawer`, `quiz_card`, and `svg_chart` blocks degrade automatically into static HTML cards without dropping titles, prompts, bodies, or substantive custom multi-line hints.
-- **Committed-only fail-closed export**: all copy and HTML download actions require a conflict-free `committed` state plus Track-2 structural/DOM and Unicode well-formedness verification; dual-MIME rich-text clipboard copy (`interactive_rich_copy` and `static_copy`) additionally requires `ClipboardItem` + `navigator.clipboard.write` support (plain HTML source copy and `.html` file download do not depend on `ClipboardItem`).
+- **Committed-only fail-closed export**: all copy and HTML download actions require a conflict-free `committed` state plus compiler-scoped scriptless structural/DOM and Unicode well-formedness verification; dual-MIME rich-text clipboard copy (`interactive_rich_copy` and `static_copy`) additionally requires `ClipboardItem` + `navigator.clipboard.write` support (plain HTML source copy and `.html` file download do not depend on `ClipboardItem`).
 
 ## Verification & Honest Boundaries
 
@@ -103,7 +103,7 @@ Run the repository governance and README sync gate from the repository root:
 PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integration.test_platform_foundation_sync
 ```
 
-**Verification boundary**: automated suites verify schema integrity, Mobile/PC preview chrome models, prompt/routing contracts, Unicode/typography layout, contrast math, Track-2 structural/DOM gates, scope isolation, and dual-mode builds. Final visual rendering and touch/click behavior inside WeChat MP Editor and iOS/Android WeChat clients remain operator QA checks after publishing layout changes.
+**Verification boundary**: automated suites verify schema integrity, Mobile/PC preview chrome models, prompt/routing contracts, Unicode/typography layout, contrast math, compiler-scoped scriptless structural/DOM gates, scope isolation, and dual-mode builds. Final visual rendering and touch/click behavior inside WeChat MP Editor and iOS/Android WeChat clients remain operator QA checks after publishing layout changes.
 
 ## Related Documentation
 

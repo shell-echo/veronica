@@ -1,6 +1,11 @@
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  createConnectorChannelHandler,
+  isConnectorChannelPath,
+  type ConnectorChannelOptions,
+} from './connectorChannel.ts';
+import {
   buildRuntimeConfigResponse,
   buildUiCapabilitiesManifestResponse,
   isPlatformApiEnabled,
@@ -99,6 +104,11 @@ export interface StandaloneBffRouterOptions {
   diagramLibraryPath?: string;
   /** Optional security header customization. */
   securityHeaders?: SecurityHeaderOptions;
+  /**
+   * Optional configuration for the opt-in, default-OFF `/api/connector/*` browser connector channel.
+   * Inherits `env` from `StandaloneBffRouterOptions` unless overridden here.
+   */
+  connectorChannel?: ConnectorChannelOptions;
   /** Optional injected handlers (defaults to lazy-loading all 14 real `server/api/**` handlers). */
   handlers?: Partial<StandaloneBffRouteHandlers>;
   /**
@@ -302,10 +312,16 @@ async function dispatchParamRoute<P>(
 /**
  * Create a pure Web Fetch `(request: Request) => Promise<Response>` router for the standalone
  * Veronica BFF. Mounts all 12 existing Next-free route handlers plus `/api/config`,
- * `/api/config/ui-capabilities`, and `/healthz`, enforces the `BFF_ENABLE_PLATFORM_API` gate,
+ * `/api/config/ui-capabilities`, `/healthz`, and the strictly default-OFF opt-in
+ * `/api/connector/*` browser connector channel, enforces the `BFF_ENABLE_PLATFORM_API` gate,
  * preserves raw streaming bodies and SSE cancellation signals, and applies security headers.
  */
 export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions): WebFetchHandler {
+  const connectorHandler = createConnectorChannelHandler({
+    ...options?.connectorChannel,
+    env: options?.connectorChannel?.env ?? options?.env,
+  });
+
   const resolveHandlers = async (): Promise<StandaloneBffRouteHandlers> => {
     const defaults = await loadDefaultBffRouteHandlers();
     if (!options?.handlers) return defaults;
@@ -458,6 +474,11 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
           ),
         );
       }
+    }
+
+    // 4b. Isolated opt-in Browser Connector channel (/api/connector and /api/connector/*, strictly default-OFF)
+    if (isConnectorChannelPath(pathname)) {
+      return finalize(await connectorHandler(request));
     }
 
     // 5. All `/api/*` routes (never fall through to SPA index.html)

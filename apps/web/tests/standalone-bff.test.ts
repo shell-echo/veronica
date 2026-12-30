@@ -25,7 +25,10 @@ import {
 } from '../server/auth/session.ts';
 import {
   buildStandaloneRuntimeConfig,
+  CONNECTOR_ALLOW_HEADERS,
+  CONNECTOR_PORT_REF,
   createStandaloneBffRouter,
+  issueConnectorToken,
   loadUiCapabilityManifest,
   startStandaloneBffServer,
 } from '../server/standalone/index.ts';
@@ -552,6 +555,252 @@ test('Runtime config & CSP unify isolated preview origin env vars and reject inv
   assert.ok(isoPreviewSrc.includes('NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN'));
   assert.ok(isoPreviewSrc.includes('NEXT_PUBLIC_PREVIEW_ORIGIN'));
   assert.ok(isoPreviewSrc.includes('areCrossSiteHosts'));
+});
+
+test('Standalone BFF: opt-in /api/connector/* is strictly default-OFF and origin-pinned without weakening Studio routes', async () => {
+  const allowedExtId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const unpinnedExtId = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+  const allowedOrigin = `chrome-extension://${allowedExtId}`;
+  const unpinnedOrigin = `chrome-extension://${unpinnedExtId}`;
+  const secret = 'veronica-connector-router-live-secret-0123456789';
+
+  // 1. Default-OFF server (no BFF_ENABLE_BROWSER_CONNECTOR / BFF_ALLOWED_EXTENSION_IDS)
+  const defaultOffBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      NODE_ENV: 'production',
+      STUDIO_SESSION_SECRET: secret,
+    },
+  });
+
+  try {
+    const disabledRes = await fetch(`${defaultOffBff.baseUrl}/api/connector/health`, {
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(disabledRes.status, 404);
+    assert.deepEqual(await disabledRes.json(), { error: 'connector-disabled' });
+    assert.equal(disabledRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(disabledRes.headers.get('cache-control'), 'no-store');
+    assert.equal(disabledRes.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(disabledRes.headers.get('referrer-policy'), 'no-referrer');
+    assert.equal(disabledRes.headers.get('access-control-allow-origin'), null);
+
+    const disabledPreflight = await fetch(`${defaultOffBff.baseUrl}/api/connector/health`, {
+      method: 'OPTIONS',
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(disabledPreflight.status, 404);
+    assert.deepEqual(await disabledPreflight.json(), { error: 'connector-disabled' });
+    assert.equal(disabledPreflight.headers.get('access-control-allow-origin'), null);
+
+    const disabledRoot = await fetch(`${defaultOffBff.baseUrl}/api/connector`);
+    assert.equal(disabledRoot.status, 404);
+    assert.deepEqual(await disabledRoot.json(), { error: 'connector-disabled' });
+  } finally {
+    await defaultOffBff.close();
+  }
+
+  // 2. Opt-in server with pinned extension allowlist + local mock Veronica for /api/auth/session
+  const prevEnv = {
+    VERONICA_API_BASE_URL: process.env.VERONICA_API_BASE_URL,
+    VERONICA_INTERSERVICE_SECRET: process.env.VERONICA_INTERSERVICE_SECRET,
+    STUDIO_SESSION_SECRET: process.env.STUDIO_SESSION_SECRET,
+  };
+  const mockVeronica = createServer((req, res) => {
+    if (req.url === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if (req.url === '/ready') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ready: true }));
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not-found' }));
+  });
+  await new Promise<void>((r) => mockVeronica.listen(0, '127.0.0.1', r));
+  const mockAddr = mockVeronica.address() as { port: number };
+  process.env.VERONICA_API_BASE_URL = `http://127.0.0.1:${mockAddr.port}`;
+  process.env.VERONICA_INTERSERVICE_SECRET = secret;
+  process.env.STUDIO_SESSION_SECRET = secret;
+
+  const optInBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      NODE_ENV: 'production',
+      BFF_ENABLE_BROWSER_CONNECTOR: '1',
+      BFF_ALLOWED_EXTENSION_IDS: allowedExtId,
+      STUDIO_SESSION_SECRET: secret,
+    },
+  });
+
+  try {
+    // 2a. OPTIONS /api/connector/health with pinned chrome-extension://<id> Origin succeeds with strict CORS
+    const preflightRes = await fetch(`${optInBff.baseUrl}/api/connector/health`, {
+      method: 'OPTIONS',
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(preflightRes.status, 204);
+    assert.equal(await preflightRes.text(), '');
+    assert.equal(preflightRes.headers.get('access-control-allow-origin'), allowedOrigin);
+    assert.equal(preflightRes.headers.get('access-control-allow-credentials'), null);
+    assert.equal(preflightRes.headers.get('access-control-allow-headers'), CONNECTOR_ALLOW_HEADERS);
+    assert.ok(preflightRes.headers.get('access-control-allow-methods')?.includes('OPTIONS'));
+    assert.equal(preflightRes.headers.get('vary'), 'Origin');
+    assert.equal(preflightRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(preflightRes.headers.get('cache-control'), 'no-store');
+
+    // 2b. GET /api/connector/health with valid bearer token + pinned origin succeeds 200
+    const issued = issueConnectorToken(
+      {
+        tenantId: 'acme',
+        principalId: 'alice',
+        extensionId: allowedExtId,
+        policyVersion: 1,
+        connectorEpoch: 1,
+      },
+      secret,
+      300,
+    );
+    const healthRes = await fetch(`${optInBff.baseUrl}/api/connector/health`, {
+      headers: {
+        Origin: allowedOrigin,
+        Authorization: `Bearer ${issued.token}`,
+      },
+    });
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get('access-control-allow-origin'), allowedOrigin);
+    assert.equal(healthRes.headers.get('access-control-allow-credentials'), null);
+    assert.equal(healthRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(healthRes.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await healthRes.json(), {
+      ok: true,
+      channel: 'browser-connector',
+      status: 'ready',
+      portRef: CONNECTOR_PORT_REF,
+      classification: 'experimental',
+      upstreamConfigured: false,
+      extensionId: allowedExtId,
+    });
+
+    // 2c. GET & DELETE /api/connector/session exercise Bearer verification and live revocation persistence
+    const unauthSessionRes = await fetch(`${optInBff.baseUrl}/api/connector/session`, {
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(unauthSessionRes.status, 401);
+    assert.deepEqual(await unauthSessionRes.json(), { error: 'connector-token-missing' });
+
+    const authSessionRes = await fetch(`${optInBff.baseUrl}/api/connector/session`, {
+      headers: {
+        Origin: allowedOrigin,
+        Authorization: `Bearer ${issued.token}`,
+      },
+    });
+    assert.equal(authSessionRes.status, 200);
+    const authSessionBody = (await authSessionRes.json()) as {
+      authenticated: boolean;
+      claims: { tenantId: string; principalId: string; extensionId: string; jti: string };
+    };
+    assert.equal(authSessionBody.authenticated, true);
+    assert.equal(authSessionBody.claims.extensionId, allowedExtId);
+    assert.equal(authSessionBody.claims.jti, issued.claims.jti);
+
+    const revokeRes = await fetch(`${optInBff.baseUrl}/api/connector/session`, {
+      method: 'DELETE',
+      headers: {
+        Origin: allowedOrigin,
+        Authorization: `Bearer ${issued.token}`,
+      },
+    });
+    assert.equal(revokeRes.status, 200);
+    assert.deepEqual(await revokeRes.json(), {
+      revoked: true,
+      scope: 'token',
+      jti: issued.claims.jti,
+    });
+
+    const revokedSessionRes = await fetch(`${optInBff.baseUrl}/api/connector/session`, {
+      headers: {
+        Origin: allowedOrigin,
+        Authorization: `Bearer ${issued.token}`,
+      },
+    });
+    assert.equal(revokedSessionRes.status, 401);
+    assert.deepEqual(await revokedSessionRes.json(), { error: 'connector-token-revoked' });
+
+    // 2d. Unpinned extension or https://evil.com fails closed with 403 and zero CORS headers
+    for (const forbiddenOrigin of [unpinnedOrigin, 'https://evil.com']) {
+      for (const method of ['GET', 'OPTIONS'] as const) {
+        const res = await fetch(`${optInBff.baseUrl}/api/connector/health`, {
+          method,
+          headers: {
+            Origin: forbiddenOrigin,
+            ...(method === 'GET' ? { Authorization: `Bearer ${issued.token}` } : {}),
+          },
+        });
+        assert.equal(res.status, 403, `${method} from ${forbiddenOrigin} must fail closed 403`);
+        assert.deepEqual(await res.json(), { error: 'connector-origin-forbidden' });
+        assert.equal(res.headers.get('access-control-allow-origin'), null);
+        assert.equal(res.headers.get('access-control-allow-credentials'), null);
+        assert.equal(res.headers.get('x-frame-options'), 'DENY');
+        assert.equal(res.headers.get('cache-control'), 'no-store');
+      }
+    }
+
+    // 2e. Double-slash and protocol-relative path rejection remain enforced on connector routes
+    const doubleSlashConnector = await sendRawHttpGet(optInBff.port, '/api//connector/health');
+    assert.equal(doubleSlashConnector.status, 400);
+    const protoRelConnector = await sendRawHttpGet(optInBff.port, '//evil.com/api/connector/health');
+    assert.equal(protoRelConnector.status, 400);
+
+    // 2f. Studio /api/auth/session and verifySameOrigin remain completely unaffected (no CORS wildcard or extension leakage)
+    const studioSessionRes = await fetch(`${optInBff.baseUrl}/api/auth/session`, {
+      headers: { Origin: allowedOrigin },
+    });
+    assert.equal(studioSessionRes.status, 200);
+    assert.equal(studioSessionRes.headers.get('x-frame-options'), 'DENY');
+    assert.equal(studioSessionRes.headers.get('access-control-allow-origin'), null);
+    assert.equal(studioSessionRes.headers.get('access-control-allow-credentials'), null);
+    const studioSessionBody = (await studioSessionRes.json()) as {
+      authenticated: boolean;
+      health: { ok: boolean };
+    };
+    assert.equal(studioSessionBody.authenticated, false);
+    assert.equal(studioSessionBody.health?.ok, true);
+
+    // Even with a valid Studio session cookie + CSRF token, chrome-extension:// Origin is rejected 403 by verifySameOrigin
+    const { token: studioToken, session: studioSession } = createSignedSessionToken({
+      tenantId: 'acme',
+      principalId: 'alice',
+      displayName: 'Alice',
+      email: 'alice@acme.local',
+      provider: 'local-dev',
+      policyVersion: 1,
+    });
+    const studioCsrf = deriveCsrfToken(studioSession);
+    const studioLogoutCrossOrigin = await fetch(`${optInBff.baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {
+        Origin: allowedOrigin,
+        Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(studioToken)}`,
+        'x-studio-csrf-token': studioCsrf,
+      },
+    });
+    assert.equal(studioLogoutCrossOrigin.status, 403);
+    assert.equal(studioLogoutCrossOrigin.headers.get('access-control-allow-origin'), null);
+    assert.equal(studioLogoutCrossOrigin.headers.get('x-frame-options'), 'DENY');
+  } finally {
+    await optInBff.close();
+    await new Promise<void>((r) => mockVeronica.close(() => r()));
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  }
 });
 
 test('Zero next/* imports in server/standalone/** and server/api/**', () => {

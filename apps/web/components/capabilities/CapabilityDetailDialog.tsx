@@ -13,6 +13,7 @@ import { resolveLocalizedText, type StudioPlugin, type WorkspaceSkill } from '@/
 import { apiJson } from '@/lib/studioApi';
 import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillNotes';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import type { MessageKey } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -27,6 +28,21 @@ import {
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
+
+export function formatCapabilityTag(raw: string, t: (key: MessageKey) => string): string {
+  switch (raw.trim().toLowerCase()) {
+    case 'b08_module':
+      return t('capabilities.tag.governedModule');
+    case 'mcp_projection':
+      return t('capabilities.tag.mcpProjection');
+    case 'governed':
+      return t('capabilities.tag.governed');
+    case 'backend_skill_package_revision':
+      return t('capabilities.tag.backendSkillPackage');
+    default:
+      return raw;
+  }
+}
 
 export type CapabilityDetailItem =
   | {
@@ -236,13 +252,13 @@ export function CapabilityDetailDialog({
 
   const subtitle =
     selected.kind === 'tool'
-      ? `${selected.item.id}${selected.item.version ? ` · v${selected.item.version}` : ''} · ${selected.item.source_kind}`
+      ? `${selected.item.id}${selected.item.version ? ` · v${selected.item.version}` : ''} · ${formatCapabilityTag(selected.item.source_kind, t)}`
       : selected.kind === 'sandbox_connection'
         ? `${selected.item.adapter_kind} · ${selected.item.guarantee_tier} · v${selected.item.version}`
         : selected.kind === 'sandbox_profile'
           ? selected.item.canonical_ref
           : selected.kind === 'backend_skill'
-            ? `v${selected.item.version} · ${selected.item.source_kind}`
+            ? `v${selected.item.version} · ${formatCapabilityTag(selected.item.source_kind, t)}`
             : selected.kind === 'ui_skill'
               ? `${selected.item.slashCommand} · ${selected.item.id}`
               : selected.item.plugin.id;
@@ -262,7 +278,7 @@ export function CapabilityDetailDialog({
           <DialogDescription className="font-mono text-xs">{subtitle}</DialogDescription>
         </DialogHeader>
 
-        {/* 1. B08 / MCP Tool */}
+        {/* 1. Governed Module / MCP Tool */}
         {selected.kind === 'tool' && (
           <div className="space-y-4 text-xs">
             {selected.item.description && <p className="text-muted-foreground">{selected.item.description}</p>}
@@ -273,13 +289,13 @@ export function CapabilityDetailDialog({
               </div>
               <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.riskLabel')}: </span>
-                <span className="font-mono font-medium">{selected.item.risk_tier}</span>
+                <span className="font-mono font-medium">{formatCapabilityTag(selected.item.risk_tier, t)}</span>
               </div>
               <div className="col-span-2 flex flex-wrap items-center gap-1 pt-1">
                 <span className="text-muted-foreground">{t('capabilities.detail.channelsLabel')}:</span>
                 {selected.item.exposure_channels.map((ch) => (
                   <Badge key={ch} variant="secondary" className="text-[10px]">
-                    {ch}
+                    {formatCapabilityTag(ch, t)}
                   </Badge>
                 ))}
               </div>

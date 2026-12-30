@@ -406,7 +406,7 @@ export function XiaohongshuNoteStudio({
           } finally {
             URL.revokeObjectURL(url);
           }
-          toast.success(zh ? '已下载 CAP-14 治理型 ZIP 交付包' : 'Downloaded governed CAP-14 ZIP bundle');
+          toast.success(zh ? '已下载受治理 ZIP 交付包' : 'Downloaded governed ZIP bundle');
           setHandoffBusy(false);
           return;
         }

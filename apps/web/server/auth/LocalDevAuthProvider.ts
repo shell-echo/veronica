@@ -14,7 +14,7 @@ export const DEFAULT_DEV_PERSONAS: AuthPersonaHint[] = [
   {
     id: 'tenant-admin',
     label: 'Tenant Admin (Alice)',
-    description: 'Manage Acme BP03 Grants, B08 Governed Modules, Sessions & Audit Snapshots',
+    description: 'Manage Acme Agent Grants, Governed Modules, Sessions & Audit Snapshots',
     tenantId: 'acme',
     principalId: 'alice',
     badge: 'Tenant Admin',

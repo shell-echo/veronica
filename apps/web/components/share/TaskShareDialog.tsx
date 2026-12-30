@@ -292,6 +292,9 @@ export function TaskShareDialog({
 
       if (!res.ok) {
         const errCode = res.error || '';
+        const safetyDetail =
+          (errCode.split(':')[1] || '').replace(/\bbp\d+r\d+[-_]?/gi, '').trim() ||
+          (zh ? '未完整扫描的压缩内容' : 'uninspected compressed stream');
         setError(
           errCode.includes('disabled')
             ? zh
@@ -299,8 +302,8 @@ export function TaskShareDialog({
               : `Sharing is disabled by tenant policy (${errCode}). Ask an admin to enable it in Preview Policy.`
             : errCode.includes('share-item-bp03r3-blocked')
               ? zh
-                ? `该文件含压缩流或暂未展开的容器结构（${errCode.split(':')[1] || 'BP03R3'}），按安全策略仅支持「租户内可见」分享；请将可见性切换为「租户内可见」后重试。`
-                : `This file contains compressed or uninspected streams (${errCode.split(':')[1] || 'BP03R3'}) and cannot be shared via public link. Switch visibility to "Tenant Internal" and try again.`
+                ? `该文件含压缩流或未通过内容安全审查的内容（${safetyDetail}），按安全策略仅支持「租户内可见」分享；请将可见性切换为「租户内可见」后重试。`
+                : `This file contains uninspected or compressed content (${safetyDetail}) and cannot be shared via public link. Switch visibility to "Tenant Internal" and try again.`
               : `${zh ? '创建分享失败' : 'Failed to create share'}: ${errCode || res.status}`,
         );
         return;
@@ -707,8 +710,8 @@ export function TaskShareDialog({
                                 <div className="rounded border border-dashed py-2 text-center text-[10.5px] text-muted-foreground">
                                   {s.state !== 'active' && auditData.summary.revoked_hit_count > 0
                                     ? zh
-                                      ? `该分享已撤销并按 BP03R2 擦除可识别访客日志（撤回后命中计数：${auditData.summary.revoked_hit_count}）。`
-                                      : `Share revoked; identifiable visitor logs purged per BP03R2 (post-revoke hits: ${auditData.summary.revoked_hit_count}).`
+                                      ? `该分享已撤销并已彻底擦除可识别访客日志（撤回后命中计数：${auditData.summary.revoked_hit_count}）。`
+                                      : `Share revoked; identifiable visitor logs permanently purged (post-revoke hits: ${auditData.summary.revoked_hit_count}).`
                                     : zh
                                       ? '暂无访问日志记录。'
                                       : 'No access log entries yet.'}

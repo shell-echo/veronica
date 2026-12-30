@@ -373,8 +373,11 @@ export function AnnotationsDrawer({
             </button>
           ))}
         </div>
-        <span className="font-mono text-[9.5px] text-muted-foreground" title="BP03R2">
-          BP03R2
+        <span
+          className="font-mono text-[9.5px] text-muted-foreground"
+          title={zh ? '加密存储并支持会话彻底擦除' : 'Encrypted storage with verified session erasure'}
+        >
+          {zh ? '加密存储' : 'Encrypted'}
         </span>
       </div>
 

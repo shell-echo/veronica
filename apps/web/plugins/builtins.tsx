@@ -62,7 +62,7 @@ const governedToolResultRenderer: ToolResultRenderer = {
 export const builtinGovernancePlugin: StudioPlugin = {
   id: 'builtin.governance',
   name: 'Built-in Governance Renderers',
-  description: 'Structured cards and compliance review skill for Veronica B08 governed module tool outputs.',
+  description: 'Structured cards and compliance review skill for Veronica governed module tool outputs.',
   skills: [
     {
       id: 'skill.governance.audit',

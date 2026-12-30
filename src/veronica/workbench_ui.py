@@ -462,7 +462,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       <div class="brand-mark" aria-hidden="true">V</div>
       <div>
         <h1 data-i18n="title">Veronica Governed Agent &amp; Operator Workbench</h1>
-        <div class="subtitle" data-i18n="subtitle"><span class="brand-dot" id="healthDot"></span>Zero-CDN · Strict CSP · In-Memory Auth Only · BP03/B08/BP03R2 Live Control Plane</div>
+        <div class="subtitle" data-i18n="subtitle"><span class="brand-dot" id="healthDot"></span>Zero-CDN · Strict CSP · In-Memory Auth Only · Grants, Modules &amp; Erasure Live Control Plane</div>
       </div>
     </div>
     <div class="status-pills">
@@ -498,20 +498,20 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
   </section>
 
   <main>
-    <!-- Panel 1: RBAC & B08 Governed Modules -->
-    <section class="card span-5" aria-label="B08 Governed Modules and RBAC">
+    <!-- Panel 1: RBAC & Governed Modules -->
+    <section class="card span-5" aria-label="Governed Modules and RBAC">
       <div class="card-head">
-        <h2 data-i18n="hModules">B08 Governed Modules &amp; Caller RBAC</h2>
+        <h2 data-i18n="hModules">Governed Modules &amp; Caller RBAC</h2>
         <button class="small" id="refreshModulesBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="row-meta" id="rbacPermsBox">Permissions: --</div>
       <div class="list" id="modulesList"></div>
     </section>
 
-    <!-- Panel 2: BP03 Grants & Live Remaining Budget -->
-    <section class="card span-7" aria-label="BP03 Agent Grants">
+    <!-- Panel 2: Agent Grants & Live Remaining Budget -->
+    <section class="card span-7" aria-label="Agent Grants">
       <div class="card-head">
-        <h2 data-i18n="hGrants">BP03 Grants &amp; Live Remaining Budget</h2>
+        <h2 data-i18n="hGrants">Agent Grants &amp; Live Remaining Budget</h2>
         <button class="small" id="refreshGrantsBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="inline-form">
@@ -536,10 +536,10 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       <div class="list" id="grantsList"></div>
     </section>
 
-    <!-- Panel 3: Persistent Multi-Turn Sessions & BP03R2 Erasure -->
+    <!-- Panel 3: Persistent Multi-Turn Sessions & Verified Erasure -->
     <section class="card span-4" aria-label="Persistent Agent Sessions">
       <div class="card-head">
-        <h2 data-i18n="hSessions">BP01 Sessions &amp; BP03R2 Erase</h2>
+        <h2 data-i18n="hSessions">Sessions &amp; Verified Erasure</h2>
         <button class="small" id="refreshSessionsBtn" type="button" data-i18n="btnRefresh">Refresh</button>
       </div>
       <div class="inline-form">
@@ -558,7 +558,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       </div>
       <div class="actions">
         <button class="primary" id="createSessionBtn" type="button" data-i18n="btnCreateSession">Create Session</button>
-        <button class="danger" id="eraseSessionBtn" type="button" data-i18n="btnEraseSession">BP03R2 Erase Selected</button>
+        <button class="danger" id="eraseSessionBtn" type="button" data-i18n="btnEraseSession">Erase Selected Session</button>
       </div>
       <div class="inline-form">
         <div class="field">
@@ -570,14 +570,14 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       <div class="list" id="sessionsList"></div>
     </section>
 
-    <!-- Panel 4: Multi-Turn Governed Agent Chat & B08 Tool Calling -->
+    <!-- Panel 4: Multi-Turn Governed Agent Chat & Governed Tool Calling -->
     <section class="card span-8" aria-label="Governed Agent Turn Workbench">
       <div class="card-head">
         <h2 id="activeSessionHeading">Active Session: (none selected)</h2>
         <span class="pill" id="activeSessionStatePill">state: --</span>
       </div>
       <div class="chat-box" id="chatStream"></div>
-      <div class="tool-checks" aria-label="Governed B08 Tools">
+      <div class="tool-checks" aria-label="Governed Module Tools">
         <label><input type="checkbox" class="toolChk" value="echo_governed_module" checked /> echo_governed_module</label>
         <label><input type="checkbox" class="toolChk" value="workspace_search_module" checked /> workspace_search_module</label>
         <label><input type="checkbox" class="toolChk" value="json_policy_eval_module" checked /> json_policy_eval_module</label>
@@ -668,7 +668,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       var TOOL_SCHEMAS = {
         echo_governed_module: {
           name: 'echo_governed_module',
-          description: 'Governed B08 echo verification module.',
+          description: 'Governed echo verification module.',
           parameters: { type: 'object', properties: { message: { type: 'string' } }, required: ['message'] }
         },
         workspace_search_module: {
@@ -918,7 +918,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           return;
         }
         if (res.data.grants.length === 0) {
-          container.appendChild(makeEl('div', 'row-meta', 'No BP03 grants issued yet for this caller.'));
+          container.appendChild(makeEl('div', 'row-meta', 'No agent grants issued yet for this caller.'));
           return;
         }
         res.data.grants.forEach(function (g) {
@@ -1039,7 +1039,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         }
         if (d.state !== 'active') {
           var tomb = makeEl('div', 'msg tool');
-          tomb.appendChild(makeEl('div', 'msg-role', 'BP03R2 IMMUTABLE DELETION TOMBSTONE'));
+          tomb.appendChild(makeEl('div', 'msg-role', 'VERIFIED IMMUTABLE DELETION TOMBSTONE'));
           tomb.appendChild(makeEl('div', '',
             'Messages physically erased: ' + d.erased_message_count +
             '\\nDeleted by: ' + (d.deleted_by_principal_id || 'unknown') +
@@ -1141,9 +1141,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         var ids = callerIds();
         var t = encodeURIComponent(ids.tenant);
         var sid = encodeURIComponent(state.activeSessionId);
-        var r = await apiCall('DELETE', '/v1/tenants/' + t + '/agent/sessions/' + sid, { reason: 'workbench-bp03r2-erasure' }, true);
+        var r = await apiCall('DELETE', '/v1/tenants/' + t + '/agent/sessions/' + sid, { reason: 'workbench-verified-erasure' }, true);
         if (r.ok) {
-          toast('BP03R2 erased session ' + state.activeSessionId + ' (tombstone recorded)');
+          toast('Erased session ' + state.activeSessionId + ' (deletion tombstone recorded)');
           await loadSessions();
           await loadActiveSession();
         } else {
@@ -1380,9 +1380,9 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         var openAiBase = origin + '/v1/tenants/' + t + '/openai/v1';
         var mcpHttp = origin + '/v1/tenants/' + t + '/mcp';
         $('openAiConnectSnippet').textContent =
-          '# OpenAI-compatible governed gateway (BP03 budget + RBAC + 3-store audit)\\n' +
+          '# OpenAI-compatible governed gateway (budget governance + RBAC + 3-store audit)\\n' +
           'base_url = ' + JSON.stringify(openAiBase) + '\\n' +
-          'api_key  = ' + JSON.stringify(grantId) + '  # BP03 grant_id via Authorization: Bearer\\n' +
+          'api_key  = ' + JSON.stringify(grantId) + '  # Agent grant_id via Authorization: Bearer\\n' +
           'default_headers = {\\n' +
           '  "X-Veronica-Tenant-Id": ' + JSON.stringify(tenant) + ',\\n' +
           '  "X-Veronica-Principal-Id": ' + JSON.stringify(principal) + '\\n' +
@@ -1441,15 +1441,15 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
       var UI_STRINGS = {
         en: {
           title: 'Veronica Governed Agent & Operator Workbench',
-          subtitle: 'Zero-CDN · Strict CSP · In-Memory Auth Only · BP03/B08/BP03R2 Live Control Plane',
+          subtitle: 'Zero-CDN · Strict CSP · In-Memory Auth Only · Grants, Modules & Erasure Live Control Plane',
           lblTenant: 'Tenant ID',
           lblPrincipal: 'Principal ID',
           lblHmac: 'Optional HMAC Secret (RAM Only, Never Stored)',
           btnConnect: 'Connect / Refresh All',
           btnOpenApi: 'Inspect /openapi.json',
-          hModules: 'B08 Governed Modules & Caller RBAC',
-          hGrants: 'BP03 Grants & Live Remaining Budget',
-          hSessions: 'BP01 Sessions & BP03R2 Erase',
+          hModules: 'Governed Modules & Caller RBAC',
+          hGrants: 'Agent Grants & Live Remaining Budget',
+          hSessions: 'Sessions & Verified Erasure',
           hAudit: 'Tamper-Evident Audit Snapshots & Offline Go/Python Witness',
           hExternal: 'Connect External Clients (OpenAI SDK & MCP JSON-RPC 2.0)',
           btnRefresh: 'Refresh',
@@ -1462,7 +1462,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           lblBoundGrant: 'Bound Grant ID',
           lblSysPrompt: 'System Prompt (Optional)',
           btnCreateSession: 'Create Session',
-          btnEraseSession: 'BP03R2 Erase Selected',
+          btnEraseSession: 'Erase Selected Session',
           lblBranch: 'Tree Branch Node',
           btnSwitchBranch: 'Switch Branch',
           lblModel: 'Model',
@@ -1487,15 +1487,15 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
         },
         zh: {
           title: 'Veronica 受治理 Agent 与诊断工作台',
-          subtitle: '零 CDN · 严格 CSP · 仅内存态认证 · BP03/B08/BP03R2 实时控制面',
+          subtitle: '零 CDN · 严格 CSP · 仅内存态认证 · 授权、受治理模块与会话擦除实时控制面',
           lblTenant: '租户 ID',
           lblPrincipal: '主体 ID',
           lblHmac: '可选 HMAC 密钥（仅内存态，绝不落盘）',
           btnConnect: '连接 / 全部刷新',
           btnOpenApi: '查看 /openapi.json',
-          hModules: 'B08 受治理模块与当前主体 RBAC',
-          hGrants: 'BP03 授权与实时剩余预算',
-          hSessions: 'BP01 会话与 BP03R2 擦除',
+          hModules: '受治理模块与当前主体 RBAC',
+          hGrants: 'Agent 授权与实时剩余预算',
+          hSessions: '会话与安全擦除',
           hAudit: '防篡改审计快照与离线 Go/Python 校验',
           hExternal: '接入外部客户端（OpenAI SDK 与 MCP JSON-RPC 2.0）',
           btnRefresh: '刷新',
@@ -1508,7 +1508,7 @@ _WORKBENCH_HTML = """<!DOCTYPE html>
           lblBoundGrant: '绑定授权 ID',
           lblSysPrompt: '系统提示词（可选）',
           btnCreateSession: '创建会话',
-          btnEraseSession: 'BP03R2 擦除所选会话',
+          btnEraseSession: '彻底擦除所选会话',
           lblBranch: '树形分支节点',
           btnSwitchBranch: '切换分支',
           lblModel: '模型',

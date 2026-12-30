@@ -64,11 +64,11 @@ export function WeChatSmilPreview({
         <span className="truncate font-medium tabular-nums">
           {viewportMode === 'mobile'
             ? zh
-              ? '手机 375px · Track-2 无脚本 SMIL 终检'
-              : 'Mobile 375px · Track-2 Scriptless SMIL Check'
+              ? '手机 375px · 无脚本安全沙箱 SMIL 终检'
+              : 'Mobile 375px · Scriptless Sandbox SMIL Check'
             : zh
-              ? 'PC 677px · Track-2 无脚本 SMIL 终检'
-              : 'PC 677px · Track-2 Scriptless SMIL Check'}
+              ? 'PC 677px · 无脚本安全沙箱 SMIL 终检'
+              : 'PC 677px · Scriptless Sandbox SMIL Check'}
         </span>
         <span className="shrink-0 font-mono text-[10px]">
           {darkMode ? (zh ? '暗黑 #191919' : 'Dark #191919') : zh ? '浅色 #ffffff' : 'Light #ffffff'}

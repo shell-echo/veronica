@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/sidebar';
 import {
   CapabilityDetailDialog,
+  formatCapabilityTag,
   type CapabilityDetailItem,
 } from '@/components/capabilities/CapabilityDetailDialog';
 import {
@@ -726,7 +727,7 @@ export function CapabilityHubClient({
             )}
           </div>
 
-          {/* TAB 1: Tools & Integrations (B08/MCP Tools + Execution Environments) */}
+          {/* TAB 1: Tools & Integrations (Governed Modules / MCP Tools + Execution Environments) */}
           {activeTab === 'tools' && (
             <div className="space-y-8">
               <section className="space-y-3">
@@ -775,11 +776,11 @@ export function CapabilityHubClient({
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {tool.exposure_channels.map((ch) => (
                             <Badge key={ch} variant="secondary" className="text-[10px]">
-                              {ch}
+                              {formatCapabilityTag(ch, t)}
                             </Badge>
                           ))}
                           <Badge variant="outline" className="text-[10px]">
-                            {tool.risk_tier}
+                            {formatCapabilityTag(tool.risk_tier, t)}
                           </Badge>
                           <span className="ml-auto text-[11px] font-medium text-primary">
                             {t('capabilities.detail.viewDetail')}
@@ -1110,7 +1111,7 @@ export function CapabilityHubClient({
                           <div className="min-w-0 flex-1">
                             <div className="truncate text-sm font-semibold">{pkg.name}</div>
                             <div className="truncate font-mono text-[11px] text-muted-foreground">
-                              v{pkg.version} · {pkg.source_kind}
+                              v{pkg.version} · {formatCapabilityTag(pkg.source_kind, t)}
                             </div>
                           </div>
                           <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(pkg.catalog_state))}>

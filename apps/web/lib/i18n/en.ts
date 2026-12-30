@@ -79,7 +79,7 @@ export const enMessages = {
   'login.persona.platform-admin.badge': 'Platform + Tenant',
   'login.persona.tenant-admin.label': 'Tenant Admin (Alice)',
   'login.persona.tenant-admin.desc':
-    'Manage Acme BP03 Grants, B08 Governed Modules, Sessions & Audit Snapshots',
+    'Manage Acme Agent Grants, Governed Modules, Sessions & Audit Snapshots',
   'login.persona.tenant-admin.badge': 'Tenant Admin',
   'login.persona.agent-operator.label': 'Agent Operator (Bob)',
   'login.persona.agent-operator.desc':
@@ -266,7 +266,7 @@ export const enMessages = {
   'workspace.sandbox.refresh': 'Refresh sandbox status',
   'workspace.sandbox.unconfiguredTitle': 'Default Security Sandbox (shell-echo/sandbox)',
   'workspace.sandbox.unconfiguredDesc':
-    'Start shell-echo/sandbox and configure the environment variable below to enable isolated container workspaces, hot-attached browser/desktop/IDE slots, and automatic BP03R2 erasure teardown.',
+    'Start shell-echo/sandbox and configure the environment variable below to enable isolated container workspaces, hot-attached browser/desktop/IDE slots, and automatic verified session erasure teardown.',
   'workspace.sandbox.notAttached': 'Not provisioned',
   'workspace.sandbox.running': 'Running',
   'workspace.sandbox.networkPolicyLabel': 'Network:',
@@ -422,8 +422,8 @@ export const enMessages = {
   'admin.tab.rbac': 'Dynamic RBAC Policies',
   'admin.tab.budget': 'Budget Recovery & Freeze',
   'admin.tab.audit': 'Platform Audit & Health',
-  'admin.tab.grants': 'BP03 Agent Grants',
-  'admin.tab.modules': 'B08 Governed Modules',
+  'admin.tab.grants': 'Agent Grants',
+  'admin.tab.modules': 'Governed Modules',
   'admin.tab.snapshots': 'Audit Snapshots & Export',
 
   // Control Plane: Tenants
@@ -498,7 +498,7 @@ export const enMessages = {
   'admin.rbac.saveBtn': 'Save Policy (expected_version={version})',
 
   // Control Plane: Budget Recovery
-  'admin.budget.title': 'BP03R1 Budget Recovery & Freeze Control',
+  'admin.budget.title': 'Budget Recovery & Freeze Control',
   'admin.budget.desc': 'Inspect active/unresolved reservations and unfreeze grants after verifying settlement evidence.',
   'admin.budget.loadBtn': 'Load Reservations',
   'admin.budget.freezeCard': 'Grant Freeze Override',
@@ -522,7 +522,7 @@ export const enMessages = {
   'admin.audit.colTime': 'Timestamp',
 
   // Tenant Plane: Grants, Modules, Snapshots
-  'admin.grants.title': 'BP03 Agent Grants ({tenant})',
+  'admin.grants.title': 'Agent Grants ({tenant})',
   'admin.grants.desc': 'Issue model allowlists and hard token budgets with atomic pre-call reservation enforcement.',
   'admin.grants.issueCard': 'Issue New Grant',
   'admin.grants.idPlaceholder': 'Grant ID',
@@ -535,7 +535,7 @@ export const enMessages = {
   'admin.grants.colAction': 'Action',
   'admin.grants.revoke': 'Revoke',
 
-  'admin.modules.title': 'B08 Governed Modules',
+  'admin.modules.title': 'Governed Modules',
   'admin.modules.desc': 'SHA-256 admitted built-in modules with subprocess isolation and instant cascading revocation.',
   'admin.modules.admit': 'Admit',
   'admin.modules.deprecate': 'Deprecate',
@@ -650,7 +650,7 @@ export const enMessages = {
   'admin.offerings.rulesEmpty': 'No auto-routing rules configured yet.',
   'admin.offerings.ruleEvalCard': 'Auto-Routing Rule Evaluator',
   'admin.offerings.ruleEvalDesc':
-    'Simulate deterministic rule matching and CT42 offering resolution for a request feature vector.',
+    'Simulate deterministic rule matching and dynamic model routing resolution for a request feature vector.',
   'admin.offerings.ruleEvalPromptCharsPlaceholder': 'Prompt chars (e.g. 5000)',
   'admin.offerings.ruleEvalHasToolsLabel': 'Request includes tools',
   'admin.offerings.ruleEvalBtn': 'Evaluate Rules',
@@ -714,11 +714,15 @@ export const enMessages = {
   'capabilities.skills.templatesDesc': 'Client-side prompt workflows registered in Studio plugins. Never auto-merged with backend skill packages.',
   'capabilities.skills.openInWorkspace': 'Open in Workspace',
   'capabilities.tools.heading': 'Governed Modules & MCP Projections',
-  'capabilities.tools.desc': 'Deduplicated view of B08 modules and their MCP tool projections. Each module is counted once.',
+  'capabilities.tools.desc': 'Deduplicated view of governed modules and their MCP tool projections. Each module is counted once.',
+  'capabilities.tag.governedModule': 'Governed Module',
+  'capabilities.tag.mcpProjection': 'MCP Projection',
+  'capabilities.tag.governed': 'Governed',
+  'capabilities.tag.backendSkillPackage': 'Governed Skill Package',
   'capabilities.sandboxes.connectionsHeading': 'Configured Sandbox Connections',
   'capabilities.sandboxes.connectionsDesc': 'Local governance projections and background health snapshots. Endpoint fencing proof is required before governed execution.',
   'capabilities.sandboxes.profilesHeading': 'Neutral Sandbox Capability Profiles',
-  'capabilities.sandboxes.profilesDesc': 'BP02-aligned neutral capability profiles decoupled from vendor-specific slots.',
+  'capabilities.sandboxes.profilesDesc': 'Vendor-neutral capability profiles decoupled from provider-specific slots.',
   'capabilities.sandboxes.fencingProven': 'Fencing Proven',
   'capabilities.sandboxes.fencingUnproven': 'No Fencing Proof',
   'capabilities.sandboxes.experimental': 'Experimental · Default Off',
@@ -812,11 +816,11 @@ export const enMessages = {
   'admin.capabilities.versionBadge': 'Entitlement v{version}',
   'admin.capabilities.unprovisionedBadge': 'Unprovisioned · Default Deny',
   'admin.capabilities.sandboxSection': 'Sandbox Execution Environments',
-  'admin.capabilities.sandboxSectionDesc': 'Controls whether this tenant may connect or execute inside Sandbox runtimes and which BP02 profiles are permitted.',
+  'admin.capabilities.sandboxSectionDesc': 'Controls whether this tenant may connect or execute inside Sandbox runtimes and which vendor-neutral capability profiles are permitted.',
   'admin.capabilities.maxConnections': 'Max Active Connections',
   'admin.capabilities.sandboxProfiles': 'Allowed Sandbox Profiles',
   'admin.capabilities.modulesAndSkillsSection': 'Modules & Backend Skill Packages',
-  'admin.capabilities.modulesAndSkillsDesc': 'Governed B08/MCP module allowlist and digest-verified backend skill packages.',
+  'admin.capabilities.modulesAndSkillsDesc': 'Governed module / MCP allowlist and digest-verified backend skill packages.',
   'admin.capabilities.allowCustomModules': 'Allow tenant-owned custom module admission',
   'admin.capabilities.allowedModules': 'Allowed Modules',
   'admin.capabilities.backendSkills': 'Allowed Backend Skill Packages',

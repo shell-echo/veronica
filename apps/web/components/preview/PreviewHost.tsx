@@ -1515,7 +1515,7 @@ export function PreviewHost({
               data-testid="preview-annotations-toggle"
               className="h-6 gap-1 px-2 text-[10px]"
               onClick={() => setAnnotationsOpen((v) => !v)}
-              title={zh ? '文档批注（BP03R2 加密）' : 'Encrypted Document Annotations'}
+              title={zh ? '文档批注（加密存储）' : 'Encrypted Document Annotations'}
             >
               <MessageSquareText className="size-2.5" />
               {zh ? '批注' : 'Notes'}

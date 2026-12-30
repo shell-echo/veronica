@@ -440,7 +440,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                 <div className="min-w-0">
                   <div className="text-[11.5px] font-medium">{zh ? '允许另存至外部存储' : 'Allow External Save-As'}</div>
                   <div className="text-[10px] text-muted-foreground">
-                    {zh ? '另存副本至对象存储 / 云盘（受 BP03R2 约束）' : 'Copy to Object Storage / Cloud FS (BP03R2)'}
+                    {zh ? '另存副本至对象存储 / 云盘（支持安全擦除与隐私隔离）' : 'Copy to Object Storage / Cloud FS (Verified Erasure)'}
                   </div>
                 </div>
                 <Switch
@@ -472,7 +472,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                   {zh ? '任务与产物对外分享治理（默认关闭）' : 'Task & Artifact External Sharing Governance (Fail-Closed)'}
                 </div>
                 <Badge variant="outline" className="text-[10px]">
-                  BP03R2 / BP03R3
+                  {zh ? '隐私隔离 · 内容安全审查' : 'Privacy Isolation · Content Safety'}
                 </Badge>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

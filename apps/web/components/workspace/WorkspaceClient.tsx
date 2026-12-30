@@ -4532,7 +4532,7 @@ export function WorkspaceClient({
           description:
             typeof mod?.description === 'string' && mod.description.trim()
               ? mod.description
-              : `Governed B08 module ${name}`,
+              : `Governed module ${name}`,
           parameters:
             mod?.input_schema && typeof mod.input_schema === 'object'
               ? mod.input_schema

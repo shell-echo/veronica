@@ -2,14 +2,12 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Eye,
   FileSpreadsheet,
   PlugZap,
   RefreshCw,
   RotateCcw,
   Save,
   ShieldAlert,
-  Stamp,
 } from 'lucide-react';
 import { apiJson } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -21,6 +19,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
+import { AdminSectionIcon, SectionIconBadge, StatusBadgeIcon } from '@/components/ui/semanticIcons';
 import { Switch } from '@/components/ui/switch';
 import {
   OFFICE_ENGINE_PROVIDERS,
@@ -303,36 +302,38 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
     <Card data-testid="preview-policy-card">
       <CardHeader className="pb-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 space-y-1">
-            <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-              <Eye className="size-4 text-primary" />
-              <span>{zh ? '预览与在线编辑策略配置' : 'Preview & Online Edit Policy'}</span>
-              {serverData && (
-                <Badge variant={serverData.source === 'app_override' ? 'default' : 'secondary'} className="text-[10px]">
-                  {serverData.source === 'app_override'
-                    ? zh
-                      ? '应用覆盖'
-                      : 'App Override'
-                    : serverData.source === 'tenant_default'
+          <div className="flex min-w-0 items-start gap-2.5">
+            <AdminSectionIcon section="preview" badged size="sm" />
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
+                <span>{zh ? '预览与在线编辑策略配置' : 'Preview & Online Edit Policy'}</span>
+                {serverData && (
+                  <Badge variant={serverData.source === 'app_override' ? 'default' : 'secondary'} className="text-[10px]">
+                    {serverData.source === 'app_override'
                       ? zh
-                        ? '租户默认'
-                        : 'Tenant Default'
-                      : zh
-                        ? '系统默认'
-                        : 'System Default'}
-                </Badge>
-              )}
-              {serverData && (
-                <span className="font-mono text-[10px] font-normal text-muted-foreground">
-                  v{serverData.scope_version}
-                </span>
-              )}
-            </CardTitle>
-            <CardDescription className="text-xs leading-relaxed">
-              {zh
-                ? '按租户默认与应用级（app_id）覆盖控制各格式的预览、在线编辑与下载开关、文件体积与页数预算、独立跨站交互 HTML 及外部存储另存开关。'
-                : 'Configure tenant defaults and app-level overrides for per-format preview/edit/download permissions, size/page ceilings, interactive HTML, and external save-as.'}
-            </CardDescription>
+                        ? '应用覆盖'
+                        : 'App Override'
+                      : serverData.source === 'tenant_default'
+                        ? zh
+                          ? '租户默认'
+                          : 'Tenant Default'
+                        : zh
+                          ? '系统默认'
+                          : 'System Default'}
+                  </Badge>
+                )}
+                {serverData && (
+                  <span className="font-mono text-[10px] font-normal text-muted-foreground tabular-nums">
+                    v{serverData.scope_version}
+                  </span>
+                )}
+              </CardTitle>
+              <CardDescription className="text-xs leading-relaxed">
+                {zh
+                  ? '按租户默认与应用级（app_id）覆盖控制各格式的预览、在线编辑与下载开关、文件体积与页数预算、独立跨站交互 HTML 及外部存储另存开关。'
+                  : 'Configure tenant defaults and app-level overrides for per-format preview/edit/download permissions, size/page ceilings, interactive HTML, and external save-as.'}
+              </CardDescription>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5">
@@ -467,13 +468,23 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
 
             {/* External Task & Artifact Sharing Governance */}
             <div className="space-y-2.5 rounded-xl border border-border/70 bg-muted/15 p-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="text-xs font-medium">
-                  {zh ? '任务与产物对外分享治理（默认关闭）' : 'Task & Artifact External Sharing Governance (Fail-Closed)'}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                  <AdminSectionIcon section="share" badged size="sm" />
+                  <span>{zh ? '任务与产物对外分享治理（默认关闭）' : 'Task & Artifact External Sharing Governance (Fail-Closed)'}</span>
                 </div>
-                <Badge variant="outline" className="text-[10px]">
-                  {zh ? '隐私隔离 · 内容安全审查' : 'Privacy Isolation · Content Safety'}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant={draft.allow_external_share ? 'success' : 'outline'} className="text-[10px]">
+                    <StatusBadgeIcon
+                      status={draft.allow_external_share ? 'enabled' : 'disabled'}
+                      className="size-3 shrink-0"
+                    />
+                    {draft.allow_external_share ? (zh ? '已启用' : 'Enabled') : zh ? '已关闭' : 'Disabled'}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px]">
+                    {zh ? '隐私隔离 · 内容安全审查' : 'Privacy Isolation · Content Safety'}
+                  </Badge>
+                </div>
               </div>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="flex items-center justify-between gap-2 rounded-lg border bg-background/70 px-3 py-2">
@@ -560,11 +571,15 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
             {/* Dynamic Anti-Leak Watermark Governance */}
             <div data-testid="watermark-policy-section" className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-medium">
-                  <Stamp className="size-3.5 text-primary" />
+                <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                  <AdminSectionIcon section="watermark" badged size="sm" />
                   <span>{zh ? '防泄密动态水印（每次请求实时签发）' : 'Dynamic Anti-Leak Watermark (Per-Request)'}</span>
                 </div>
-                <Badge variant={watermarkPolicy.enabled ? 'default' : 'outline'} className="text-[10px]">
+                <Badge variant={watermarkPolicy.enabled ? 'success' : 'outline'} className="text-[10px]">
+                  <StatusBadgeIcon
+                    status={watermarkPolicy.enabled ? 'enabled' : 'disabled'}
+                    className="size-3 shrink-0"
+                  />
                   {watermarkPolicy.enabled ? (zh ? '已启用' : 'Enabled') : zh ? '已关闭' : 'Disabled'}
                 </Badge>
               </div>
@@ -649,7 +664,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <Label className="text-[11px]">{zh ? '不透明度' : 'Opacity'}</Label>
-                        <span className="font-mono text-[10.5px] text-muted-foreground">
+                        <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
                           {Math.round(watermarkPolicy.opacity * 100)}%
                         </span>
                       </div>
@@ -672,7 +687,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                     <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px]">
                         <Label className="text-[11px]">{zh ? '倾斜角度' : 'Angle'}</Label>
-                        <span className="font-mono text-[10.5px] text-muted-foreground">
+                        <span className="font-mono text-[10.5px] text-muted-foreground tabular-nums">
                           {watermarkPolicy.angle_deg}°
                         </span>
                       </div>
@@ -738,19 +753,26 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
             {/* Boundary-4 Pluggable Office Engine Governance */}
             <div data-testid="office-engine-governance" className="space-y-3 rounded-xl border border-border/70 bg-muted/15 p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs font-medium">
-                  <FileSpreadsheet className="size-3.5 text-primary" />
+                <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                  <SectionIconBadge
+                    tone="blue"
+                    size="sm"
+                    icon={<FileSpreadsheet className="size-3.5 shrink-0" aria-hidden="true" />}
+                  />
                   <span>{zh ? 'Boundary-4 专业 Office 引擎治理（WOPI / ONLYOFFICE / WPS）' : 'Boundary-4 Office Engine Governance (WOPI / ONLYOFFICE / WPS)'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   {probeResult && (
                     <Badge
-                      variant={probeResult.ok ? 'default' : 'destructive'}
+                      variant={probeResult.ok ? 'success' : 'destructive'}
                       className="max-w-[240px] truncate text-[10px]"
                       title={probeResult.detail}
                     >
-                      {probeResult.ok ? 'OK: ' : 'ERR: '}
-                      {probeResult.detail}
+                      <StatusBadgeIcon status={probeResult.ok ? 'healthy' : 'error'} className="size-3 shrink-0" />
+                      <span className="truncate">
+                        {probeResult.ok ? 'OK: ' : 'ERR: '}
+                        {probeResult.detail}
+                      </span>
                     </Badge>
                   )}
                   <Button

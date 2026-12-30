@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Plus, Puzzle, RefreshCw, Sparkles } from 'lucide-react';
+import { Plus, Puzzle, RefreshCw } from 'lucide-react';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -7,6 +7,13 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  AdminSectionIcon,
+  ExtensionVisualIcon,
+  SectionIconBadge,
+  SkillVisualIcon,
+  StatusBadgeIcon,
+} from '@/components/ui/semanticIcons';
 import { TenantCapabilityEditorDialog } from '@/components/capabilities/TenantCapabilityEditorDialog';
 import {
   type DeclarativeExtensionSpec,
@@ -84,13 +91,16 @@ export function TenantCapabilitiesPanel({
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <AdminSectionIcon section="capabilities" badged size="sm" />
           <Badge variant={skillsCeilingEnabled ? 'secondary' : 'outline'}>
+            <StatusBadgeIcon status={skillsCeilingEnabled ? 'enabled' : 'disabled'} className="size-3 shrink-0" />
             {locale === 'zh-CN' ? '自定义技能配额' : 'Custom Skills'}:{' '}
             <span className="ml-1 font-mono tabular-nums">
               {skillDefs.length} / {defs?.ceilings?.max_tenant_custom_skills ?? 0}
             </span>
           </Badge>
           <Badge variant={extsCeilingEnabled ? 'secondary' : 'outline'}>
+            <StatusBadgeIcon status={extsCeilingEnabled ? 'enabled' : 'disabled'} className="size-3 shrink-0" />
             {locale === 'zh-CN' ? '自定义扩展配额' : 'Custom Extensions'}:{' '}
             <span className="ml-1 font-mono tabular-nums">
               {extDefs.length} / {defs?.ceilings?.max_tenant_custom_extensions ?? 0}
@@ -105,7 +115,7 @@ export function TenantCapabilitiesPanel({
           onClick={() => void loadDefinitions()}
           className="h-7 gap-1.5 text-xs"
         >
-          <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+          <RefreshCw className={cn('size-3.5 shrink-0', loading && 'animate-spin')} />
           <span>{t('common.refresh')}</span>
         </Button>
       </div>
@@ -114,12 +124,12 @@ export function TenantCapabilitiesPanel({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Sparkles className="size-4 text-primary" />
-                {t('capabilities.skills.tenantHeading')}
-              </CardTitle>
-              <CardDescription className="text-xs">{t('capabilities.skills.tenantDesc')}</CardDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <SkillVisualIcon category="general" badged size="sm" />
+              <div className="min-w-0">
+                <CardTitle className="text-sm">{t('capabilities.skills.tenantHeading')}</CardTitle>
+                <CardDescription className="text-xs">{t('capabilities.skills.tenantDesc')}</CardDescription>
+              </div>
             </div>
             {canManage && skillsCeilingEnabled && (
               <Button
@@ -128,7 +138,7 @@ export function TenantCapabilitiesPanel({
                 className="h-7 gap-1.5 text-xs"
                 onClick={() => setEditorState({ open: true, kind: 'skill', resourceId: null })}
               >
-                <Plus className="size-3.5" />
+                <Plus className="size-3.5 shrink-0" />
                 {t('capabilities.editor.newSkillBtn')}
               </Button>
             )}
@@ -156,15 +166,33 @@ export function TenantCapabilitiesPanel({
                     className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/20"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">
-                          {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
-                        </div>
-                        <div className="truncate font-mono text-[11px] text-muted-foreground">
-                          {spec?.slash_command || def.resource_id} · {def.active_revision_id ?? def.latest_revision_id}
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <SkillVisualIcon
+                          skillId={def.resource_id}
+                          category={spec?.category}
+                          badged
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">
+                            {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
+                          </div>
+                          <div className="truncate font-mono text-[11px] text-muted-foreground">
+                            {spec?.slash_command || def.resource_id} · {def.active_revision_id ?? def.latest_revision_id}
+                          </div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">
+                      <Badge
+                        variant={
+                          def.state === 'active'
+                            ? 'success'
+                            : def.state === 'draft'
+                              ? 'warning'
+                              : 'outline'
+                        }
+                        className="shrink-0 text-[10px]"
+                      >
+                        <StatusBadgeIcon status={def.state} className="size-3 shrink-0" />
                         {t(`capabilities.editor.state.${def.state}` as Parameters<typeof t>[0])}
                       </Badge>
                     </div>
@@ -185,12 +213,16 @@ export function TenantCapabilitiesPanel({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <Puzzle className="size-4 text-primary" />
-                {t('capabilities.extensions.tenantHeading')}
-              </CardTitle>
-              <CardDescription className="text-xs">{t('capabilities.extensions.tenantDesc')}</CardDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <SectionIconBadge
+                tone="violet"
+                size="sm"
+                icon={<Puzzle className="size-3.5 shrink-0" aria-hidden="true" />}
+              />
+              <div className="min-w-0">
+                <CardTitle className="text-sm">{t('capabilities.extensions.tenantHeading')}</CardTitle>
+                <CardDescription className="text-xs">{t('capabilities.extensions.tenantDesc')}</CardDescription>
+              </div>
             </div>
             {canManage && extsCeilingEnabled && (
               <Button
@@ -199,7 +231,7 @@ export function TenantCapabilitiesPanel({
                 className="h-7 gap-1.5 text-xs"
                 onClick={() => setEditorState({ open: true, kind: 'extension', resourceId: null })}
               >
-                <Plus className="size-3.5" />
+                <Plus className="size-3.5 shrink-0" />
                 {t('capabilities.editor.newExtBtn')}
               </Button>
             )}
@@ -229,16 +261,34 @@ export function TenantCapabilitiesPanel({
                     className="flex min-w-0 cursor-pointer flex-col gap-2 overflow-hidden rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/20"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold">
-                          {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
-                        </div>
-                        <div className="truncate font-mono text-[11px] text-muted-foreground">
-                          {def.resource_id} · {spec?.surface ?? 'declarative'} ·{' '}
-                          {def.active_revision_id ?? def.latest_revision_id}
+                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+                        <ExtensionVisualIcon
+                          extensionId={def.resource_id}
+                          category={spec?.match_skill_categories?.[0]}
+                          badged
+                          size="sm"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold">
+                            {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
+                          </div>
+                          <div className="truncate font-mono text-[11px] text-muted-foreground">
+                            {def.resource_id} · {spec?.surface ?? 'declarative'} ·{' '}
+                            {def.active_revision_id ?? def.latest_revision_id}
+                          </div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="shrink-0 text-[10px]">
+                      <Badge
+                        variant={
+                          def.state === 'active'
+                            ? 'success'
+                            : def.state === 'draft'
+                              ? 'warning'
+                              : 'outline'
+                        }
+                        className="shrink-0 text-[10px]"
+                      >
+                        <StatusBadgeIcon status={def.state} className="size-3 shrink-0" />
                         {t(`capabilities.editor.state.${def.state}` as Parameters<typeof t>[0])}
                       </Badge>
                     </div>

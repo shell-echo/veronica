@@ -1,12 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AppWindow,
   ExternalLink,
   Plus,
+  Puzzle,
   RefreshCw,
   Save,
-  ShieldCheck,
-  Sliders,
 } from 'lucide-react';
 import {
   createEmptyUiCapabilityManifest,
@@ -25,6 +23,15 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
+import {
+  AdminSectionIcon,
+  CapabilityProfileIcon,
+  ExtensionVisualIcon,
+  GovernedModuleIcon,
+  SectionIconBadge,
+  SkillVisualIcon,
+  StatusBadgeIcon,
+} from '@/components/ui/semanticIcons';
 import { Switch } from '@/components/ui/switch';
 import { SandboxInteractionPolicyCard } from '@/components/admin/SandboxInteractionPolicyCard';
 
@@ -390,15 +397,18 @@ export function PlatformEntitlementsPanel({
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-                <Sliders className="size-4 text-primary" />
-                {t('admin.capabilities.targetTenant')}
-              </CardTitle>
-              <CardDescription className="text-xs">{t('admin.capabilities.strictDenyHint')}</CardDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <AdminSectionIcon section="capabilities" badged size="sm" />
+              <div className="min-w-0">
+                <CardTitle className="text-sm font-semibold">
+                  {t('admin.capabilities.targetTenant')}
+                </CardTitle>
+                <CardDescription className="text-xs">{t('admin.capabilities.strictDenyHint')}</CardDescription>
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant={provisioned ? 'default' : 'outline'}>
+              <Badge variant={provisioned ? 'success' : 'outline'}>
+                <StatusBadgeIcon status={provisioned ? 'active' : 'draft'} className="size-3 shrink-0" />
                 {provisioned
                   ? t('admin.capabilities.versionBadge', { version: String(version) })
                   : t('admin.capabilities.unprovisionedBadge')}
@@ -443,9 +453,12 @@ export function PlatformEntitlementsPanel({
           <Card>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="text-sm">{t('admin.capabilities.sandboxSection')}</CardTitle>
-                  <CardDescription className="text-xs">{t('admin.capabilities.sandboxSectionDesc')}</CardDescription>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AdminSectionIcon section="sandboxes" badged size="sm" />
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm">{t('admin.capabilities.sandboxSection')}</CardTitle>
+                    <CardDescription className="text-xs">{t('admin.capabilities.sandboxSectionDesc')}</CardDescription>
+                  </div>
                 </div>
                 <Switch
                   checked={sandboxEnabled}
@@ -514,6 +527,10 @@ export function PlatformEntitlementsPanel({
                           checked={checked}
                           onChange={() => setAllowedProfiles((prev) => toggleInList(prev, prof.canonical_ref))}
                         />
+                        <CapabilityProfileIcon
+                          profileId={prof.alias || prof.canonical_ref}
+                          className="size-3.5 shrink-0"
+                        />
                         <span className="truncate font-mono text-[11px]">{prof.alias}</span>
                         {!prof.default_enabled && (
                           <Badge variant="outline" className="ml-auto text-[9px]">
@@ -531,8 +548,13 @@ export function PlatformEntitlementsPanel({
           {/* 2. Modules & Backend Skills */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">{t('admin.capabilities.modulesAndSkillsSection')}</CardTitle>
-              <CardDescription className="text-xs">{t('admin.capabilities.modulesAndSkillsDesc')}</CardDescription>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <AdminSectionIcon section="modules" badged size="sm" />
+                <div className="min-w-0">
+                  <CardTitle className="text-sm">{t('admin.capabilities.modulesAndSkillsSection')}</CardTitle>
+                  <CardDescription className="text-xs">{t('admin.capabilities.modulesAndSkillsDesc')}</CardDescription>
+                </div>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between rounded-lg border p-2.5">
@@ -632,6 +654,7 @@ export function PlatformEntitlementsPanel({
                           checked={allowedModules.includes(mid)}
                           onChange={() => setAllowedModules((prev) => toggleInList(prev, mid))}
                         />
+                        <GovernedModuleIcon moduleId={mid} className="size-3.5 shrink-0" />
                         <span className="truncate font-mono text-[11px]">{mid}</span>
                       </label>
                     ))}
@@ -670,6 +693,7 @@ export function PlatformEntitlementsPanel({
                           checked={allowedSkillPackages.includes(pkg)}
                           onChange={() => setAllowedSkillPackages((prev) => toggleInList(prev, pkg))}
                         />
+                        <SkillVisualIcon skillId={pkg} className="size-3.5 shrink-0" />
                         <span className="truncate font-mono text-[11px]">{pkg}</span>
                       </label>
                     ))}
@@ -682,13 +706,16 @@ export function PlatformEntitlementsPanel({
           {/* 3. Frontend Workspace Skills */}
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-sm">{t('admin.capabilities.uiSkillsSection')}</CardTitle>
-                  <CardDescription className="text-xs">{t('admin.capabilities.uiSkillsDesc')}</CardDescription>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <SkillVisualIcon category="general" badged size="sm" />
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm">{t('admin.capabilities.uiSkillsSection')}</CardTitle>
+                    <CardDescription className="text-xs">{t('admin.capabilities.uiSkillsDesc')}</CardDescription>
+                  </div>
                 </div>
                 {canWrite && (
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiSkills(allUiSkillIds)}>
                       {t('admin.capabilities.selectAll')}
                     </Button>
@@ -712,6 +739,11 @@ export function PlatformEntitlementsPanel({
                         disabled={!canWrite}
                         checked={allowedUiSkills.includes(sk.id)}
                         onChange={() => setAllowedUiSkills((prev) => toggleInList(prev, sk.id))}
+                      />
+                      <SkillVisualIcon
+                        skillId={sk.id}
+                        category={'category' in sk ? sk.category : undefined}
+                        className="size-3.5 shrink-0"
                       />
                       <span className="truncate">{resolveManifestLocalizedText(sk.name, locale)}</span>
                       {sk.slash_command && (
@@ -754,13 +786,20 @@ export function PlatformEntitlementsPanel({
           {/* 4. Frontend Studio Extensions */}
           <Card>
             <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <CardTitle className="text-sm">{t('admin.capabilities.uiExtensionsSection')}</CardTitle>
-                  <CardDescription className="text-xs">{t('admin.capabilities.uiExtensionsDesc')}</CardDescription>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <SectionIconBadge
+                    tone="violet"
+                    size="sm"
+                    icon={<Puzzle className="size-3.5 shrink-0" aria-hidden="true" />}
+                  />
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm">{t('admin.capabilities.uiExtensionsSection')}</CardTitle>
+                    <CardDescription className="text-xs">{t('admin.capabilities.uiExtensionsDesc')}</CardDescription>
+                  </div>
                 </div>
                 {canWrite && (
-                  <div className="flex gap-1">
+                  <div className="flex shrink-0 gap-1">
                     <Button type="button" size="xs" variant="ghost" onClick={() => setAllowedUiExtensions(allUiExtIds)}>
                       {t('admin.capabilities.selectAll')}
                     </Button>
@@ -785,6 +824,7 @@ export function PlatformEntitlementsPanel({
                         checked={allowedUiExtensions.includes(pl.id)}
                         onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
                       />
+                      <ExtensionVisualIcon extensionId={pl.id} className="size-3.5 shrink-0" />
                       <span className="truncate font-medium">{pl.name}</span>
                       <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{pl.id}</span>
                     </label>
@@ -1128,57 +1168,63 @@ export function TenantApplicationsPanel({
         <Card>
           <CardHeader className="pb-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <ShieldCheck className="size-4 text-primary" />
-                {t('admin.applications.ceilingHeading')}
-              </CardTitle>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <AdminSectionIcon section="security" badged size="sm" />
+                <div className="min-w-0">
+                  <CardTitle className="text-sm">{t('admin.applications.ceilingHeading')}</CardTitle>
+                  <CardDescription className="text-xs">{t('admin.applications.ceilingDesc')}</CardDescription>
+                </div>
+              </div>
               <Button type="button" size="xs" variant="outline" disabled={loading} onClick={() => void loadApplications()}>
-                <RefreshCw className={loading ? 'size-3 animate-spin' : 'size-3'} />
+                <RefreshCw className={loading ? 'size-3 shrink-0 animate-spin' : 'size-3 shrink-0'} />
               </Button>
             </div>
-            <CardDescription className="text-xs">{t('admin.applications.ceilingDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2 text-xs">
-            <Badge variant={ent.sandbox_enabled ? 'default' : 'outline'}>
+            <Badge variant={ent.sandbox_enabled ? 'success' : 'outline'}>
+              <StatusBadgeIcon status={ent.sandbox_enabled ? 'active' : 'disabled'} className="size-3 shrink-0" />
               Sandbox: {ent.sandbox_enabled ? `${entitledProfiles.length} profiles` : 'OFF'}
             </Badge>
-            <Badge variant="secondary">UI Skills: {entitledUiSkills.length}</Badge>
-            <Badge variant="secondary">UI Extensions: {entitledUiExts.length}</Badge>
-            <Badge variant="secondary">Modules: {catalogModules.length}</Badge>
-            <Badge variant="outline">Entitlement v{ent.entitlement_version}</Badge>
+            <Badge variant="secondary" className="tabular-nums">UI Skills: {entitledUiSkills.length}</Badge>
+            <Badge variant="secondary" className="tabular-nums">UI Extensions: {entitledUiExts.length}</Badge>
+            <Badge variant="secondary" className="tabular-nums">Modules: {catalogModules.length}</Badge>
+            <Badge variant="outline" className="tabular-nums">Entitlement v{ent.entitlement_version}</Badge>
           </CardContent>
         </Card>
       )}
 
       <div className="grid gap-3 md:grid-cols-2">
         {(data?.applications ?? []).map((app) => (
-          <Card key={app.app_id}>
+          <Card key={app.app_id} className="min-w-0 overflow-hidden">
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <CardTitle className="flex items-center gap-2 text-sm">
-                    <AppWindow className="size-4 text-primary" />
-                    {app.display_name}
-                  </CardTitle>
-                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                    {app.app_id} · v{app.version}
+                <div className="flex min-w-0 items-start gap-2.5">
+                  <AdminSectionIcon section="applications" badged size="sm" />
+                  <div className="min-w-0">
+                    <CardTitle className="truncate text-sm">{app.display_name}</CardTitle>
+                    <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                      {app.app_id} · v{app.version}
+                    </div>
                   </div>
                 </div>
-                <Badge variant={app.state === 'active' ? 'default' : 'outline'}>{app.state}</Badge>
+                <Badge variant={app.state === 'active' ? 'success' : 'outline'} className="shrink-0">
+                  <StatusBadgeIcon status={app.state} className="size-3 shrink-0" />
+                  {app.state}
+                </Badge>
               </div>
               {app.description && <CardDescription className="text-xs">{app.description}</CardDescription>}
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-1.5 text-[11px]">
-                <Badge variant="secondary">sandbox: {app.allowed_sandbox_profiles.length}</Badge>
-                <Badge variant="secondary">modules: {app.allowed_module_ids.length}</Badge>
-                <Badge variant="secondary">ui skills: {app.allowed_ui_skills.length}</Badge>
-                <Badge variant="secondary">extensions: {app.allowed_ui_extensions.length}</Badge>
+                <Badge variant="secondary" className="tabular-nums">sandbox: {app.allowed_sandbox_profiles.length}</Badge>
+                <Badge variant="secondary" className="tabular-nums">modules: {app.allowed_module_ids.length}</Badge>
+                <Badge variant="secondary" className="tabular-nums">ui skills: {app.allowed_ui_skills.length}</Badge>
+                <Badge variant="secondary" className="tabular-nums">extensions: {app.allowed_ui_extensions.length}</Badge>
                 {(app.allowed_tenant_skills?.length ?? 0) > 0 && (
-                  <Badge variant="outline">tenant skills: {app.allowed_tenant_skills?.length}</Badge>
+                  <Badge variant="outline" className="tabular-nums">tenant skills: {app.allowed_tenant_skills?.length}</Badge>
                 )}
                 {(app.allowed_tenant_extensions?.length ?? 0) > 0 && (
-                  <Badge variant="outline">tenant ext: {app.allowed_tenant_extensions?.length}</Badge>
+                  <Badge variant="outline" className="tabular-nums">tenant ext: {app.allowed_tenant_extensions?.length}</Badge>
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t pt-2.5">
@@ -1189,7 +1235,7 @@ export function TenantApplicationsPanel({
                       className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                       {t('admin.applications.openWorkspace')}
-                      <ExternalLink className="size-3" />
+                      <ExternalLink className="size-3 shrink-0" />
                     </a>
                     <a
                       href={`/capabilities?app=${encodeURIComponent(app.app_id)}`}
@@ -1218,15 +1264,17 @@ export function TenantApplicationsPanel({
       {canManage && (
         <Card>
           <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <Plus className="size-4 text-primary" />
-                  {editingVersion > 0
-                    ? t('admin.applications.editHeading', { id: appId })
-                    : t('admin.applications.createHeading')}
-                </CardTitle>
-                <CardDescription className="text-xs">{t('admin.applications.formDesc')}</CardDescription>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <AdminSectionIcon section="applications" badged size="sm" />
+                <div className="min-w-0">
+                  <CardTitle className="text-sm">
+                    {editingVersion > 0
+                      ? t('admin.applications.editHeading', { id: appId })
+                      : t('admin.applications.createHeading')}
+                  </CardTitle>
+                  <CardDescription className="text-xs">{t('admin.applications.formDesc')}</CardDescription>
+                </div>
               </div>
               {editingVersion > 0 && (
                 <Button type="button" size="xs" variant="ghost" onClick={startNew}>
@@ -1276,12 +1324,13 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.sandboxProfiles')}</span>
                     <div className="grid gap-1">
                       {entitledProfiles.map((p) => (
-                        <label key={p} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={p} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                           <input
                             type="checkbox"
                             checked={selectedProfiles.includes(p)}
                             onChange={() => setSelectedProfiles((prev) => toggleInList(prev, p))}
                           />
+                          <CapabilityProfileIcon profileId={p} className="size-3.5 shrink-0" />
                           <span className="truncate font-mono text-[11px]">{p}</span>
                         </label>
                       ))}
@@ -1295,11 +1344,16 @@ export function TenantApplicationsPanel({
                     {entitledUiSkills.length > 0 && (
                       <div className="grid gap-1">
                         {entitledUiSkills.map((sk) => (
-                          <label key={sk.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <label key={sk.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                             <input
                               type="checkbox"
                               checked={selectedUiSkills.includes(sk.id)}
                               onChange={() => setSelectedUiSkills((prev) => toggleInList(prev, sk.id))}
+                            />
+                            <SkillVisualIcon
+                              skillId={sk.id}
+                              category={'category' in sk ? sk.category : undefined}
+                              className="size-3.5 shrink-0"
                             />
                             <span className="truncate">{resolveManifestLocalizedText(sk.name, locale)}</span>
                           </label>
@@ -1353,12 +1407,13 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.allowedModules')}</span>
                     <div className="grid gap-1">
                       {catalogModules.map((m) => (
-                        <label key={m} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={m} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                           <input
                             type="checkbox"
                             checked={selectedModules.includes(m)}
                             onChange={() => setSelectedModules((prev) => toggleInList(prev, m))}
                           />
+                          <GovernedModuleIcon moduleId={m} className="size-3.5 shrink-0" />
                           <span className="truncate font-mono text-[11px]">{m}</span>
                         </label>
                       ))}
@@ -1372,12 +1427,13 @@ export function TenantApplicationsPanel({
                     {entitledUiExts.length > 0 && (
                       <div className="grid gap-1">
                         {entitledUiExts.map((pl) => (
-                          <label key={pl.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                          <label key={pl.id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                             <input
                               type="checkbox"
                               checked={selectedUiExtensions.includes(pl.id)}
                               onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
                             />
+                            <ExtensionVisualIcon extensionId={pl.id} className="size-3.5 shrink-0" />
                             <span className="truncate">{pl.name}</span>
                           </label>
                         ))}
@@ -1414,12 +1470,13 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.backendSkills')}</span>
                     <div className="grid gap-1">
                       {catalogSkills.map((sk) => (
-                        <label key={sk} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={sk} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                           <input
                             type="checkbox"
                             checked={selectedSkills.includes(sk)}
                             onChange={() => setSelectedSkills((prev) => toggleInList(prev, sk))}
                           />
+                          <SkillVisualIcon skillId={sk} className="size-3.5 shrink-0" />
                           <span className="truncate font-mono text-[11px]">{sk}</span>
                         </label>
                       ))}
@@ -1432,12 +1489,13 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.applications.tenantSkillsHeading')}</span>
                     <div className="grid gap-1">
                       {tenantSkillDefs.map((sk) => (
-                        <label key={sk.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={sk.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                           <input
                             type="checkbox"
                             checked={selectedTenantSkills.includes(sk.resource_id)}
                             onChange={() => setSelectedTenantSkills((prev) => toggleInList(prev, sk.resource_id))}
                           />
+                          <SkillVisualIcon skillId={sk.resource_id} className="size-3.5 shrink-0" />
                           <span className="truncate font-mono text-[11px]">{sk.resource_id}</span>
                           {sk.slash_command && (
                             <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{sk.slash_command}</span>
@@ -1469,14 +1527,18 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.applications.tenantExtensionsHeading')}</span>
                     <div className="grid gap-1">
                       {tenantExtDefs.map((ext) => (
-                        <label key={ext.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs">
+                        <label key={ext.resource_id} className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40">
                           <input
                             type="checkbox"
                             checked={selectedTenantExtensions.includes(ext.resource_id)}
                             onChange={() => setSelectedTenantExtensions((prev) => toggleInList(prev, ext.resource_id))}
                           />
+                          <ExtensionVisualIcon extensionId={ext.resource_id} className="size-3.5 shrink-0" />
                           <span className="truncate font-mono text-[11px]">{ext.resource_id}</span>
-                          <span className="ml-auto text-[10px] text-muted-foreground">{ext.state}</span>
+                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                            <StatusBadgeIcon status={ext.state} className="size-3 shrink-0" />
+                            {ext.state}
+                          </span>
                         </label>
                       ))}
                     </div>
@@ -1645,11 +1707,13 @@ export function TenantSandboxConnectionsPanel({
       {canManage && sandboxEnabled && (
         <Card>
           <CardHeader className="pb-3">
-            <CardTitle className="flex items-center gap-2 text-sm">
-              <Plus className="size-4 text-primary" />
-              {t('capabilities.sandboxes.addConnection')}
-            </CardTitle>
-            <CardDescription className="text-xs">{t('capabilities.sandboxes.connectionsDesc')}</CardDescription>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <AdminSectionIcon section="sandboxes" badged size="sm" />
+              <div className="min-w-0">
+                <CardTitle className="text-sm">{t('capabilities.sandboxes.addConnection')}</CardTitle>
+                <CardDescription className="text-xs">{t('capabilities.sandboxes.connectionsDesc')}</CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => void handleCreateDraft(e)} className="grid gap-3 sm:grid-cols-2">
@@ -1736,22 +1800,44 @@ export function TenantSandboxConnectionsPanel({
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {connections.map((conn) => (
-            <Card key={conn.connection_id}>
+            <Card key={conn.connection_id} className="min-w-0 overflow-hidden">
               <CardHeader className="pb-2">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-sm">{conn.connection_id}</CardTitle>
-                    <div className="font-mono text-[11px] text-muted-foreground">
-                      {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <AdminSectionIcon section="sandboxes" badged size="sm" />
+                    <div className="min-w-0">
+                      <CardTitle className="truncate text-sm">{conn.connection_id}</CardTitle>
+                      <div className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                        {conn.adapter_kind} · {conn.guarantee_tier} · v{conn.version}
+                      </div>
                     </div>
                   </div>
-                  <Badge variant={conn.state === 'active' ? 'default' : 'outline'}>{conn.state}</Badge>
+                  <Badge
+                    variant={
+                      conn.state === 'active'
+                        ? 'success'
+                        : conn.state === 'draining' || conn.state === 'draft'
+                          ? 'warning'
+                          : 'outline'
+                    }
+                    className="shrink-0"
+                  >
+                    <StatusBadgeIcon status={conn.state} className="size-3 shrink-0" />
+                    {conn.state}
+                  </Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  <Badge variant="secondary">health: {conn.health_status}</Badge>
+                  <Badge variant="secondary">
+                    <StatusBadgeIcon status={conn.health_status} className="size-3 shrink-0" />
+                    health: {conn.health_status}
+                  </Badge>
                   <Badge variant="outline">
+                    <StatusBadgeIcon
+                      status={conn.endpoint_fencing_proven ? 'verified' : 'pending'}
+                      className="size-3 shrink-0"
+                    />
                     {conn.endpoint_fencing_proven
                       ? t('capabilities.sandboxes.fencingProven')
                       : t('capabilities.sandboxes.fencingUnproven')}

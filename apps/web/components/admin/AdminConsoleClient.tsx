@@ -10,7 +10,6 @@ import {
   Boxes,
   Download,
   RefreshCw,
-  CheckCircle2,
   Cpu,
   Activity,
   Sliders,
@@ -32,6 +31,12 @@ import { NativeSelect } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import {
+  AdminSectionIcon,
+  GovernedModuleIcon,
+  StatusBadgeIcon,
+  type AdminSectionKey,
+} from '@/components/ui/semanticIcons';
+import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
@@ -49,6 +54,7 @@ import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import {
   resolveSyncedLeftRailWidth,
 } from '@/lib/workspace/layoutStorage';
+import { inferModelIconPreset } from '@/lib/workspace/modelIcons';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
 import { ModelIconPicker } from '@/components/admin/ModelIconPicker';
 import { ModelIcon } from '@/components/workspace/ModelIcon';
@@ -132,6 +138,23 @@ interface ModelProviderRecord {
 }
 
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+function resolveProviderIconHint(p: ModelProviderRecord, modelsOverride?: string[]): string {
+  const models = modelsOverride ?? p.models;
+  if (p.provider_id && inferModelIconPreset(p.provider_id) !== 'cpu') {
+    return p.provider_id;
+  }
+  for (const m of models) {
+    const clean = m.trim();
+    if (clean && inferModelIconPreset(clean) !== 'cpu') {
+      return clean;
+    }
+  }
+  if (p.base_url && inferModelIconPreset(p.base_url) !== 'cpu') {
+    return p.base_url;
+  }
+  return models[0]?.trim() || p.provider_id;
+}
 
 export type AdminTab =
   | 'platform-tenants'
@@ -703,44 +726,52 @@ export function AdminConsoleClient({
     </SidebarMenuItem>
   );
 
-  const activeTabMeta: Record<AdminTab, { title: string; desc: string; onRefresh?: () => void }> = {
+  const activeTabMeta: Record<AdminTab, { title: string; desc: string; section: AdminSectionKey; onRefresh?: () => void }> = {
     'platform-tenants': {
       title: t('admin.tenants.title'),
       desc: t('admin.tenants.desc'),
+      section: 'tenants',
       onRefresh: () => void loadTenants(),
     },
     'platform-capabilities': {
       title: t('admin.capabilities.title'),
       desc: t('admin.capabilities.desc'),
+      section: 'capabilities',
     },
     'platform-providers': {
       title: t('admin.providers.title'),
       desc: t('admin.providers.desc'),
+      section: 'providers',
       onRefresh: () => void loadProviders(),
     },
     'platform-rbac': {
       title: t('admin.rbac.title'),
       desc: t('admin.rbac.desc'),
+      section: 'rbac',
       onRefresh: () => void loadRbacPolicy(),
     },
     'platform-budget': {
       title: t('admin.budget.title'),
       desc: t('admin.budget.desc'),
+      section: 'budget',
       onRefresh: () => void loadBudgetReservations(),
     },
     'platform-audit': {
       title: t('admin.audit.title'),
       desc: t('admin.audit.desc'),
+      section: 'audit',
       onRefresh: () => void loadPlatformAuditAndHealth(),
     },
     'tenant-grants': {
       title: t('admin.grants.title', { tenant: sessionInfo.session?.tenantId ?? '' }),
       desc: t('admin.grants.desc'),
+      section: 'grants',
       onRefresh: () => void loadTenantGrants(),
     },
     'tenant-modules': {
       title: t('admin.modules.title'),
       desc: t('admin.modules.desc'),
+      section: 'modules',
       onRefresh: () => void loadTenantModules(),
     },
     'tenant-capabilities': {
@@ -749,22 +780,27 @@ export function AdminConsoleClient({
         locale === 'zh-CN'
           ? '创建、发布、停用或回滚租户级声明式技能与扩展版本。'
           : 'Author, publish, disable, or roll back tenant-scoped declarative skills and extensions.',
+      section: 'capabilities',
     },
     'tenant-sandboxes': {
       title: t('admin.sandboxes.title'),
       desc: t('admin.sandboxes.desc'),
+      section: 'sandboxes',
     },
     'tenant-preview': {
       title: t('admin.preview.title'),
       desc: t('admin.preview.desc'),
+      section: 'preview',
     },
     'tenant-applications': {
       title: t('admin.applications.title'),
       desc: t('admin.applications.desc'),
+      section: 'applications',
     },
     'tenant-audit': {
       title: t('admin.snapshots.title'),
       desc: t('admin.snapshots.desc'),
+      section: 'audit',
     },
   };
 
@@ -922,9 +958,12 @@ export function AdminConsoleClient({
 
         <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
-            <div className="min-w-0 space-y-1">
-              <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{currentMeta.title}</h1>
-              <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+            <div className="flex min-w-0 items-start gap-3">
+              <AdminSectionIcon section={currentMeta.section} badged size="md" className="mt-0.5" />
+              <div className="min-w-0 space-y-1">
+                <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{currentMeta.title}</h1>
+                <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
+              </div>
             </div>
 
         {/* PLATFORM: TENANTS */}
@@ -954,7 +993,10 @@ export function AdminConsoleClient({
             {pPerms.has('platform:tenant:write') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="tenants" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={createTenant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
@@ -987,9 +1029,12 @@ export function AdminConsoleClient({
             <Card>
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
-                    <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="tenants" badged size="sm" />
+                    <div className="min-w-0">
+                      <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
+                      <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
+                    </div>
                   </div>
                   <div className="flex w-full items-center gap-2 sm:w-auto">
                     <Label htmlFor="lifecycle-reason" className="shrink-0 text-xs text-muted-foreground">
@@ -1022,8 +1067,9 @@ export function AdminConsoleClient({
                                 ? 'warning'
                                 : 'destructive'
                           }
-                          className="shrink-0 font-mono text-[11px]"
+                          className="shrink-0 font-mono text-[11px] tabular-nums"
                         >
+                          <StatusBadgeIcon status={tenant.state} className="size-3 shrink-0" />
                           {t(`common.${tenant.state}`)} · v{tenant.version}
                         </Badge>
                       </div>
@@ -1104,8 +1150,9 @@ export function AdminConsoleClient({
                                   ? 'warning'
                                   : 'destructive'
                             }
-                            className="font-mono text-[11px]"
+                            className="font-mono text-[11px] tabular-nums"
                           >
+                            <StatusBadgeIcon status={tenant.state} className="size-3 shrink-0" />
                             {t(`common.${tenant.state}`)} · v{tenant.version}
                           </Badge>
                         </TableCell>
@@ -1190,7 +1237,10 @@ export function AdminConsoleClient({
             {pPerms.has('platform:provider:write') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="providers" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={createProvider} className="space-y-3">
@@ -1268,8 +1318,13 @@ export function AdminConsoleClient({
 
             <Card>
               <CardHeader className="pb-2">
-                <CardTitle className="text-sm">{t('admin.providers.registryTitle', { count: providers.length })}</CardTitle>
-                <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <AdminSectionIcon section="providers" badged size="sm" />
+                  <div className="min-w-0">
+                    <CardTitle className="text-sm">{t('admin.providers.registryTitle', { count: providers.length })}</CardTitle>
+                    <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
+                  </div>
+                </div>
               </CardHeader>
               <CardContent className="p-0">
                 <Table fixedLayout className="min-w-[760px]">
@@ -1291,19 +1346,27 @@ export function AdminConsoleClient({
                     {providers.map((p) => {
                       const pr = probeResults[p.provider_id];
                       const isEditingProv = editingProviderId === p.provider_id;
+                      const providerModelHint = resolveProviderIconHint(
+                        p,
+                        isEditingProv ? editProvModels.split(',') : p.models,
+                      );
                       return (
                         <TableRow key={p.provider_id}>
                           <TableCell>
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
                                 <ModelIcon
-                                  modelId={p.models[0] || p.provider_id}
+                                  modelId={providerModelHint}
                                   icon={isEditingProv ? editProvIcon || null : p.icon}
-                                  className="size-3.5"
+                                  className="size-3.5 shrink-0"
                                 />
                               </span>
                               <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
-                              <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px]">
+                              <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px] tabular-nums">
+                                <StatusBadgeIcon
+                                  status={p.enabled ? 'enabled' : 'disabled'}
+                                  className="size-3 shrink-0"
+                                />
                                 {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
                               </Badge>
                               {p.circuit && (
@@ -1317,6 +1380,16 @@ export function AdminConsoleClient({
                                   }
                                   className="font-mono text-[10px] tabular-nums"
                                 >
+                                  <StatusBadgeIcon
+                                    status={
+                                      p.circuit.circuit_state === 'open'
+                                        ? 'error'
+                                        : p.circuit.circuit_state === 'half_open'
+                                          ? 'degraded'
+                                          : 'healthy'
+                                    }
+                                    className="size-3 shrink-0"
+                                  />
                                   {p.circuit.circuit_state === 'open'
                                     ? `${t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })}${p.circuit.cooldown_remaining_seconds > 0 ? ` · ${t('admin.providers.circuitCooldown', { seconds: Math.ceil(p.circuit.cooldown_remaining_seconds) })}` : ''}`
                                     : p.circuit.circuit_state === 'half_open'
@@ -1337,7 +1410,7 @@ export function AdminConsoleClient({
                                   <ModelIconPicker
                                     value={editProvIcon}
                                     onChange={setEditProvIcon}
-                                    previewModelId={editProvModels.split(',')[0]?.trim() || p.provider_id}
+                                    previewModelId={providerModelHint}
                                     compact
                                     className="w-36"
                                   />
@@ -1393,6 +1466,16 @@ export function AdminConsoleClient({
                                   }
                                   className="font-mono text-[10px]"
                                 >
+                                  <StatusBadgeIcon
+                                    status={
+                                      !p.api_key_env_var
+                                        ? 'available'
+                                        : p.api_key_configured
+                                          ? 'verified'
+                                          : 'error'
+                                    }
+                                    className="size-3 shrink-0"
+                                  />
                                   {p.api_key_env_var
                                     ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
                                     : t('admin.providers.keyless')}
@@ -1401,13 +1484,19 @@ export function AdminConsoleClient({
                               {pr && (
                                 <div
                                   className={cn(
-                                    'break-words font-mono text-[11px] tabular-nums',
+                                    'flex items-start gap-1 break-words font-mono text-[11px] tabular-nums',
                                     pr.reachable ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
                                   )}
                                 >
-                                  probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} (
-                                  {pr.latency_ms}ms)
-                                  {pr.error ? ` · ${pr.error}` : ''}
+                                  <StatusBadgeIcon
+                                    status={pr.reachable ? 'healthy' : 'unhealthy'}
+                                    className="mt-0.5 size-3 shrink-0"
+                                  />
+                                  <span className="min-w-0">
+                                    probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} (
+                                    {pr.latency_ms}ms)
+                                    {pr.error ? ` · ${pr.error}` : ''}
+                                  </span>
                                 </div>
                               )}
                             </div>
@@ -1524,7 +1613,21 @@ export function AdminConsoleClient({
         {tab === 'platform-rbac' && (
           <div className="space-y-5">
             <Card>
-              <CardContent className="space-y-4 pt-5">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="rbac" badged size="sm" />
+                    <div className="min-w-0">
+                      <CardTitle className="text-sm">{t('admin.rbac.title')}</CardTitle>
+                      <CardDescription className="text-xs">{t('admin.rbac.desc')}</CardDescription>
+                    </div>
+                  </div>
+                  <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                    v{rbacVersion}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <NativeSelect
                     value={rbacScope}
@@ -1587,7 +1690,10 @@ export function AdminConsoleClient({
             {pPerms.has('platform:budget:recover') && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.budget.freezeCard')}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="budget" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.budget.freezeCard')}</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2">
@@ -1615,6 +1721,17 @@ export function AdminConsoleClient({
             )}
 
             <Card>
+              <CardHeader className="pb-3">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="budget" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.budget.title')}</CardTitle>
+                  </div>
+                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                    {reservations.length}
+                  </Badge>
+                </div>
+              </CardHeader>
               <CardContent className="p-0">
                 <Table fixedLayout className="min-w-[680px]">
                   <colgroup>
@@ -1640,6 +1757,10 @@ export function AdminConsoleClient({
                         </TableCell>
                         <TableCell>
                           <Badge variant="warning" className="font-mono text-[10px]">
+                            <StatusBadgeIcon
+                              status={r.state === 'reserved' ? 'pending' : r.state}
+                              className="size-3 shrink-0"
+                            />
                             {r.state}
                           </Badge>
                         </TableCell>
@@ -1669,7 +1790,10 @@ export function AdminConsoleClient({
             {platformHealth && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.audit.healthCard')}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="security" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.audit.healthCard')}</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px]">
@@ -1679,6 +1803,17 @@ export function AdminConsoleClient({
               </Card>
             )}
             <Card>
+              <CardHeader className="pb-3">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="audit" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.audit.title')}</CardTitle>
+                  </div>
+                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                    {platformAudit.length}
+                  </Badge>
+                </div>
+              </CardHeader>
               <CardContent className="p-0">
                 <Table fixedLayout className="min-w-[700px]">
                   <colgroup>
@@ -1748,7 +1883,10 @@ export function AdminConsoleClient({
             {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
               <Card>
                 <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="grants" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
+                  </div>
                 </CardHeader>
                 <CardContent className="space-y-3">
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -1844,12 +1982,23 @@ export function AdminConsoleClient({
               </Card>
             )}
             <Card>
+              <CardHeader className="pb-3">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="grants" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.tab.grants')}</CardTitle>
+                  </div>
+                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                    {grants.length}
+                  </Badge>
+                </div>
+              </CardHeader>
               <CardContent className="p-0">
                 <Table fixedLayout className="min-w-[680px]">
                   <colgroup>
                     <col className="w-[26%]" />
-                    <col className="w-[28%]" />
                     <col className="w-[30%]" />
+                    <col className="w-[28%]" />
                     <col className="w-[16%]" />
                   </colgroup>
                   <TableHeader>
@@ -1864,15 +2013,41 @@ export function AdminConsoleClient({
                     {grants.map((g) => (
                       <TableRow key={g.grant_id}>
                         <TableCell>
-                          <div className="flex flex-wrap items-center gap-2 font-mono text-xs font-semibold">
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold">
                             <span className="min-w-0 truncate">{g.grant_id}</span>
-                            {g.revoked && <Badge variant="destructive">{t('common.revoked')}</Badge>}
-                            {g.budget_frozen && <Badge variant="warning">{t('common.frozen')}</Badge>}
+                            {g.revoked ? (
+                              <Badge variant="destructive" className="text-[10px]">
+                                <StatusBadgeIcon status="revoked" className="size-3 shrink-0" />
+                                {t('common.revoked')}
+                              </Badge>
+                            ) : !g.budget_frozen ? (
+                              <Badge variant="success" className="text-[10px]">
+                                <StatusBadgeIcon status="active" className="size-3 shrink-0" />
+                                {t('common.active')}
+                              </Badge>
+                            ) : null}
+                            {g.budget_frozen && (
+                              <Badge variant="warning" className="text-[10px]">
+                                <StatusBadgeIcon status="frozen" className="size-3 shrink-0" />
+                                {t('common.frozen')}
+                              </Badge>
+                            )}
                           </div>
                           <div className="truncate font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
                         </TableCell>
-                        <TableCell className="break-words font-mono text-xs text-muted-foreground">
-                          {g.allowed_models.join(', ')}
+                        <TableCell>
+                          <div className="flex min-w-0 flex-wrap gap-1">
+                            {g.allowed_models.map((modelId, idx) => (
+                              <Badge
+                                key={`${modelId}-${idx}`}
+                                variant="outline"
+                                className="max-w-full gap-1.5 font-mono text-[11px] font-normal [&>svg]:size-3.5"
+                              >
+                                <ModelIcon modelId={modelId} className="size-3.5 shrink-0" />
+                                <span className="truncate">{modelId}</span>
+                              </Badge>
+                            ))}
+                          </div>
                         </TableCell>
                         <TableCell>
                           {(() => {
@@ -1947,13 +2122,26 @@ export function AdminConsoleClient({
                   <Card key={modKey} className="min-w-0 overflow-hidden">
                     <CardHeader className="pb-2">
                       <div className="flex items-center justify-between gap-2">
-                        <CardTitle className="min-w-0 truncate font-mono text-sm">{modKey}</CardTitle>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <GovernedModuleIcon moduleId={modKey} badged size="sm" />
+                          <CardTitle className="min-w-0 truncate font-mono text-sm">{modKey}</CardTitle>
+                        </div>
                         <Badge
                           variant={
-                            m.state === 'active' ? 'success' : m.state === 'deprecated' ? 'warning' : 'secondary'
+                            m.state === 'active'
+                              ? 'success'
+                              : m.state === 'deprecated'
+                                ? 'warning'
+                                : m.state === 'revoked'
+                                  ? 'destructive'
+                                  : 'secondary'
                           }
                           className="shrink-0 font-mono text-[11px]"
                         >
+                          <StatusBadgeIcon
+                            status={m.state === 'deprecated' ? 'warning' : m.state}
+                            className="size-3 shrink-0"
+                          />
                           {m.state}
                         </Badge>
                       </div>
@@ -2073,7 +2261,13 @@ export function AdminConsoleClient({
             </div>
             {snapshotPreview && (
               <Card>
-                <CardContent className="pt-5">
+                <CardHeader className="pb-2">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AdminSectionIcon section="audit" badged size="sm" />
+                    <CardTitle className="text-sm">{t('admin.snapshots.title')}</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent>
                   <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3.5 font-mono text-[11px]">
                     {snapshotPreview}
                   </pre>

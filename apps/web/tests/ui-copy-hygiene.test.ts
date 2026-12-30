@@ -73,10 +73,13 @@ function findJargonMatches(text: string): Array<{ line: number; match: string; s
 
 function collectTsxFiles(dirRelPath: string): string[] {
   const absDir = path.join(webRoot, dirRelPath);
-  if (!fs.existsSync(absDir)) return [];
+  assert.ok(fs.existsSync(absDir), `Expected UI directory to exist: ${dirRelPath}`);
   const results: string[] = [];
   const walk = (curAbs: string, curRel: string) => {
     for (const entry of fs.readdirSync(curAbs, { withFileTypes: true })) {
+      if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.next') {
+        continue;
+      }
       const nextAbs = path.join(curAbs, entry.name);
       const nextRel = path.posix.join(curRel, entry.name);
       if (entry.isDirectory()) {
@@ -150,7 +153,8 @@ describe('UI copy hygiene (human-readable strings, zero internal jargon)', () =>
     const allUiTsxFiles = [
       ...collectTsxFiles('components'),
       ...collectTsxFiles('plugins'),
-      ...collectTsxFiles('src'),
+      ...collectTsxFiles('spa'),
+      ...collectTsxFiles('templates'),
     ];
     for (const mustExist of [
       'components/admin/PreviewPolicyCard.tsx',
@@ -161,6 +165,10 @@ describe('UI copy hygiene (human-readable strings, zero internal jargon)', () =>
       'plugins/wechat/WeChatSmilPreview.tsx',
       'plugins/xiaohongshu/XiaohongshuNoteStudio.tsx',
       'plugins/builtins.tsx',
+      'spa/studio/App.tsx',
+      'spa/control-plane/App.tsx',
+      'spa/public-surfaces/App.tsx',
+      'templates/minimal-app/src/App.tsx',
     ]) {
       assert.ok(allUiTsxFiles.includes(mustExist), `Expected ${mustExist} to be scanned`);
     }

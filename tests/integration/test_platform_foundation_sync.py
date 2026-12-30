@@ -5,54 +5,739 @@ from __future__ import annotations
 from dataclasses import fields as dataclass_fields
 from html.parser import HTMLParser
 import importlib.util
+import json
 from pathlib import Path
 import re
 import sys
 import unittest
 
 from veronica.adapters.rbac_boundary import ALL_PLATFORM_PERMISSIONS, ALL_RBAC_PERMISSIONS
+from veronica.artifact_bundle import (
+    MAX_BUNDLE_ITEMS,
+    MAX_COMPANION_TEXT_BYTES,
+    MAX_OUTPUT_ZIP_BYTES,
+    MAX_SINGLE_FILE_BYTES,
+    MAX_TOTAL_UNCOMPRESSED_BYTES,
+)
 from veronica.capability_policy import TenantCapabilityEntitlement
+from veronica.external_skills import (
+    EXTERNAL_CATALOG_FORMAT,
+    MAX_EXTERNAL_SKILLS,
+    MAX_PACKAGE_FILE_BYTES,
+    MAX_REGISTRY_BYTES,
+)
+from veronica.media_handoff import (
+    DEFAULT_HANDOFF_TTL_SECONDS,
+    MAX_ACTIVE_HANDOFFS_PER_TENANT,
+    MAX_HANDOFF_SLOTS,
+    MAX_HANDOFF_TTL_SECONDS,
+    MAX_PLAIN_TEXT_CHARS,
+    MAX_PREPARES_PER_HANDOFF,
+    MAX_SINGLE_SLOT_BYTES,
+    MAX_SLOT_FETCHES,
+    MAX_TITLE_CHARS,
+    MAX_TOTAL_EGRESS_CAP_BYTES,
+    MAX_TOTAL_SOURCE_BYTES,
+    MEDIA_CAP_MAX_TTL_SECONDS,
+    MIN_HANDOFF_TTL_SECONDS,
+)
+from veronica.openapi_schema import build_openapi_schema
 from veronica.sandbox_contract import SANDBOX_CAPABILITY_CATALOG
+from veronica.session_actions import (
+    ACTION_ALL_STATES,
+    DEFAULT_ACTION_TTL_SECONDS,
+    MAX_ACTION_PAYLOAD_BYTES,
+    MAX_ACTION_TTL_SECONDS,
+    MAX_ACTIONS_PER_SESSION,
+    MAX_DOCUMENT_PAYLOAD_BYTES,
+    MAX_DOCUMENTS_PER_SESSION,
+    MAX_IDEMPOTENCY_RECORDS_PER_SESSION,
+    MAX_JSON_DEPTH,
+    MIN_ACTION_TTL_SECONDS,
+    SENSITIVE_ACTION_PREFIXES,
+)
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / 'tools' / 'platform_foundation_registry.py'
 FOUNDATION_DOC_PATH = REPO_ROOT / 'docs' / 'PLATFORM_EXTENSION_FOUNDATION.md'
+FOUNDATION_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'PLATFORM_EXTENSION_FOUNDATION.zh-CN.md'
 INTAKE_DOC_PATH = REPO_ROOT / 'docs' / 'PLATFORM_REQUIREMENT_INTAKE.md'
+INTAKE_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'PLATFORM_REQUIREMENT_INTAKE.zh-CN.md'
 SDK_DOC_PATH = REPO_ROOT / 'docs' / 'EXTENSION_SDK_GUIDE.md'
+SDK_DOC_ZH_PATH = REPO_ROOT / 'docs' / 'EXTENSION_SDK_GUIDE.zh-CN.md'
 
 _CAP_ID_RE = re.compile(r'^CAP-\d{2}\Z')
 _DOC_CAP_ROW_RE = re.compile(r'^\|\s*`(CAP-\d{2})`\s*\|\s*[^|]+\|\s*`([a-z_]+)`\s*\|', re.MULTILINE)
-_MD_LINK_RE = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
-_HEX64_RE = re.compile(r'\b(?:sha256:)?[0-9a-f]{64}\b', re.IGNORECASE)
 _HEX40_OR_64_RE = re.compile(r'\b(?:sha256:)?(?:[0-9a-f]{64}|[0-9a-f]{40})\b', re.IGNORECASE)
-_ABS_PATH_RE = re.compile(r'(?:/Users/|/home/|[A-Za-z]:\\Users\\)')
+_ABS_PATH_RE = re.compile(
+    r'(?:/Users/|/home/|/root/|/private/var/|/var/folders/|[A-Za-z]:[\\/]+Users[\\/])'
+)
 _DISALLOWED_TOOL_NAMES_RE = re.compile(
     r'(?i:\b(?:'
     + '|'.join(('antigravity', 'claude', 'codex', 'copilot', 'windsurf', 'aider', 'cline'))
     + r')\b|\bcursor(?:\s+(?:ide|editor|ai|agent|composer|rules)|\.sh|\.com)\b)'
     + r'|(?<![a-z0-9_-])Cursor(?![a-z0-9_-])',
 )
+_V1_PATH_RE = re.compile(r'(/v1/[A-Za-z0-9_{}/.*-]+)')
+_METHOD_AND_V1_ROUTE_RE = re.compile(
+    r'`((?:GET|POST|PUT|PATCH|DELETE|HEAD)(?:\\?\|(?:GET|POST|PUT|PATCH|DELETE|HEAD))*)\s+(/v1/[A-Za-z0-9_{}/.*-]+)`'
+)
+_CAP03_TABLE_ROUTE_RE = re.compile(
+    r'^\|\s*`(GET|POST|PUT|PATCH|DELETE|HEAD)\s+([^`\s]+)`\s*\|',
+    re.MULTILINE,
+)
+_MERMAID_EDGE_RE = re.compile(r'^\s*(\[\*\]|[A-Za-z0-9_]+)\s*-->\s*(\[\*\]|[A-Za-z0-9_]+)(?:\s*:\s*(.*?))?\s*$')
+_OPEN_FENCE_RE = re.compile(r'^[ ]{0,3}(`{3,}|~{3,})([^\n]*)$')
+_INLINE_CODE_SPAN_RE = re.compile(r'(`+)(?!`)(?:(?!\n[ \t]*\n).)*?(?<!`)\1(?!`)', re.DOTALL)
+_TS_BLOCK_COMMENT_RE = re.compile(r'/\*.*?\*/', re.DOTALL)
+_TS_LINE_COMMENT_RE = re.compile(r'(?m)//[^\n]*$')
+
+_CAP03_SESSION_PREFIX = '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/'
+_EXPECTED_CAP03_MERMAID_EDGES: frozenset[tuple[str, str]] = frozenset(
+    (
+        ('[*]', 'awaiting_approval'),
+        ('[*]', 'approved'),
+        ('awaiting_approval', 'approved'),
+        ('awaiting_approval', 'rejected'),
+        ('awaiting_approval', 'cancelled'),
+        ('awaiting_approval', 'expired'),
+        ('approved', 'consumed'),
+        ('consumed', 'execution_failed'),
+        ('approved', 'cancelled'),
+        ('approved', 'expired'),
+    )
+)
 
 
-class _AnchorHrefExtractor(HTMLParser):
+class _AnchorExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
-        self.hrefs: list[str] = []
+        self.anchors: list[tuple[str, str]] = []
+        self._current_href: str | None = None
+        self._current_text: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag.lower() != 'a':
             return
         for key, val in attrs:
             if key.lower() == 'href' and val:
-                self.hrefs.append(val)
+                self._current_href = val
+                self._current_text = []
+                break
+
+    def handle_data(self, data: str) -> None:
+        if self._current_href is not None:
+            self._current_text.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.lower() == 'a' and self._current_href is not None:
+            self.anchors.append((self._current_href, ''.join(self._current_text).strip()))
+            self._current_href = None
+            self._current_text = []
+
+
+def _strip_fenced_code_blocks(text: str) -> str:
+    """CommonMark-compliant fenced code stripper preserving original line count."""
+    out_lines: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    for line in text.splitlines(keepends=True):
+        raw = line.rstrip('\r\n')
+        newline = line[len(raw) :]
+        if fence_char is None:
+            m = _OPEN_FENCE_RE.match(raw)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if not (marker[0] == '`' and '`' in info):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    out_lines.append(newline)
+                    continue
+            out_lines.append(line)
+        else:
+            out_lines.append(newline)
+            if re.match(rf'^[ ]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$', raw):
+                fence_char = None
+                fence_len = 0
+    return ''.join(out_lines)
+
+
+def _strip_code_spans_and_fences(text: str) -> str:
+    """Strip fenced code blocks and inline code spans across the FULL document while preserving line numbers."""
+    without_fences = _strip_fenced_code_blocks(text)
+    return _INLINE_CODE_SPAN_RE.sub(lambda m: '\n' * m.group(0).count('\n'), without_fences)
+
+
+def _extract_mermaid_state_blocks(text: str) -> list[str]:
+    """Extract `mermaid` `stateDiagram-v2` block bodies using strict CommonMark closing-fence rules."""
+    blocks: list[str] = []
+    fence_char: str | None = None
+    fence_len = 0
+    is_mermaid = False
+    buf: list[str] = []
+    for line in text.splitlines():
+        if fence_char is None:
+            m = _OPEN_FENCE_RE.match(line)
+            if m:
+                marker, info = m.group(1), m.group(2)
+                if not (marker[0] == '`' and '`' in info):
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    is_mermaid = info.strip().split()[:1] == ['mermaid']
+                    buf = []
+        else:
+            if re.match(rf'^[ ]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$', line):
+                if is_mermaid:
+                    non_empty = [ln for ln in buf if ln.strip()]
+                    if non_empty and non_empty[0].strip() == 'stateDiagram-v2':
+                        first_idx = buf.index(non_empty[0])
+                        blocks.append('\n'.join(buf[first_idx + 1 :]))
+                fence_char = None
+                fence_len = 0
+                is_mermaid = False
+                buf = []
+            elif is_mermaid:
+                buf.append(line)
+    # Unclosed mermaid fence at EOF still yields its content per CommonMark so extra lines are never skipped
+    if fence_char is not None and is_mermaid:
+        non_empty = [ln for ln in buf if ln.strip()]
+        if non_empty and non_empty[0].strip() == 'stateDiagram-v2':
+            first_idx = buf.index(non_empty[0])
+            blocks.append('\n'.join(buf[first_idx + 1 :]))
+    return blocks
+
+
+def _strip_ts_comments(src: str) -> str:
+    return _TS_LINE_COMMENT_RE.sub('', _TS_BLOCK_COMMENT_RE.sub('', src))
+
+
+def _extract_html_anchors(text: str) -> list[tuple[str, str]]:
+    parser = _AnchorExtractor()
+    parser.feed(_strip_code_spans_and_fences(text))
+    parser.close()
+    return parser.anchors
 
 
 def _extract_html_anchor_hrefs(text: str) -> list[str]:
-    parser = _AnchorHrefExtractor()
-    parser.feed(text)
+    return [href for href, _ in _extract_html_anchors(text)]
+
+
+def _extract_markdown_links(text: str) -> list[str]:
+    """Extract Markdown link destinations outside fenced/inline code, supporting balanced parens & apostrophes."""
+    cleaned = _strip_code_spans_and_fences(text)
+    links: list[str] = []
+    idx = 0
+    n = len(cleaned)
+    while idx < n:
+        bracket = cleaned.find('](', idx)
+        if bracket == -1:
+            break
+        line_start = cleaned.rfind('\n', 0, bracket) + 1
+        open_bracket = cleaned.rfind('[', line_start, bracket)
+        if open_bracket == -1:
+            idx = bracket + 2
+            continue
+        pos = bracket + 2
+        depth = 1
+        in_title_quote: str | None = None
+        while pos < n and depth > 0:
+            ch = cleaned[pos]
+            if in_title_quote:
+                if ch == in_title_quote and cleaned[pos - 1] != '\\':
+                    in_title_quote = None
+            elif ch in ('"', "'") and pos > bracket + 2 and cleaned[pos - 1].isspace():
+                # Only treat quotes preceded by whitespace as Markdown link title delimiters;
+                # apostrophes inside paths (e.g. `it's.md`) stay part of the destination.
+                in_title_quote = ch
+            elif ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+            elif ch == '\n':
+                break
+            pos += 1
+        if depth == 0:
+            raw_dest = cleaned[bracket + 2 : pos - 1].strip()
+            if raw_dest.startswith('<') and '>' in raw_dest:
+                dest = raw_dest[1 : raw_dest.index('>')].strip()
+            else:
+                dest = re.split(r'\s+(?:["\'])', raw_dest, maxsplit=1)[0].strip()
+            if dest:
+                links.append(dest)
+            idx = pos
+        else:
+            idx = bracket + 2
+    return links
+
+
+def _split_numbered_sections(text: str) -> dict[str, str]:
+    """Split Markdown document by `## <N>. ...` top-level numbered sections."""
+    matches = list(re.finditer(r'(?m)^##\s+(\d+)\.\s+[^\n]+$', text))
+    sections: dict[str, str] = {}
+    for i, m in enumerate(matches):
+        start = m.start()
+        end = matches[i + 1].start() if i + 1 < len(matches) else len(text)
+        sections[m.group(1)] = text[start:end]
+    return sections
+
+
+def _openapi_methods_by_path() -> dict[str, set[str]]:
+    raw_paths = build_openapi_schema()['paths']
+    return {
+        path: {method.upper() for method in ops.keys() if method.lower() in {'get', 'post', 'put', 'patch', 'delete', 'head'}}
+        for path, ops in raw_paths.items()
+    }
+
+
+def _validate_language_switcher(
+    text: str,
+    *,
+    self_filename: str,
+    companion_filename: str,
+    expect_companion_is_zh: bool,
+    doc_label: str,
+) -> list[str]:
+    """Verify bilingual switcher links in the top header point cleanly to the opposite-language companion."""
+    errors: list[str] = []
+    # Strip fenced blocks & inline code spans across the FULL document first (preserving line numbers)
+    # so a multi-line code span crossing line 35 cannot hide a wrapped switcher anchor.
+    stripped_full = _strip_code_spans_and_fences(text)
+    header = '\n'.join(stripped_full.splitlines()[:35])
+    parser = _AnchorExtractor()
+    parser.feed(header)
     parser.close()
-    return parser.hrefs
+    anchors = parser.anchors
+    if not anchors:
+        return [f'{doc_label}: missing bilingual switcher HTML anchors in header']
+
+    found_companion = False
+    for href, label in anchors:
+        clean_href = href.strip()
+        is_zh_label = ('中文' in label) or ('简体' in label)
+        is_en_label = 'english' in label.lower()
+        if expect_companion_is_zh and is_zh_label:
+            if clean_href == self_filename:
+                errors.append(
+                    f'{doc_label}: Chinese switcher points to self ({self_filename}) instead of {companion_filename}'
+                )
+            elif clean_href == companion_filename:
+                found_companion = True
+        if (not expect_companion_is_zh) and is_en_label:
+            if clean_href == self_filename:
+                errors.append(
+                    f'{doc_label}: English switcher points to self ({self_filename}) instead of {companion_filename}'
+                )
+            elif clean_href == companion_filename:
+                found_companion = True
+
+    if not found_companion:
+        errors.append(f'{doc_label}: missing valid opposite-language switcher link to {companion_filename}')
+    return errors
+
+
+def _validate_sdk_doc_protocol_facts(
+    text: str,
+    *,
+    doc_label: str,
+    openapi_methods: dict[str, set[str]],
+) -> list[str]:
+    """Section-scoped, source-driven validation of routes, methods, state edges, limits, and error codes."""
+    errors: list[str] = []
+    sections = _split_numbered_sections(text)
+    for sec_num in ('1', '2', '3', '4', '5', '6', '7', '8'):
+        if sec_num not in sections:
+            errors.append(f'{doc_label}: missing numbered section ## {sec_num}.')
+    if errors:
+        return errors
+
+    sec3 = sections['3']
+    sec6 = sections['6']
+    sec7 = sections['7']
+
+    # 1a. Verify EVERY concrete `/v1/...` path mentioned anywhere exists in OpenAPI
+    for raw in _V1_PATH_RE.findall(text):
+        path = raw.rstrip('.,;:)`"\'')
+        if path.endswith('/*') or path.endswith('/'):
+            continue
+        norm = path.replace('{tid}', '{tenant_id}').replace('{sid}', '{session_id}')
+        if norm not in openapi_methods:
+            errors.append(f'{doc_label}: documented backend route not found in OpenAPI schema: {norm}')
+
+    # 1b. Verify EVERY explicit `<METHOD> /v1/...` pair matches real OpenAPI methods for that path
+    documented_method_paths: set[tuple[str, str]] = set()
+    for method_spec, raw_path in _METHOD_AND_V1_ROUTE_RE.findall(text):
+        if raw_path.endswith('/*') or raw_path.endswith('/'):
+            continue
+        norm = raw_path.replace('{tid}', '{tenant_id}').replace('{sid}', '{session_id}')
+        allowed_methods = openapi_methods.get(norm)
+        for method in re.split(r'\\?\|', method_spec):
+            documented_method_paths.add((method, norm))
+            if allowed_methods is None:
+                errors.append(f'{doc_label}: route not in OpenAPI schema: {method} {norm}')
+            elif method not in allowed_methods:
+                errors.append(
+                    f'{doc_label}: HTTP method mismatch for {norm}: doc has {method}, OpenAPI allows {sorted(allowed_methods)}'
+                )
+
+    # 1c. Verify ALL 10 relative CAP-03 table routes (`<METHOD> documents...` / `actions...`) against OpenAPI
+    cap03_table_routes: set[tuple[str, str]] = set()
+    for method, rel_subpath in _CAP03_TABLE_ROUTE_RE.findall(sec3):
+        full_path = _CAP03_SESSION_PREFIX + rel_subpath.lstrip('/')
+        cap03_table_routes.add((method, full_path))
+        allowed_methods = openapi_methods.get(full_path)
+        if allowed_methods is None:
+            errors.append(f'{doc_label}: CAP-03 table route not in OpenAPI schema: {method} {full_path}')
+        elif method not in allowed_methods:
+            errors.append(
+                f'{doc_label}: CAP-03 table method mismatch for {full_path}: doc has {method}, OpenAPI allows {sorted(allowed_methods)}'
+            )
+
+    expected_cap03_routes = {
+        (method, path)
+        for path, methods in openapi_methods.items()
+        if path.startswith(_CAP03_SESSION_PREFIX + 'documents')
+        or path.startswith(_CAP03_SESSION_PREFIX + 'actions')
+        for method in methods
+    }
+    missing_cap03 = expected_cap03_routes - cap03_table_routes
+    if missing_cap03:
+        errors.append(f'{doc_label}: CAP-03 table missing OpenAPI route(s): {sorted(missing_cap03)}')
+
+    required_cap14_method_paths = (
+        ('POST', '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/artifacts/bundle.zip'),
+        ('GET', '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs'),
+        ('POST', '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs'),
+        ('POST', '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs/{handoff_id}/revoke'),
+        ('POST', '/v1/tenants/{tenant_id}/agent/sessions/{session_id}/handoffs/{handoff_id}/confirm'),
+        ('GET', '/v1/public/handoff/{token}'),
+        ('POST', '/v1/public/handoff/{token}/prepare'),
+        ('GET', '/v1/public/handoff/media/{cap}/{filename}'),
+        ('HEAD', '/v1/public/handoff/media/{cap}/{filename}'),
+    )
+    for pair in required_cap14_method_paths:
+        if pair not in documented_method_paths:
+            errors.append(f'{doc_label}: missing required CAP-14 route+method documentation: {pair[0]} {pair[1]}')
+
+    # 2. Verify FULL CAP-03 Mermaid state machine edge set (strict CommonMark fence) and SoD guards
+    mermaid_blocks = _extract_mermaid_state_blocks(sec3)
+    if not mermaid_blocks:
+        errors.append(f'{doc_label}: section 3 missing Mermaid stateDiagram-v2 block')
+    else:
+        edge_map: dict[tuple[str, str], str] = {}
+        for raw_line in mermaid_blocks[0].splitlines():
+            stripped_line = raw_line.strip()
+            if not stripped_line or stripped_line.startswith('%%'):
+                continue
+            em = _MERMAID_EDGE_RE.match(raw_line)
+            if not em:
+                errors.append(f'{doc_label}: unrecognized line in CAP-03 Mermaid stateDiagram-v2: {stripped_line!r}')
+                continue
+            edge_key = (em.group(1), em.group(2))
+            if edge_key in edge_map:
+                errors.append(f'{doc_label}: duplicate Mermaid edge in CAP-03 stateDiagram-v2: {edge_key}')
+            edge_map[edge_key] = (em.group(3) or '').strip()
+        if set(edge_map.keys()) != _EXPECTED_CAP03_MERMAID_EDGES:
+            missing_edges = sorted(_EXPECTED_CAP03_MERMAID_EDGES - set(edge_map.keys()))
+            extra_edges = sorted(set(edge_map.keys()) - _EXPECTED_CAP03_MERMAID_EDGES)
+            errors.append(
+                f'{doc_label}: CAP-03 Mermaid edge mismatch (missing={missing_edges}, extra={extra_edges})'
+            )
+        awaiting_label = edge_map.get(('[*]', 'awaiting_approval'), '')
+        approved_label = edge_map.get(('[*]', 'approved'), '')
+        if 'enforce_sod=true' not in awaiting_label:
+            errors.append(f'{doc_label}: Mermaid `[*] --> awaiting_approval` must specify `enforce_sod=true`')
+        if 'enforce_sod=false' not in approved_label:
+            errors.append(f'{doc_label}: Mermaid `[*] --> approved` must specify `enforce_sod=false`')
+
+    if "openInspectorTab('approvals')" in text or 'openInspectorTab("approvals")' in text:
+        errors.append(f'{doc_label}: references non-existent built-in `approvals` inspector tab')
+
+    # 3. Section 3 (CAP-03) field-bound limits, states, prefixes, and digest payloads
+    for state in sorted(ACTION_ALL_STATES):
+        if state not in sec3:
+            errors.append(f'{doc_label}: section 3 missing CAP-03 action state `{state}`')
+    for prefix in SENSITIVE_ACTION_PREFIXES:
+        if f'`{prefix}`' not in sec3:
+            errors.append(f'{doc_label}: section 3 missing CAP-03 sensitive action prefix `{prefix}`')
+
+    sec3_patterns = (
+        (
+            'document payload cap',
+            rf'(?:Document|文档)\s+`payload`[^;\n]*`<= {MAX_DOCUMENT_PAYLOAD_BYTES // 1024} KiB`',
+        ),
+        (
+            'action payload cap',
+            rf'(?:action|动作)\s+`payload`[^;\n]*`<= {MAX_ACTION_PAYLOAD_BYTES // 1024} KiB`',
+        ),
+        (
+            'JSON max depth',
+            rf'(?:max JSON nesting depth|JSON 最大嵌套深度)\s*`{MAX_JSON_DEPTH}`',
+        ),
+        (
+            'max documents per session',
+            rf'(?:max|最多)\s*`{MAX_DOCUMENTS_PER_SESSION}`\s*(?:documents|个文档)',
+        ),
+        (
+            'max actions per session',
+            rf'(?:max|与)\s*`{MAX_ACTIONS_PER_SESSION}`\s*(?:actions|条动作)',
+        ),
+        (
+            'SQLite idempotency retention',
+            rf'SQLite[^\n]*`{MAX_IDEMPOTENCY_RECORDS_PER_SESSION}`',
+        ),
+        (
+            'action TTL bounds',
+            rf'TTL[：:]\s*`{MIN_ACTION_TTL_SECONDS}`–`{MAX_ACTION_TTL_SECONDS}`[^\n]*`{DEFAULT_ACTION_TTL_SECONDS}`',
+        ),
+        (
+            'turn.execute canonical digest fields',
+            r'`\{ model, work_order_id, message_sha256, allowed_tools \}`',
+        ),
+        (
+            'turn.execute prose message_sha256 explanation',
+            r'`message_sha256`[^\n]*`effective_user_message`',
+        ),
+        (
+            'handoff.create canonical digest fields',
+            r'`\{ revision_ids, title, plain_text, ttl_seconds \}`',
+        ),
+    )
+    for desc, pat in sec3_patterns:
+        if not re.search(pat, sec3):
+            errors.append(f'{doc_label}: section 3 failed field-bound check for {desc}')
+    for bogus_msg_field in re.findall(r'`(message_(?!sha256`)[a-z0-9_]+)`', sec3):
+        errors.append(f'{doc_label}: section 3 documents unexpected turn digest field `{bogus_msg_field}`')
+
+    # 4. Section 6 (CAP-08) field-bound limits and backtick-exact error codes (all must exist in external_skills.py)
+    external_skills_src = (REPO_ROOT / 'src' / 'veronica' / 'external_skills.py').read_text(encoding='utf-8')
+    real_external_skill_codes = set(re.findall(r"'(external-skill-[a-z0-9-]+)'", external_skills_src))
+    for doc_code in re.findall(r'`(external-skill-[a-z0-9-]+)`', sec6):
+        if doc_code not in real_external_skill_codes:
+            errors.append(f'{doc_label}: section 6 documents unknown CAP-08 error code `{doc_code}`')
+
+    sec6_exact_tokens = (
+        f'`{EXTERNAL_CATALOG_FORMAT}`',
+        f'`registry.json <= {MAX_REGISTRY_BYTES // 1024} KiB`',
+        f'`<= {MAX_PACKAGE_FILE_BYTES // (1024 * 1024)} MiB`',
+        f'`{MAX_EXTERNAL_SKILLS}`',
+        '`external-skill-catalog-digest-required`',
+        '`untrusted-external-skill-registry`',
+        '`skill-digest-mismatch`',
+        '`external-skill-catalog-drift`',
+        '`external-skill-revision-drift`',
+        '`external-skill-revision-revoked`',
+        '`unexpected-skill-output`',
+    )
+    for tok in sec6_exact_tokens:
+        if tok not in sec6:
+            errors.append(f'{doc_label}: section 6 missing exact CAP-08 token {tok}')
+
+    # 5. Section 7 (CAP-14) field-bound ZIP and public media handoff limits & error codes
+    handoff_srcs = '\n'.join(
+        (REPO_ROOT / rel).read_text(encoding='utf-8')
+        for rel in (
+            'src/veronica/media_handoff.py',
+            'src/veronica/adapters/media_handoff_store.py',
+            'src/veronica/wave2_runtime_mixin.py',
+        )
+    )
+    real_handoff_codes = set(re.findall(r"'(handoff-[a-z0-9-]+)'", handoff_srcs))
+    for doc_code in re.findall(r'`(?:[0-9]{3}\s+)?(handoff-[a-z0-9-]+)`', sec7):
+        if doc_code not in real_handoff_codes:
+            errors.append(f'{doc_label}: section 7 documents unknown CAP-14 handoff error code `{doc_code}`')
+
+    bundle_src = (REPO_ROOT / 'src' / 'veronica' / 'artifact_bundle.py').read_text(encoding='utf-8')
+    real_bundle_codes = set(re.findall(r"'(artifact-bundle-[a-z0-9-]+)(?::\{rev\})?'", bundle_src))
+    for raw_bundle_tok in re.findall(r'`(artifact-bundle-[a-z0-9_.*:<>-]+)`', sec7):
+        if raw_bundle_tok.endswith('-*'):
+            prefix = raw_bundle_tok[:-1]
+            if not any(code.startswith(prefix) for code in real_bundle_codes):
+                errors.append(f'{doc_label}: section 7 documents unknown CAP-14 bundle error prefix `{raw_bundle_tok}`')
+        else:
+            base_code = raw_bundle_tok.split(':', 1)[0]
+            if base_code not in real_bundle_codes:
+                errors.append(f'{doc_label}: section 7 documents unknown CAP-14 bundle error code `{raw_bundle_tok}`')
+
+    sec7_patterns = (
+        (
+            'ZIP revision count cap',
+            rf'`1`–`{MAX_BUNDLE_ITEMS}`\s*(?:revision IDs|个修订版)',
+        ),
+        (
+            'ZIP single file cap',
+            rf'(?:`<= {MAX_SINGLE_FILE_BYTES // (1024 * 1024)} MiB`\s*per file|单文件\s*`<= {MAX_SINGLE_FILE_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'ZIP uncompressed total cap',
+            rf'(?:`<= {MAX_TOTAL_UNCOMPRESSED_BYTES // (1024 * 1024)} MiB`\s*uncompressed total|未压缩总量\s*`<= {MAX_TOTAL_UNCOMPRESSED_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'ZIP output cap',
+            rf'(?:`<= {MAX_OUTPUT_ZIP_BYTES // (1024 * 1024)} MiB`\s*final ZIP output|最终 ZIP 产物\s*`<= {MAX_OUTPUT_ZIP_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'ZIP companion text cap',
+            rf'`companion_text <= {MAX_COMPANION_TEXT_BYTES // 1024} KiB`',
+        ),
+        (
+            'handoff slot count cap',
+            rf'`1`–`{MAX_HANDOFF_SLOTS}`\s*(?:slots|个槽位)',
+        ),
+        (
+            'handoff single slot cap',
+            rf'(?:`<= {MAX_SINGLE_SLOT_BYTES // (1024 * 1024)} MiB`\s*per slot|单槽\s*`<= {MAX_SINGLE_SLOT_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'handoff total source cap',
+            rf'(?:`<= {MAX_TOTAL_SOURCE_BYTES // (1024 * 1024)} MiB`\s*total source bytes|源文件总量\s*`<= {MAX_TOTAL_SOURCE_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'handoff total egress cap',
+            rf'(?:`<= {MAX_TOTAL_EGRESS_CAP_BYTES // (1024 * 1024)} MiB`\s*total egress cap|总外发流量\s*`<= {MAX_TOTAL_EGRESS_CAP_BYTES // (1024 * 1024)} MiB`)',
+        ),
+        (
+            'handoff slot fetch budget',
+            rf'(?:max `{MAX_SLOT_FETCHES}` GET fetches per slot|单槽最多 `{MAX_SLOT_FETCHES}` 次 GET 拉取)',
+        ),
+        (
+            'handoff prepare budget',
+            rf'(?:max `{MAX_PREPARES_PER_HANDOFF}` prepares per handoff|单交接最多 `{MAX_PREPARES_PER_HANDOFF}` 次 `prepare`)',
+        ),
+        (
+            'handoff TTL bounds',
+            rf'TTL `{MIN_HANDOFF_TTL_SECONDS}`–`{MAX_HANDOFF_TTL_SECONDS}s`[^\n]*`{DEFAULT_HANDOFF_TTL_SECONDS}s`[^\n]*`<= {MEDIA_CAP_MAX_TTL_SECONDS}s`',
+        ),
+        (
+            'handoff active quota ceiling',
+            rf'`{MAX_ACTIVE_HANDOFFS_PER_TENANT}`\s*(?:active external share/handoff|个活跃对外分享/交接)',
+        ),
+        (
+            'handoff title and plain_text caps',
+            rf'`title <= {MAX_TITLE_CHARS}`[^\n]*`plain_text <= {MAX_PLAIN_TEXT_CHARS}`',
+        ),
+        (
+            'handoff live size policy errors',
+            r'`403 handoff-policy-file-size-exceeded`[^\n]*`403 handoff-policy-total-size-exceeded`',
+        ),
+        (
+            'handoff public access header',
+            r'`X-Veronica-Handoff-Access: public`',
+        ),
+    )
+    for desc, pat in sec7_patterns:
+        if not re.search(pat, sec7):
+            errors.append(f'{doc_label}: section 7 failed field-bound check for {desc}')
+
+    return errors
+
+
+def _validate_status_doc_metadata(
+    text: str,
+    *,
+    is_zh: bool,
+    openapi_count: int,
+    partial_nums: list[str],
+    planned_ids: list[str],
+    doc_label: str,
+) -> list[str]:
+    """Row-scoped validation of OpenAPI path count and CAP partial/planned summary in STATUS*.md."""
+    errors: list[str] = []
+    cp_prefix = '| 企业控制平面与 Web Studio 模板 |' if is_zh else '| Enterprise Control Plane & Web Studio |'
+    pef_prefix = '| 平台扩展底座与插件体系 |' if is_zh else '| Platform Extension Foundation |'
+
+    cp_row = next((ln for ln in text.splitlines() if ln.startswith(cp_prefix)), None)
+    pef_row = next((ln for ln in text.splitlines() if ln.startswith(pef_prefix)), None)
+    if cp_row is None:
+        errors.append(f'{doc_label}: missing Control Plane status row')
+    else:
+        cp_pat = (
+            rf'(?<!\d){openapi_count}\s+个\s+OpenAPI\s+路径'
+            if is_zh
+            else rf'(?<!\d){openapi_count}\s+OpenAPI\s+paths\b'
+        )
+        if not re.search(cp_pat, cp_row):
+            errors.append(f'{doc_label}: Control Plane row OpenAPI count does not match exact {openapi_count}')
+
+    if pef_row is None:
+        errors.append(f'{doc_label}: missing Platform Extension Foundation status row')
+    else:
+        cols = [c.strip() for c in pef_row.strip().strip('|').split('|')]
+        status_cell = cols[1] if len(cols) >= 2 else ''
+        partial_expr = '`CAP-' + '`/`'.join(partial_nums) + '`'
+        partial_pat = (
+            rf'{re.escape(partial_expr)}\s*为\s*`partial`'
+            if is_zh
+            else rf'{re.escape(partial_expr)}\s+`partial`'
+        )
+        if not re.search(partial_pat, status_cell):
+            errors.append(f'{doc_label}: status cell missing exact partial list {partial_expr} marked `partial`')
+        for pid in planned_ids:
+            planned_pat = rf'`{re.escape(pid)}`\s*为\s*`planned`' if is_zh else rf'`{re.escape(pid)}`\s+`planned`'
+            if not re.search(planned_pat, status_cell):
+                errors.append(f'{doc_label}: status cell missing `{pid}` marked `planned`')
+
+    return errors
+
+
+def _validate_runtime_readme_lockfiles(
+    readme_text: str,
+    *,
+    a2_lock: dict,
+    a3_lock: dict,
+) -> list[str]:
+    """Row-scoped validation of tools/runtime/README.md against requirements.a2/a3.lock.json."""
+    errors: list[str] = []
+    for lock_name, label, lock_doc in (
+        ('requirements.a2.lock.json', 'Option A2', a2_lock),
+        ('requirements.a3.lock.json', 'Option A3', a3_lock),
+    ):
+        row = next((ln for ln in readme_text.splitlines() if ln.startswith(f'| [{lock_name}]')), None)
+        if row is None:
+            errors.append(f'tools/runtime/README.md: missing table row for {lock_name}')
+            continue
+        pkg_count = len(lock_doc['packages'])
+        if not re.search(rf'(?<!\d){pkg_count}-package {re.escape(label)}\b', row):
+            errors.append(f'tools/runtime/README.md: {lock_name} row package count drifted from {pkg_count}')
+        py_target = str(lock_doc['target_python'])
+        if not re.search(rf'\bCPython {re.escape(py_target)}\b', row):
+            errors.append(f'tools/runtime/README.md: {lock_name} row Python target drifted from {py_target}')
+        documented_plats = set(re.findall(r'`((?:linux|darwin)/[a-z0-9_]+)`', row))
+        expected_plats = set(lock_doc['target_platforms'])
+        if documented_plats != expected_plats:
+            errors.append(
+                f'tools/runtime/README.md: {lock_name} row platforms {sorted(documented_plats)} != {sorted(expected_plats)}'
+            )
+    return errors
+
+
+def _validate_ts_exports(ts_sources_by_rel: dict[str, str]) -> list[str]:
+    """Verify real (comment-stripped) TypeScript export declarations for documented SDK symbols."""
+    checks: tuple[tuple[str, str], ...] = (
+        ('apps/web/lib/workspace/structuredDocumentReducer.ts', r'(?m)^\s*export\s+function\s+reduceStructuredDocumentSnapshots\b'),
+        ('apps/web/lib/workspace/compilerOutputGuard.ts', r'(?m)^\s*export\s+function\s+verifyCompiledFragmentInBrowserDom\b'),
+        ('apps/web/lib/workspace/compilerOutputGuard.ts', r'(?m)^\s*export\s+const\s+CONSERVATIVE_SCRIPTLESS_POLICY\b'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*export\s+interface\s+StudioPluginHost\b'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*export\s+interface\s+StudioWorkspaceClient\b'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*saveDocument\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*prefillComposer\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*openInspectorTab\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*selectArtifact\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*openExtensionPage\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*requestAction\?\s*:'),
+        ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*cancelAction\?\s*:'),
+        ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+encodeQrMatrix\b'),
+        ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+renderQrSvgString\b'),
+        ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+isPrivateOrLocalHandoffHost\b'),
+        ('apps/web/components/workspace/PresentationStageChrome.tsx', r'(?m)^\s*export\s+function\s+PresentationStageChrome\b'),
+        ('apps/web/components/workspace/LocalQrHandoffModal.tsx', r'(?m)^\s*export\s+function\s+LocalQrHandoffModal\b'),
+    )
+    errors: list[str] = []
+    for rel_src, pattern in checks:
+        stripped = _strip_ts_comments(ts_sources_by_rel[rel_src])
+        if not re.search(pattern, stripped):
+            errors.append(f'Expected active TS export missing from {rel_src}: {pattern}')
+    return errors
 
 
 def _load_registry_module():
@@ -109,33 +794,90 @@ class TestPlatformFoundationSync(unittest.TestCase):
     def test_foundation_doc_matches_ledger_and_links_resolve(self) -> None:
         reg = _load_registry_module()
         cap_by_id = reg.capability_map()
-        doc_text = FOUNDATION_DOC_PATH.read_text(encoding='utf-8')
-        raw_doc_rows = _DOC_CAP_ROW_RE.findall(doc_text)
-        self.assertEqual(
-            len(raw_doc_rows),
-            len({cap_id for cap_id, _ in raw_doc_rows}),
-            msg='Duplicate CAP ID row found in docs/PLATFORM_EXTENSION_FOUNDATION.md',
-        )
-        doc_rows = dict(raw_doc_rows)
-        self.assertEqual(set(doc_rows.keys()), set(cap_by_id.keys()))
-        for cap_id, doc_status in doc_rows.items():
-            self.assertEqual(
-                doc_status,
-                cap_by_id[cap_id].status,
-                msg=f'Status mismatch for {cap_id}: doc={doc_status} ledger={cap_by_id[cap_id].status}',
+        for foundation_path in (FOUNDATION_DOC_PATH, FOUNDATION_DOC_ZH_PATH):
+            self.assertTrue(
+                foundation_path.is_file(),
+                msg=f'Missing foundation ledger doc: {foundation_path.relative_to(REPO_ROOT)}',
             )
+            doc_text = foundation_path.read_text(encoding='utf-8')
+            raw_doc_rows = _DOC_CAP_ROW_RE.findall(doc_text)
+            self.assertEqual(
+                len(raw_doc_rows),
+                len({cap_id for cap_id, _ in raw_doc_rows}),
+                msg=f'Duplicate CAP ID row found in {foundation_path.relative_to(REPO_ROOT)}',
+            )
+            doc_rows = dict(raw_doc_rows)
+            self.assertEqual(
+                set(doc_rows.keys()),
+                set(cap_by_id.keys()),
+                msg=f'CAP ID set mismatch in {foundation_path.relative_to(REPO_ROOT)}',
+            )
+            for cap_id, doc_status in doc_rows.items():
+                self.assertEqual(
+                    doc_status,
+                    cap_by_id[cap_id].status,
+                    msg=(
+                        f'Status mismatch for {cap_id} in {foundation_path.relative_to(REPO_ROOT)}: '
+                        f'doc={doc_status} ledger={cap_by_id[cap_id].status}'
+                    ),
+                )
+
+        # Verify bilingual switcher directions on all paired EN <-> zh-CN docs
+        bilingual_pairs = (
+            (FOUNDATION_DOC_PATH, FOUNDATION_DOC_ZH_PATH),
+            (INTAKE_DOC_PATH, INTAKE_DOC_ZH_PATH),
+            (SDK_DOC_PATH, SDK_DOC_ZH_PATH),
+            (REPO_ROOT / 'docs' / 'README.md', REPO_ROOT / 'docs' / 'README.zh-CN.md'),
+            (REPO_ROOT / 'README.md', REPO_ROOT / 'README.zh-CN.md'),
+            (REPO_ROOT / 'STATUS.md', REPO_ROOT / 'STATUS.zh-CN.md'),
+        )
+        for en_path, zh_path in bilingual_pairs:
+            en_errs = _validate_language_switcher(
+                en_path.read_text(encoding='utf-8'),
+                self_filename=en_path.name,
+                companion_filename=zh_path.name,
+                expect_companion_is_zh=True,
+                doc_label=str(en_path.relative_to(REPO_ROOT)),
+            )
+            self.assertEqual(en_errs, [], msg='\n'.join(en_errs))
+            zh_errs = _validate_language_switcher(
+                zh_path.read_text(encoding='utf-8'),
+                self_filename=zh_path.name,
+                companion_filename=en_path.name,
+                expect_companion_is_zh=False,
+                doc_label=str(zh_path.relative_to(REPO_ROOT)),
+            )
+            self.assertEqual(zh_errs, [], msg='\n'.join(zh_errs))
 
         docs_to_check = (
             FOUNDATION_DOC_PATH,
+            FOUNDATION_DOC_ZH_PATH,
             INTAKE_DOC_PATH,
+            INTAKE_DOC_ZH_PATH,
             SDK_DOC_PATH,
+            SDK_DOC_ZH_PATH,
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
+            REPO_ROOT / 'apps' / 'web' / 'extensions' / 'README.md',
+            REPO_ROOT / 'apps' / 'web' / 'plugins' / 'packs' / 'README.md',
+            REPO_ROOT / 'apps' / 'web' / 'README.md',
+            REPO_ROOT / 'extensions' / 'README.md',
+            REPO_ROOT / 'tools' / 'runtime' / 'README.md',
+            REPO_ROOT / 'README.md',
+            REPO_ROOT / 'README.zh-CN.md',
+            REPO_ROOT / 'STATUS.md',
+            REPO_ROOT / 'STATUS.zh-CN.md',
+            REPO_ROOT / 'AGENTS.md',
         )
         for doc_path in docs_to_check:
+            self.assertTrue(
+                doc_path.is_file(),
+                msg=f'Missing expected documentation file: {doc_path.relative_to(REPO_ROOT)}',
+            )
             text = doc_path.read_text(encoding='utf-8')
-            for raw_link in _MD_LINK_RE.findall(text):
+            all_links = _extract_markdown_links(text) + _extract_html_anchor_hrefs(text)
+            for raw_link in all_links:
                 link = raw_link.strip()
                 if (
                     not link
@@ -154,11 +896,21 @@ class TestPlatformFoundationSync(unittest.TestCase):
     def test_long_lived_human_docs_hygiene(self) -> None:
         human_docs = (
             FOUNDATION_DOC_PATH,
+            FOUNDATION_DOC_ZH_PATH,
             INTAKE_DOC_PATH,
+            INTAKE_DOC_ZH_PATH,
             SDK_DOC_PATH,
+            SDK_DOC_ZH_PATH,
             REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md',
             REPO_ROOT / 'docs' / 'README.md',
             REPO_ROOT / 'docs' / 'README.zh-CN.md',
+            REPO_ROOT / 'apps' / 'web' / 'extensions' / 'README.md',
+            REPO_ROOT / 'apps' / 'web' / 'plugins' / 'packs' / 'README.md',
+            REPO_ROOT / 'apps' / 'web' / 'README.md',
+            REPO_ROOT / 'extensions' / 'README.md',
+            REPO_ROOT / 'tools' / 'runtime' / 'README.md',
+            REPO_ROOT / 'README.md',
+            REPO_ROOT / 'README.zh-CN.md',
             REPO_ROOT / 'STATUS.md',
             REPO_ROOT / 'STATUS.zh-CN.md',
             REPO_ROOT / 'AGENTS.md',
@@ -169,6 +921,186 @@ class TestPlatformFoundationSync(unittest.TestCase):
             self.assertIsNone(_HEX40_OR_64_RE.search(text), msg=f'Raw 40/64-hex hash found in {rel}')
             self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
             self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
+
+    def test_source_driven_protocol_and_metadata_sync(self) -> None:
+        openapi_methods = _openapi_methods_by_path()
+        openapi_count = len(openapi_methods)
+
+        # 1. Both EN and ZH SDK docs match real OpenAPI routes+methods, state machine, and Python contract constants
+        for sdk_path in (SDK_DOC_PATH, SDK_DOC_ZH_PATH):
+            errs = _validate_sdk_doc_protocol_facts(
+                sdk_path.read_text(encoding='utf-8'),
+                doc_label=str(sdk_path.relative_to(REPO_ROOT)),
+                openapi_methods=openapi_methods,
+            )
+            self.assertEqual(errs, [], msg='\n'.join(errs))
+
+        # 2. STATUS.md and STATUS.zh-CN.md row-scoped OpenAPI count & partial/planned CAP lists
+        reg = _load_registry_module()
+        partial_nums = [
+            entry.cap_id.split('-', 1)[1]
+            for entry in reg.PLATFORM_CAPABILITIES
+            if entry.status == 'partial'
+        ]
+        planned_ids = [entry.cap_id for entry in reg.PLATFORM_CAPABILITIES if entry.status == 'planned']
+        for rel_status, is_zh in (('STATUS.md', False), ('STATUS.zh-CN.md', True)):
+            st_errs = _validate_status_doc_metadata(
+                (REPO_ROOT / rel_status).read_text(encoding='utf-8'),
+                is_zh=is_zh,
+                openapi_count=openapi_count,
+                partial_nums=partial_nums,
+                planned_ids=planned_ids,
+                doc_label=rel_status,
+            )
+            self.assertEqual(st_errs, [], msg='\n'.join(st_errs))
+
+        # 3. tools/runtime/README.md row-scoped lockfile parity
+        runtime_readme = (REPO_ROOT / 'tools' / 'runtime' / 'README.md').read_text(encoding='utf-8')
+        a2_lock = json.loads((REPO_ROOT / 'tools' / 'runtime' / 'requirements.a2.lock.json').read_text(encoding='utf-8'))
+        a3_lock = json.loads((REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json').read_text(encoding='utf-8'))
+        rt_errs = _validate_runtime_readme_lockfiles(runtime_readme, a2_lock=a2_lock, a3_lock=a3_lock)
+        self.assertEqual(rt_errs, [], msg='\n'.join(rt_errs))
+
+        # 4. Comment-stripped real TypeScript export verification
+        ts_rels = (
+            'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/compilerOutputGuard.ts',
+            'apps/web/lib/workspace/studioPluginHost.ts',
+            'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/PresentationStageChrome.tsx',
+            'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+        )
+        ts_sources = {rel: (REPO_ROOT / rel).read_text(encoding='utf-8') for rel in ts_rels}
+        ts_errs = _validate_ts_exports(ts_sources)
+        self.assertEqual(ts_errs, [], msg='\n'.join(ts_errs))
+
+    def test_doc_protocol_validators_reject_drift_counterexamples(self) -> None:
+        """Negative in-memory counterexamples proving CI rejects protocol, metadata, parser, and TS drift."""
+        openapi_methods = _openapi_methods_by_path()
+        base_sdk = SDK_DOC_PATH.read_text(encoding='utf-8')
+
+        sdk_mutations: tuple[tuple[str, str, str], ...] = (
+            ('TTL max drift', '`30`–`3600`', '`30`–`36000`'),
+            ('public route typo', '/v1/public/handoff/{token}', '/v1/public/missing'),
+            ('CAP-03 relative route typo', '`POST actions/{action_id}/consume`', '`POST actions/{action_id}/bogus`'),
+            ('CAP-14 HTTP method mismatch', '`POST /v1/public/handoff/{token}/prepare`', '`DELETE /v1/public/handoff/{token}/prepare`'),
+            ('state machine edge drift', 'approved --> consumed:', 'approved --> rejected:'),
+            ('invalid failure transition', 'consumed --> execution_failed:', 'approved --> execution_failed:'),
+            ('SoD guard drift', 'enforce_sod=true, or sensitive prefix', 'enforce_sod=false, or sensitive prefix'),
+            ('action cap drift', 'max `256` actions', 'max `500` actions'),
+            ('single slot cap drift', '`<= 16 MiB` per slot', '`<= 99 MiB` per slot'),
+            ('digest field drift', 'message_sha256', 'message_md5'),
+            ('prose digest field drift', '`message_sha256`', '`message_md5`'),
+            ('unlabeled extra Mermaid edge', 'approved --> expired: TTL elapsed', 'approved --> expired: TTL elapsed\n    approved --> rejected'),
+            ('fake Mermaid closing fence bypass', 'approved --> expired: TTL elapsed', 'approved --> expired: TTL elapsed\n```oops\n    approved --> rejected'),
+            ('CAP-08 error suffix drift', '`external-skill-revision-revoked`', '`external-skill-revision-revoked-extra`'),
+            ('CAP-14 bundle suffix drift', '`artifact-bundle-revision-unavailable:<rev>`', '`artifact-bundle-revision-unavailable-extra:<rev>`'),
+            ('CAP-14 bundle wildcard prefix drift', '`artifact-bundle-invalid-*`', '`artifact-bundle-bogus-*`'),
+        )
+        for label, old, new in sdk_mutations:
+            mutated = base_sdk.replace(old, new, 1)
+            self.assertNotEqual(mutated, base_sdk, msg=f'Mutation setup failed for {label}')
+            errs = _validate_sdk_doc_protocol_facts(mutated, doc_label=label, openapi_methods=openapi_methods)
+            self.assertTrue(errs, msg=f'Counterexample unexpectedly passed: {label}')
+
+        # Broken switcher (self-pointing, single-line backtick, AND cross-line backtick) must fail
+        for label, old, new in (
+            (
+                'self-pointing switcher',
+                '<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>',
+                '<a href="EXTENSION_SDK_GUIDE.md">简体中文</a>',
+            ),
+            (
+                'backtick-wrapped switcher',
+                '<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>',
+                '`<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>`',
+            ),
+            (
+                'cross-line backtick-wrapped switcher',
+                '<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>',
+                '`\n<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>\n`',
+            ),
+            (
+                'cross-line backtick switcher spanning past line 35',
+                '<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>',
+                '`\n<a href="EXTENSION_SDK_GUIDE.zh-CN.md">简体中文</a>\n' + ('filler\n' * 35) + '`',
+            ),
+        ):
+            mutated = base_sdk.replace(old, new, 1)
+            self.assertNotEqual(mutated, base_sdk)
+            errs = _validate_language_switcher(
+                mutated,
+                self_filename='EXTENSION_SDK_GUIDE.md',
+                companion_filename='EXTENSION_SDK_GUIDE.zh-CN.md',
+                expect_companion_is_zh=True,
+                doc_label=label,
+            )
+            self.assertTrue(errs, msg=f'Counterexample unexpectedly passed: {label}')
+
+        # Markdown / HTML parser edge cases (indented fences, longer closing tilde fence, multiline inline code, apostrophe paths)
+        sample_md = (
+            "  ```md\n"
+            "  [ignored](nonexistent.md)\n"
+            "  ```\n"
+            "~~~\n"
+            "[ignored-tilde](bad.md)\n"
+            "~~~~\n"
+            "Inline `<a href=\"ignored.md\">x</a>` and `\n<a href=\"ignored2.md\">y</a>\n` and [valid](it's/doc.md \"quoted title\").\n"
+        )
+        self.assertEqual(_extract_markdown_links(sample_md), ["it's/doc.md"])
+        self.assertEqual(_extract_html_anchor_hrefs(sample_md), [])
+
+        # STATUS.md row-scoped counterexamples (1182 paths, partial/planned -> ready)
+        reg = _load_registry_module()
+        partial_nums = [e.cap_id.split('-', 1)[1] for e in reg.PLATFORM_CAPABILITIES if e.status == 'partial']
+        planned_ids = [e.cap_id for e in reg.PLATFORM_CAPABILITIES if e.status == 'planned']
+        status_en = (REPO_ROOT / 'STATUS.md').read_text(encoding='utf-8')
+        openapi_count = len(openapi_methods)
+        for label, old, new in (
+            ('STATUS OpenAPI 1182', f'{openapi_count} OpenAPI paths', f'1{openapi_count} OpenAPI paths'),
+            ('STATUS partial->ready', '`partial`', '`ready`'),
+            ('STATUS planned->ready', '`planned`', '`ready`'),
+        ):
+            mutated = status_en.replace(old, new, 1)
+            self.assertNotEqual(mutated, status_en)
+            errs = _validate_status_doc_metadata(
+                mutated,
+                is_zh=False,
+                openapi_count=openapi_count,
+                partial_nums=partial_nums,
+                planned_ids=planned_ids,
+                doc_label=label,
+            )
+            self.assertTrue(errs, msg=f'Counterexample unexpectedly passed: {label}')
+
+        # tools/runtime/README.md row-scoped counterexamples (A2 Python 3.13 & wrong platform)
+        runtime_readme = (REPO_ROOT / 'tools' / 'runtime' / 'README.md').read_text(encoding='utf-8')
+        a2_lock = json.loads((REPO_ROOT / 'tools' / 'runtime' / 'requirements.a2.lock.json').read_text(encoding='utf-8'))
+        a3_lock = json.loads((REPO_ROOT / 'tools' / 'runtime' / 'requirements.a3.lock.json').read_text(encoding='utf-8'))
+        for label, old, new in (
+            ('A2 Python 3.13', 'CPython 3.14', 'CPython 3.13'),
+            ('A2 wrong platform', '`darwin/arm64`', '`linux/riscv64`'),
+        ):
+            mutated = runtime_readme.replace(old, new, 1)
+            self.assertNotEqual(mutated, runtime_readme)
+            errs = _validate_runtime_readme_lockfiles(mutated, a2_lock=a2_lock, a3_lock=a3_lock)
+            self.assertTrue(errs, msg=f'Counterexample unexpectedly passed: {label}')
+
+        # Commented-out TS export must fail
+        ts_rels = (
+            'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/compilerOutputGuard.ts',
+            'apps/web/lib/workspace/studioPluginHost.ts',
+            'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/PresentationStageChrome.tsx',
+            'apps/web/components/workspace/LocalQrHandoffModal.tsx',
+        )
+        ts_sources = {rel: (REPO_ROOT / rel).read_text(encoding='utf-8') for rel in ts_rels}
+        ts_sources['apps/web/lib/workspace/qrSvg.ts'] = ts_sources['apps/web/lib/workspace/qrSvg.ts'].replace(
+            'export function encodeQrMatrix', '// export function encodeQrMatrix', 1
+        )
+        ts_errs = _validate_ts_exports(ts_sources)
+        self.assertTrue(any('encodeQrMatrix' in e for e in ts_errs), msg=f'Expected commented TS export failure, got: {ts_errs}')
 
     def test_domain_neutral_core_plugin_registration_and_empty_upstream_stubs(self) -> None:
         studio_cfg = (REPO_ROOT / 'apps' / 'web' / 'studio.config.ts').read_text(encoding='utf-8')
@@ -218,13 +1150,11 @@ class TestPlatformFoundationSync(unittest.TestCase):
                 msg=f'Vertical domain policy or term leaked into platform primitive: {neutral_rel}',
             )
 
-        # Verify SDK documentation matches actual exported starter IDs and Host/Reducer APIs
-        sdk_text = SDK_DOC_PATH.read_text(encoding='utf-8')
+        # Verify SDK documentation (EN + ZH) matches actual exported starter IDs and Wave 1/2 APIs
         starter_src = (REPO_ROOT / 'apps' / 'web' / 'plugins' / 'starterTemplates.tsx').read_text(encoding='utf-8')
         self.assertIn("id: 'skill.template.deck'", starter_src)
-        self.assertIn('skill.template.deck', sdk_text)
-        self.assertNotIn('skill.deck.creator', sdk_text)
-        for real_symbol in (
+        required_sdk_symbols = (
+            'skill.template.deck',
             'reduceStructuredDocumentSnapshots',
             'prefillComposer',
             'openInspectorTab',
@@ -232,8 +1162,24 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'openExtensionPage',
             'verifyCompiledFragmentInBrowserDom',
             'CONSERVATIVE_SCRIPTLESS_POLICY',
-        ):
-            self.assertIn(real_symbol, sdk_text, msg=f'SDK doc missing real exported symbol: {real_symbol}')
+            'saveDocument',
+            'requestAction',
+            'cancelAction',
+            'encodeQrMatrix',
+            'renderQrSvgString',
+            'isPrivateOrLocalHandoffHost',
+            'PresentationStageChrome',
+            'LocalQrHandoffModal',
+            'VERONICA_EXTRA_SKILLS_CATALOG_DIGEST',
+            'VERONICA_REQUIRE_TURN_ACTION_APPROVAL_TOOLS',
+            'VERONICA_REQUIRE_HANDOFF_ACTION_APPROVAL',
+        )
+        for sdk_path in (SDK_DOC_PATH, SDK_DOC_ZH_PATH):
+            sdk_text = sdk_path.read_text(encoding='utf-8')
+            rel = sdk_path.relative_to(REPO_ROOT)
+            self.assertNotIn('skill.deck.creator', sdk_text, msg=f'Stale starter skill ID in {rel}')
+            for real_symbol in required_sdk_symbols:
+                self.assertIn(real_symbol, sdk_text, msg=f'{rel} missing real exported symbol: {real_symbol}')
 
     def test_official_plugin_packs_require_clean_readme_docs(self) -> None:
         plugins_root = REPO_ROOT / 'apps' / 'web' / 'plugins'
@@ -249,7 +1195,6 @@ class TestPlatformFoundationSync(unittest.TestCase):
         ids_body = re.sub(r'//[^\n]*|/\*.*?\*/', '', ids_match.group(1), flags=re.DOTALL).strip()
         declared_pack_ids = set(re.findall(r"['\"]([a-z0-9][a-z0-9._-]*)['\"]", ids_body))
         if ids_body:
-            # Fail closed on unparsed tokens (e.g. template literals or computed expressions)
             self.assertTrue(
                 declared_pack_ids,
                 msg='OFFICIAL_PLUGIN_PACK_IDS body is non-empty but contains no literal pack IDs',
@@ -293,8 +1238,6 @@ class TestPlatformFoundationSync(unittest.TestCase):
             msg='OFFICIAL_PLUGIN_PACK_CATALOG keys must match OFFICIAL_PLUGIN_PACK_IDS exactly',
         )
 
-        # Support named imports (single/multi-line), default imports, and namespace imports
-        # without ever crossing statement boundaries or earlier `from` clauses
         imported_dir_by_symbol: dict[str, str] = {}
         for m in re.finditer(
             r"(?m)^\s*import\s+(?!type\b)((?:(?!\bfrom\b)[^;])+?)\s+from\s+['\"]\.\./([a-zA-Z0-9_-]+)/[^'\"]+['\"]",
@@ -303,7 +1246,6 @@ class TestPlatformFoundationSync(unittest.TestCase):
         ):
             clause = m.group(1).strip()
             pack_dir_name = m.group(2)
-            # Named import braces `{ a, b as c }`
             named_match = re.search(r'\{([^}]+)\}', clause)
             if named_match:
                 for raw_sym in named_match.group(1).split(','):
@@ -312,11 +1254,9 @@ class TestPlatformFoundationSync(unittest.TestCase):
                         continue
                     sym = clean.split()[-1]
                     imported_dir_by_symbol[sym] = pack_dir_name
-            # Namespace import `* as ns`
             ns_match = re.search(r'\*\s+as\s+([A-Za-z_$][A-Za-z0-9_$]*)', clause)
             if ns_match:
                 imported_dir_by_symbol[ns_match.group(1)] = pack_dir_name
-            # Default import `foo` or `foo, { ... }`
             default_part = re.sub(r'\{[^}]*\}|\*\s+as\s+[A-Za-z_$][A-Za-z0-9_$]*', '', clause).strip(' ,')
             if default_part and re.fullmatch(r'[A-Za-z_$][A-Za-z0-9_$]*', default_part):
                 imported_dir_by_symbol[default_part] = pack_dir_name
@@ -330,8 +1270,6 @@ class TestPlatformFoundationSync(unittest.TestCase):
             )
             catalog_plugin_dirs.add(imported_dir_by_symbol[sym])
 
-        # Recursively check every subdirectory under apps/web/plugins/ (other than packs/)
-        # containing .ts/.tsx modules at any depth so nested `src/plugin.ts` cannot bypass README checks
         discovered_plugin_dirs = {
             d.name
             for d in plugins_root.iterdir()
@@ -378,7 +1316,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
                 self.assertIsNone(_ABS_PATH_RE.search(text), msg=f'Local absolute path found in {rel}')
                 self.assertIsNone(_DISALLOWED_TOOL_NAMES_RE.search(text), msg=f'Tool-specific name found in {rel}')
 
-                all_links = list(_MD_LINK_RE.findall(text)) + _extract_html_anchor_hrefs(text)
+                all_links = _extract_markdown_links(text) + _extract_html_anchor_hrefs(text)
                 for raw_link in all_links:
                     link = raw_link.strip()
                     if not link or link.startswith(('http://', 'https://', 'mailto:', '#')):
@@ -408,10 +1346,11 @@ class TestPlatformFoundationSync(unittest.TestCase):
         for dialect in ('standard', 'langfuse_v3', 'langfuse_v4'):
             self.assertEqual(build_otlp_projector(dialect).dialect_name, dialect)
 
-        foundation_text = FOUNDATION_DOC_PATH.read_text(encoding='utf-8')
-        self.assertIn('`CAP-13` (`partial`)', foundation_text)
-        self.assertIn('Langfuse v4', foundation_text)
-        self.assertIn('tests/integration/test_langfuse_live_smoke.py', foundation_text)
+        for foundation_path in (FOUNDATION_DOC_PATH, FOUNDATION_DOC_ZH_PATH):
+            foundation_text = foundation_path.read_text(encoding='utf-8')
+            self.assertIn('Langfuse v4', foundation_text, msg=f'Missing Langfuse v4 in {foundation_path.name}')
+            self.assertIn('tests/integration/test_langfuse_live_smoke.py', foundation_text)
+        self.assertIn('`CAP-13` (`partial`)', FOUNDATION_DOC_PATH.read_text(encoding='utf-8'))
 
         obs_doc = (REPO_ROOT / 'docs' / 'OBSERVABILITY_OTLP_LANGFUSE.md').read_text(encoding='utf-8')
         self.assertIn('4.107.0', obs_doc)

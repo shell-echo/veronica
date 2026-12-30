@@ -7,11 +7,15 @@ This directory maintains long-lived human documentation for developers, architec
 | Document | Description | Chinese |
 | :--- | :--- | :--- |
 | [Live Demos & Examples](EXAMPLES.md) | Real Web Studio screenshots, zero-dependency runnable Python demos, `studio.config.ts` customization recipes, and offline audit examples | [实机演示与示例](EXAMPLES.zh-CN.md) |
-| [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) | Single source of truth for `CAP-01`–`CAP-13` platform extension capabilities, optional plugin packs, read-only Host SDK, Track 2 preview, B08 self-description, and OTLP telemetry | — |
-| [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) | Concrete recipes for thin vertical plugins, CoW structured document streams, Track 2 scriptless previews, `/ext/<slug>` fullscreen studios, and self-describing B08 modules | — |
-| [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) | Cross-team workflow and domain-neutral proposal template for requesting new platform primitives without duplicating infrastructure | — |
+| [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) | Single source of truth for `CAP-01`–`CAP-14` platform extension capabilities: optional plugin packs, writable Host SDK, server actions/HITL, CoW streaming, Track 2 preview & shared canvas kit, self-describing B08 modules, external skill catalogs, OTLP telemetry, and governed ZIP/media handoff | [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md) |
+| [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) | Detailed developer reference with TypeScript/HTTP/JSON recipes for `StudioPluginHost`, CAS documents & HITL actions (`CAP-03`), CoW streams, Track 2 & `PresentationStageChrome` / QR modal (`CAP-05`), B08 modules (`CAP-07`), external skills (`CAP-08`), and ZIP/media handoff (`CAP-14`) | [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md) |
+| [Platform Requirement Intake](PLATFORM_REQUIREMENT_INTAKE.md) | Cross-team workflow and domain-neutral proposal template for requesting new platform primitives without duplicating infrastructure | [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) |
 | [Business Development & Upgrade Guide](BUSINESS_DEVELOPMENT_GUIDE.md) | Zero-conflict downstream business extension architecture (`apps/web/extensions/`, `VERONICA_EXTRA_MODULES_DIR`), `/ext/<slug>` pages, server-enforced HITL policy hooks, and upstream upgrade SOP | — |
 | [Workspace Plugins & Security Sandbox](PLUGIN_AND_SANDBOX_GUIDE.md) | `StudioPlugin` skill & artifact renderer protocol, `shell-echo/sandbox` integration, and autonomous sandbox execution loop | — |
+| [OTLP Telemetry & Langfuse Integration](OBSERVABILITY_OTLP_LANGFUSE.md) | Zero-dependency OTLP/HTTP trace collection, fail-closed export authorization, Langfuse projection, and non-authoritative observability boundaries (`CAP-13`) | — |
+| [Preview & Native Office Architecture](PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md) | Three-boundary 20-format preview service, Collabora Online Office Studio, streaming ingestion, dynamic watermarks, and governed sharing (Chinese) | [独立预览与原生 Office 架构](PREVIEW_SYSTEM_ARCHITECTURE.zh-CN.md) |
+| [Capability Hub Design](CAPABILITY_HUB.zh-CN.md) | Capability Hub (`/capabilities`) and intent-driven keep-alive inspector panel design (Chinese) | [能力中心与意图驱动侧边栏](CAPABILITY_HUB.zh-CN.md) |
+| [Custom Sandbox Providers Proposal](SANDBOX_PROVIDERS.zh-CN.md) | Design proposal for third-party sandbox provider onboarding, session binding, and compatibility migration (Chinese) | [自定义沙箱接入与独立升级方案](SANDBOX_PROVIDERS.zh-CN.md) |
 | [Architecture](ARCHITECTURE.md) | System layers, architecture diagrams, execution & reconciliation lifecycle, RBAC matrix, and storage invariants | [架构设计](ARCHITECTURE.zh-CN.md) |
 | [Quickstart](QUICKSTART.md) | Local zero-dependency Workbench (`/ui`), HTTP/ASGI server CLI, HTTP APIs, OpenAI proxy, MCP `stdio`, and test suites | [快速入门](QUICKSTART.zh-CN.md) |
 | [Deployment & Operations](DEPLOYMENT.md) | Docker Compose A3, PostgreSQL 18 persistence & Nonce durability, Kubernetes manifests, 3-phase Ed25519 rotation, backup & erasure semantics, probes | [部署与运维指南](DEPLOYMENT.zh-CN.md) |
@@ -26,7 +30,11 @@ This directory maintains long-lived human documentation for developers, architec
 - [Project Status](../STATUS.md) ([中文](../STATUS.zh-CN.md)) — verified subsystem baseline and known follow-ups
 - [Security Policy](../SECURITY.md) ([中文](../SECURITY.zh-CN.md)) — supported trust boundaries, private vulnerability disclosure, and hardening checklist
 - [License](../LICENSE) — MIT License
+- [Web Studio Template](../apps/web/README.md) — Node.js 26 + Next.js 16 Workspace & Control Plane BFF guide
+- [Downstream Web Extensions](../apps/web/extensions/README.md) & [Official Plugin Packs](../apps/web/plugins/packs/README.md) — empty upstream extension stubs and `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` opt-in catalog (reference pack: [WeChat Article Plugin](../apps/web/plugins/wechat/README.md) / [中文](../apps/web/plugins/wechat/README.zh-CN.md))
+- [Extensions & Skill Catalog](../extensions/README.md) — built-in declarative skills, `VERONICA_EXTRA_SKILLS_DIR`, and `VERONICA_EXTRA_MODULES_DIR`
 - [Governed Modules](../modules/README.md) ([中文](../modules/README.zh-CN.md)) — built-in module catalog, SHA-256 admission, and isolation rules
+- [Optional Runtime Wheel Stack](../tools/runtime/README.md) — Option A2/A3 locked wheel manifests and pure-stdlib offline installers
 - [Go Witness Manual](../tools/witness_go/README.md) ([中文](../tools/witness_go/README.zh-CN.md)) — zero-dependency offline verifier build & CLI guide
 - [Collaboration Rules](../AGENTS.md) — engineering, verification, and commit standards
 - [Governance Archive Index](../plans/README.md) ([中文](../plans/README.zh-CN.md)) — formal freeze packets, runbooks, and traceability records

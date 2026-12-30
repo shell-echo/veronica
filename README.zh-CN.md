@@ -98,7 +98,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Next.js 16** 的 `http://127.0.0.1:3000`，完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace`（面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）与 `/admin`（覆盖租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、预算恢复与审计快照）。二次定制入口见 [apps/web/studio.config.ts](apps/web/studio.config.ts)、[apps/web/studio.policy.ts](apps/web/studio.policy.ts) 与 [apps/web/README.md](apps/web/README.md)，容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
+单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Next.js 16** 的 `http://127.0.0.1:3000`，完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace`（面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）与 `/admin`（覆盖租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、预算恢复与审计快照）。下游业务定制与垂直插件开发请优先复用平台扩展底座并在 `apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` 升级安全区落地（详见 [平台扩展底座能力台账](docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)、[扩展开发 SDK 指南](docs/EXTENSION_SDK_GUIDE.zh-CN.md)、[业务二次开发与升级规范](docs/BUSINESS_DEVELOPMENT_GUIDE.md) 与 [apps/web/README.md](apps/web/README.md)），容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
 
 ### 3. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 
@@ -146,6 +146,7 @@ docker compose up --build
 | `apps/web/` | 与内核完全解耦、面向开发者二次定制的 Web Studio 与企业管理控制台模板（Node.js 26 Active LTS、Next.js 16、React 19、TypeScript 7、**shadcn/ui** + Radix UI 浅/深色主题、服务端 Sig v2 BFF、OIDC PKCE + 原生 JWKS、`/workspace`、`/admin`、插件与 HITL 策略） |
 | `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
+| `extensions/` | 内置声明式技能目录（`extensions/skills/`）及面向下游零冲突升级的扩展区（`extensions/modules/` 经 `VERONICA_EXTRA_MODULES_DIR` 加载，外部受治理技能经 `VERONICA_EXTRA_SKILLS_DIR` 加载，详见 [extensions/README.md](extensions/README.md)） |
 | `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）、Collabora 极简 Zinc 主题包（`deploy/office/`）、按需沙箱能力插件（`deploy/sandbox/plugins/office/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
 | `tools/runtime/` | Option A2/A3 容器依赖锁清单与 SHA-256 校验安装器 |

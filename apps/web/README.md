@@ -63,13 +63,17 @@ node scripts/bootstrap.mjs --with-sandbox
 
 ## Customizing for Your Organization
 
-Most teams only need to edit two files:
+To minimize upstream merge conflicts, customize your organization's plugins, `/ext/<slug>` pages, branding, and additive HITL policies inside the upgrade-safe extension zone instead of patching core studio files:
 
-1. **`apps/web/studio.config.ts`**:
-   - Change `branding` (`productName`, `tagline`, `logoText`, `accentColor`).
-   - Register custom `plugins` (custom navigation tabs with required RBAC permissions, custom tool-result renderers with runtime schema validation, and theme tokens).
-2. **`apps/web/server/auth/resolveAuthProvider.ts`**:
+1. **Downstream Extension Zone (`apps/web/extensions/`)**:
+   - Edit `apps/web/extensions/index.ts` to register custom `StudioPlugin` entries, `/ext/<slug>` pages, starter-skill overrides (`disabledStarterSkillIds`), branding, and copy overrides (see [apps/web/extensions/README.md](extensions/README.md)).
+   - Edit `apps/web/extensions/policy.ts` (`EXTENSION_HITL_APPROVAL_TOOLS`, server-safe without React/DOM imports) to add custom HITL-gated tools.
+2. **Official Optional Plugin Packs (`apps/web/plugins/packs/`)**:
+   - Opt into first-party vertical packs at build time via `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` (default-off upstream; see [apps/web/plugins/packs/README.md](plugins/packs/README.md)).
+3. **Authentication (`apps/web/server/auth/resolveAuthProvider.ts`)**:
    - Switch `STUDIO_AUTH_MODE=oidc` and configure `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI` (or plug in a custom `AuthProvider` implementation).
+
+See [Extension SDK Guide](../../docs/EXTENSION_SDK_GUIDE.md) ([简体中文](../../docs/EXTENSION_SDK_GUIDE.zh-CN.md)) and [Business Development & Upgrade Guide](../../docs/BUSINESS_DEVELOPMENT_GUIDE.md) for complete development and upgrade workflows.
 
 ## Docker Compose Overlay
 

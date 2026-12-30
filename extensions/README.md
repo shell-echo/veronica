@@ -7,10 +7,10 @@ This directory holds Veronica's built-in declarative skill catalog alongside upg
 | Subpath | Purpose | Upstream Convention |
 | :--- | :--- | :--- |
 | `extensions/skills/` | Built-in 5 declarative skill packages (`deep-research`, `frontend-design`, `data-analysis-viz`, `ppt-generation`, `document-export`) indexed by [skills/registry.json](skills/registry.json) | Upstream-managed built-in catalog; do not edit in place for downstream skills |
-| `extensions/modules/` | Downstream custom governed B08 Python tool modules loaded via `VERONICA_EXTRA_MODULES_DIR=/path/to/extensions/modules` (same SHA-256 manifest admission, cross-root anti-shadowing, subprocess isolation, optional `CAP-07` self-describing schema, and BP02 audit trail as built-in `modules/`) | Kept empty (`.gitkeep`) upstream |
+| `extensions/modules/` | Downstream custom governed extension Python tool modules loaded via `VERONICA_EXTRA_MODULES_DIR=/path/to/extensions/modules` (same SHA-256 manifest admission, cross-root anti-shadowing, subprocess isolation, optional self-describing module schema, and vendor-neutral capability audit trail as built-in `modules/`) | Kept empty (`.gitkeep`) upstream |
 | `extensions/policies/` | Organization-managed tenant/platform RBAC, capability entitlement, and routing policy JSON templates | Not committed upstream (create locally downstream as needed) |
 
-## Adding External Governed Skills (`CAP-08`)
+## Adding Declarative External Governed Skills
 
 Instead of mutating the built-in 5 skills in `extensions/skills/`, supply downstream declarative skills via an external catalog directory:
 
@@ -22,6 +22,6 @@ Instead of mutating the built-in 5 skills in `extensions/skills/`, supply downst
 
 ## Related Documentation
 
-- [Extension SDK Guide](../docs/EXTENSION_SDK_GUIDE.md) ([简体中文](../docs/EXTENSION_SDK_GUIDE.zh-CN.md)) — complete B08 (`CAP-07`) and external skill (`CAP-08`) schemas, limits, and revocation runbook
-- [Platform Extension Foundation](../docs/PLATFORM_EXTENSION_FOUNDATION.md) — `CAP-01`–`CAP-14` capability ledger
+- [Extension SDK Guide](../docs/EXTENSION_SDK_GUIDE.md) ([简体中文](../docs/EXTENSION_SDK_GUIDE.zh-CN.md)) — complete governed extension module and declarative external skill schemas, limits, and revocation runbook
+- [Platform Extension Foundation](../docs/PLATFORM_EXTENSION_FOUNDATION.md) — platform extension capability ledger
 - [Business Development & Upgrade Guide](../docs/BUSINESS_DEVELOPMENT_GUIDE.md) — downstream customization layout and upstream upgrade SOP

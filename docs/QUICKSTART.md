@@ -34,7 +34,7 @@ With Node.js 26+ (Active LTS) and pnpm 12+:
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-Open `http://127.0.0.1:3000` to experience the three-tier **User -- Tenant (Business Layer) -- Platform Core Layer** workflow: `/workspace` (end-user live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, server-enforced HITL tool approval gate) and `/admin` (Tenant Business Administration & Platform Core Control Plane: tenant lifecycle, Model Providers & Routing, dynamic RBAC, `BP03R1` budget recovery, grants, modules, and audit snapshots). See [Live Demos & Runnable Examples](EXAMPLES.md) for real screenshots, zero-dependency runnable scripts (`examples/governed_openai_sse_demo.py`, `examples/provider_routing_and_rbac_demo.py`), and [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
+Open `http://127.0.0.1:3000` to experience the three-tier **User -- Tenant (Business Layer) -- Platform Core Layer** workflow: `/workspace` (end-user live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, server-enforced HITL tool approval gate) and `/admin` (Tenant Business Administration & Platform Core Control Plane: tenant lifecycle, Model Providers & Routing, dynamic RBAC, budget freeze & recovery, grants, modules, and audit snapshots). See [Live Demos & Runnable Examples](EXAMPLES.md) for real screenshots, zero-dependency runnable scripts (`examples/governed_openai_sse_demo.py`, `examples/provider_routing_and_rbac_demo.py`), and [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
 
 ## 2. Start the Multi-Tenant HTTP Server
 
@@ -107,7 +107,7 @@ Full machine-readable OpenAPI 3.1 specifications are served dynamically at `GET 
 | `GET /v1/platform/overview` & `/v1/platform/tenants*` | Fail-closed Platform Control Plane tenant registry & lifecycle (`suspend` `423` / `resume` / `archive` `410`, `X-Veronica-Sig-Version: 2`) |
 | `GET/PUT /v1/platform/rbac/policy` & `/v1/platform/tenants/{tenant}/rbac/policy` | Dynamic Platform & Tenant RBAC with CAS versioning & anti-lockout (`X-Veronica-Sig-Version: 2`) |
 | `GET/POST/PATCH/DELETE /v1/platform/providers*` & `POST .../health` | Tenant-aware Model Provider Registry & Routing (env-var-only key references & live `/models` probes, `X-Veronica-Sig-Version: 2`) |
-| `GET/POST /v1/platform/tenants/{tenant}/budget/*` & `GET /v1/platform/audit` | `BP03R1` budget inspection/recovery/freeze & hash-chained platform audit ledger (`X-Veronica-Sig-Version: 2`) |
+| `GET/POST /v1/platform/tenants/{tenant}/budget/*` & `GET /v1/platform/audit` | Token budget inspection/recovery/freeze & hash-chained platform audit ledger (`X-Veronica-Sig-Version: 2`) |
 
 > Every `/v1/tenants/{tenant}/...` route validates caller tenant/principal headers (`X-Veronica-Tenant-Id`, `X-Veronica-Principal-Id`). Under HMAC-SHA256 (`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`) or Ed25519 (`--ed25519-pubkeys-file`) modes, request signatures and anti-replay nonces are enforced (`401` / `403` on mismatch), and new streaming/Responses/tree/branch/cancel/WebSocket routes require canonical `X-Veronica-Sig-Version: 2` (`X-Veronica-Signed-Headers`).
 

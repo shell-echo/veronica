@@ -34,8 +34,8 @@
 
 `veronica` 是一个面向企业与多租户生产架构设计的**受治理 AI Agent 执行平台（Governed Agent Platform）**，将工作单调度、Agent 会话、模型网关、工具模块准入与跨语言离线防篡改审计统一在同一套强隔离、可验证的运行时内核之上：
 
-- **三级多租户隔离与企业控制平面（用户 -- 租户（业务层） -- 平台核心层）**：清晰划分终端用户（Principal）、租户业务层（Tenant）与平台核心层（Platform Core）三层职责与隔离边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台核心控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、`BP03R1` 预算恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
-- **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子 `BP03R1` 预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF + TypeScript 7** 的 Web Studio 与企业管理控制台套件（`apps/web/`：隔离的 `spa/studio`、`spa/control-plane`、`spa/public-surfaces` 及可复制 `templates/minimal-app/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
+- **三级多租户隔离与企业控制平面（用户 -- 租户（业务层） -- 平台核心层）**：清晰划分终端用户（Principal）、租户业务层（Tenant）与平台核心层（Platform Core）三层职责与隔离边界，支持租户 RBAC（`tenant_admin`、`agent_operator`、`workorder_operator`、`module_operator`、`auditor`）、默认拒绝的平台核心控制平面 API（`/v1/platform/*`，覆盖租户生命周期 `active`/`suspended`/`archived`、带版本 CAS 与防锁死的动态 RBAC、租户感知**多模型 Provider 注册中心与路由**——仅存环境变量名与实时 `/models` 健康探测、预算冻结与恢复及哈希链审计账本）以及请求级加密验签（HMAC-SHA256 / 三阶段零停机 Ed25519 密钥轮换）。
+- **受治理 Agent、开放协议与开箱即用 Web Studio**：内置模型白名单、调用前原子预算预留与租约/纪元防脑裂、调用后硬熔断、跨独立权威存储崩溃对账、分叉树形会话与带证明版本 v2 全树擦除墓碑、OpenAI Chat Completions（同步与 SSE 流式）及 Responses API（`/openai/v1/responses`）、纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`）、多版本 MCP 宿主（HTTP / `stdio`）、零外部 CDN 诊断工作台（`GET /ui`）以及完全解耦、基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF + TypeScript 7** 的 Web Studio 与企业管理控制台套件（`apps/web/`：隔离的 `spa/studio`、`spa/control-plane`、`spa/public-surfaces` 及可复制 `templates/minimal-app/`，内置 OIDC PKCE + 纯 Node 原生 JWKS 验签、RBAC 变更实时会话驱逐、Markdown/Artifacts/分支树可视化与服务端 HITL 工具审批门禁）。
 - **Python + Go 跨语言离线审计**：核心运行时与独立 Go Witness 校验器均零强制第三方依赖，共享严格规范 JSON 校验规则，可在完全离线环境下交叉复核所有审计快照、依赖锁基线、内核冻结链与外部签名包。
 
 ---
@@ -71,15 +71,15 @@
 
 - **双栈零强制第三方依赖**：核心 Python 运行时（`pyproject.toml` 核心依赖为空）与 Go Witness 校验器（`tools/witness_go/go.mod` 无外部 `require`）均仅基于标准库运行；`uvicorn`、`cryptography`、`httpx` 与 `asyncpg` 等可选组件严格收敛在适配器边界之后。
 - **受治理 Agent 运行时**：
-  - 调用前基于 `BP03R1` 对消息、推理内容、工具定义、`tool_call_id` 与 `max_tokens` 执行原子预算预留，配合单调序列 `turn_id` 与租约/纪元防护（lease/epoch fencing）及可选 `prompt_token_estimator` 回调保守取最大值；
-  - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持 `BP03R1` 用量账本与 `BP01` 待决轮次的崩溃自动对账、工具调用幂等声明（`AgentToolCallClaimPort`）与协作式运行取消（`POST .../agent/runs/{run_id}/cancel`）；
-  - 支持可分叉树形会话（`agent_session_entries`、`version` CAS、`active_leaf_id` 与 `POST .../branch`）与 `BP03R2` v2 全树擦除墓碑（SQLite `secure_delete` + WAL 校验 + `erasure_proof_version` / PostgreSQL 逻辑删除）及 `reasoning_content` 三重物理与序列化隔离。
+  - 调用前对消息、推理内容、工具定义、`tool_call_id` 与 `max_tokens` 执行原子预算预留，配合单调序列 `turn_id` 与租约/纪元防护（lease/epoch fencing）及可选 `prompt_token_estimator` 回调保守取最大值；
+  - 调用后依据实际消耗执行硬熔断并如实记录超额计数，支持用量账本与待决轮次记录的崩溃自动对账、工具调用幂等声明（`AgentToolCallClaimPort`）与协作式运行取消（`POST .../agent/runs/{run_id}/cancel`）；
+  - 支持可分叉树形会话（`agent_session_entries`、`version` CAS、`active_leaf_id` 与 `POST .../branch`）与证明版本 v2 全树加密擦除墓碑（SQLite `secure_delete` + WAL 校验 + `erasure_proof_version` / PostgreSQL 逻辑删除）及 `reasoning_content` 三重物理与序列化隔离。
 - **OpenAI、实时流式与 MCP 原生接入**：支持带租户前缀的 `/v1/tenants/{tenant}/openai/v1/chat/completions`（同步与 SSE 流式）、Responses API（`/v1/tenants/{tenant}/openai/v1/responses`，同步、SSE 与 ASGI WebSocket）、`/v1/tenants/{tenant}/agent/ws` ASGI WebSocket，以及支持 `2025-11-25` 至 `2024-11-05` 协议协商矩阵的 MCP HTTP JSON-RPC 和 `stdio` 双传输工具宿主。
-- **零依赖 OTLP 链路追踪与可选 Langfuse v4 集成（`CAP-13`，`partial`）**：纯标准库内部 Trace 管线（`src/veronica/telemetry/`），具备每流隔离 ContextVar、闭集 `prod_zero_pii` 与脱敏 `dev_whitebox` 模式、fail-closed 外部导出授权边界、显式 `standard` / `langfuse_v3` / `langfuse_v4` OTLP/HTTP JSON 投影器，以及可选本地自建（`deploy/compose/observability.langfuse.yaml`）与外部 Langfuse Cloud / 远程 OTLP 无后端覆盖层（`deploy/compose/observability.otlp.yaml`）——详见 [OTLP 遥测与 Langfuse 集成指南](docs/OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)。
-- **生产容器与多副本高可用**：提供非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 18 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
+- **零依赖 OTLP 链路追踪与可选 Langfuse v4 集成（可观测性遥测底座，`partial`）**：纯标准库内部 Trace 管线（`src/veronica/telemetry/`），具备每流隔离 ContextVar、闭集 `prod_zero_pii` 与脱敏 `dev_whitebox` 模式、fail-closed 外部导出授权边界、显式 `standard` / `langfuse_v3` / `langfuse_v4` OTLP/HTTP JSON 投影器，以及可选本地自建（`deploy/compose/observability.langfuse.yaml`）与外部 Langfuse Cloud / 远程 OTLP 无后端覆盖层（`deploy/compose/observability.otlp.yaml`）——详见 [OTLP 遥测与 Langfuse 集成指南](docs/OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)。
+- **生产容器与多副本高可用**：提供生产级 PostgreSQL + Ed25519 非 root 只读容器基线（`Dockerfile` 的 `a3` target、`compose.yaml`）、PostgreSQL 18 共享 CAS 状态与 `pg_advisory_lock` 分布式互斥、默认 WAL 持久 Nonce 防重放（签名模式启动及 `/ready` 主动校验存量表持久性）、流式/树/取消/WebSocket 接口强制 `X-Veronica-Sig-Version: 2` 规范签名、有界背压限流（`429`）与 `RUNNING -> DRAINING -> CLOSED` 优雅停机排水、Kubernetes 部署清单（`deploy/k8s/`）以及零 PII Prometheus 指标导出。
 
 > **支持范围与诚实边界**<br/>
-> 本项目内置模块均为经过仓库审计的可信模块（默认通过 `subprocess` 子进程启用环境剥离、超时与进程组清理，亦可设置 `VERONICA_MODULE_EXECUTION_ISOLATION=in_process` 显式进程内执行）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但 Option A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
+> 本项目内置模块均为经过仓库审计的可信模块（默认通过 `subprocess` 子进程启用环境剥离、超时与进程组清理，亦可设置 `VERONICA_MODULE_EXECUTION_ISOLATION=in_process` 显式进程内执行）；引入第三方不可信代码前应在外部配置独立容器或微虚拟机隔离。`MultiTenantAsgiAdapter` 实现了纯标准库 ASGI WebSocket 应用支持，但可选 ASGI/PostgreSQL 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）当前未包含 `websockets` 或 `wsproto` 协议依赖，生产挂载网络 WebSocket 传输需外部接入支持 WebSocket 的 ASGI 服务器；纯标准库 HTTP 服务仅支持 HTTP 与 SSE。代码内建验证器仅输出客观工程证据，正式治理标志（`prototype_only=true`、`production_approved=false`）严格保持诚实边界（归档见 [plans/README.zh-CN.md](plans/README.zh-CN.md)）。
 
 ---
 
@@ -99,7 +99,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个 B08 受治理模块，并打开基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF** 的 `http://127.0.0.1:3000`，以三套隔离 SPA 完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace` 与 `/chat`（`spa/studio`：面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）、`/admin`（`spa/control-plane`：经纯 JSON `ui-capabilities.manifest.json` 解耦的租户治理与平台核心控制平面）与 `/share/:token`、`/p/:token`（`spa/public-surfaces`）。下游业务定制与垂直插件开发请优先复用平台扩展底座并在 `apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` 升级安全区落地（或直接复制 [apps/web/templates/minimal-app/](apps/web/templates/minimal-app/README.zh-CN.md) 起步模板，详见 [Web 应用模板开发指南](docs/WEB_DEVELOPER_GUIDE.zh-CN.md)、[平台扩展底座能力台账](docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)、[扩展开发 SDK 指南](docs/EXTENSION_SDK_GUIDE.zh-CN.md)、[业务二次开发与升级规范](docs/BUSINESS_DEVELOPMENT_GUIDE.md) 与 [apps/web/README.md](apps/web/README.md)），容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
+单命令自动启动带临时 HMAC 密钥与演示 RBAC 的 Veronica 运行时，初始化 `acme` 租户与 4 个受治理扩展模块，并打开基于 **Node.js 26 Active LTS + Vite 8 三 SPA + 独立 Node 26 BFF** 的 `http://127.0.0.1:3000`，以三套隔离 SPA 完整体现 **用户 -- 租户（业务层） -- 平台核心层** 三级架构：`/workspace` 与 `/chat`（`spa/studio`：面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱隔离 HTML/SVG Artifacts 面板、层级分支树图、服务端强制 HITL 工具审批门禁、预算条与插件化工具渲染）、`/admin`（`spa/control-plane`：经纯 JSON `ui-capabilities.manifest.json` 解耦的租户治理与平台核心控制平面）与 `/share/:token`、`/p/:token`（`spa/public-surfaces`）。下游业务定制与垂直插件开发请优先复用平台扩展底座并在 `apps/web/extensions/`、`VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` 升级安全区落地（或直接复制 [apps/web/templates/minimal-app/](apps/web/templates/minimal-app/README.zh-CN.md) 起步模板，详见 [Web 应用模板开发指南](docs/WEB_DEVELOPER_GUIDE.zh-CN.md)、[平台扩展底座能力台账](docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)、[扩展开发 SDK 指南](docs/EXTENSION_SDK_GUIDE.zh-CN.md)、[业务二次开发与升级规范](docs/BUSINESS_DEVELOPMENT_GUIDE.md) 与 [apps/web/README.md](apps/web/README.md)），容器环境可通过 `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build` 叠加启动。
 
 ### 3. Docker Compose 多副本容器栈（ASGI + Ed25519 + PostgreSQL 18）
 
@@ -126,7 +126,7 @@ docker compose up --build
 |---|---|
 | `demo-workbench` | 一键启动零依赖本地 Web 演示工作台（`/ui`） |
 | `serve-multitenant` | 启动纯标准库多租户 HTTP 服务（可选 `--require-hmac`） |
-| `serve-asgi` | 启动 Option A2/A3 Uvicorn ASGI 服务（支持 Ed25519 / HMAC 认证） |
+| `serve-asgi` | 启动可选 Uvicorn ASGI 服务（支持 SQLite 或 PostgreSQL 及 Ed25519 / HMAC 认证） |
 | `serve-mcp` | 启动绑定单一租户/主体的 MCP `stdio` JSON-RPC 工具宿主 |
 | `verify-audit-snapshot` | 离线防篡改校验工作单审计快照 |
 | `verify-module-audit-snapshot` | 离线防篡改校验受治理模块审计快照 |
@@ -148,9 +148,9 @@ docker compose up --build
 | `examples/` | 零外部依赖的可运行端到端示例脚本（Sig v2 + OpenAI SSE + 硬预算熔断 + 会话擦除、多模型动态路由 + 租户冻结 + 哈希链审计、Office 套件主题契约 + 按需 `office` 能力插件 + 受控只读分享，以及 OTLP/Langfuse v4 链路树 + 脱敏与 fail-closed 授权边界） |
 | `modules/` | 内置受治理模块（只读工作区检索、JSON 策略检查、审计摘要与确定性回显） |
 | `extensions/` | 内置声明式技能目录（`extensions/skills/`）及面向下游零冲突升级的扩展区（`extensions/modules/` 经 `VERONICA_EXTRA_MODULES_DIR` 加载，外部受治理技能经 `VERONICA_EXTRA_SKILLS_DIR` 加载，详见 [extensions/README.md](extensions/README.md)） |
-| `deploy/` | 部署清单：根目录默认 `compose.yaml`（Option A3）、专用 Compose 编排（`deploy/compose/`）、Collabora 极简 Zinc 主题包（`deploy/office/`）、按需沙箱能力插件（`deploy/sandbox/plugins/office/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
+| `deploy/` | 部署清单：根目录默认 `compose.yaml`（生产级 PostgreSQL + Ed25519 形态）、专用 Compose 编排（`deploy/compose/`）、Collabora 极简 Zinc 主题包（`deploy/office/`）、按需沙箱能力插件（`deploy/sandbox/plugins/office/`）及 Kubernetes 最小权限基线（`deploy/k8s/`） |
 | `tools/witness_go/` | 零外部依赖的 Go 离线校验器（13 个独立校验子命令） |
-| `tools/runtime/` | Option A2/A3 容器依赖锁清单与 SHA-256 校验安装器 |
+| `tools/runtime/` | 可选 ASGI/Ed25519/PostgreSQL 容器依赖锁清单与 SHA-256 校验安装器 |
 | `tools/contract/` | 契约基线制品还原工具（支持 `--download-artifacts-only` 干净检出还原） |
 | `spec/` | 单向架构蓝图（`spec/blueprint/`）与机器可执行契约定义（`spec/contract/`） |
 | `tests/` | 核心契约测试、多场景集成测试与 Python/Go 跨语言一致性测试套件 |

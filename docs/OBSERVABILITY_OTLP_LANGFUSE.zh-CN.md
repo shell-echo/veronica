@@ -2,7 +2,7 @@
 
 # Veronica 零依赖 OTLP 链路追踪与 Langfuse 集成指南
 
-**适用范围与诚实边界**：本可观测性链路属于应用层内部原型能力（`application_internal_prototype`，在平台底座台账中登记为 `CAP-13`，状态为 `partial`）。它对受治理业务执行严格保持**非权威**、**尽力投递（best-effort，不做批次无限重试，队列满时丢弃最新 span）**与 **fail-open**，同时对外部遥测数据导出强制执行 **fail-closed** 授权校验。它**不能**替代 BP01/BP02/BP03 防篡改审计快照、离线 Witness 验真、技术用量结算账本或 BP03R2 删除完成证明。
+**适用范围与诚实边界**：本可观测性链路属于应用层内部原型能力（`application_internal_prototype`，在[平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)中标记为 `partial`）。它对受治理业务执行严格保持**非权威**、**尽力投递（best-effort，不做批次无限重试，队列满时丢弃最新 span）**与 **fail-open**，同时对外部遥测数据导出强制执行 **fail-closed** 授权校验。它**不能**替代工作单、受治理模块与 Agent 执行的防篡改审计快照、离线 Witness 验真、技术用量结算账本或可验证会话擦除完成证明。
 
 ## 架构总览
 
@@ -38,10 +38,10 @@ Veronica 仅基于 Python 3.14+ 标准库完成结构化执行链路采集与导
 
 | 模式（Profile） | 适用场景 | 导出内容 | 授权要求 |
 | :--- | :--- | :--- | :--- |
-| `prod_zero_pii`（默认） | 预发 / 受控生产观测 | 闭集阶段名、耗时、数值型 Token/字节统计、闭集错误码、白名单模型/Provider/Offering 名称（`VERONICA_OTLP_KNOWN_SAFE_*`）、逻辑代码锚点。不含 Prompt、输出内容、原始 ID 或 `reasoning_content`。 | 须注入权威 BP03R2 `TelemetryExportAuthorizer`（或显式启用本地合成原型选项）。 |
+| `prod_zero_pii`（默认） | 预发 / 受控生产观测 | 闭集阶段名、耗时、数值型 Token/字节统计、闭集错误码、白名单模型/Provider/Offering 名称（`VERONICA_OTLP_KNOWN_SAFE_*`）、逻辑代码锚点。不含 Prompt、输出内容、原始 ID 或 `reasoning_content`。 | 须注入权威导出授权器 `TelemetryExportAuthorizer`（或显式启用本地合成原型选项）。 |
 | `dev_whitebox` | 本地 / 受批准内网排障 | 在显式提供诊断属性时附加有界脱敏摘要（`<= 1024` UTF-8 字节）与会话/运行关联 ID；统一剥离 URL userinfo 与全部查询串/片段，禁止任何密钥与 `reasoning_content`。 | 默认拒绝公网端点；须指向本机/已放行私网，或同时获得授权器批准并显式开启 `VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX=true`。 |
 
-> **生产治理红线**：内置的 `PrototypeDeploymentExportAuthorizer` 同时校验**合成来源前缀**（`proto:`、`dev:`、`test:`）**且**目标为**本机/私有内网**。普通业务流量（`runtime:`）在未通过 `MultiTenantPlatformRuntime(..., telemetry_authorizer=...)` 或 `build_telemetry_pipeline_from_env(..., authorizer=...)` 注入正式 BP03R2 授权器及逐次执行治理引用之前，将保持 **fail-closed 拒绝外发**（`DenyAllExportAuthorizer`，导出字节数为 0）。严禁把真实业务流量伪装为合成测试前缀。
+> **生产治理红线**：内置的 `PrototypeDeploymentExportAuthorizer` 同时校验**合成来源前缀**（`proto:`、`dev:`、`test:`）**且**目标为**本机/私有内网**。普通业务流量（`runtime:`）在未通过 `MultiTenantPlatformRuntime(..., telemetry_authorizer=...)` 或 `build_telemetry_pipeline_from_env(..., authorizer=...)` 注入正式导出授权器及逐次执行治理引用之前，将保持 **fail-closed 拒绝外发**（`DenyAllExportAuthorizer`，导出字节数为 0）。严禁把真实业务流量伪装为合成测试前缀。
 
 ## 方案 A：本地可选自建 Langfuse v4 套件（Docker Compose）
 
@@ -106,7 +106,7 @@ docker compose -f deploy/compose/multitenant.yaml \
 
 对接外部服务时请务必确认以下安全规则：
 
-1. **正式业务仍需授权器**：上述环境变量负责打通外部网络与协议参数；普通 `runtime:` 流量在注入正式 BP03R2 `TelemetryExportAuthorizer`（`MultiTenantPlatformRuntime(..., telemetry_authorizer=...)`）之前仍会被 `DenyAllExportAuthorizer` 拦截。
+1. **正式业务仍需授权器**：上述环境变量负责打通外部网络与协议参数；普通 `runtime:` 流量在注入正式导出授权器 `TelemetryExportAuthorizer`（`MultiTenantPlatformRuntime(..., telemetry_authorizer=...)`）之前仍会被 `DenyAllExportAuthorizer` 拦截。
 2. **公网与私网 VPC 出站隔离**：
    - 公网 HTTPS 目标（`VERONICA_OTLP_ALLOW_PUBLIC_HTTPS`，在 `https` 且未配置私网 CIDR 时默认为 `true`）**严格只放行全球可路由公网 IP**；RFC 1918、回环、链路本地、云元数据 IMDS、运营商共享地址 `100.64.0.0/10` 及公私网混合 DNS 解析结果均 fail-closed 拒绝。
    - 私有 VPC HTTPS 目标须显式设置 `VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS="<vpc-subnet>"`（此时默认关闭公网放行），且服务端证书须受运行环境 CA 信任。
@@ -163,4 +163,4 @@ VERONICA_TEST_LANGFUSE_SECRET_KEY="sk-lf-..." \
 PYTHONPATH=src:spec/contract/source_inputs python3.14 -B -m unittest -v tests/integration/test_langfuse_live_smoke.py
 ```
 
-离线单元测试与端到端测试（`tests/unit/test_telemetry_otlp.py`、`tests/integration/test_telemetry_trace_e2e.py`）已纳入 Python 3.14 / 3.15 CI 矩阵；真实容器回读门禁（`test_langfuse_live_smoke.py`）与生产级 BP03R2 外部导出授权器仍为待完成门禁，`CAP-13` 保持诚实的 `partial` 状态。
+离线单元测试与端到端测试（`tests/unit/test_telemetry_otlp.py`、`tests/integration/test_telemetry_trace_e2e.py`）已纳入 Python 3.14 / 3.15 CI 矩阵；真实容器回读门禁（`test_langfuse_live_smoke.py`）与生产级外部导出授权器仍为待完成门禁，该可观测性遥测底座能力保持诚实的 `partial` 状态。

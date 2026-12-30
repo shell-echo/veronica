@@ -38,13 +38,13 @@ An out-of-the-box, customizable multi-SPA web suite and standalone Backend-for-F
    - Serves runtime non-secret config (`GET /api/config`), schema-validated pure-JSON UI capability manifests (`GET /api/config/ui-capabilities`), liveness probe (`GET /healthz`), static base64 Mermaid asset (`GET /diagram-library`), and optional split-origin `BFF_ENABLE_PLATFORM_API=0` hard-blocking of `/api/platform/*`.
 
 2. **End-User Workspace (`spa/studio/`)**:
-   - Multi-session concurrent streaming, structured Decision Question Cards, drag/paste attachments, customizable model icons, sticky-scroll auto-follow, symmetric scroll gutters aligning the chat stream and floating composer, branch history graph, context diagnostics, and BP03R2 cryptographic session erasure.
+   - Multi-session concurrent streaming, structured Decision Question Cards, drag/paste attachments, customizable model icons, sticky-scroll auto-follow, symmetric scroll gutters aligning the chat stream and floating composer, branch history graph, context diagnostics, and verified cryptographic session erasure.
    - **Projects Space (`/projects`)**: Multi-tenant project instructions, reference knowledge notes, default capabilities, and cross-session artifact aggregation.
    - **Unified 20-Format Preview, Office Studio & Governed Sharing**: Checkerboard stage backdrop, virtualized PDF viewer, streaming large-text and CSV/TSV viewers, Monaco CAS editor, Collabora Online / pure-Python OOXML Office Studio, dynamic watermarks, and read-only share links (`/share/:token`).
    - **Synchronous Theme & Locale Resolution**: Pure-SPA initial render resolves saved `locale` (`en` / `zh-CN`) and `theme` (`system` / `light` / `dark`) synchronously alongside pre-paint splitter CSS variables, preventing cold-load language and theme flashes.
 
 3. **Developer SDK & Layout-Stability Primitives**:
-   - `apps/web/sdk/index.ts`: Pure-TypeScript, zero-React barrel exporting `CAP-01..06/11/14`, streaming continuation helpers (`streamingArtifacts`, `autoContinue`, `skillIntentRouting`), `uiCapabilityManifest`, `studioApi`, and `runtimeConfigClient`.
+   - `apps/web/sdk/index.ts`: Pure-TypeScript, zero-React barrel exporting platform extension foundation primitives (host SDK, session documents/actions, scriptless preview, observability, and ZIP/media handoff), streaming continuation helpers (`streamingArtifacts`, `autoContinue`, `skillIntentRouting`), `uiCapabilityManifest`, `studioApi`, and `runtimeConfigClient`.
    - `apps/web/components/ui/stability.tsx`: Reusable `<ScrollViewport>`, `<PageCanvas>`, `<CardGrid>`, and `<MetricValue>` primitives enforcing stable scroll gutters, `minmax(0,1fr)` grids, `min-w-0` containment, and `tabular-nums`.
 
 ## Quickstart & Scripts

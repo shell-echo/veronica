@@ -6,7 +6,7 @@ Veronica 提供面向生产的非 root 只读容器基线、PostgreSQL 18 持久
 
 ## 1. Docker Compose 部署（ASGI + PostgreSQL 18）
 
-仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的 Option A3（`a3` + PostgreSQL 18）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
+仓库提供统一的多目标 `Dockerfile`（非 root UID `10001`、只读根文件系统兼容，内置 `core` / `a2` / `a3` 三个构建目标），并将根目录默认 `compose.yaml` 指向主推的生产级 PostgreSQL 18 + Ed25519 容器栈（`Dockerfile` 的 `a3` 目标）。启动前需显式提供数据库口令与宿主机上的 Ed25519 公钥环文件路径：
 
 ```bash
 export VERONICA_POSTGRES_PASSWORD='<strong-password>'
@@ -34,7 +34,7 @@ docker compose ps
 | `VERONICA_POSTGRES_PASSWORD` | Compose 变量 | `compose.yaml` 必填项，用于初始化 PostgreSQL 与拼装 `VERONICA_AGENT_POSTGRES_DSN` |
 | `VERONICA_ED25519_PUBKEYS_FILE` | Compose 变量 | `compose.yaml` 必填项，将宿主机公钥环文件以只读方式挂载进容器 |
 
-> **实时流式、WebSocket 与背压边界说明**：纯标准库 HTTP（`serve-multitenant`）与 Option A2/A3 ASGI（`serve-asgi`）支持 HTTP + SSE 传输、单租户/全局流式并发背压限流（`429`）以及有界超时停机排水（`RUNNING -> DRAINING -> CLOSED`）。`MultiTenantAsgiAdapter` 同理实现纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`，握手前校验 `Origin`、禁止查询串传密与 `X-Veronica-Sig-Version: 2` 签名），但 A2/A3 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）尚未包含 `websockets`/`wsproto`，开启真实网络 WebSocket 监听需外配支持 WebSocket 的 ASGI 服务器组件；WebRTC 媒体与 DataChannel 始终收敛在外部 **Realtime Session Broker** 边界之后。
+> **实时流式、WebSocket 与背压边界说明**：纯标准库 HTTP（`serve-multitenant`）与可选 ASGI（`serve-asgi`）支持 HTTP + SSE 传输、单租户/全局流式并发背压限流（`429`）以及有界超时停机排水（`RUNNING -> DRAINING -> CLOSED`）。`MultiTenantAsgiAdapter` 同理实现纯标准库 ASGI WebSocket（`scope['type'] == 'websocket'`，握手前校验 `Origin`、禁止查询串传密与 `X-Veronica-Sig-Version: 2` 签名），但可选 ASGI/PostgreSQL 锁定依赖清单（`tools/runtime/requirements.*.lock.json`）尚未包含 `websockets`/`wsproto`，开启真实网络 WebSocket 监听需外配支持 WebSocket 的 ASGI 服务器组件；WebRTC 媒体与 DataChannel 始终收敛在外部 **Realtime Session Broker** 边界之后。
 
 > 生产环境严禁使用全零占位 Ed25519 公钥；密钥加载器会对全零公钥、非 64 位小写十六进制及符号链接文件执行 fail-closed 拒绝。
 
@@ -85,4 +85,4 @@ pg_restore --clean --if-exists --dbname="$TARGET_POSTGRES_DSN" veronica-agent.du
 - **存活探针**：`GET /health`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/health?probe=1`），正常返回 HTTP `200`。
 - **就绪探针**：`GET /ready`（标准库 HTTP 与 ASGI 均支持带查询参数如 `/ready?probe=1`），会实时检查本地存储目录可写性、SQLite 引擎或 PostgreSQL 连通性（含存量 `veronica_replay_nonces` 持久性核验）并报告当前 `llm_provider_mode`（`stub` / `external`）；任一存储依赖不可用时立即返回 HTTP `503`，便于负载均衡自动摘除故障实例。
 - **指标监控**：`GET /metrics?format=prometheus`（在启用认证模式下需签名认证）暴露请求状态码计数、鉴权拒绝（`401`）、租户隔离拦截（`403`）、工作单执行、模块调用、Agent 轮次、流式并发/限流/取消计数、LRU 缓存 Agent Runner 数、审计导出指标以及零 PII OTLP 遥测诊断指标（`veronica_telemetry_enabled`、`veronica_telemetry_config_valid`、`veronica_telemetry_authorizer_configured`、`veronica_telemetry_config_errors_total` 及导出/鉴权/超时/丢弃细分计数），且**不包含任何租户 ID、主体 ID、`reasoning_content` 或敏感负载（零 PII）**。
-- **可选 OTLP 与 Langfuse v4 链路导出（`CAP-13`，`partial`）**：默认关闭（`VERONICA_OTLP_EXPORT_ENABLED=false`）且严格非权威。本地调试可叠加 `deploy/compose/observability.langfuse.yaml` 启动隔离自建 Langfuse v4（`4.107.0`）+ ClickHouse（`26.3.87.14`）；对接外部 Langfuse Cloud、远程自建 Langfuse v4/v3 或标准 OTel Collector 可叠加无后端覆盖层 `deploy/compose/observability.otlp.yaml`。普通 `runtime:` 业务流量在注入正式 BP03R2 `TelemetryExportAuthorizer` 之前保持 fail-closed 拦截，详见 [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)。
+- **可选 OTLP 与 Langfuse v4 链路导出（可观测性遥测底座，`partial`）**：默认关闭（`VERONICA_OTLP_EXPORT_ENABLED=false`）且严格非权威。本地调试可叠加 `deploy/compose/observability.langfuse.yaml` 启动隔离自建 Langfuse v4（`4.107.0`）+ ClickHouse（`26.3.87.14`）；对接外部 Langfuse Cloud、远程自建 Langfuse v4/v3 或标准 OTel Collector 可叠加无后端覆盖层 `deploy/compose/observability.otlp.yaml`。普通 `runtime:` 业务流量在注入正式导出授权器 `TelemetryExportAuthorizer` 之前保持 fail-closed 拦截，详见 [OTLP 遥测与 Langfuse 集成指南](OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md)。

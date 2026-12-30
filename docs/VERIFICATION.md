@@ -29,7 +29,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-Passing checks return JSON containing `"verified": true` (`verify-agent-audit-snapshot` cryptographically checks the canonical snapshot digest over the `bp01` / `bp03` / `bp03r1` SQLite file digests and aggregate grant/turn/token counts). Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
+Passing checks return JSON containing `"verified": true` (`verify-agent-audit-snapshot` cryptographically checks the canonical snapshot digest over the session/turn-log, agent-grant, and budget-usage SQLite file digests and aggregate grant/turn/token counts). Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
 
 ## Engineering Gates & Pre-Release Self-Checks
 
@@ -45,11 +45,11 @@ Passing checks return JSON containing `"verified": true` (`verify-agent-audit-sn
 | Deployment qualification (8 checks) | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
 | Production readiness (8 checks) | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
-> **Clean-Checkout Baseline Reproducibility**: The signed r36 8-Gate baseline binds to 9 SHA-256 locked contract artifacts listed in `tools/contract/requirements.lock` (stored under gitignored `tools/contract/artifacts/`). Before running `verify-production-readiness` in a fresh `git clone` or `git archive`, hydrate and verify those 9 files first via `python3 -B tools/contract/setup.py --download-artifacts-only`. Combining `--verify-file` with `--verify-archived-crypto` is rejected fail-closed so offline checks never silently skip signature verification.
+> **Clean-Checkout Baseline Reproducibility**: The signed 8-Gate contract baseline binds to 9 SHA-256 locked contract artifacts listed in `tools/contract/requirements.lock` (stored under gitignored `tools/contract/artifacts/`). Before running `verify-production-readiness` in a fresh `git clone` or `git archive`, hydrate and verify those 9 files first via `python3 -B tools/contract/setup.py --download-artifacts-only`. Combining `--verify-file` with `--verify-archived-crypto` is rejected fail-closed so offline checks never silently skip signature verification.
 
 See [Go Witness Manual](../tools/witness_go/README.md) for all 13 Go subcommands and build steps.
 
-## Observability & Langfuse Verification Tiers (`CAP-13`)
+## Observability & Langfuse Verification Tiers
 
 Telemetry verification is intentionally split into two tiers to avoid confusing offline mock passes with live backend qualification:
 

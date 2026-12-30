@@ -34,7 +34,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli demo-workb
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-打开 `http://127.0.0.1:3000` 即可体验 **用户 -- 租户（业务层） -- 平台核心层** 三级架构工作流：`/workspace`（终端用户实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图、服务端强制 HITL 工具审批门禁）与 `/admin`（租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、`BP03R1` 预算恢复、授权、模块与审计快照）。界面实机截图与零依赖可运行示例（`examples/governed_openai_sse_demo.py`、`examples/provider_routing_and_rbac_demo.py`）见 [实机演示与可运行示例](EXAMPLES.zh-CN.md)，OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。
+打开 `http://127.0.0.1:3000` 即可体验 **用户 -- 租户（业务层） -- 平台核心层** 三级架构工作流：`/workspace`（终端用户实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图、服务端强制 HITL 工具审批门禁）与 `/admin`（租户业务治理与平台核心控制平面：租户生命周期、多模型 Provider 与路由、动态 RBAC、预算冻结与恢复、授权、模块与审计快照）。界面实机截图与零依赖可运行示例（`examples/governed_openai_sse_demo.py`、`examples/provider_routing_and_rbac_demo.py`）见 [实机演示与可运行示例](EXAMPLES.zh-CN.md)，OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。
 
 ## 2. 启动多租户 HTTP 服务
 
@@ -107,7 +107,7 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
 | `GET /v1/platform/overview` 与 `/v1/platform/tenants*` | 默认拒绝的平台控制平面租户注册与生命周期管理（冻结 `423` / 恢复 / 归档 `410`，强制 `X-Veronica-Sig-Version: 2`） |
 | `GET/PUT /v1/platform/rbac/policy` 与 `/v1/platform/tenants/{tenant}/rbac/policy` | 平台与租户动态 RBAC 策略（版本 CAS 与防锁死，强制 `X-Veronica-Sig-Version: 2`） |
 | `GET/POST/PATCH/DELETE /v1/platform/providers*` 与 `POST .../health` | 租户感知多模型 Provider 注册中心与路由（仅存环境变量名与 `/models` 实时探测，强制 `X-Veronica-Sig-Version: 2`） |
-| `GET/POST /v1/platform/tenants/{tenant}/budget/*` 与 `GET /v1/platform/audit` | `BP03R1` 预算诊断/恢复/冻结与哈希链平台审计账本（强制 `X-Veronica-Sig-Version: 2`） |
+| `GET/POST /v1/platform/tenants/{tenant}/budget/*` 与 `GET /v1/platform/audit` | 令牌预算诊断/恢复/冻结与哈希链平台审计账本（强制 `X-Veronica-Sig-Version: 2`） |
 
 > 所有 `/v1/tenants/{tenant}/...` 接口均校验租户/主体头（`X-Veronica-Tenant-Id`、`X-Veronica-Principal-Id`）；在 HMAC-SHA256（`--require-hmac` + `VERONICA_INTERSERVICE_SECRET`）或 Ed25519（`--ed25519-pubkeys-file`）认证模式下同时强制验签与防重放 Nonce；新增流式、Responses、树分支、取消与 WebSocket 路由强制使用 `X-Veronica-Sig-Version: 2`（配 `X-Veronica-Signed-Headers`）。
 

@@ -21,17 +21,17 @@ node scripts/bootstrap.mjs --with-sandbox
 ![Veronica Web Studio 工作区实机截图](assets/studio-workspace.png)
 
 界面核心亮点：
-- **左侧会话栏**：按当前租户/主体隔离（`acme / plat-admin`），展示 BP03 预算授权余额，支持一键发起 `BP03R2` 加密擦除。
+- **左侧会话栏**：按当前租户/主体隔离（`acme / plat-admin`），展示 Agent 预算授权余额，支持一键发起可验证会话加密擦除。
 - **中间流式对话区**：通过服务端 BFF 自动完成 `X-Veronica-Sig-Version: 2` 签名与 SSE 流式渲染，原生支持安全 Markdown 表格、代码语法高亮及一键提取 Artifact / 复制。
-- **右侧治理与检查面板**：实时 **BP03 预算进度条**（`35%` · `424 / 1200`）、可交互**层级分支树图**（基于版本 CAS 一键 `Fork / Switch`）、**CSP 沙箱隔离 HTML/SVG Artifacts 面板**，以及工具调用与 HITL 审批记录。
+- **右侧治理与检查面板**：实时 **令牌预算进度条**（`35%` · `424 / 1200`）、可交互**层级分支树图**（基于版本 CAS 一键 `Fork / Switch`）、**CSP 沙箱隔离 HTML/SVG Artifacts 面板**，以及工具调用与 HITL 审批记录。
 
 ### 企业级平台与租户管理平面（`/admin`）
 
 ![Veronica 企业控制平面实机截图](assets/studio-control-plane.png)
 
 界面核心亮点：
-- **平台控制平面（强制 Sig v2 鉴权）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**多模型 Provider 注册与租户路由**（如图中全局 `deepseek-prod` 仅引用环境变量 `VERONICA_LLM_KEY_DEEPSEEK` 并完成绿色健康探测 `reachable=true status=200`，同时为 `acme` 配置无密钥本地 `ollama-local` 覆盖）、动态 RBAC 策略编辑器、`BP03R1` 预算恢复/冻结与哈希链平台审计账本。
-- **租户平面**：BP03 Agent 授权管理、B08 受治理模块生命周期（准入 / 弃用 / 吊销）及离线防篡改审计快照导出。
+- **平台控制平面（强制 Sig v2 鉴权）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**多模型 Provider 注册与租户路由**（如图中全局 `deepseek-prod` 仅引用环境变量 `VERONICA_LLM_KEY_DEEPSEEK` 并完成绿色健康探测 `reachable=true status=200`，同时为 `acme` 配置无密钥本地 `ollama-local` 覆盖）、动态 RBAC 策略编辑器、预算冻结与恢复及哈希链平台审计账本。
+- **租户平面**：Agent 授权管理、受治理扩展模块生命周期（准入 / 弃用 / 吊销）及离线防篡改审计快照导出。
 
 ---
 
@@ -121,7 +121,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/office_and_previe
 
 ## 5. 可运行示例四：零依赖 OTLP 链路追踪与 Langfuse v4 隐私/授权边界
 
-无需启动容器或连接外部服务，纯 Python 3.14+ 演示 Veronica 内部链路追踪与 OTLP 导出管线（`CAP-13`）：验证未注入 BP03R2 授权器时对接外部 Langfuse Cloud 默认 fail-closed 拦截（`DenyAllExportAuthorizer`）、向进程内回环 Collector 导出完整的 Langfuse v4 因果链路树（`x-langfuse-ingestion-version: 4`、Basic Auth、Token 统计与白名单模型），并在最终线协议字节上验证 `prod_zero_pii` 闭集隔离与 `dev_whitebox` 的 URL 凭据剥离及 `reasoning_content` 阻断：
+无需启动容器或连接外部服务，纯 Python 3.14+ 演示 Veronica 内部链路追踪与 OTLP 导出管线：验证未注入导出授权器时对接外部 Langfuse Cloud 默认 fail-closed 拦截（`DenyAllExportAuthorizer`）、向进程内回环 Collector 导出完整的 Langfuse v4 因果链路树（`x-langfuse-ingestion-version: 4`、Basic Auth、Token 统计与白名单模型），并在最终线协议字节上验证 `prod_zero_pii` 闭集隔离与 `dev_whitebox` 的 URL 凭据剥离及 `reasoning_content` 阻断：
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_langfuse_demo.py

@@ -21,17 +21,17 @@ node scripts/bootstrap.mjs --with-sandbox
 ![Veronica Web Studio Workspace](assets/studio-workspace.png)
 
 What you are looking at:
-- **Left Pane**: Tenant-scoped session manager (`acme / plat-admin`), BP03 grant selector with live remaining token balance, and one-click `BP03R2` cryptographic session erasure.
+- **Left Pane**: Tenant-scoped session manager (`acme / plat-admin`), Agent budget grant selector with live remaining token balance, and one-click verified cryptographic session erasure.
 - **Center Pane**: Live SSE streaming conversation signed server-side via `X-Veronica-Sig-Version: 2`, rendering safe Markdown tables, syntax-highlighted code blocks, and one-click Artifact/Copy actions.
-- **Right Pane**: Live **BP03 Budget Meter** (`35%` · `424 / 1200`), tabbed **Visual Branching Tree Graph** (`Fork / Switch` with CAS version control), **CSP-sandboxed HTML/SVG Artifacts Panel**, and **Tools / HITL Approval** audit log.
+- **Right Pane**: Live **Token Budget Meter** (`35%` · `424 / 1200`), tabbed **Visual Branching Tree Graph** (`Fork / Switch` with CAS version control), **CSP-sandboxed HTML/SVG Artifacts Panel**, and **Tools / HITL Approval** audit log.
 
 ### Enterprise Platform & Tenant Control Plane (`/admin`)
 
 ![Veronica Enterprise Control Plane](assets/studio-control-plane.png)
 
 What you are looking at:
-- **Platform Plane (Sig v2 enforced)**: Tenant Registry & Lifecycle (`active` / `suspended` `423` / `archived` `410`), **Model Providers & Multi-Tenant Routing** (showing `deepseek-prod` with `VERONICA_LLM_KEY_DEEPSEEK: set` and live green probe `reachable=true status=200`, plus tenant-scoped keyless `ollama-local`), Dynamic RBAC Policies, `BP03R1` Budget Recovery & Freeze, and Hash-Chained Platform Audit Ledger.
-- **Tenant Plane**: BP03 Agent Grants, B08 Governed Modules lifecycle (`admit` / `deprecate` / `revoke`), and Audit Snapshot exports.
+- **Platform Plane (Sig v2 enforced)**: Tenant Registry & Lifecycle (`active` / `suspended` `423` / `archived` `410`), **Model Providers & Multi-Tenant Routing** (showing `deepseek-prod` with `VERONICA_LLM_KEY_DEEPSEEK: set` and live green probe `reachable=true status=200`, plus tenant-scoped keyless `ollama-local`), Dynamic RBAC Policies, Budget Freeze & Recovery, and Hash-Chained Platform Audit Ledger.
+- **Tenant Plane**: Agent Grants, Governed Extension Modules lifecycle (`admit` / `deprecate` / `revoke`), and Audit Snapshot exports.
 
 ---
 
@@ -121,7 +121,7 @@ Source: [examples/office_and_preview_studio_demo.py](../examples/office_and_prev
 
 ## 5. Runnable Example 4: Zero-Dependency OTLP Tracing & Langfuse v4 Governance
 
-Demonstrates Veronica's zero-dependency internal tracing pipeline (`CAP-13`) with no containers or external services required by default: verifies fail-closed default authorization (`DenyAllExportAuthorizer`) for external Langfuse Cloud endpoints, exports a multi-span Langfuse v4 OTLP/HTTP JSON trace tree (`x-langfuse-ingestion-version: 4`, Basic Auth, token usage, catalog-allowlisted model) to an in-process loopback collector in `prod_zero_pii`, and verifies `dev_whitebox` URL credential/query stripping plus `reasoning_content` blocking directly on exported wire JSON bytes:
+Demonstrates Veronica's zero-dependency internal tracing pipeline with no containers or external services required by default: verifies fail-closed default authorization (`DenyAllExportAuthorizer`) for external Langfuse Cloud endpoints, exports a multi-span Langfuse v4 OTLP/HTTP JSON trace tree (`x-langfuse-ingestion-version: 4`, Basic Auth, token usage, catalog-allowlisted model) to an in-process loopback collector in `prod_zero_pii`, and verifies `dev_whitebox` URL credential/query stripping plus `reasoning_content` blocking directly on exported wire JSON bytes:
 
 ```bash
 PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_langfuse_demo.py

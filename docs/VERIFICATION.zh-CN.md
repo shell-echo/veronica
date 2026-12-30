@@ -29,7 +29,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-校验通过时返回包含 `"verified": true` 的结构化结果（其中 `verify-agent-audit-snapshot` 离线校验 `bp01` / `bp03` / `bp03r1` 数据库文件摘要、规范快照摘要与聚合授权/轮次/令牌计数）；任何字段篡改、顺序篡改、伪造摘要或非法状态声明都会立即以非零退出码拒绝（fail-closed）。
+校验通过时返回包含 `"verified": true` 的结构化结果（其中 `verify-agent-audit-snapshot` 离线校验会话与轮次日志、Agent 授权及预算用量账本数据库文件摘要、规范快照摘要与聚合授权/轮次/令牌计数）；任何字段篡改、顺序篡改、伪造摘要或非法状态声明都会立即以非零退出码拒绝（fail-closed）。
 
 ## 工程门禁与发布前自检
 
@@ -45,11 +45,11 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 | 部署资格综合校验（8 项） | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
 | 生产就绪综合校验（8 项） | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
-> **干净检出基线复现与参数互斥说明**：已签署归档的 r36 8-Gate 基线绑定了 `tools/contract/requirements.lock` 所声明的 9 个受 SHA-256 锁定契约制品（存放在被 Git 忽略的 `tools/contract/artifacts/` 目录中）。在全新 `git clone` / `git archive` 环境中执行 `verify-production-readiness` 前，请先运行 `python3 -B tools/contract/setup.py --download-artifacts-only` 恢复并校验这 9 个锁定文件，以复现一致的基线摘要；同时禁止将 `--verify-file` 与 `--verify-archived-crypto` 混用，防止离线报告校验静默跳过密码学验签。
+> **干净检出基线复现与参数互斥说明**：已签署归档的 8-Gate 契约基线绑定了 `tools/contract/requirements.lock` 所声明的 9 个受 SHA-256 锁定契约制品（存放在被 Git 忽略的 `tools/contract/artifacts/` 目录中）。在全新 `git clone` / `git archive` 环境中执行 `verify-production-readiness` 前，请先运行 `python3 -B tools/contract/setup.py --download-artifacts-only` 恢复并校验这 9 个锁定文件，以复现一致的基线摘要；同时禁止将 `--verify-file` 与 `--verify-archived-crypto` 混用，防止离线报告校验静默跳过密码学验签。
 
 完整的 Go Witness 13 个子命令说明与编译方式请参阅 [Go Witness 工具手册](../tools/witness_go/README.zh-CN.md)。
 
-## 可观测性与 Langfuse 分层验证（`CAP-13`）
+## 可观测性与 Langfuse 分层验证
 
 链路遥测验证严格划分为两层，避免将离线模拟测试误判为真实后端兼容性证明：
 

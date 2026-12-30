@@ -22,7 +22,7 @@
 | [Python Standard Library](https://docs.python.org/3/library/) | 核心运行时、CLI 与 SQLite WAL 持久化 | 零第三方强制依赖，支持 Python 3.14+ |
 | [Go Standard Library](https://pkg.go.dev/std) | 独立离线 Witness 校验器（含 `crypto/ed25519`） | 零外部 `require` 依赖，用于跨语言独立复核 |
 | [PostgreSQL](https://www.postgresql.org/) | 可选共享关系型持久化后端 | 隔离于存储适配器边界，支持在线 `pg_dump` / `pg_restore` |
-| [Uvicorn](https://uvicorn.dev/) | 可选生产 ASGI 服务器 | 隔离于可选运行栈（锁定 A2/A3 轮子暂不含 `websockets`/`wsproto`） |
+| [Uvicorn](https://uvicorn.dev/) | 可选生产 ASGI 服务器 | 隔离于可选运行栈（锁定可选 ASGI/PostgreSQL 轮子暂不含 `websockets`/`wsproto`） |
 | [Kubernetes](https://kubernetes.io/) | 容器编排与生产部署清单目标 | 遵循非 root、只读根文件系统、最小权限与网络隔离原则 |
 
 ## 架构设计参考（非权威）

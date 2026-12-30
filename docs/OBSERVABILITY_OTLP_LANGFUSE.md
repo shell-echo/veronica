@@ -2,7 +2,7 @@
 
 # Veronica Zero-Dependency OTLP Trace Collection & Langfuse Integration Guide
 
-**Scope & Honesty Boundary**: This observability pipeline is an internal application-layer prototype (`application_internal_prototype`, tracked as `CAP-13` with status `partial`). It is strictly **non-authoritative**, **best-effort** (no batch retry queue; bounded drop-newest backpressure), and **fail-open** for governed business execution, while enforcing **fail-closed** authorization for external telemetry export. It does **not** substitute for BP01/BP02/BP03 tamper-evident audit snapshots, offline witness verification, technical-usage accounting, or BP03R2 deletion completion proofs.
+**Scope & Honesty Boundary**: This observability pipeline is an internal application-layer prototype (`application_internal_prototype`, tracked in the [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) with status `partial`). It is strictly **non-authoritative**, **best-effort** (no batch retry queue; bounded drop-newest backpressure), and **fail-open** for governed business execution, while enforcing **fail-closed** authorization for external telemetry export. It does **not** substitute for WorkOrder, governed module, or Agent tamper-evident audit snapshots, offline witness verification, technical-usage accounting, or verified session-erasure completion proofs.
 
 ## Architecture Overview
 
@@ -11,7 +11,7 @@ Veronica collects structured execution spans using pure Python 3.14+ standard li
 - **Internal Tracing Core (`src/veronica/telemetry/`)**:
   - `model.py`: Deep-immutable `TelemetrySpan`, `TraceHandle`, `SpanEvent`, `SpanLink`, closed vocabularies (including sync and streaming surfaces), and static `ANCHOR_REGISTRY` mapping logical stages to Python symbols.
   - `context.py`: Frame-scoped `ContextVar` bindings plus `IsolatedStreamIterator`, giving every SSE stream its own exclusive `contextvars.Context` so same-tenant interleaved streams never cross-contaminate traces, pinned routes, or execution receipts.
-  - `policy.py`: `TelemetryExportAuthorizer` port (binding `ExportEligibilityDecision`, `DataHandlingDecision`, and BP03 final authorization with bounded non-blocking timeout enforcement), closed-domain `prod_zero_pii` projection, and bounded fail-closed `dev_whitebox` redaction (stripping URL userinfo, all URL query/fragment strings, and obfuscated secrets). `reasoning_content` and `thinking_delta` are strictly forbidden in all profiles.
+  - `policy.py`: `TelemetryExportAuthorizer` port (binding `ExportEligibilityDecision`, `DataHandlingDecision`, and final operation authorization with bounded non-blocking timeout enforcement), closed-domain `prod_zero_pii` projection, and bounded fail-closed `dev_whitebox` redaction (stripping URL userinfo, all URL query/fragment strings, and obfuscated secrets). `reasoning_content` and `thinking_delta` are strictly forbidden in all profiles.
   - `ports.py`, `pipeline.py`, `observers.py`: Non-blocking `TelemetrySinkPort` abstraction, tenant-identity-preserving `CompositeTelemetrySink`, deterministic root sampling, atomic per-run span budgets with root reservation, and observer bridging (`compose_telemetry_observer` runs `inner_observer` outside telemetry's own `try/except`, preserving existing caller observer semantics).
 - **Governed OTLP Adapter (`src/veronica/adapters/`)**:
   - `otlp_codec.py`: OTLP/HTTP JSON v1 wire encoder (`resourceSpans -> scopeSpans -> spans`, `uint64` nanosecond strings, `bool`-before-`int` `AnyValue`, strict ASCII `int64` `partialSuccess.rejectedSpans` parsing).
@@ -38,10 +38,10 @@ Export is **disabled by default** (`VERONICA_OTLP_EXPORT_ENABLED=false`).
 
 | Profile | Intended Use | Data Exported | Authorization Requirement |
 | :--- | :--- | :--- | :--- |
-| `prod_zero_pii` (default) | Staging / controlled telemetry | Closed-enum stage names, timings, numeric token/byte counts, closed error codes, catalog-allowlisted model/provider/offering names (`VERONICA_OTLP_KNOWN_SAFE_*`), logical code anchors. No prompts, outputs, raw IDs, or `reasoning_content`. | Requires an authoritative BP03R2 `TelemetryExportAuthorizer` (or explicit synthetic/prototype local opt-in). |
+| `prod_zero_pii` (default) | Staging / controlled telemetry | Closed-enum stage names, timings, numeric token/byte counts, closed error codes, catalog-allowlisted model/provider/offering names (`VERONICA_OTLP_KNOWN_SAFE_*`), logical code anchors. No prompts, outputs, raw IDs, or `reasoning_content`. | Requires an authoritative export-governance `TelemetryExportAuthorizer` (or explicit synthetic/prototype local opt-in). |
 | `dev_whitebox` | Local / approved private debugging | Adds bounded, redacted diagnostic summaries (`<= 1024` UTF-8 bytes) and session/run correlation IDs when diagnostic attributes are emitted. Strips URL userinfo and all URL query/fragment parameters; forbids secrets and `reasoning_content`. | Refuses public internet endpoints by default; requires local/approved private destination (or explicit `VERONICA_OTLP_ALLOW_REMOTE_DEV_WHITEBOX=true` + authorizer approval). |
 
-> **Important Production Boundary**: `PrototypeDeploymentExportAuthorizer` enforces **both** a synthetic/prototype source prefix (`proto:`, `dev:`, `test:`) **and** a local/private destination. Ordinary `runtime:` business traffic stays **fail-closed** (`DenyAllExportAuthorizer`, zero exported bytes) until an authoritative BP03R2 `TelemetryExportAuthorizer` is injected via `MultiTenantPlatformRuntime(..., telemetry_authorizer=...)` or `build_telemetry_pipeline_from_env(..., authorizer=...)` with per-run governance references. Never disguise ordinary `runtime:` traffic as synthetic prefixes.
+> **Important Production Boundary**: `PrototypeDeploymentExportAuthorizer` enforces **both** a synthetic/prototype source prefix (`proto:`, `dev:`, `test:`) **and** a local/private destination. Ordinary `runtime:` business traffic stays **fail-closed** (`DenyAllExportAuthorizer`, zero exported bytes) until an authoritative export-governance `TelemetryExportAuthorizer` is injected via `MultiTenantPlatformRuntime(..., telemetry_authorizer=...)` or `build_telemetry_pipeline_from_env(..., authorizer=...)` with per-run governance references. Never disguise ordinary `runtime:` traffic as synthetic prefixes.
 
 ## Option A: Self-Hosted Local Langfuse v4 Overlay (Docker Compose)
 
@@ -106,7 +106,7 @@ docker compose -f deploy/compose/multitenant.yaml \
 
 Key security rules for external services:
 
-1. **Authorization Required**: Setting these environment variables configures the network/protocol transport, while ordinary `runtime:` traffic remains blocked by `DenyAllExportAuthorizer` until your deployment injects an authoritative BP03R2 `TelemetryExportAuthorizer` (`MultiTenantPlatformRuntime(..., telemetry_authorizer=...)`).
+1. **Authorization Required**: Setting these environment variables configures the network/protocol transport, while ordinary `runtime:` traffic remains blocked by `DenyAllExportAuthorizer` until your deployment injects an authoritative export-governance `TelemetryExportAuthorizer` (`MultiTenantPlatformRuntime(..., telemetry_authorizer=...)`).
 2. **Public vs Private VPC Egress**:
    - Public HTTPS targets (`VERONICA_OTLP_ALLOW_PUBLIC_HTTPS`, defaulting to `true` when `scheme == https` and no private CIDRs are set) accept **strictly globally-routable IPs only** (RFC 1918, loopback, link-local, IMDS, CGNAT `100.64.0.0/10`, and mixed public+private DNS results are rejected fail-closed).
    - Private VPC HTTPS targets must set `VERONICA_OTLP_ALLOWED_PRIVATE_CIDRS="<vpc-subnet>"` (which defaults `VERONICA_OTLP_ALLOW_PUBLIC_HTTPS=false`) and present a certificate trusted by the runtime's CA store.
@@ -163,4 +163,4 @@ VERONICA_TEST_LANGFUSE_SECRET_KEY="sk-lf-..." \
 PYTHONPATH=src:spec/contract/source_inputs python3.14 -B -m unittest -v tests/integration/test_langfuse_live_smoke.py
 ```
 
-Offline unit and E2E suites (`tests/unit/test_telemetry_otlp.py` and `tests/integration/test_telemetry_trace_e2e.py`) run in CI across Python 3.14 and 3.15; live container ingestion readback (`test_langfuse_live_smoke.py`) and authoritative BP03R2 production export authorization remain explicit qualification gates keeping `CAP-13` honestly marked `partial`.
+Offline unit and E2E suites (`tests/unit/test_telemetry_otlp.py` and `tests/integration/test_telemetry_trace_e2e.py`) run in CI across Python 3.14 and 3.15; live container ingestion readback (`test_langfuse_live_smoke.py`) and authoritative production export authorization remain explicit qualification gates keeping this observability foundation capability honestly marked `partial`.

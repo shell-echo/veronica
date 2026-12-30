@@ -59,6 +59,7 @@ import {
 } from '@/components/admin/CapabilityGovernancePanel';
 import { PreviewPolicyCard } from '@/components/admin/PreviewPolicyCard';
 import { StorageConnectionsPanel } from '@/components/admin/StorageConnectionsPanel';
+import { ExternalMcpServersPanel } from '@/components/admin/ExternalMcpServersPanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -252,7 +253,8 @@ export function AdminConsoleClient({
   const [modules, setModules] = useState<ModuleRecord[]>([]);
   const [grantFormId, setGrantFormId] = useState('grant-studio-1');
   const [grantFormModels, setGrantFormModels] = useState('gpt-4o-mini,deepseek-chat');
-  const [grantFormBudget, setGrantFormBudget] = useState(4000);
+  const [grantFormBudget, setGrantFormBudget] = useState(200000);
+  const [grantFormMaxPerCall, setGrantFormMaxPerCall] = useState(16384);
   const [grantFormPrincipal, setGrantFormPrincipal] = useState('');
   const [snapshotPreview, setSnapshotPreview] = useState<string>('');
 
@@ -581,14 +583,16 @@ export function AdminConsoleClient({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
+    const budgetVal = Math.max(1, Math.floor(Number(grantFormBudget) || 0));
+    const perCallVal = Math.max(1, Math.min(budgetVal, Math.floor(Number(grantFormMaxPerCall) || 0)));
     const res = await apiJson('/api/tenant/agent/grants', {
       method: 'POST',
       csrfToken: csrf,
       body: {
         grant_id: grantFormId.trim(),
         allowed_models: models,
-        budget_token_limit: Number(grantFormBudget),
-        max_tokens_per_call: 512,
+        budget_token_limit: budgetVal,
+        max_tokens_per_call: perCallVal,
         ...(grantFormPrincipal.trim() ? { principal_id: grantFormPrincipal.trim() } : {}),
       },
     });
@@ -1679,8 +1683,44 @@ export function AdminConsoleClient({
                 <CardHeader className="pb-2">
                   <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
                 </CardHeader>
-                <CardContent>
-                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
+                <CardContent className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                    <span className="text-muted-foreground">
+                      {locale === 'zh-CN' ? '预算预设：' : 'Presets:'}
+                    </span>
+                    {[
+                      {
+                        label: locale === 'zh-CN' ? '基础问答 (32K / 4K)' : 'Basic Q&A (32K / 4K)',
+                        budget: 32000,
+                        perCall: 4096,
+                      },
+                      {
+                        label: locale === 'zh-CN' ? '自主工具 (200K / 16K)' : 'Autonomous Tools (200K / 16K)',
+                        budget: 200000,
+                        perCall: 16384,
+                      },
+                      {
+                        label: locale === 'zh-CN' ? '复杂交付/长推理 (1M / 32K)' : 'Complex / Reasoning (1M / 32K)',
+                        budget: 1000000,
+                        perCall: 32768,
+                      },
+                    ].map((preset) => (
+                      <Button
+                        key={preset.budget}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-2 text-[11px]"
+                        onClick={() => {
+                          setGrantFormBudget(preset.budget);
+                          setGrantFormMaxPerCall(preset.perCall);
+                        }}
+                      >
+                        {preset.label}
+                      </Button>
+                    ))}
+                  </div>
+                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
                     <Input
                       value={grantFormId}
                       onChange={(e) => setGrantFormId(e.target.value)}
@@ -1700,6 +1740,18 @@ export function AdminConsoleClient({
                       min={1}
                       value={grantFormBudget}
                       onChange={(e) => setGrantFormBudget(Number(e.target.value))}
+                      placeholder={locale === 'zh-CN' ? '总预算 Token' : 'Total budget'}
+                      title={locale === 'zh-CN' ? '总预算 Token 上限 (budget_token_limit)' : 'Total token budget (budget_token_limit)'}
+                      className="h-8 font-mono text-xs"
+                    />
+                    <Input
+                      type="number"
+                      min={1}
+                      max={32768}
+                      value={grantFormMaxPerCall}
+                      onChange={(e) => setGrantFormMaxPerCall(Number(e.target.value))}
+                      placeholder={locale === 'zh-CN' ? '单次输出上限' : 'Max per call'}
+                      title={locale === 'zh-CN' ? '单次调用输出上限 (max_tokens_per_call)' : 'Max output tokens per call'}
                       className="h-8 font-mono text-xs"
                     />
                     <Input
@@ -1710,6 +1762,17 @@ export function AdminConsoleClient({
                     />
                     <Button type="submit" size="sm" className="h-8 text-xs">{t('admin.grants.issueBtn')}</Button>
                   </form>
+                  {(grantFormBudget < 16000 || grantFormMaxPerCall < 2048 || grantFormMaxPerCall > grantFormBudget) && (
+                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                      {grantFormMaxPerCall > grantFormBudget
+                        ? (locale === 'zh-CN'
+                            ? '单次输出上限超过总预算，提交时将自动封顶为总预算。'
+                            : 'Max per-call output exceeds total budget and will be capped to total budget.')
+                        : (locale === 'zh-CN'
+                            ? '当前预算配置偏低（自主工具模式首轮系统提示词与工具定义约消耗 3,000–4,500 tokens）。建议总预算 ≥ 64,000 且单次输出 ≥ 4,096，避免首轮即触发预算熔断或输出截断。'
+                            : 'Budget is low for autonomous tooling (initial system prompt + tool schemas alone consume ~3,000–4,500 tokens). Recommend total budget >= 64,000 and max per call >= 4,096.')}
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -1854,6 +1917,10 @@ export function AdminConsoleClient({
                 );
               })}
             </div>
+            <ExternalMcpServersPanel
+              csrf={csrf}
+              canManage={!sessionInfo.rbacEnabled || tPerms.has('module:manage')}
+            />
           </div>
         )}
 

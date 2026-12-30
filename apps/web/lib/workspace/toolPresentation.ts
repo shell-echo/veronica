@@ -134,6 +134,12 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
       return isZh ? '读取文件' : 'Read File';
     case 'sandbox_list_files':
       return isZh ? '查看目录' : 'List Directory';
+    case 'sandbox_glob':
+      return isZh ? '查找文件' : 'Find Files';
+    case 'sandbox_grep':
+      return isZh ? '检索代码/文本' : 'Search Text';
+    case 'sandbox_verify_artifact':
+      return isZh ? '自检交付质量' : 'Verify Deliverable';
     case 'sandbox_ensure_capability':
       return isZh ? '挂载沙箱能力' : 'Attach Sandbox Capability';
     case 'sandbox_browser_open':
@@ -164,7 +170,24 @@ export function getToolDisplayName(toolName: string, locale: Locale): string {
       return isZh ? '工作区受控检索' : 'Governed Workspace Search';
     case 'json_policy_eval_module':
       return isZh ? '策略规则求值' : 'JSON Policy Evaluation';
+    case 'tool_search':
+      return isZh ? '检索外部扩展工具' : 'Search External Tools';
+    case 'memory_search':
+      return isZh ? '检索长期记忆' : 'Search Long-Term Memory';
+    case 'memory_save':
+      return isZh ? '保存长期记忆' : 'Save Long-Term Memory';
+    case 'memory_delete':
+      return isZh ? '删除长期记忆' : 'Delete Long-Term Memory';
     default:
+      if (toolName.startsWith('mcp__')) {
+        const rest = toolName.slice(5);
+        const sep = rest.indexOf('__');
+        if (sep > 0) {
+          const srv = rest.slice(0, sep);
+          const remote = rest.slice(sep + 2);
+          return isZh ? `MCP (${srv}) · ${remote}` : `MCP (${srv}): ${remote}`;
+        }
+      }
       return toolName.replace(/^sandbox_/, '').replace(/_/g, ' ');
   }
 }
@@ -204,7 +227,23 @@ function safePreview(text: string): string {
 export function summarizeToolArgsFromJson(toolName: string, argumentsJson: string | undefined, locale: Locale): string {
   const obj = safeJsonParse(argumentsJson);
   if (!obj) return '';
-  if (toolName === 'spawn_subagent') return typeof obj.task === 'string' ? safePreview(obj.task) : '';
+  if (toolName === 'spawn_subagent') {
+    const mode = typeof obj.mode === 'string' && obj.mode.trim() ? `[${obj.mode.trim()}] ` : '';
+    return typeof obj.task === 'string' ? safePreview(`${mode}${obj.task}`) : mode.trim();
+  }
+  if (toolName === 'tool_search') {
+    const q = typeof obj.query === 'string' ? obj.query.trim() : '';
+    const ns = typeof obj.namespace === 'string' && obj.namespace.trim() ? `[${obj.namespace.trim()}] ` : '';
+    return safePreview(`${ns}${q}`);
+  }
+  if (toolName === 'memory_search') {
+    return typeof obj.query === 'string' ? safePreview(obj.query) : '';
+  }
+  if (toolName === 'memory_save' || toolName === 'memory_delete') {
+    const sc = typeof obj.scope === 'string' && obj.scope.trim() ? `[${obj.scope.trim()}] ` : '';
+    const mk = typeof obj.memory_key === 'string' ? obj.memory_key.trim() : '';
+    return safePreview(`${sc}${mk}`);
+  }
   if (toolName === 'web_search') return typeof obj.query === 'string' ? safePreview(obj.query) : '';
   if (toolName === 'web_fetch') return '';
   if (toolName === 'sandbox_exec') {
@@ -226,8 +265,14 @@ export function summarizeToolArgsFromJson(toolName: string, argumentsJson: strin
     const suffix = lineCount > 1 ? (locale === 'zh-CN' ? `（${lineCount} 行）` : ` (${lineCount} lines)`) : '';
     return head ? `${cap}${clipText(head, 68)}${suffix}` : `${cap}${suffix.trim()}`.trim();
   }
-  if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file' || toolName === 'sandbox_str_replace') {
+  if (toolName === 'sandbox_list_files' || toolName === 'sandbox_read_file' || toolName === 'sandbox_write_file' || toolName === 'sandbox_str_replace' || toolName === 'sandbox_verify_artifact') {
     return typeof obj.path === 'string' ? safePreview(obj.path) : '/mnt/user-data/workspace';
+  }
+  if (toolName === 'sandbox_glob') {
+    return typeof obj.pattern === 'string' ? clipText(obj.pattern, 80) : '';
+  }
+  if (toolName === 'sandbox_grep') {
+    return typeof obj.query === 'string' ? clipText(obj.query, 80) : '';
   }
   if (toolName === 'sandbox_ensure_capability') {
     const cap = typeof obj.capability === 'string' ? obj.capability.trim() : '';

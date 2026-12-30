@@ -412,6 +412,8 @@ class RuntimeCompositionMixin:
 
         tel_pipe = getattr(self, '_telemetry_pipeline', None) if getattr(self, '_owns_telemetry_pipeline', False) else None
         if tel_pipe is not None:
+            self._owns_telemetry_pipeline = False
+            self._telemetry_pipeline = None
             try:
                 tel_pipe.close(timeout_seconds=0.5)
             except Exception:
@@ -454,10 +456,33 @@ class RuntimeCompositionMixin:
                 self._owns_uploads = False
                 self._uploads = None
 
+        with self._pg_tool_results_lock:
+            pg_tr_store = self._pg_tool_results
+            self._pg_tool_results = None
+
+        with self._run_log_lock:
+            run_log_store = self._run_log_store
+            self._run_log_store = None
+
+        with self._delegation_slot_store_lock:
+            del_slot_store = self._delegation_slot_store
+            self._delegation_slot_store = None
+
+        with self._memory_store_lock:
+            mem_store = self._memory_store
+            self._memory_store = None
+
+        mcp_registry = getattr(self, '_mcp_client_registry', None)
+
         # Close ALL owned child stores outside `_registry_lock` and every other store lock.
         closables: list[Any] = [
             up_store,
             self._tool_results,
+            pg_tr_store,
+            run_log_store,
+            del_slot_store,
+            mem_store,
+            mcp_registry,
             *runtimes,
             *hosts,
             *runners,

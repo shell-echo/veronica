@@ -56,6 +56,11 @@ function ToolStepIcon({ toolName, className }: { toolName: string; className?: s
       return <FileCode2 className={className} />;
     case 'sandbox_read_file':
       return <FileText className={className} />;
+    case 'sandbox_glob':
+    case 'sandbox_grep':
+      return <Search className={className} />;
+    case 'sandbox_verify_artifact':
+      return <ListChecks className={className} />;
     case 'sandbox_list_files':
       return <FolderOpen className={className} />;
     case 'sandbox_ensure_capability':

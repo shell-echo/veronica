@@ -117,6 +117,15 @@ jobs:
           tests.integration.test_telemetry_trace_e2e
           tests.unit.test_telemetry_otlp
           tests.unit.test_skills
+          tests.unit.test_wave1a_harness_upgrade
+          tests.unit.test_wave1b_tools_and_verifier
+          tests.unit.test_wave2_resilience_and_protocols
+          tests.unit.test_wave3_subagents_mcp_memory
+
+      - name: Run Agent Harness 52-scenario offline evaluation gate (0% fake-done)
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: python -B tools/eval_harness/run_wave1a_eval.py --mode offline
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
         env:
@@ -338,6 +347,7 @@ jobs:
               'tests.integration.test_sandbox_boundary',
               'tests.integration.test_autonomous_sandbox_loop',
               'tests.integration.test_computer_replay_and_guard',
+              'tests.integration.test_wave1b_to_wave3_postgres_live',
           ]
           suite = unittest.defaultTestLoader.loadTestsFromNames(modules)
           res = unittest.TextTestRunner(verbosity=2).run(suite)

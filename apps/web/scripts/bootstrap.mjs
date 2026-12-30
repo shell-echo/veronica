@@ -1359,6 +1359,20 @@ async function main() {
             tier: 'balanced',
             cost_per_1k_tokens: 0.0004,
             latency_ms_p50: 850,
+            metadata: {
+              capabilities: {
+                wire_protocol: 'openai_chat',
+                capture_reasoning: false,
+                reasoning_replay: 'disabled',
+                expose_reasoning_to_client: false,
+                temperature_policy: 'optional',
+                prompt_cache_mode: 'implicit_prefix',
+                max_output_tokens: 8192,
+                first_byte_timeout_seconds: 60,
+                chunk_idle_timeout_seconds: 45,
+                total_stream_timeout_seconds: 300,
+              },
+            },
           },
           {
             offering_id: 'off-deepseek-reasoner-live',
@@ -1372,6 +1386,20 @@ async function main() {
             tier: 'frontier',
             cost_per_1k_tokens: 0.002,
             latency_ms_p50: 1800,
+            metadata: {
+              capabilities: {
+                wire_protocol: 'openai_chat',
+                capture_reasoning: true,
+                reasoning_replay: 'required_for_tool_continuation',
+                expose_reasoning_to_client: false,
+                temperature_policy: 'omitted',
+                prompt_cache_mode: 'implicit_prefix',
+                max_output_tokens: 32768,
+                first_byte_timeout_seconds: 120,
+                chunk_idle_timeout_seconds: 60,
+                total_stream_timeout_seconds: 600,
+              },
+            },
           },
         ]
       : [

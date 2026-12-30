@@ -633,7 +633,7 @@ class TenantAuthzMixin:
                 self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, sp)
         t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
         sid = _validate_identifier(session_id, 'session_id')
-        # Centralized additive entitlement & canonical profile enforcement across ALL sandbox/computer/files paths!
+        # P0-01 / P0-06: Centralized additive entitlement & canonical profile enforcement across ALL sandbox/computer/files paths!
         if not allow_cleanup_when_disabled:
             eff = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
             if eff.enforced:

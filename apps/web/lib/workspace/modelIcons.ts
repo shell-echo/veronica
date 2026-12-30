@@ -429,6 +429,13 @@ export interface RoutingCatalogOffering {
   icon?: string | null;
   offering_icon?: string | null;
   provider_icon?: string | null;
+  capabilities?: {
+    max_output_tokens?: number;
+    capture_reasoning?: boolean;
+    supports_tools?: boolean;
+    supports_image_input?: boolean;
+    temperature_policy?: string;
+  };
 }
 
 export interface RoutingCatalogProvider {

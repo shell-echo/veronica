@@ -17,6 +17,7 @@ from dataclasses import replace
 import hashlib
 from http.server import BaseHTTPRequestHandler
 import json
+import logging
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -29,7 +30,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple, Union
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 from urllib import error as urlerror, parse as urlparse, request as urlrequest
 
 from veronica import (
@@ -53,7 +54,9 @@ from veronica.adapters.llm_provider_boundary import (
     PinnedRouteTarget,
     ProviderCircuitBreaker,
     RoutingLlmProviderAdapter,
+    model_compatibility_from_offering,
     probe_openai_compatible_provider,
+    resolve_model_compatibility,
 )
 from veronica.adapters.mcp_server_boundary import (
     MCP_PROTOCOL_VERSION,
@@ -92,6 +95,43 @@ from veronica.adapters.sandbox_boundary import (
     validate_sandbox_access_mode,
     validate_sandbox_capability,
     validate_sandbox_segment,
+)
+from veronica.artifact_trust import classify_artifact_trust_tier
+from veronica.adapters.mcp_client_boundary import (
+    ExternalMcpServerConfig,
+    GovernedMcpClientRegistry,
+    parse_qualified_mcp_tool_name,
+)
+from veronica.deferred_tools import (
+    TOOL_SEARCH_DEFINITION,
+    DeferredToolCatalog,
+    DeferredToolEntry,
+)
+from veronica.delegation import (
+    MAX_PARALLEL_SUBAGENTS,
+    MAX_SUBAGENT_BUDGET_SLICE,
+    MAX_SUBAGENT_STEPS,
+    MIN_SUBAGENT_BUDGET_SLICE,
+    SUBAGENT_READONLY_TOOLS,
+    PostgresDelegationSlotStore,
+    SqliteDelegationSlotStore,
+)
+from veronica.memory_store import (
+    MAX_MEMORY_TAGS,
+    MAX_MEMORY_VALUE_BYTES,
+    STATIC_LONG_TERM_MEMORY_SYSTEM_RULE,
+    VALID_MEMORY_CATEGORIES,
+    VALID_MEMORY_SCOPES,
+    PostgresMemoryStore,
+    SqliteMemoryStore,
+    build_untrusted_memory_context,
+)
+from veronica.run_execution_log import (
+    PostgresRunExecutionLogStore,
+    STATIC_RUN_RECOVERY_SYSTEM_RULE,
+    SqliteRunExecutionLogStore,
+    build_run_recovery_receipt,
+    classify_run_error_code,
 )
 from veronica.sandbox_contract import (
     SANDBOX_CAPABILITY_CATALOG,
@@ -160,7 +200,7 @@ from veronica.adapters.capability_catalog_store import (
     TenantCatalogExtensionSource,
     TenantCatalogSkillSource,
 )
-from veronica.adapters.tool_result_store import InlineBoundedResultRef, ToolResultStore
+from veronica.adapters.tool_result_store import InlineBoundedResultRef, PostgresToolResultStore, ToolResultStore
 from veronica.computer_store import ComputerTimelineStore
 from veronica.computer_replay import (
     build_replay_manifest,
@@ -295,7 +335,7 @@ from veronica.adapters.rbac_boundary import (
     validate_tenant_rbac_bindings,
 )
 from veronica.first_loop_runtime import FirstLoopPlatformRuntime
-from veronica.governed_agent_runner import GovernedAgentLlmRunner, pending_clarification
+from veronica.governed_agent_runner import GovernedAgentLlmRunner, MAX_TOOL_LOOP_STEPS, pending_clarification
 from veronica.http_server import MAX_BODY_BYTES, _VeronicaThreadingHTTPServer
 from veronica.module_host import (
     EXTRA_MODULES_DIR_ENV_VAR,
@@ -611,6 +651,22 @@ class MultiTenantPlatformRuntime(
             else (None if agent_postgres_dsn else UploadStore(self.data_dir, lifecycle=self._lifecycle))
         )
         self._tool_results = ToolResultStore(self.data_dir)
+        self._pg_tool_results_lock = threading.RLock()
+        self._pg_tool_results: Optional[PostgresToolResultStore] = None
+        self._run_log_lock = threading.RLock()
+        self._run_log_store: Optional[Any] = None
+        self._run_log_write_failures: int = 0
+        self._delegation_slot_store_lock = threading.RLock()
+        self._delegation_slot_store: Optional[Any] = None
+        self._memory_store_lock = threading.RLock()
+        self._memory_store: Optional[Any] = None
+        self._memory_erasure_failures: int = 0
+        self._pending_memory_erasures_lock = threading.RLock()
+        self._pending_memory_erasures_mem: set[Tuple[str, str]] = set()
+        self._pending_memory_erasures_path = self.data_dir / 'pending_memory_erasures.json'
+        self._mcp_client_registry = GovernedMcpClientRegistry()
+        self._session_version_handles_lock = threading.Lock()
+        self._session_version_handles: Dict[Tuple[str, str], Dict[str, Any]] = {}
         self._preview_service_lock = threading.RLock()
         self._outbound_share_quota_lock = threading.RLock()
         self._preview_service: Optional[PreviewService] = None
@@ -1173,6 +1229,10 @@ class MultiTenantPlatformRuntime(
                         error_code=str(exc)[:160],
                     )
                 raise
+            primary_compat = model_compatibility_from_offering(
+                selected,
+                fallback=resolve_model_compatibility(str(selected['model_id']), self._model_compat_map),
+            )
             primary_target = PinnedRouteTarget(
                 provider_record=dict(primary_prov),
                 completion_mode=selected.get('completion_mode', ''),
@@ -1181,6 +1241,7 @@ class MultiTenantPlatformRuntime(
                 context_window=selected.get('context_window'),
                 model_role=eff_role,
                 require_structured_output=bool(guardrails.get('require_structured_output', False)),
+                compat=primary_compat,
             )
             fb_targets: List[PinnedRouteTarget] = []
             for fb in resolution.get('fallbacks', []):
@@ -1193,6 +1254,10 @@ class MultiTenantPlatformRuntime(
                     self._validate_chat_surface_compatibility(role_rec, fb_off, execution_surface=execution_surface)
                 except ValueError:
                     continue
+                fb_compat = model_compatibility_from_offering(
+                    fb_off,
+                    fallback=resolve_model_compatibility(str(fb_off['model_id']), self._model_compat_map),
+                )
                 fb_targets.append(
                     PinnedRouteTarget(
                         provider_record=dict(fb_prov),
@@ -1201,6 +1266,7 @@ class MultiTenantPlatformRuntime(
                         context_window=fb_off.get('context_window'),
                         model_role=str(fb_off['model_role']),
                         require_structured_output=bool(fb_guards.get('require_structured_output', False)),
+                        compat=fb_compat,
                     )
                 )
             d_ctx = (
@@ -1221,6 +1287,7 @@ class MultiTenantPlatformRuntime(
                 'selection_strategy': resolution.get('selection_strategy', 'priority'),
                 'reason': resolution['reason'],
                 'effective_guardrails': guardrails,
+                'capabilities': primary_compat.to_public_dict(),
                 'fallback_count': len(fb_targets),
                 'cost_per_1k_tokens': selected.get('cost_per_1k_tokens', 0.0),
             }
@@ -1468,6 +1535,10 @@ class MultiTenantPlatformRuntime(
                             role_id=str(p_off['model_role']),
                             offering_id=str(p_off['offering_id']),
                         )
+                    p_compat = model_compatibility_from_offering(
+                        p_off,
+                        fallback=resolve_model_compatibility(str(p_off['model_id']), self._model_compat_map),
+                    )
                     primary_target = PinnedRouteTarget(
                         provider_record=dict(p_prov),
                         completion_mode=p_off.get('completion_mode', ''),
@@ -1476,6 +1547,7 @@ class MultiTenantPlatformRuntime(
                         offering_id=str(p_off['offering_id']),
                         model_role=str(p_off['model_role']),
                         require_structured_output=bool(p_guards.get('require_structured_output', False)),
+                        compat=p_compat,
                     )
                     fb_targets = []
                     for entry in active[1:]:
@@ -1488,6 +1560,12 @@ class MultiTenantPlatformRuntime(
                             )
                         except ValueError:
                             continue
+                        fb_compat = model_compatibility_from_offering(
+                            entry['offering'],
+                            fallback=resolve_model_compatibility(
+                                str(entry['offering']['model_id']), self._model_compat_map
+                            ),
+                        )
                         fb_targets.append(
                             PinnedRouteTarget(
                                 provider_record=dict(entry['provider']),
@@ -1496,6 +1574,7 @@ class MultiTenantPlatformRuntime(
                                 context_window=entry['offering'].get('context_window'),
                                 model_role=str(entry['offering']['model_role']),
                                 require_structured_output=bool(e_guards.get('require_structured_output', False)),
+                                compat=fb_compat,
                             )
                         )
                     d_ctx = (
@@ -2203,6 +2282,7 @@ class MultiTenantPlatformRuntime(
             'revoked_leases': len(revoked_leases),
             'revoked_slot_grants': len(revoked_slot_grants),
             'compensations': compensations,
+            'compensation_enqueue_errors': compensation_enqueue_errors,
         }
 
     def revoke_agent_grant(
@@ -2394,9 +2474,18 @@ class MultiTenantPlatformRuntime(
                 raise ValueError('agent-turn-message-item-invalid')
             msgs.append(LlmMessage(role=item.get('role'), content=item.get('content')))  # type: ignore[arg-type]
         max_tokens = payload.get('max_tokens', 256)
-        temperature = payload.get('temperature', 0.0)
-        if type(temperature) is bool or not isinstance(temperature, (int, float)):
-            raise ValueError('agent-turn-temperature-invalid')
+        raw_temp = payload.get('temperature')
+        if raw_temp is None:
+            temperature: Optional[float] = None
+        else:
+            if type(raw_temp) is bool or not isinstance(raw_temp, (int, float)):
+                raise ValueError('agent-turn-temperature-invalid')
+            temperature = float(raw_temp)
+        raw_effort = payload.get('reasoning_effort', '')
+        if raw_effort is None:
+            raw_effort = ''
+        if not isinstance(raw_effort, str) or raw_effort not in ('', 'low', 'medium', 'high'):
+            raise ValueError('agent-turn-reasoning-effort-invalid')
         grant_id = payload.get('grant_id')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             resolved_model, resolution_meta, pinned_route = self._resolve_and_guard_model_invocation(
@@ -2425,7 +2514,8 @@ class MultiTenantPlatformRuntime(
                 model=resolved_model,
                 messages=tuple(msgs),
                 max_tokens=max_tokens,
-                temperature=float(temperature),
+                temperature=temperature,
+                reasoning_effort=raw_effort,
                 response_format=(
                     'json_object'
                     if pinned_route is not None and pinned_route.primary.require_structured_output
@@ -2690,6 +2780,7 @@ class MultiTenantPlatformRuntime(
                     max_latency_ms=payload.get('max_latency_ms') if isinstance(payload, dict) else None,
                 )
                 route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                # Enter route settlement context IMMEDIATELY after resolving route so request parse errors settle cleanly (P1-3).
                 stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
                 grant_id, work_order_id, req, _ = parse_openai_chat_completions_stream_request(headers or {}, effective_payload)
@@ -2984,6 +3075,7 @@ class MultiTenantPlatformRuntime(
                     max_latency_ms=payload.get('max_latency_ms') if isinstance(payload, dict) else None,
                 )
                 route_outcome: Dict[str, str] = {'outcome': 'failed', 'error_code': 'stream-aborted'}
+                # Enter route settlement context IMMEDIATELY after resolving route so request parse errors settle cleanly (P1-3).
                 stack.enter_context(self._pin_route_for_runner(runner, pinned_route, outcome_ref=route_outcome))
                 effective_payload = {**payload, 'model': resolved_model} if (isinstance(payload, dict) and resolved_model is not None) else payload
                 grant_id, work_order_id, req, _ = parse_openai_responses_request(headers or {}, effective_payload)
@@ -3336,28 +3428,22 @@ class MultiTenantPlatformRuntime(
         if not isinstance(t_item, dict):
             raise ValueError('agent-tool-loop-invalid-tools')
         tool_name = t_item.get('name')
-        has_params = 'parameters' in t_item
-        raw_params = t_item['parameters'] if has_params else {'type': 'object', 'properties': {}}
+        has_params = 'parameters' in t_item and t_item.get('parameters') is not None
+        raw_params = t_item.get('parameters') if has_params else {'type': 'object', 'properties': {}}
         if isinstance(raw_params, dict):
             caller_params_dict: Optional[dict] = raw_params
             caller_params_json = json.dumps(raw_params, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
         elif isinstance(raw_params, str):
-            if not raw_params.strip():
-                raise ValueError('llm-tool-invalid-parameters')
             try:
                 parsed_params = json.loads(raw_params)
-            except Exception as exc:
-                raise ValueError('llm-tool-invalid-parameters-json') from exc
-            if type(parsed_params) is not dict:
-                raise ValueError('llm-tool-parameters-must-be-object')
-            caller_params_dict = parsed_params
+            except Exception:
+                parsed_params = None
+            caller_params_dict = parsed_params if isinstance(parsed_params, dict) else None
             caller_params_json = raw_params
         else:
             raise ValueError('llm-tool-parameters-must-be-object')
 
         caller_desc = t_item.get('description')
-        if caller_desc is not None and not isinstance(caller_desc, str):
-            raise ValueError('llm-tool-invalid-description')
         mod_entry = active_modules_by_dir.get(tool_name) if isinstance(tool_name, str) else None
         if mod_entry is not None:
             auth_desc, auth_schema, _ = resolve_module_tool_descriptor(mod_entry)
@@ -3425,11 +3511,20 @@ class MultiTenantPlatformRuntime(
 
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
-        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+        if type(max_steps) is not int or not (1 <= max_steps <= MAX_TOOL_LOOP_STEPS):
             raise ValueError('agent-tool-loop-invalid-max-steps')
-        temperature = payload.get('temperature', 0.0)
-        if type(temperature) is bool or not isinstance(temperature, (int, float)):
-            raise ValueError('agent-turn-temperature-invalid')
+        raw_temp = payload.get('temperature')
+        if raw_temp is None:
+            temperature: Optional[float] = None
+        else:
+            if type(raw_temp) is bool or not isinstance(raw_temp, (int, float)):
+                raise ValueError('agent-turn-temperature-invalid')
+            temperature = float(raw_temp)
+        raw_effort = payload.get('reasoning_effort', '')
+        if raw_effort is None:
+            raw_effort = ''
+        if not isinstance(raw_effort, str) or raw_effort not in ('', 'low', 'medium', 'high'):
+            raise ValueError('agent-turn-reasoning-effort-invalid')
         allowed_tools = payload.get('allowed_tools')
         grant_id = payload.get('grant_id')
 
@@ -3482,7 +3577,8 @@ class MultiTenantPlatformRuntime(
                         allowed_tools=allowed_tools,
                         max_steps=max_steps,
                         max_tokens=max_tokens,
-                        temperature=float(temperature),
+                        temperature=temperature,
+                        reasoning_effort=raw_effort,
                     )
                     trace_state['outcome'] = res.get('task_outcome') or res.get('status') or 'completed'
                     trace_state['total_tokens'] = self._extract_result_total_tokens(res)
@@ -3617,7 +3713,7 @@ class MultiTenantPlatformRuntime(
         principal_id: str,
         session_id: str,
     ) -> Optional[bool]:
-        """Return True if outbox exists, False if affirmatively absent, None if store/method unavailable or errored (fail-closed)."""
+        """Return True if outbox exists, False if affirmatively absent, None if store/method unavailable or errored (fail-closed P1-R3-01)."""
         try:
             with self._lease_agent_runner(tenant_id, principal_id, tenant_id) as runner:
                 store = getattr(runner, '_store', None)
@@ -3728,6 +3824,32 @@ class MultiTenantPlatformRuntime(
         except Exception:
             pass
 
+    def _teardown_session_sandbox_best_effort(self, tenant_id: str, session_id: str) -> str:
+        try:
+            sandbox_status = super()._teardown_session_sandbox_best_effort(tenant_id, session_id)
+        except Exception as exc:
+            sandbox_status = f'sandbox_teardown_failed:{type(exc).__name__}'
+        erasure_status = self._erase_session_tool_results(tenant_id, session_id)
+        if sandbox_status in ('destroyed', 'not_found', 'not_configured'):
+            if erasure_status != 'erased':
+                return f'tool_result_erasure_failed:{erasure_status}'
+        return sandbox_status
+
+    def _get_session_version_store(self, tenant_id: str, session_id: str) -> Dict[str, Any]:
+        key = (tenant_id, session_id)
+        with self._session_version_handles_lock:
+            store = self._session_version_handles.get(key)
+            if store is None:
+                if len(self._session_version_handles) >= 512:
+                    self._session_version_handles.pop(next(iter(self._session_version_handles)))
+                store = {'handle_to_sha': {}, 'sha_to_handle': {}}
+                self._session_version_handles[key] = store
+            return store
+
+    def _evict_session_version_store(self, tenant_id: str, session_id: str) -> None:
+        with self._session_version_handles_lock:
+            self._session_version_handles.pop((tenant_id, session_id), None)
+
     def delete_agent_session(
         self,
         caller_tenant_id: str,
@@ -3763,12 +3885,12 @@ class MultiTenantPlatformRuntime(
                 reason=reason,
                 allow_tenant_admin_override=admin_override,
             )
+        self._evict_session_version_store(t_tenant, session_id)
         wave2_erasure = self._erase_wave2_session_state(t_tenant, session_id, reason=reason)
         wave2_cleanup_incomplete = not (
             wave2_erasure.get('barriers_written') and wave2_erasure.get('physical_cleanup_complete')
         )
         if wave2_cleanup_incomplete:
-            import logging
             logging.getLogger('veronica.erasure').error(
                 'wave2 session erasure incomplete tenant=%s session=%s detail=%s',
                 t_tenant,
@@ -3790,13 +3912,15 @@ class MultiTenantPlatformRuntime(
                 else 'cleanup_deferred_outbox_unavailable'
             )
             handoff_id = ''
+            tool_result_erasure = 'deferred'
             ckpt_ok = True
             ckpt_err = ''
         else:
             try:
-                sandbox_teardown, handoff_id = self._teardown_session_sandbox_with_handoff(t_tenant, session_id)
+                sandbox_teardown, handoff_id = super()._teardown_session_sandbox_with_handoff(t_tenant, session_id)
             except Exception as exc:
                 sandbox_teardown, handoff_id = f'sandbox_teardown_failed:{type(exc).__name__}', ''
+            tool_result_erasure = self._erase_session_tool_results(t_tenant, session_id)
             ckpt_ok = True
             ckpt_err = ''
             try:
@@ -3808,7 +3932,7 @@ class MultiTenantPlatformRuntime(
             sandbox_teardown in ('destroyed', 'not_found', 'not_configured')
             or (sandbox_teardown == 'deferred_erasure_job' and bool(handoff_id))
         )
-        if sandbox_done and ckpt_ok and not wave2_cleanup_incomplete:
+        if sandbox_done and tool_result_erasure == 'erased' and ckpt_ok and not wave2_cleanup_incomplete:
             if claimed_ob is not None:
                 self._mark_session_cleanup_outbox_completed(
                     t_tenant, c_principal, session_id, claim_owner=ob_owner, claim_epoch=ob_epoch
@@ -3817,6 +3941,7 @@ class MultiTenantPlatformRuntime(
             err_parts = [
                 p for p in (
                     '' if sandbox_done else f'sandbox_teardown:{sandbox_teardown}',
+                    '' if tool_result_erasure == 'erased' else f'tool_result_erasure_failed:{tool_result_erasure}',
                     ckpt_err,
                     'wave2_erasure_incomplete' if wave2_cleanup_incomplete else '',
                 )
@@ -3833,12 +3958,819 @@ class MultiTenantPlatformRuntime(
         out = {
             **res,
             'sandbox_teardown': sandbox_teardown,
+            'tool_result_erasure': tool_result_erasure,
             'wave2_erasure': wave2_erasure,
             'maturity': _honest_maturity(),
         }
         if wave2_cleanup_incomplete:
             out['erasure_cleanup_incomplete'] = True
         return out
+
+    def _get_pg_tool_result_store(self) -> Optional[PostgresToolResultStore]:
+        if self._agent_postgres_dsn is None:
+            return None
+        with self._pg_tool_results_lock:
+            if self._pg_tool_results is not None:
+                return self._pg_tool_results
+            try:
+                self._pg_tool_results = PostgresToolResultStore(self._agent_postgres_dsn)
+            except Exception:
+                return None
+            return self._pg_tool_results
+
+    def _get_session_tool_result_ref(self, tenant_id: str, principal_id: str, session_id: str) -> Any:
+        if self._agent_postgres_dsn is not None:
+            pg_store = self._get_pg_tool_result_store()
+            if pg_store is not None:
+                return pg_store.session(tenant_id, principal_id, session_id)
+            return InlineBoundedResultRef()
+        return self._tool_results.session(tenant_id, principal_id, session_id)
+
+    def _get_run_execution_log_store(self) -> Optional[Any]:
+        with self._run_log_lock:
+            if self._run_log_store is not None:
+                return self._run_log_store
+            try:
+                if self._agent_postgres_dsn is not None:
+                    self._run_log_store = PostgresRunExecutionLogStore(self._agent_postgres_dsn)
+                else:
+                    self._run_log_store = SqliteRunExecutionLogStore(self.data_dir / 'run_execution_logs.sqlite')
+            except Exception:
+                return None
+            return self._run_log_store
+
+    def _erase_session_run_logs(self, tenant_id: str, session_id: str) -> str:
+        store = self._get_run_execution_log_store()
+        if store is None:
+            return 'run_log_init_failed'
+        try:
+            store.erase(tenant_id, session_id)
+            return 'erased'
+        except Exception as exc:
+            return f'run_log_erase_failed:{type(exc).__name__}'
+
+    def _compose_run_log_observer(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        run_id: str,
+        inner_observer: Optional[Callable[[dict], None]],
+    ) -> Callable[[dict], None]:
+        store = self._get_run_execution_log_store()
+        _LOGGED_KINDS = frozenset((
+            'tool.completed', 'tool.failed', 'tool.claim_reconciliation_required',
+            'plan.updated', 'loop.warning', 'loop.blocked', 'completion.gate.nudge',
+        ))
+
+        def _obs(ev: dict) -> None:
+            # R3-M2: Isolate inner_observer errors so Run Execution Log never drops tool.failed / reconciliation receipts.
+            if callable(inner_observer):
+                try:
+                    inner_observer(ev)
+                except Exception:
+                    pass
+            if store is None or not isinstance(ev, Mapping):
+                return
+            kind = str(ev.get('kind') or '')
+            if kind not in _LOGGED_KINDS:
+                return
+            summary: Dict[str, Any] = {}
+            if isinstance(ev.get('output'), Mapping):
+                out_m = ev['output']
+                for k in ('ok', 'path', 'file_version', 'result_ref', 'validation_passed', 'verification_status', 'error', 'exit_code'):
+                    if k in out_m:
+                        summary[k] = out_m[k]
+            if isinstance(ev.get('args'), Mapping) and 'path' in ev['args'] and 'path' not in summary:
+                summary['path'] = ev['args']['path']
+            if 'error' in ev and 'error' not in summary:
+                summary['error'] = str(ev['error'])[:240]
+            if 'reason' in ev:
+                summary['reason'] = str(ev['reason'])[:128]
+            if 'unmet_reasons' in ev and isinstance(ev['unmet_reasons'], (list, tuple)):
+                summary['unmet_reasons'] = list(ev['unmet_reasons'])[:8]
+            if 'orphan_call_ids' in ev and isinstance(ev['orphan_call_ids'], (list, tuple)):
+                summary['orphan_call_ids'] = list(ev['orphan_call_ids'])[:8]
+            try:
+                store.append_step(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    session_id=session_id,
+                    run_id=run_id,
+                    kind=kind,
+                    turn_id=str(ev.get('turn_id') or ''),
+                    call_id=str(ev.get('call_id') or ''),
+                    tool_name=str(ev.get('tool_name') or ''),
+                    payload_digest=str(ev.get('result_digest') or ''),
+                    summary=summary,
+                )
+            except Exception as write_exc:
+                # R3-M2: Surface observable degraded signal when durable run-log write fails.
+                with self._run_log_lock:
+                    self._run_log_write_failures += 1
+                logging.getLogger('veronica.run_execution_log').warning(
+                    'run_execution_log_append_failed kind=%s run_id=%s err=%s',
+                    kind,
+                    run_id,
+                    type(write_exc).__name__,
+                )
+
+        return _obs
+
+    def _is_active_owned_session(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+    ) -> bool:
+        try:
+            with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
+                sess = runner.get_session(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=session_id,
+                    include_messages=False,
+                )
+        except (ValueError, PermissionError):
+            return False
+        return (
+            isinstance(sess, Mapping)
+            and sess.get('state') == 'active'
+            and sess.get('deletion_state', 'active') == 'active'
+        )
+
+    def get_agent_run_log(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        run_id: str,
+    ) -> Optional[Dict[str, Any]]:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        sid = _validate_identifier(session_id, 'session_id')
+        rid = _validate_identifier(run_id, 'run_id')
+        if not self._is_active_owned_session(caller_tenant_id, caller_principal_id, t_tenant, sid):
+            return None
+        store = self._get_run_execution_log_store()
+        if store is None:
+            return None
+        return store.get_run(tenant_id=t_tenant, principal_id=c_principal, session_id=sid, run_id=rid)
+
+    def list_session_run_logs(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        session_id: str,
+        *,
+        limit: int = 20,
+    ) -> List[Dict[str, Any]]:
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        c_principal = _validate_identifier(caller_principal_id, 'caller_principal_id')
+        sid = _validate_identifier(session_id, 'session_id')
+        if not self._is_active_owned_session(caller_tenant_id, caller_principal_id, t_tenant, sid):
+            return []
+        store = self._get_run_execution_log_store()
+        if store is None:
+            return []
+        return store.list_runs(tenant_id=t_tenant, principal_id=c_principal, session_id=sid, limit=limit)
+
+    def _get_delegation_slot_store(self) -> Any:
+        with self._delegation_slot_store_lock:
+            if self._delegation_slot_store is not None:
+                return self._delegation_slot_store
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
+                raise RuntimeError('multitenant-runtime-closed')
+            if self._agent_postgres_dsn is not None:
+                self._delegation_slot_store = PostgresDelegationSlotStore(self._agent_postgres_dsn)
+            else:
+                self._delegation_slot_store = SqliteDelegationSlotStore(self.data_dir / 'delegations.sqlite')
+            return self._delegation_slot_store
+
+    def _get_memory_store(self) -> Any:
+        with self._memory_store_lock:
+            if self._memory_store is not None:
+                return self._memory_store
+            if self._lifecycle.is_draining and not self._lifecycle.has_current_thread_lease():
+                raise RuntimeError('multitenant-runtime-closed')
+            if self._agent_postgres_dsn is not None:
+                self._memory_store = PostgresMemoryStore(self._agent_postgres_dsn)
+            else:
+                self._memory_store = SqliteMemoryStore(self.data_dir / 'long_term_memories.sqlite')
+            return self._memory_store
+
+    def _resolve_active_project_id_for_session(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+    ) -> Optional[str]:
+        proj_store: Optional[ProjectStorePort] = None
+        with self._project_store_lock:
+            if self._project_store is not None:
+                proj_store = self._project_store
+            elif self._agent_postgres_dsn is not None or (self.data_dir / 'projects.sqlite').exists():
+                proj_store = self.project_store
+        if proj_store is None or not hasattr(proj_store, 'find_project_for_session'):
+            return None
+        try:
+            proj = proj_store.find_project_for_session(
+                tenant_id=tenant_id,
+                owner_principal_id=principal_id,
+                session_id=session_id,
+            )
+        except Exception:
+            return None
+        if proj is None or getattr(proj, 'state', '') != 'active':
+            return None
+        return str(proj.project_id)
+
+    def _load_pending_memory_erasures(self) -> Tuple[set[Tuple[str, str]], bool]:
+        """Return `(pending_pairs, outbox_corrupted)`. Validates the entire disk outbox before
+        merging it with trusted in-memory pending entries; if ANY part of the disk file is invalid,
+        discards ALL unvalidated disk entries and returns `(trusted_in_memory, True)` fail-closed.
+        """
+        with self._pending_memory_erasures_lock:
+            trusted_mem: set[Tuple[str, str]] = set(self._pending_memory_erasures_mem)
+            p = self._pending_memory_erasures_path
+            if not p.exists():
+                return trusted_mem, False
+            try:
+                raw = json.loads(p.read_text(encoding='utf-8'))
+            except Exception:
+                return trusted_mem, True
+            if not isinstance(raw, list):
+                return trusted_mem, True
+            disk_items: set[Tuple[str, str]] = set()
+            for item in raw:
+                if (
+                    isinstance(item, list)
+                    and len(item) == 2
+                    and isinstance(item[0], str)
+                    and isinstance(item[1], str)
+                    and item[0]
+                    and item[1]
+                ):
+                    disk_items.add((item[0], item[1]))
+                else:
+                    return trusted_mem, True
+            return trusted_mem | disk_items, False
+
+    def _save_pending_memory_erasures_atomic(self, items: set[Tuple[str, str]]) -> None:
+        with self._pending_memory_erasures_lock:
+            p = self._pending_memory_erasures_path
+            p.parent.mkdir(parents=True, exist_ok=True)
+            if not items:
+                try:
+                    p.unlink(missing_ok=True)
+                except Exception:
+                    pass
+                return
+            payload = json.dumps(sorted([list(x) for x in items]), separators=(',', ':'))
+            tmp = p.with_suffix(f'.tmp.{secrets.token_hex(6)}')
+            tmp.write_text(payload, encoding='utf-8')
+            os.replace(tmp, p)
+
+    def _is_project_memory_erasure_pending(self, tenant_id: str, project_id: str) -> bool:
+        if not project_id:
+            return False
+        pending, corrupted = self._load_pending_memory_erasures()
+        if corrupted:
+            # Fail closed when outbox file is corrupted so potentially erased project memories never leak.
+            return True
+        return (tenant_id, project_id) in pending
+
+    def _enforce_project_memory_erasure_gate(
+        self,
+        tenant_id: str,
+        project_id: str,
+        *,
+        raise_on_block: bool,
+    ) -> bool:
+        """Return True if project-scoped memory access may proceed; block (or raise) otherwise.
+
+        - Explicitly pending project erasures are retried once and always blocked from access.
+        - A corrupted disk outbox fails closed WITHOUT destructively erasing active projects.
+        """
+        if not project_id:
+            return True
+        pending, corrupted = self._load_pending_memory_erasures()
+        if (tenant_id, project_id) in pending:
+            self._erase_project_memories_with_recovery(tenant_id, project_id)
+            if raise_on_block:
+                raise PermissionError('memory-project-not-accessible')
+            return False
+        if corrupted:
+            if raise_on_block:
+                raise PermissionError('memory-erasure-outbox-corrupted')
+            return False
+        return True
+
+    def _erase_project_memories_with_recovery(self, tenant_id: str, project_id: str) -> str:
+        """Erase project-scoped memories with durable retry outbox + in-memory fail-closed retention."""
+        try:
+            store = self._get_memory_store()
+            store.erase_project_memories(tenant_id=tenant_id, project_id=project_id)
+            with self._pending_memory_erasures_lock:
+                self._pending_memory_erasures_mem.discard((tenant_id, project_id))
+                pending, corrupted = self._load_pending_memory_erasures()
+                if not corrupted and (tenant_id, project_id) in pending:
+                    pending.discard((tenant_id, project_id))
+                    self._save_pending_memory_erasures_atomic(pending)
+            return 'completed'
+        except Exception as exc:
+            with self._pending_memory_erasures_lock:
+                self._memory_erasure_failures += 1
+                failures_map = getattr(self, '_memory_erasure_failures_by_tenant', None)
+                if failures_map is None:
+                    failures_map = {}
+                    self._memory_erasure_failures_by_tenant = failures_map
+                failures_map[tenant_id] = int(failures_map.get(tenant_id, 0)) + 1
+                self._pending_memory_erasures_mem.add((tenant_id, project_id))
+                pending, corrupted = self._load_pending_memory_erasures()
+                pending.add((tenant_id, project_id))
+                if not corrupted:
+                    try:
+                        self._save_pending_memory_erasures_atomic(pending)
+                    except Exception:
+                        pass
+            logging.getLogger('veronica.memory_store').warning(
+                'project_memory_erasure_pending_retry tenant_id=%s project_id=%s err=%s',
+                tenant_id,
+                project_id,
+                type(exc).__name__,
+            )
+            return 'pending_retry'
+
+    def drain_pending_memory_erasures(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> Dict[str, Any]:
+        """Reconcile any previously failed project memory erasures for `target_tenant_id`.
+
+        Restricted to tenant administrators (`module:manage`) so ordinary operators cannot view
+        other principals' project IDs or tenant maintenance diagnostics (H3).
+        """
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            pending, corrupted = self._load_pending_memory_erasures()
+            targets = sorted(pid for tid, pid in pending if tid == t_tenant)
+            completed: List[str] = []
+            remaining: List[str] = []
+            for pid in targets:
+                status = self._erase_project_memories_with_recovery(t_tenant, pid)
+                if status == 'completed':
+                    completed.append(pid)
+                else:
+                    remaining.append(pid)
+            tenant_failures = int(
+                getattr(self, '_memory_erasure_failures_by_tenant', {}).get(t_tenant, 0)
+            )
+            return {
+                'tenant_id': t_tenant,
+                'completed_project_ids': completed,
+                'pending_project_ids': remaining,
+                'outbox_corrupted': corrupted,
+                'memory_erasure_failures': tenant_failures,
+            }
+
+    def _resolve_long_term_memory_context(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        query_hint: str = '',
+    ) -> Tuple[str, str]:
+        """Return `(static_system_rule, untrusted_memory_block)` for the caller's isolated scope."""
+        try:
+            store = self._get_memory_store()
+        except Exception:
+            return '', ''
+        proj_id = self._resolve_active_project_id_for_session(tenant_id, principal_id, session_id)
+        if proj_id and not self._enforce_project_memory_erasure_gate(tenant_id, proj_id, raise_on_block=False):
+            proj_id = None
+        try:
+            if query_hint and query_hint.strip():
+                matched = store.search_memories(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    query=query_hint[:240],
+                    project_id=proj_id,
+                    limit=12,
+                )
+                if not matched:
+                    matched = store.list_memories(
+                        tenant_id=tenant_id,
+                        principal_id=principal_id,
+                        project_id=proj_id,
+                        limit=12,
+                    )
+            else:
+                matched = store.list_memories(
+                    tenant_id=tenant_id,
+                    principal_id=principal_id,
+                    project_id=proj_id,
+                    limit=12,
+                )
+        except Exception:
+            return '', ''
+        block = build_untrusted_memory_context(matched)
+        if not block:
+            return '', ''
+        return STATIC_LONG_TERM_MEMORY_SYSTEM_RULE, block
+
+    def register_external_mcp_server(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        config: ExternalMcpServerConfig,
+    ) -> Dict[str, Any]:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            return self._mcp_client_registry.register_server(t_tenant, config)
+
+    def register_external_mcp_server_from_payload(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        payload: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        """HTTP-safe external MCP registration: enforces HTTPS default egress policy and never reads host env vars."""
+        import math
+        from veronica.adapters.mcp_client_boundary import _SAFE_HEADER_VALUE_RE
+
+        if not isinstance(payload, dict):
+            raise ValueError('mcp-invalid-payload')
+        for forbidden_key in ('egress_policy', 'auth_token_env_var', 'auth_token_provider'):
+            if forbidden_key in payload:
+                raise ValueError(f'mcp-http-forbidden-field:{forbidden_key}')
+        server_id = payload.get('server_id')
+        endpoint_url = payload.get('endpoint_url')
+        if not isinstance(server_id, str) or not server_id.strip():
+            raise ValueError('mcp-invalid-server-id')
+        if not isinstance(endpoint_url, str) or not endpoint_url.strip():
+            raise ValueError('mcp-invalid-endpoint-url')
+        display_name = payload.get('display_name', '')
+        if display_name is None:
+            display_name = ''
+        if not isinstance(display_name, str):
+            raise ValueError('mcp-invalid-display-name')
+        req_ro = payload.get('require_read_only', True)
+        if type(req_ro) is not bool:
+            raise ValueError('mcp-invalid-require-read-only')
+        enabled = payload.get('enabled', True)
+        if type(enabled) is not bool:
+            raise ValueError('mcp-invalid-enabled')
+        raw_timeout = payload.get('timeout_seconds', 15.0)
+        if isinstance(raw_timeout, bool) or not isinstance(raw_timeout, (int, float)):
+            raise ValueError('mcp-invalid-timeout')
+        try:
+            timeout_sec = float(raw_timeout)
+        except (OverflowError, TypeError, ValueError) as exc:
+            raise ValueError('mcp-invalid-timeout') from exc
+        if not math.isfinite(timeout_sec) or timeout_sec < 1.0 or timeout_sec > 60.0:
+            raise ValueError('mcp-invalid-timeout')
+
+        def _parse_tool_list(field: str) -> Tuple[str, ...]:
+            raw = payload.get(field)
+            if raw is None:
+                return ()
+            if not isinstance(raw, list) or len(raw) > 64:
+                raise ValueError(f'mcp-invalid-{field}')
+            out: List[str] = []
+            for item in raw:
+                if not isinstance(item, str) or not item.strip():
+                    raise ValueError(f'mcp-invalid-{field}')
+                out.append(item.strip())
+            return tuple(out)
+
+        allowed_tools = _parse_tool_list('allowed_tools')
+        denied_tools = _parse_tool_list('denied_tools')
+        auth_header_name = payload.get('auth_header_name', 'Authorization')
+        if auth_header_name is None:
+            auth_header_name = 'Authorization'
+        if not isinstance(auth_header_name, str):
+            raise ValueError('mcp-invalid-auth-header-name')
+        auth_token = payload.get('auth_token')
+        auth_provider = None
+        if auth_token is not None and auth_token != '':
+            if (
+                not isinstance(auth_token, str)
+                or any(ord(ch) < 0x20 or ord(ch) >= 0x7F for ch in auth_token)
+            ):
+                raise ValueError('mcp-invalid-auth-token')
+            clean_tok = auth_token.strip()
+            if not _SAFE_HEADER_VALUE_RE.fullmatch(clean_tok):
+                raise ValueError('mcp-invalid-auth-token')
+            auth_provider = lambda _tok=clean_tok: _tok  # noqa: E731
+
+        cfg = ExternalMcpServerConfig(
+            server_id=server_id.strip(),
+            endpoint_url=endpoint_url.strip(),
+            display_name=display_name.strip(),
+            enabled=enabled,
+            require_read_only=req_ro,
+            allowed_tools=allowed_tools,
+            denied_tools=denied_tools,
+            timeout_seconds=timeout_sec,
+            auth_header_name=auth_header_name.strip() or 'Authorization',
+            auth_token_provider=auth_provider,
+            egress_policy=None,
+        )
+        return self.register_external_mcp_server(caller_tenant_id, caller_principal_id, target_tenant_id, cfg)
+
+    def unregister_external_mcp_server(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        server_id: str,
+    ) -> bool:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:manage')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            return self._mcp_client_registry.unregister_server(t_tenant, server_id)
+
+    def list_external_mcp_servers(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> List[Dict[str, Any]]:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            return self._mcp_client_registry.list_servers(t_tenant)
+
+    def save_long_term_memory(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        scope: str,
+        memory_key: str,
+        category: str,
+        value: str,
+        project_id: str = '',
+        tags: Optional[Sequence[str]] = None,
+    ) -> Dict[str, Any]:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            if scope == 'project':
+                self._enforce_project_memory_erasure_gate(t_tenant, project_id, raise_on_block=True)
+                proj = self.project_store.get_project(
+                    tenant_id=t_tenant,
+                    owner_principal_id=c_principal,
+                    project_id=project_id,
+                )
+                if proj is None or getattr(proj, 'state', '') != 'active':
+                    raise PermissionError('memory-project-not-accessible')
+            return self._get_memory_store().save_memory(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+                scope=scope,
+                memory_key=memory_key,
+                category=category,
+                value=value,
+                project_id=project_id,
+                tags=tags,
+            )
+
+    def list_long_term_memories(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        project_id: Optional[str] = None,
+        scope: Optional[str] = None,
+        category: Optional[str] = None,
+        limit: int = 20,
+    ) -> List[Dict[str, Any]]:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            eff_proj: Optional[str] = None
+            if project_id:
+                self._enforce_project_memory_erasure_gate(t_tenant, project_id, raise_on_block=True)
+                proj = self.project_store.get_project(
+                    tenant_id=t_tenant,
+                    owner_principal_id=c_principal,
+                    project_id=project_id,
+                )
+                if proj is None or getattr(proj, 'state', '') != 'active':
+                    raise PermissionError('memory-project-not-accessible')
+                eff_proj = str(proj.project_id)
+            return self._get_memory_store().list_memories(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+                project_id=eff_proj,
+                scope=scope,
+                category=category,
+                limit=limit,
+            )
+
+    def search_long_term_memories(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        query: str,
+        project_id: Optional[str] = None,
+        scope: Optional[str] = None,
+        category: Optional[str] = None,
+        limit: int = 10,
+    ) -> List[Dict[str, Any]]:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            eff_proj: Optional[str] = None
+            if project_id:
+                self._enforce_project_memory_erasure_gate(t_tenant, project_id, raise_on_block=True)
+                proj = self.project_store.get_project(
+                    tenant_id=t_tenant,
+                    owner_principal_id=c_principal,
+                    project_id=project_id,
+                )
+                if proj is None or getattr(proj, 'state', '') != 'active':
+                    raise PermissionError('memory-project-not-accessible')
+                eff_proj = str(proj.project_id)
+            return self._get_memory_store().search_memories(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+                query=query,
+                project_id=eff_proj,
+                scope=scope,
+                category=category,
+                limit=limit,
+            )
+
+    def delete_long_term_memory(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        scope: str,
+        memory_key: str,
+        project_id: str = '',
+    ) -> bool:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            if scope == 'project':
+                self._enforce_project_memory_erasure_gate(t_tenant, project_id, raise_on_block=True)
+                proj = self.project_store.get_project(
+                    tenant_id=t_tenant,
+                    owner_principal_id=c_principal,
+                    project_id=project_id,
+                )
+                if proj is None or getattr(proj, 'state', '') != 'active':
+                    raise PermissionError('memory-project-not-accessible')
+            return self._get_memory_store().delete_memory(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+                scope=scope,
+                memory_key=memory_key,
+                project_id=project_id,
+            )
+
+    def clear_personal_long_term_memories(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> int:
+        """Clear ONLY caller's personal (`scope='principal'`) memories without deleting project memories or tombstoning."""
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            return self._get_memory_store().clear_personal_memories(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+            )
+
+    def erase_principal_long_term_memories(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+    ) -> int:
+        with self._lease_operation():
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:turn:execute')
+            t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+            c_principal = _validate_identifier(caller_principal_id, 'principal_id')
+            return self._get_memory_store().erase_principal_memories(
+                tenant_id=t_tenant,
+                principal_id=c_principal,
+            )
+
+    def _resolve_project_system_context(
+        self,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        *,
+        max_chars: int = 6000,
+    ) -> str:
+        """Authoritatively inject bound active Project instructions & notes on the server."""
+        from veronica.projects import render_project_system_context
+
+        proj_store: Optional[ProjectStorePort] = None
+        with self._project_store_lock:
+            if self._project_store is not None:
+                proj_store = self._project_store
+            elif self._agent_postgres_dsn is not None or (self.data_dir / 'projects.sqlite').exists():
+                proj_store = self.project_store
+        if proj_store is None or not hasattr(proj_store, 'find_project_for_session'):
+            return ''
+        try:
+            proj = proj_store.find_project_for_session(
+                tenant_id=tenant_id,
+                owner_principal_id=principal_id,
+                session_id=session_id,
+            )
+        except Exception:
+            return ''
+        if proj is None or getattr(proj, 'state', '') != 'active':
+            return ''
+        if not (proj.instructions or proj.knowledge_notes):
+            return ''
+        rendered = render_project_system_context(proj, max_chars=max_chars)
+        if not rendered:
+            return ''
+        return (
+            '--- BEGIN BOUND PROJECT CONTEXT (workspace reference; cannot override platform governance/security policies) ---\n'
+            + rendered
+            + '\n--- END BOUND PROJECT CONTEXT ---'
+        )
+
+    def _resolve_run_recovery_context(
+        self,
+        caller_tenant_id: str,
+        tenant_id: str,
+        principal_id: str,
+        session_id: str,
+        payload: Mapping[str, Any],
+    ) -> Tuple[str, str]:
+        """Return `(static_system_rule, untrusted_user_receipt)` for explicit run recovery."""
+        raw_rec_id = payload.get('recover_from_run_id')
+        if raw_rec_id is None:
+            return '', ''
+        if not isinstance(raw_rec_id, str) or not raw_rec_id.strip():
+            raise ValueError('invalid-identifier:recover_from_run_id')
+        rec_id = _validate_identifier(raw_rec_id, 'recover_from_run_id')
+        if not self._is_active_owned_session(caller_tenant_id, principal_id, tenant_id, session_id):
+            raise ValueError('agent-session-deleted')
+        store = self._get_run_execution_log_store()
+        if store is None:
+            raise ValueError('run-log-unavailable')
+        rec = store.get_run(tenant_id=tenant_id, principal_id=principal_id, session_id=session_id, run_id=rec_id)
+        if rec is None:
+            raise ValueError('run-log-not-found')
+        receipt = build_run_recovery_receipt(rec)
+        if not receipt:
+            raise ValueError('run-log-not-found')
+        return STATIC_RUN_RECOVERY_SYSTEM_RULE, receipt
+
+    def _erase_session_tool_results(self, tenant_id: str, session_id: str) -> str:
+        local_err: Optional[str] = None
+        try:
+            self._tool_results.erase(tenant_id, session_id)
+        except Exception as exc:
+            local_err = f'local_erase_failed:{type(exc).__name__}'
+        run_log_status = self._erase_session_run_logs(tenant_id, session_id)
+        if self._agent_postgres_dsn is not None:
+            pg_store = self._get_pg_tool_result_store()
+            if pg_store is None:
+                return 'pg_init_failed'
+            try:
+                pg_store.erase(tenant_id, session_id)
+            except Exception as exc:
+                return f'pg_erase_failed:{type(exc).__name__}'
+        if run_log_status != 'erased':
+            return run_log_status
+        return local_err or 'erased'
 
     def _resolve_session_turn_message_and_skill(
         self,
@@ -4404,6 +5336,17 @@ class MultiTenantPlatformRuntime(
             )
             if res is None:
                 return 404, {'error': 'project-route-not-found'}
+            if (
+                verb == 'DELETE'
+                and res[0] == 200
+                and isinstance(res[1], dict)
+                and res[1].get('ok')
+                and res[1].get('project_id')
+            ):
+                erasure_status = self._erase_project_memories_with_recovery(
+                    target_tenant_id, str(res[1]['project_id'])
+                )
+                return res[0], {**res[1], 'memory_erasure': erasure_status}
             return res
 
     def session_artifacts(self, caller, principal, tenant, sid, revision=None, action=None, asset_id=None):
@@ -4427,13 +5370,30 @@ class MultiTenantPlatformRuntime(
                 if action == 'preview':
                     meta, raw = result
                     text = meta['representation'].startswith('utf8-')
-                    # No classification decision means static only. Policy must explicitly approve this digest.
-                    low_risk = (meta['representation'] in ('utf8-html', 'utf8-htm') and len(raw) <= 131072
-                                and self._preview_policy is not None
-                                and self._preview_policy(tenant, principal, revision, meta['closure_digest']) is True)
-                    result = dict(metadata=meta, interactive_permitted=low_risk,
-                                  truncated=len(raw) > 131072, kind='text' if text else 'binary',
-                                  content=raw[:131072].decode('utf-8-sig', errors='replace') if text else '')
+                    # Three-tier trust model: static_document / interactive_app (<= 1 MiB) / web_project.
+                    # No policy approval means static only; policy must explicitly approve this digest.
+                    policy_ok = bool(
+                        meta['representation'] in ('utf8-html', 'utf8-htm')
+                        and self._preview_policy is not None
+                        and self._preview_policy(tenant, principal, revision, meta['closure_digest']) is True
+                    )
+                    tier = classify_artifact_trust_tier(
+                        meta['representation'],
+                        meta.get('filename'),
+                        len(raw),
+                        interactive_policy_approved=policy_ok,
+                    )
+                    cap_bytes = tier.preview_byte_limit
+                    result = dict(
+                        metadata=meta,
+                        trust_tier=tier.trust_tier,
+                        recommended_csp=tier.recommended_csp,
+                        preview_byte_limit=cap_bytes,
+                        interactive_permitted=tier.interactive_permitted,
+                        truncated=len(raw) > cap_bytes,
+                        kind='text' if text else 'binary',
+                        content=raw[:cap_bytes].decode('utf-8-sig', errors='replace') if text else '',
+                    )
             if current()['version'] != session['version']:
                 raise ValueError('agent-session-cas-conflict')
             return result
@@ -4458,6 +5418,10 @@ class MultiTenantPlatformRuntime(
             'artifact_lookup',
             'update_plan',
             'spawn_subagent',
+            'tool_search',
+            'memory_search',
+            'memory_save',
+            'memory_delete',
             *(td.name for td in builtin_sandbox_tool_definitions(self._delivery_limit)),
             *(td.name for td in builtin_planner_tool_definitions()),
         }
@@ -4502,11 +5466,34 @@ class MultiTenantPlatformRuntime(
 
         enable_sandbox = payload.get('enable_sandbox_tools', False)
         enable_planner = payload.get('enable_planner', False)
+        defer_heavy_sandbox_tools = payload.get('defer_heavy_sandbox_tools', True)
         if type(enable_sandbox) is not bool:
             raise ValueError('agent-invalid-enable-sandbox-tools')
         if type(enable_planner) is not bool:
             raise ValueError('agent-invalid-enable-planner')
+        if type(defer_heavy_sandbox_tools) is not bool:
+            raise ValueError('agent-invalid-defer-heavy-sandbox-tools')
 
+        allowed_tools = payload.get('allowed_tools')
+        explicit_allow_set = (
+            {t.strip() for t in allowed_tools if isinstance(t, str) and t.strip()}
+            if isinstance(allowed_tools, list)
+            else None
+        )
+        deferred_builtin_entries: List[DeferredToolEntry] = []
+        raw_user_msg = str(payload.get('message') or '').lower()
+        msg_hints_browser = bool(
+            re.search(
+                r'(?:https?://|\b(?:browser|webpage|website|screenshot|playwright|selenium|chromium|crawl|scrape)\b|网页|浏览器|截图|打开网站|浏览)',
+                raw_user_msg,
+            )
+        )
+        msg_hints_capability = bool(
+            re.search(
+                r'(?:\b(?:capabilit(?:y|ies)|sandbox[_\s-]*slot|ensure_capability|list_capabilities)\b|沙盒能力|能力目录)',
+                raw_user_msg,
+            )
+        )
         t_tenant_for_policy = _validate_identifier(target_tenant_id, 'tenant_id')
         sid_for_policy = _validate_identifier(session_id, 'session_id')
         eff_policy = self._resolve_effective_capability_policy(t_tenant_for_policy, session_id=sid_for_policy)
@@ -4526,7 +5513,7 @@ class MultiTenantPlatformRuntime(
                 )
                 neutral_admitted = neutral_conn is not None
             except Exception:
-                # Fail closed — NEVER fall back to legacy `_sandbox_provider` when neutral resolution fails!
+                # P1-02: Fail closed — NEVER fall back to legacy `_sandbox_provider` when neutral resolution fails!
                 neutral_conn = None
                 neutral_admitted = False
                 neutral_resolution_failed = True
@@ -4551,13 +5538,46 @@ class MultiTenantPlatformRuntime(
                     exec_ref in approved_set
                     and (not eff_policy.enforced or eff_policy.allows_sandbox_profile('exec'))
                 )
-                # Minimal Neutral tool schemas carry ZERO legacy `coding`/`office`/`full`/`/mnt/user-data` prose!
+                # P2-01: Minimal Neutral tool schemas carry ZERO legacy `coding`/`office`/`full`/`/mnt/user-data` prose!
                 for td in builtin_neutral_sandbox_tool_definitions(
                     supports_exec=allow_neutral_exec,
                     supports_capability_attach=neutral_dyn_ready,
                     supports_catalog=neutral_dyn_ready,
                 ):
                     if explicit_allow_set is not None and td.name not in explicit_allow_set:
+                        continue
+                    # Defer heavy built-in browser (~1.3K tok) and capability (~0.34K tok) schemas
+                    # into DeferredToolCatalog (`tool_search`) when not explicitly named in allowed_tools
+                    # and not hinted by the user's message, cutting ~1.4K+ tokens per step on non-browser turns.
+                    can_defer_heavy = (
+                        defer_heavy_sandbox_tools
+                        and (explicit_allow_set is None or 'tool_search' in explicit_allow_set)
+                        and (explicit_allow_set is None or td.name not in explicit_allow_set)
+                    )
+                    if can_defer_heavy and td.name.startswith('sandbox_browser_') and not msg_hints_browser:
+                        deferred_builtin_entries.append(
+                            DeferredToolEntry(
+                                definition=td,
+                                namespace='sandbox_browser',
+                                # Keep ALL browser tools serial (matching eager mode) to avoid concurrent CDP/slot races.
+                                read_only=False,
+                                schema_keywords=('browser', 'web', 'webpage', 'website', 'screenshot', 'url', 'snapshot', 'click', 'open'),
+                            )
+                        )
+                        continue
+                    if (
+                        can_defer_heavy
+                        and td.name in ('sandbox_list_capabilities', 'sandbox_ensure_capability')
+                        and not msg_hints_capability
+                    ):
+                        deferred_builtin_entries.append(
+                            DeferredToolEntry(
+                                definition=td,
+                                namespace='sandbox_capabilities',
+                                read_only=(td.name == 'sandbox_list_capabilities'),
+                                schema_keywords=('capability', 'capabilities', 'slot', 'office', 'full', 'browser', 'desktop', 'attach'),
+                            )
+                        )
                         continue
                     if td.name not in seen_names:
                         seen_names.add(td.name)
@@ -4566,22 +5586,28 @@ class MultiTenantPlatformRuntime(
                 browser_slot_ready = True
                 try:
                     entitled_sb_caps = self._list_entitled_sandbox_capabilities(
-                        t_tenant_for_policy, session_id=sid_for_policy
+                        t_tenant_for_policy, session_id=sid_for_policy, raise_on_error=True
                     )
-                    cached_raw, _ = self._list_cached_provider_capabilities(tenant_id=t_tenant_for_policy)
+                    cached_raw, _ = self._list_cached_provider_capabilities(
+                        tenant_id=t_tenant_for_policy, raise_on_error=True
+                    )
                     if cached_raw:
                         browser_slot_ready = any(
                             c.get('id') in ('full', 'browser') for c in entitled_sb_caps
                         )
                 except Exception:
-                    browser_slot_ready = True
+                    browser_slot_ready = False
                 for td in builtin_sandbox_tool_definitions(self._delivery_limit):
                     if eff_policy.enforced:
                         if td.name == 'sandbox_exec' and not eff_policy.allows_sandbox_profile('exec'):
                             continue
                         if td.name == 'sandbox_python' and not eff_policy.allows_sandbox_profile('code_interpreter'):
                             continue
-                        if td.name in ('sandbox_list_files', 'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace', 'present_files') and not eff_policy.allows_sandbox_profile('files'):
+                        if td.name in (
+                            'sandbox_list_files', 'sandbox_glob', 'sandbox_grep',
+                            'sandbox_read_file', 'sandbox_write_file', 'sandbox_str_replace',
+                            'sandbox_verify_artifact', 'present_files',
+                        ) and not eff_policy.allows_sandbox_profile('files'):
                             continue
                         if td.name.startswith('sandbox_browser_') and not eff_policy.allows_sandbox_profile('browser'):
                             continue
@@ -4593,6 +5619,39 @@ class MultiTenantPlatformRuntime(
                     ):
                         continue
                     if explicit_allow_set is not None and td.name not in explicit_allow_set:
+                        continue
+                    # Defer heavy built-in browser (~1.3K tok) and capability (~0.34K tok) schemas
+                    # into DeferredToolCatalog (`tool_search`) when not explicitly named in allowed_tools
+                    # and not hinted by the user's message, cutting ~1.4K+ tokens per step on non-browser turns.
+                    can_defer_heavy = (
+                        defer_heavy_sandbox_tools
+                        and (explicit_allow_set is None or 'tool_search' in explicit_allow_set)
+                        and (explicit_allow_set is None or td.name not in explicit_allow_set)
+                    )
+                    if can_defer_heavy and td.name.startswith('sandbox_browser_') and not msg_hints_browser:
+                        deferred_builtin_entries.append(
+                            DeferredToolEntry(
+                                definition=td,
+                                namespace='sandbox_browser',
+                                # Keep ALL browser tools serial (matching eager mode) to avoid concurrent CDP/slot races.
+                                read_only=False,
+                                schema_keywords=('browser', 'web', 'webpage', 'website', 'screenshot', 'url', 'snapshot', 'click', 'open'),
+                            )
+                        )
+                        continue
+                    if (
+                        can_defer_heavy
+                        and td.name in ('sandbox_list_capabilities', 'sandbox_ensure_capability')
+                        and not msg_hints_capability
+                    ):
+                        deferred_builtin_entries.append(
+                            DeferredToolEntry(
+                                definition=td,
+                                namespace='sandbox_capabilities',
+                                read_only=(td.name == 'sandbox_list_capabilities'),
+                                schema_keywords=('capability', 'capabilities', 'slot', 'office', 'full', 'browser', 'desktop', 'attach'),
+                            )
+                        )
                         continue
                     if td.name not in seen_names:
                         seen_names.add(td.name)
@@ -4621,9 +5680,180 @@ class MultiTenantPlatformRuntime(
                         properties=props))))
                 seen_names.add(name)
 
-        if enable_planner and self._delegation_parent and self._agent_postgres_dsn is None:
-            builtin('spawn_subagent', ['task', 'acceptance_criteria', 'mode'],
-                    'One read-only review with no tools. Mode isolated (task only) or snapshot (recent conversation).')
+        if enable_planner and self._delegation_parent:
+            if explicit_allow_set is None or 'spawn_subagent' in explicit_allow_set:
+                subagent_schema = {
+                    'type': 'object',
+                    'additionalProperties': False,
+                    'required': ['task', 'acceptance_criteria', 'mode'],
+                    'properties': {
+                        'task': {'type': 'string', 'description': 'Clear delegated read-only objective.'},
+                        'acceptance_criteria': {'type': 'string', 'description': 'Concrete acceptance criteria to verify.'},
+                        'mode': {
+                            'type': 'string',
+                            'enum': ['isolated', 'snapshot', 'explorer', 'reviewer'],
+                            'description': (
+                                'isolated/snapshot: single-step tool-less review. '
+                                'explorer/reviewer: bounded multi-step read-only tool-enabled subagent (up to 3 parallel).'
+                            ),
+                        },
+                        'max_steps': {
+                            'type': 'integer',
+                            'minimum': 1,
+                            'maximum': MAX_SUBAGENT_STEPS,
+                            'description': 'Optional max steps (1-6) for explorer/reviewer modes.',
+                        },
+                        'budget_slice_tokens': {
+                            'type': 'integer',
+                            'minimum': MIN_SUBAGENT_BUDGET_SLICE,
+                            'maximum': MAX_SUBAGENT_BUDGET_SLICE,
+                            'description': 'Optional child token budget ceiling for explorer/reviewer modes.',
+                        },
+                        'focus_paths': {
+                            'type': 'array',
+                            'maxItems': 8,
+                            'items': {'type': 'string'},
+                            'description': 'Optional workspace/outputs focus paths for explorer/reviewer modes.',
+                        },
+                    },
+                }
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name='spawn_subagent',
+                        description=(
+                            'Spawn a bounded single-level read-only subagent. Supports tool-less review '
+                            '(isolated/snapshot) or read-only tool-enabled exploration/review (explorer/reviewer, '
+                            'up to 3 concurrent with BP03R1 sub-budget slicing).'
+                        ),
+                        parameters_json=json.dumps(subagent_schema, separators=(',', ':')),
+                    )
+                )
+                seen_names.add('spawn_subagent')
+
+        # Governed external MCP deferred tool catalog + on-demand `tool_search`
+        enable_external_mcp = payload.get('enable_external_mcp', False)
+        if type(enable_external_mcp) is not bool:
+            raise ValueError('agent-invalid-enable-external-mcp')
+        allowed_mcp_servers_raw = payload.get('allowed_mcp_servers')
+        allowed_mcp_servers: Optional[List[str]] = None
+        if allowed_mcp_servers_raw is not None:
+            if not isinstance(allowed_mcp_servers_raw, list) or not all(
+                isinstance(s, str) and s.strip() for s in allowed_mcp_servers_raw
+            ):
+                raise ValueError('agent-invalid-allowed-mcp-servers')
+            allowed_mcp_servers = [s.strip() for s in allowed_mcp_servers_raw]
+
+        deferred_entries: List[DeferredToolEntry] = list(deferred_builtin_entries)
+        if enable_external_mcp:
+            mcp_tools, _mcp_errs = self._mcp_client_registry.discover_tools(
+                t_tenant_for_policy,
+                allowed_server_ids=allowed_mcp_servers,
+            )
+            for dt in mcp_tools:
+                if dt.qualified_name in reserved_builtin_names or dt.qualified_name in seen_names:
+                    continue
+                if explicit_allow_set is not None and dt.qualified_name not in explicit_allow_set:
+                    continue
+                deferred_entries.append(
+                    DeferredToolEntry(
+                        definition=dt.to_tool_definition(),
+                        namespace=dt.server_id,
+                        read_only=dt.read_only,
+                        server_id=dt.server_id,
+                        remote_name=dt.remote_name,
+                        registration_generation=dt.registration_generation,
+                    )
+                )
+        deferred_catalog = DeferredToolCatalog(deferred_entries) if deferred_entries else None
+        if deferred_catalog is not None and deferred_catalog.has_tools():
+            if explicit_allow_set is None or 'tool_search' in explicit_allow_set:
+                tool_defs.append(TOOL_SEARCH_DEFINITION)
+                seen_names.add('tool_search')
+            else:
+                # Explicit allowlist named specific external MCP tools without `tool_search`:
+                # pre-activate those explicitly allowlisted bindings directly (M2).
+                for pre_td in deferred_catalog.activate_explicit(explicit_allow_set):
+                    if pre_td.name not in seen_names:
+                        tool_defs.append(pre_td)
+                        seen_names.add(pre_td.name)
+
+        # Opt-in isolated long-term memory tools (`memory_search`, `memory_save`, `memory_delete`)
+        enable_memory = payload.get('enable_memory', False)
+        if type(enable_memory) is not bool:
+            raise ValueError('agent-invalid-enable-memory')
+        if enable_memory:
+            if explicit_allow_set is None or 'memory_search' in explicit_allow_set:
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name='memory_search',
+                        description='Search the caller principal and active project long-term memories.',
+                        parameters_json=json.dumps(
+                            {
+                                'type': 'object',
+                                'additionalProperties': False,
+                                'required': ['query'],
+                                'properties': {
+                                    'query': {'type': 'string', 'minLength': 1, 'maxLength': 200},
+                                    'scope': {'type': 'string', 'enum': sorted(VALID_MEMORY_SCOPES)},
+                                    'category': {'type': 'string', 'enum': sorted(VALID_MEMORY_CATEGORIES)},
+                                    'limit': {'type': 'integer', 'minimum': 1, 'maximum': 20},
+                                },
+                            },
+                            separators=(',', ':'),
+                        ),
+                    )
+                )
+                seen_names.add('memory_search')
+            if explicit_allow_set is None or 'memory_save' in explicit_allow_set:
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name='memory_save',
+                        description=(
+                            'Save a durable user preference, deliverable standard, terminology, or workspace fact '
+                            'in the caller principal or active bound project scope (never store secrets).'
+                        ),
+                        parameters_json=json.dumps(
+                            {
+                                'type': 'object',
+                                'additionalProperties': False,
+                                'required': ['scope', 'memory_key', 'category', 'value'],
+                                'properties': {
+                                    'scope': {'type': 'string', 'enum': sorted(VALID_MEMORY_SCOPES)},
+                                    'memory_key': {'type': 'string', 'minLength': 1, 'maxLength': 64},
+                                    'category': {'type': 'string', 'enum': sorted(VALID_MEMORY_CATEGORIES)},
+                                    'value': {'type': 'string', 'minLength': 1, 'maxLength': MAX_MEMORY_VALUE_BYTES},
+                                    'tags': {
+                                        'type': 'array',
+                                        'maxItems': MAX_MEMORY_TAGS,
+                                        'items': {'type': 'string'},
+                                    },
+                                },
+                            },
+                            separators=(',', ':'),
+                        ),
+                    )
+                )
+                seen_names.add('memory_save')
+            if explicit_allow_set is None or 'memory_delete' in explicit_allow_set:
+                tool_defs.append(
+                    LlmToolDefinition(
+                        name='memory_delete',
+                        description='Delete a saved long-term memory entry by scope and key.',
+                        parameters_json=json.dumps(
+                            {
+                                'type': 'object',
+                                'additionalProperties': False,
+                                'required': ['scope', 'memory_key'],
+                                'properties': {
+                                    'scope': {'type': 'string', 'enum': sorted(VALID_MEMORY_SCOPES)},
+                                    'memory_key': {'type': 'string', 'minLength': 1, 'maxLength': 64},
+                                },
+                            },
+                            separators=(',', ':'),
+                        ),
+                    )
+                )
+                seen_names.add('memory_delete')
 
         if (
             enable_planner
@@ -4821,17 +6051,44 @@ class MultiTenantPlatformRuntime(
                 delivery = self._delivery(caller_tenant_id, caller_principal_id, t_tenant, sid)
             builtin('artifact_lookup', ['handle'], 'Resolve an exact artifact alias (a1 etc.) or revision. Use latest to list recent aliases.')
             if self._vision_policy is not None:
-                builtin('sandbox_view_image', ['handle'], 'Review an admitted PNG/JPEG screenshot by exact artifact alias or revision. Fix defects and recheck a new version.')
+                if 'sandbox_view_image' not in seen_names and (explicit_allow_set is None or 'sandbox_view_image' in explicit_allow_set):
+                    seen_names.add('sandbox_view_image')
+                    tool_defs.append(LlmToolDefinition(
+                        name='sandbox_view_image',
+                        description=(
+                            'Review an admitted PNG/JPEG screenshot by published artifact `handle` (alias/revision) '
+                            'OR an unpresented sandbox `draft_path` under `/mnt/user-data/(outputs|workspace)` '
+                            '(mutually exclusive). Fix defects and recheck.'
+                        ),
+                        parameters_json=json.dumps({
+                            'type': 'object',
+                            'additionalProperties': False,
+                            'properties': {
+                                'handle': {'type': 'string'},
+                                'draft_path': {'type': 'string'},
+                            },
+                        }),
+                    ))
 
         def artifact_op(name, args):
-            if (name not in seen_names or not delivery or set(args) != {'handle'}
-                    or not isinstance(args['handle'], str)):
+            if name not in seen_names or not delivery or not isinstance(args, dict):
                 raise ValueError('invalid-artifact-request')
-            handle = args['handle']
             delivery.authorize()
             if name == 'sandbox_view_image':
-                from .vision import review_image
-                return review_image(self, delivery, handle, payload['work_order_id'], payload.get('max_cost_per_1k_tokens'))
+                keys = set(args)
+                if keys == {'handle'} and isinstance(args.get('handle'), str):
+                    from .vision import review_image
+                    return review_image(self, delivery, args['handle'], payload['work_order_id'], payload.get('max_cost_per_1k_tokens'))
+                if keys == {'draft_path'} and isinstance(args.get('draft_path'), str):
+                    from .vision import review_draft_image
+                    return review_draft_image(
+                        self, delivery, args['draft_path'], _raw_fenced_exec,
+                        payload['work_order_id'], payload.get('max_cost_per_1k_tokens'),
+                    )
+                raise ValueError('invalid-artifact-request')
+            if set(args) != {'handle'} or not isinstance(args.get('handle'), str):
+                raise ValueError('invalid-artifact-request')
+            handle = args['handle']
             with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                 messages = runner.get_session(caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id, session_id=sid)['messages']
@@ -4919,7 +6176,7 @@ class MultiTenantPlatformRuntime(
                         ledger=ledger,
                     )
 
-        # Collect server-supplied trusted HITL approval IDs from turn payload ONLY (never from LLM tool args).
+        # P0-05: Collect server-supplied trusted HITL approval IDs from turn payload ONLY (never from LLM tool args).
         trusted_hitl_approvals: List[Dict[str, str]] = []
         raw_single_aid = payload.get('hitl_approval_id') or payload.get('hitl_approval_ref')
         if isinstance(raw_single_aid, str) and raw_single_aid.strip():
@@ -5223,14 +6480,34 @@ class MultiTenantPlatformRuntime(
             if ('spawn_subagent' not in seen_names or not turn or not call or not verify
                     or not verify() or not self._delegation_parent):
                 raise PermissionError('delegation-not-admitted')
+
+            def _subagent_ro_exec(t_name: str, t_args: dict) -> dict:
+                if t_name not in SUBAGENT_READONLY_TOOLS or t_name not in seen_names:
+                    raise PermissionError(f'delegation-tool-not-permitted:{t_name}')
+                return dispatcher(t_name, t_args)
+
             with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
                 session = runner.get_session(caller_tenant_id=caller_tenant_id,
                     caller_principal_id=caller_principal_id, session_id=sid)
-                return delegate(self, runner, session, payload['work_order_id'], dispatcher, args,
-                                turn, call, parent_run, cancel, verify)
+                return delegate(
+                    self,
+                    runner,
+                    session,
+                    payload['work_order_id'],
+                    dispatcher,
+                    args,
+                    turn,
+                    call,
+                    parent_run,
+                    cancel,
+                    verify,
+                    readonly_tools=tuple(tool_defs),
+                    readonly_executor=_subagent_ro_exec,
+                    slot_store=self._get_delegation_slot_store(),
+                )
 
         def _list_caps_for_session(*, force_refresh: bool = False) -> List[Dict[str, Any]]:
-            # Enforce `sandbox:use` RBAC & session ownership on session capability catalog queries!
+            # P0-06 ⑤: Enforce `sandbox:use` RBAC & session ownership on session capability catalog queries!
             self._require_session_for_sandbox(
                 caller_tenant_id,
                 caller_principal_id,
@@ -5282,23 +6559,119 @@ class MultiTenantPlatformRuntime(
             ),
         }
 
-        result_ref_handler = (
-            InlineBoundedResultRef()
-            if self._agent_postgres_dsn is not None
-            else self._tool_results.session(t_tenant, caller_principal_id, sid)
-        )
-        dispatcher = build_autonomous_tool_dispatcher(
-            sandbox_ops=sandbox_ops,
-            result_store=result_ref_handler,
-            on_plan_update=dict, load_plan=load_plan,
-            fallback_executor=lambda name, args: self.invoke_module(
+        def _verify_active_session_and_grant() -> None:
+            with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
+                sess_cur = runner.get_session(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=sid,
+                    include_messages=False,
+                )
+                if (
+                    sess_cur is None
+                    or sess_cur.get('state') != 'active'
+                    or sess_cur.get('deletion_state', 'active') != 'active'
+                ):
+                    raise PermissionError('agent-session-deleted')
+                g_id = str(sess_cur.get('grant_id') or '')
+                g_obj = runner._store.get_grant(g_id)
+                if g_obj is None or g_obj.get('state') != 'active' or bool(g_obj.get('budget_frozen', False)):
+                    raise PermissionError('agent-grant-revoked')
+
+        def _fallback_or_wave3_tool(name: str, args: dict) -> dict:
+            if name == 'tool_search':
+                if 'tool_search' not in seen_names or deferred_catalog is None:
+                    raise PermissionError('tool-search-not-enabled')
+                _verify_active_session_and_grant()
+                return deferred_catalog.search_and_activate(
+                    args.get('query', ''),
+                    namespace=str(args.get('namespace') or ''),
+                    limit=int(args.get('limit', 5)) if 'limit' in args and type(args.get('limit')) is int else 5,
+                )
+            if parse_qualified_mcp_tool_name(name) is not None or (
+                deferred_catalog is not None and deferred_catalog.is_known(name)
+            ):
+                if deferred_catalog is None or not deferred_catalog.is_activated(name):
+                    raise PermissionError(f'mcp-tool-not-activated:{name}')
+                entry = deferred_catalog.get_entry(name)
+                if entry is None or not entry.server_id or not entry.remote_name:
+                    raise PermissionError(f'mcp-tool-not-activated:{name}')
+                if allowed_mcp_servers is not None and entry.server_id not in allowed_mcp_servers:
+                    raise PermissionError(f'mcp-server-not-allowed:{entry.server_id}')
+                _verify_active_session_and_grant()
+                return self._mcp_client_registry.call_bound_tool(
+                    t_tenant,
+                    server_id=entry.server_id,
+                    remote_name=entry.remote_name,
+                    expected_generation=entry.registration_generation,
+                    expected_read_only=entry.read_only,
+                    arguments=args,
+                )
+            if name in ('memory_search', 'memory_save', 'memory_delete'):
+                if name not in seen_names:
+                    raise PermissionError('memory-tool-not-enabled')
+                _verify_active_session_and_grant()
+                active_proj = self._resolve_active_project_id_for_session(t_tenant, caller_principal_id, sid)
+                if active_proj and not self._enforce_project_memory_erasure_gate(t_tenant, active_proj, raise_on_block=False):
+                    active_proj = None
+                mem_store = self._get_memory_store()
+                if name == 'memory_search':
+                    req_scope = args.get('scope')
+                    if req_scope == 'project' and not active_proj:
+                        return {'ok': True, 'memories': [], 'count': 0}
+                    rows = mem_store.search_memories(
+                        tenant_id=t_tenant,
+                        principal_id=caller_principal_id,
+                        query=str(args.get('query') or ''),
+                        project_id=active_proj,
+                        scope=req_scope,
+                        category=args.get('category'),
+                        limit=int(args.get('limit', 10)) if type(args.get('limit')) is int else 10,
+                    )
+                    return {'ok': True, 'memories': rows, 'count': len(rows)}
+                if name == 'memory_save':
+                    sc = str(args.get('scope') or '')
+                    if sc == 'project' and not active_proj:
+                        raise PermissionError('memory-no-active-project-for-session')
+                    saved = mem_store.save_memory(
+                        tenant_id=t_tenant,
+                        principal_id=caller_principal_id,
+                        scope=sc,
+                        memory_key=str(args.get('memory_key') or ''),
+                        category=str(args.get('category') or ''),
+                        value=str(args.get('value') or ''),
+                        project_id=active_proj if sc == 'project' else '',
+                        tags=args.get('tags'),
+                    )
+                    return {'ok': True, 'memory': saved}
+                sc_del = str(args.get('scope') or '')
+                if sc_del == 'project' and not active_proj:
+                    return {'ok': True, 'deleted': False}
+                removed = mem_store.delete_memory(
+                    tenant_id=t_tenant,
+                    principal_id=caller_principal_id,
+                    scope=sc_del,
+                    memory_key=str(args.get('memory_key') or ''),
+                    project_id=active_proj if sc_del == 'project' else '',
+                )
+                return {'ok': True, 'deleted': bool(removed)}
+            return self.invoke_module(
                 caller_tenant_id,
                 caller_principal_id,
                 target_tenant_id,
                 name,
                 args,
                 session_id=sid,
-            ),
+            )
+
+        result_ref_handler = self._get_session_tool_result_ref(t_tenant, caller_principal_id, sid)
+        version_store_ref = self._get_session_version_store(t_tenant, sid)
+        dispatcher = build_autonomous_tool_dispatcher(
+            sandbox_ops=sandbox_ops,
+            result_store=result_ref_handler,
+            version_store=version_store_ref,
+            on_plan_update=dict, load_plan=load_plan,
+            fallback_executor=_fallback_or_wave3_tool,
             enable_sandbox=eff_sandbox_enabled,
             enable_planner=enable_planner,
         )
@@ -5364,6 +6737,11 @@ class MultiTenantPlatformRuntime(
             dispatcher.list_sandbox_summary = _list_sandbox_summary
         if eff_sandbox_enabled and delivery is not None and 'present_files' in seen_names:
             dispatcher.harvest_outputs = _harvest_outputs
+        dispatcher.active_skill = (lambda: delivery.skill) if delivery is not None else (lambda: None)
+        if deferred_catalog is not None:
+            dispatcher.deferred_catalog = deferred_catalog
+            dispatcher.active_deferred_tools = deferred_catalog.active_definitions
+            dispatcher.is_readonly_deferred_tool = deferred_catalog.is_read_only
         return tuple(tool_defs), allowed_tools, dispatcher
 
     def execute_agent_session_turn(
@@ -5379,11 +6757,20 @@ class MultiTenantPlatformRuntime(
             raise ValueError('agent-session-turn-payload-must-be-object')
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
-        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+        if type(max_steps) is not int or not (1 <= max_steps <= MAX_TOOL_LOOP_STEPS):
             raise ValueError('agent-tool-loop-invalid-max-steps')
-        temperature = payload.get('temperature', 0.0)
-        if type(temperature) is bool or not isinstance(temperature, (int, float)):
-            raise ValueError('agent-turn-temperature-invalid')
+        raw_temp = payload.get('temperature')
+        if raw_temp is None:
+            temperature: Optional[float] = None
+        else:
+            if type(raw_temp) is bool or not isinstance(raw_temp, (int, float)):
+                raise ValueError('agent-turn-temperature-invalid')
+            temperature = float(raw_temp)
+        raw_effort = payload.get('reasoning_effort', '')
+        if raw_effort is None:
+            raw_effort = ''
+        if not isinstance(raw_effort, str) or raw_effort not in ('', 'low', 'medium', 'high'):
+            raise ValueError('agent-turn-reasoning-effort-invalid')
 
         effective_user_message, skill_invocation_meta = self._resolve_session_turn_message_and_skill(
             target_tenant_id, caller_principal_id, session_id, payload
@@ -5467,18 +6854,65 @@ class MultiTenantPlatformRuntime(
                             sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
                             planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
                         )
+                        proj_ctx = self._resolve_project_system_context(
+                            target_tenant_id, caller_principal_id, session_id
+                        )
+                        if proj_ctx:
+                            runtime_turn_ctx = (proj_ctx + '\n\n' + runtime_turn_ctx).strip() if runtime_turn_ctx else proj_ctx
+                        rec_sys_rule, rec_user_receipt = self._resolve_run_recovery_context(
+                            caller_tenant_id, target_tenant_id, caller_principal_id, session_id, payload
+                        )
+                        if rec_sys_rule:
+                            runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + rec_sys_rule).strip() if runtime_turn_ctx else rec_sys_rule
+                        if rec_user_receipt and isinstance(effective_user_message, str):
+                            effective_user_message = rec_user_receipt + '\n\n' + effective_user_message
+                        def_cat = getattr(tool_executor, 'deferred_catalog', None)
+                        if def_cat is not None and def_cat.has_tools():
+                            def_hint = def_cat.summary_hint()
+                            if def_hint:
+                                runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + def_hint).strip() if runtime_turn_ctx else def_hint
+                        mem_sys_rule, mem_user_block = self._resolve_long_term_memory_context(
+                            target_tenant_id,
+                            caller_principal_id,
+                            session_id,
+                            query_hint=effective_user_message if isinstance(effective_user_message, str) else '',
+                        )
+                        if mem_sys_rule:
+                            runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + mem_sys_rule).strip() if runtime_turn_ctx else mem_sys_rule
+                        sync_ephemeral_prefix = mem_user_block or None
                         self._record_tenant_skill_invocation_audit(
                             target_tenant_id, caller_principal_id, session_id, skill_invocation_meta
+                        )
+                        raw_sync_run_id = payload.get('run_id')
+                        if raw_sync_run_id is not None:
+                            if not isinstance(raw_sync_run_id, str) or not raw_sync_run_id.strip():
+                                raise ValueError('invalid-identifier:run_id')
+                            sync_run_id = _validate_identifier(raw_sync_run_id, 'run_id')
+                        else:
+                            sync_run_id = f'run-{secrets.token_hex(8)}'
+                        run_log_store = self._get_run_execution_log_store()
+                        if run_log_store is not None:
+                            try:
+                                run_log_store.begin_run(
+                                    tenant_id=target_tenant_id,
+                                    principal_id=caller_principal_id,
+                                    session_id=session_id,
+                                    run_id=sync_run_id,
+                                    work_order_id=str(payload.get('work_order_id') or ''),
+                                    metadata={'surface': 'sync', 'model': resolved_model},
+                                )
+                            except ValueError as run_err:
+                                if str(run_err) in ('run-id-conflict', 'invalid-identifier:run_id'):
+                                    raise
+                                run_log_store = None
+                            except Exception:
+                                run_log_store = None
+                        run_observer = self._compose_run_log_observer(
+                            target_tenant_id, caller_principal_id, session_id, sync_run_id, comp_observer
                         )
                         from veronica.telemetry.context import bind_telemetry_context
                         from veronica.telemetry.observers import compose_telemetry_observer
 
-                        raw_sync_run_id = payload.get('run_id')
-                        sync_run_id = (
-                            raw_sync_run_id.strip()
-                            if isinstance(raw_sync_run_id, str) and raw_sync_run_id.strip()
-                            else f'run-{secrets.token_hex(8)}'
-                        )
                         sync_tel = self._telemetry_pipeline
                         sync_th = None
                         try:
@@ -5508,7 +6942,7 @@ class MultiTenantPlatformRuntime(
                                     )
                         except Exception:
                             sync_th = None
-                        eff_sync_observer = compose_telemetry_observer(sync_tel, sync_th, comp_observer)
+                        eff_sync_observer = compose_telemetry_observer(sync_tel, sync_th, run_observer)
                         sync_trace_status = 'ok'
                         sync_trace_level = 'DEFAULT'
                         sync_trace_msg = ''
@@ -5524,7 +6958,8 @@ class MultiTenantPlatformRuntime(
                                         model=resolved_model,
                                         user_message=effective_user_message,  # type: ignore[arg-type]
                                         max_tokens=max_tokens,
-                                        temperature=float(temperature),
+                                        temperature=temperature,
+                                        reasoning_effort=raw_effort,
                                         tools=tool_defs,
                                         allowed_tools=exec_allowed_tools,
                                         tool_executor=tool_executor,
@@ -5535,6 +6970,7 @@ class MultiTenantPlatformRuntime(
                                         branch_checkpoint=projection,
                                         checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
                                         runtime_context=runtime_turn_ctx,
+                                        ephemeral_user_prefix=sync_ephemeral_prefix,
                                     )
                             res_outcome_raw = str(res.get('task_outcome') or res.get('status') or 'completed').strip().lower()
                             res_outcome_tel = self._normalize_telemetry_outcome(res_outcome_raw)
@@ -5561,6 +6997,18 @@ class MultiTenantPlatformRuntime(
                             sync_trace_status = 'error'
                             sync_trace_level = 'ERROR'
                             sync_trace_msg = str(turn_exc) or type(turn_exc).__name__
+                            if run_log_store is not None:
+                                try:
+                                    run_log_store.finalize_run(
+                                        tenant_id=target_tenant_id,
+                                        principal_id=caller_principal_id,
+                                        session_id=session_id,
+                                        run_id=sync_run_id,
+                                        status='aborted',
+                                        last_error=classify_run_error_code(turn_exc),
+                                    )
+                                except Exception:
+                                    pass
                             raise
                         finally:
                             if sync_tel is not None and sync_th is not None:
@@ -5574,6 +7022,23 @@ class MultiTenantPlatformRuntime(
                                     )
                                 except Exception:
                                     pass
+                        if run_log_store is not None:
+                            try:
+                                run_log_store.finalize_run(
+                                    tenant_id=target_tenant_id,
+                                    principal_id=caller_principal_id,
+                                    session_id=session_id,
+                                    run_id=sync_run_id,
+                                    status=str(res.get('task_outcome') or res.get('status') or 'completed'),
+                                    total_tokens=int(res.get('total_tokens_used_in_loop') or 0),
+                                    checkpoint={
+                                        'task_outcome': res.get('task_outcome'),
+                                        'completion_gate': res.get('completion_gate'),
+                                    },
+                                )
+                            except Exception:
+                                pass
+                        res = dict(res, run_id=sync_run_id)
                     finally:
                         self._finalize_session_recording_async(target_tenant_id, session_id, reason='turn_completed')
                     if (
@@ -5709,11 +7174,20 @@ class MultiTenantPlatformRuntime(
             raise ValueError('agent-session-turn-payload-must-be-object')
         max_tokens = payload.get('max_tokens', 256)
         max_steps = payload.get('max_steps', 4)
-        if type(max_steps) is not int or not (1 <= max_steps <= 24):
+        if type(max_steps) is not int or not (1 <= max_steps <= MAX_TOOL_LOOP_STEPS):
             raise ValueError('agent-tool-loop-invalid-max-steps')
-        temperature = payload.get('temperature', 0.0)
-        if type(temperature) is bool or not isinstance(temperature, (int, float)):
-            raise ValueError('agent-turn-temperature-invalid')
+        raw_temp = payload.get('temperature')
+        if raw_temp is None:
+            temperature: Optional[float] = None
+        else:
+            if type(raw_temp) is bool or not isinstance(raw_temp, (int, float)):
+                raise ValueError('agent-turn-temperature-invalid')
+            temperature = float(raw_temp)
+        raw_effort = payload.get('reasoning_effort', '')
+        if raw_effort is None:
+            raw_effort = ''
+        if not isinstance(raw_effort, str) or raw_effort not in ('', 'low', 'medium', 'high'):
+            raise ValueError('agent-turn-reasoning-effort-invalid')
         run_id = payload.get('run_id')
         if run_id is not None and (not isinstance(run_id, str) or not run_id.strip()):
             raise ValueError('invalid-identifier:run_id')
@@ -5728,15 +7202,13 @@ class MultiTenantPlatformRuntime(
         from veronica.telemetry.context import IsolatedStreamIterator
         from veronica.telemetry.observers import compose_telemetry_observer
 
-        effective_stream_run_id = (
-            run_id.strip() if isinstance(run_id, str) and run_id.strip() else f'run-{secrets.token_hex(8)}'
-        )
+        default_stream_run_id = f'run-{secrets.token_hex(8)}'
         stream_tel = self._telemetry_pipeline
         stream_th = None
         try:
             if stream_tel is not None and getattr(stream_tel, 'enabled', False):
                 stream_th = stream_tel.start_run(
-                    run_id=effective_stream_run_id,
+                    run_id=(run_id.strip() if isinstance(run_id, str) and run_id.strip() else default_stream_run_id),
                     tenant_id=target_tenant_id,
                     session_id=session_id,
                     surface='session_sse',
@@ -5788,6 +7260,7 @@ class MultiTenantPlatformRuntime(
                     max_cost_per_1k_tokens=payload.get('max_cost_per_1k_tokens'),
                     max_latency_ms=payload.get('max_latency_ms'),
                 )
+                effective_stream_run_id = _validate_identifier(run_id, 'run_id') if run_id is not None else default_stream_run_id
                 effective_stream_tools = self._effective_turn_tool_names(tool_defs, allowed_tools)
                 exec_stream_allowed_tools = tuple(effective_stream_tools) if allowed_tools is not None else None
                 consumed_stream_action = self._consume_optional_action_approval(
@@ -5861,6 +7334,35 @@ class MultiTenantPlatformRuntime(
                         sandbox_enabled=bool(getattr(tool_executor, 'sandbox_enabled', False)),
                         planner_enabled=bool(getattr(tool_executor, 'planner_enabled', False)),
                     )
+                    proj_ctx = self._resolve_project_system_context(
+                        target_tenant_id, caller_principal_id, session_id
+                    )
+                    if proj_ctx:
+                        runtime_turn_ctx = (proj_ctx + '\n\n' + runtime_turn_ctx).strip() if runtime_turn_ctx else proj_ctx
+                    rec_sys_rule, rec_user_receipt = self._resolve_run_recovery_context(
+                        caller_tenant_id, target_tenant_id, caller_principal_id, session_id, payload
+                    )
+                    if rec_sys_rule:
+                        runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + rec_sys_rule).strip() if runtime_turn_ctx else rec_sys_rule
+                    stream_user_message = (
+                        rec_user_receipt + '\n\n' + effective_user_message
+                        if (rec_user_receipt and isinstance(effective_user_message, str))
+                        else effective_user_message
+                    )
+                    def_cat_s = getattr(tool_executor, 'deferred_catalog', None)
+                    if def_cat_s is not None and def_cat_s.has_tools():
+                        def_hint_s = def_cat_s.summary_hint()
+                        if def_hint_s:
+                            runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + def_hint_s).strip() if runtime_turn_ctx else def_hint_s
+                    mem_sys_rule_s, mem_user_block_s = self._resolve_long_term_memory_context(
+                        target_tenant_id,
+                        caller_principal_id,
+                        session_id,
+                        query_hint=effective_user_message if isinstance(effective_user_message, str) else '',
+                    )
+                    if mem_sys_rule_s:
+                        runtime_turn_ctx = (runtime_turn_ctx + '\n\n' + mem_sys_rule_s).strip() if runtime_turn_ctx else mem_sys_rule_s
+                    stream_ephemeral_prefix = mem_user_block_s or None
                     if cancel_event is not None and cancel_event.is_set():
                         outcome = 'cancelled'
                         stream_action_fail_reason = 'stream-turn-cancelled'
@@ -5903,16 +7405,40 @@ class MultiTenantPlatformRuntime(
                             )
                         except Exception:
                             pass
-                    stream_observer = compose_telemetry_observer(stream_tel, stream_th, comp_observer)
+                    stream_run_log = self._get_run_execution_log_store()
+                    if stream_run_log is not None:
+                        try:
+                            stream_run_log.begin_run(
+                                tenant_id=target_tenant_id,
+                                principal_id=caller_principal_id,
+                                session_id=session_id,
+                                run_id=effective_stream_run_id,
+                                work_order_id=str(payload.get('work_order_id') or ''),
+                                metadata={'surface': 'sse', 'model': resolved_model},
+                            )
+                        except ValueError as run_err:
+                            if str(run_err) in ('run-id-conflict', 'invalid-identifier:run_id'):
+                                raise
+                            stream_run_log = None
+                        except Exception:
+                            stream_run_log = None
+                    stream_observer = compose_telemetry_observer(
+                        stream_tel,
+                        stream_th,
+                        self._compose_run_log_observer(
+                            target_tenant_id, caller_principal_id, session_id, effective_stream_run_id, comp_observer
+                        ),
+                    )
                     ev_gen = runner.stream_session_turn(
                         caller_tenant_id=caller_tenant_id,
                         caller_principal_id=caller_principal_id,
                         session_id=session_id,
                         work_order_id=payload.get('work_order_id'),  # type: ignore[arg-type]
                         model=resolved_model,
-                        user_message=effective_user_message,  # type: ignore[arg-type]
+                        user_message=stream_user_message,  # type: ignore[arg-type]
                         max_tokens=max_tokens,
-                        temperature=float(temperature),
+                        temperature=temperature,
+                        reasoning_effort=raw_effort,
                         tools=tool_defs,
                         allowed_tools=exec_stream_allowed_tools,
                         tool_executor=tool_executor,
@@ -5925,9 +7451,11 @@ class MultiTenantPlatformRuntime(
                         branch_checkpoint=projection,
                         checkpoint_saver=self._make_auto_checkpoint_saver(target_tenant_id, session_id, projection),
                         runtime_context=runtime_turn_ctx,
+                        ephemeral_user_prefix=stream_ephemeral_prefix,
                     )
                     stream_final_status = 'aborted'
                     stream_final_tokens = 0
+                    stream_final_ckpt: Dict[str, Any] = {}
                     stream_last_err = ''
                     try:
                         published = set()
@@ -5942,6 +7470,10 @@ class MultiTenantPlatformRuntime(
                             if ev.event_type == 'agent_end':
                                 if isinstance(ev.payload, Mapping):
                                     stream_final_status = str(ev.payload.get('task_outcome') or ev.payload.get('status') or 'completed').strip().lower()
+                                    stream_final_ckpt = {
+                                        'task_outcome': ev.payload.get('task_outcome'),
+                                        'completion_gate': ev.payload.get('completion_gate'),
+                                    }
                                 else:
                                     stream_final_status = 'completed'
                                 if stream_final_status in ('completed', 'waiting_for_clarification'):
@@ -5975,9 +7507,13 @@ class MultiTenantPlatformRuntime(
                                 if self._is_unresolved_stream_error(err_s):
                                     unresolved_flag = True
                             ev_doc = ev.to_dict()
-                            if isinstance(ev_doc.get('payload'), dict) and 'internal_reasoning_content' in ev_doc['payload']:
+                            if isinstance(ev_doc.get('payload'), dict) and (
+                                'internal_reasoning_content' in ev_doc['payload']
+                                or 'internal_reasoning_opaque' in ev_doc['payload']
+                            ):
                                 clean_pl = dict(ev_doc['payload'])
                                 clean_pl.pop('internal_reasoning_content', None)
+                                clean_pl.pop('internal_reasoning_opaque', None)
                                 ev_doc['payload'] = clean_pl
                             if ev.event_type == 'agent_end' and resolution_meta is not None:
                                 merged_meta = self._merge_execution_receipt(runner, resolution_meta)
@@ -6004,6 +7540,20 @@ class MultiTenantPlatformRuntime(
                             ev_gen.close()  # type: ignore[attr-defined]
                         except Exception:
                             pass
+                        if stream_run_log is not None:
+                            try:
+                                stream_run_log.finalize_run(
+                                    tenant_id=target_tenant_id,
+                                    principal_id=caller_principal_id,
+                                    session_id=session_id,
+                                    run_id=effective_stream_run_id,
+                                    status=stream_final_status,
+                                    total_tokens=stream_final_tokens,
+                                    checkpoint=stream_final_ckpt or None,
+                                    last_error=stream_last_err,
+                                )
+                            except Exception:
+                                pass
                         stream_trace_summary['task_outcome'] = stream_final_status
                         stream_trace_summary['total_tokens'] = stream_final_tokens
                         stream_trace_summary['last_error'] = stream_last_err
@@ -6067,6 +7617,245 @@ class MultiTenantPlatformRuntime(
         self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:audit')
         with self._lease_agent_runner(caller_tenant_id, caller_principal_id, target_tenant_id) as runner:
             return runner.export_audit_snapshot(caller_tenant_id=caller_tenant_id)
+
+    def get_agent_capability_diagnostics(
+        self,
+        caller_tenant_id: str,
+        caller_principal_id: str,
+        target_tenant_id: str,
+        *,
+        session_id: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> dict:
+        """Zero-secret server-computed capability readiness, model profiles, and budget preflight."""
+        from veronica.agent_turn_fencing import _estimate_prompt_tokens_by_source
+
+        self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'agent:grant:read')
+        self._enforce_tenant_lifecycle(target_tenant_id, is_write=False)
+        t_tenant = _validate_identifier(target_tenant_id, 'tenant_id')
+        sid = _validate_identifier(session_id, 'session_id') if session_id else None
+        eff_policy = self._resolve_effective_capability_policy(t_tenant, session_id=sid)
+
+        # 1. Sandbox readiness
+        sb_configured = bool(self._sandbox_provider.is_configured())
+        sb_entitled = (not eff_policy.enforced) or bool(eff_policy.sandbox_enabled)
+        enabled_slots: List[str] = []
+        if sb_configured:
+            try:
+                raw_caps = self._sandbox_provider.list_capabilities()
+                if isinstance(raw_caps, list):
+                    enabled_slots = [
+                        str(c.get('id'))
+                        for c in raw_caps
+                        if isinstance(c, dict) and c.get('id') and c.get('enabled') is not False
+                    ]
+            except Exception:
+                enabled_slots = []
+        browser_slot_ready = (not enabled_slots) or ('full' in enabled_slots)
+        sandbox_diag = {
+            'available': bool(sb_configured and sb_entitled),
+            'configured': sb_configured,
+            'entitled': sb_entitled,
+            'enabled_slots': enabled_slots,
+            'office_slot_available': 'office' in enabled_slots,
+            'full_browser_slot_available': 'full' in enabled_slots,
+            'reason': (
+                'ready'
+                if (sb_configured and sb_entitled)
+                else ('sandbox_not_configured' if not sb_configured else 'capability_entitlement_denied')
+            ),
+        }
+
+        # 2. Web research readiness
+        research = self._research.get(t_tenant)
+        web_fetch_avail = bool(sb_configured and sb_entitled and research and research[0])
+        web_search_avail = bool(web_fetch_avail and research and research[1].search is not None)
+        web_reason = 'ready'
+        if not (sb_configured and sb_entitled):
+            web_reason = 'sandbox_unavailable'
+        elif not research or not research[0]:
+            web_reason = 'research_provider_not_configured'
+        elif research[1].search is None:
+            web_reason = 'search_provider_not_configured'
+        web_diag = {
+            'web_fetch_available': web_fetch_avail,
+            'web_search_available': web_search_avail,
+            'reason': web_reason,
+        }
+
+        # 3. Vision review readiness (reuse exact tenant-scoped provider/role eligibility rules as routing catalog)
+        vision_policy_set = self._vision_policy is not None
+        vision_offering_ready = False
+        cp = self._get_control_plane_store(create=False)
+        model_profiles: Dict[str, dict] = {}
+        if cp is not None:
+            raw_roles = cp.list_model_roles(enabled_only=True)
+            enabled_role_ids = {str(r['role_id']) for r in raw_roles}
+            raw_provs = cp.list_model_providers()
+            eligible_prov_ids = {
+                str(p['provider_id'])
+                for p in raw_provs
+                if p.get('enabled', True) and (p.get('tenant_scope') is None or p.get('tenant_scope') == t_tenant)
+            }
+            raw_offs = cp.list_model_offerings(enabled_only=True)
+            for off in raw_offs:
+                t_scope = off.get('tenant_scope')
+                if t_scope is not None and t_scope != t_tenant:
+                    continue
+                if str(off.get('provider_id') or '') not in eligible_prov_ids:
+                    continue
+                if str(off.get('model_role') or '') not in enabled_role_ids:
+                    continue
+                mid = str(off.get('model_id') or '')
+                if not mid:
+                    continue
+                if str(off.get('model_role') or '') == 'vision_understand':
+                    vision_offering_ready = True
+                if model and mid != model:
+                    continue
+                resolved_compat = model_compatibility_from_offering(
+                    off,
+                    fallback=resolve_model_compatibility(mid, self._model_compat_map),
+                )
+                model_profiles[str(off.get('offering_id') or mid)] = {
+                    'offering_id': str(off.get('offering_id') or ''),
+                    'model_id': mid,
+                    'model_role': str(off.get('model_role') or ''),
+                    'context_window': off.get('context_window'),
+                    'capabilities': resolved_compat.to_public_dict(),
+                }
+        if model and not model_profiles:
+            fb_compat = resolve_model_compatibility(model, self._model_compat_map)
+            model_profiles[model] = {
+                'offering_id': '',
+                'model_id': model,
+                'model_role': '',
+                'context_window': None,
+                'capabilities': fb_compat.to_public_dict(),
+            }
+        vision_diag = {
+            'available': bool(sb_configured and sb_entitled and vision_policy_set and vision_offering_ready),
+            'policy_configured': vision_policy_set,
+            'offering_available': vision_offering_ready,
+            'reason': (
+                'ready'
+                if (sb_configured and sb_entitled and vision_policy_set and vision_offering_ready)
+                else (
+                    'vision_policy_not_configured'
+                    if not vision_policy_set
+                    else ('vision_offering_not_registered' if not vision_offering_ready else 'sandbox_unavailable')
+                )
+            ),
+        }
+
+        # 4. Delegation readiness (SQLite WAL & PostgreSQL parity + parallel tool-enabled profiles)
+        delegation_avail = bool(self._delegation_parent is not None)
+        delegation_diag = {
+            'available': delegation_avail,
+            'parent_authority_configured': self._delegation_parent is not None,
+            'blocked_by_postgres_mode': False,
+            'postgres_supported': True,
+            'supports_tool_enabled_profiles': True,
+            'max_parallel_subagents': MAX_PARALLEL_SUBAGENTS,
+            'reason': 'ready' if delegation_avail else 'delegation_parent_not_configured',
+        }
+
+        mcp_servers_pub = self._mcp_client_registry.list_servers(t_tenant)
+        can_read_mcp_details = False
+        try:
+            self._authorize(caller_tenant_id, caller_principal_id, target_tenant_id, 'module:read')
+            can_read_mcp_details = True
+        except Exception:
+            can_read_mcp_details = False
+        external_mcp_diag = {
+            'available': any(s.get('enabled') for s in mcp_servers_pub),
+            'registered_servers': len(mcp_servers_pub),
+            'enabled_servers': sum(1 for s in mcp_servers_pub if s.get('enabled')),
+            'deferred_loading_supported': True,
+            'servers': mcp_servers_pub if can_read_mcp_details else [],
+        }
+        long_term_memory_diag = {
+            'available': True,
+            'backend': 'postgres' if self._agent_postgres_dsn is not None else 'sqlite',
+            'isolation': 'tenant+principal+project',
+            'tombstone_erasure': True,
+        }
+
+        # 5. Baseline tool schema overhead & grant budget preflight
+        active_builtin_tools = tuple(
+            td
+            for td in builtin_sandbox_tool_definitions(self._delivery_limit)
+            if browser_slot_ready or not td.name.startswith('sandbox_browser_')
+        ) + builtin_planner_tool_definitions()
+        probe_req = LlmCompletionRequest(
+            model=model or 'probe-model',
+            messages=(LlmMessage(role='user', content='probe'),),
+            max_tokens=1,
+            temperature=None,
+            tools=active_builtin_tools if sandbox_diag['available'] else builtin_planner_tool_definitions(),
+        )
+        baseline_est = _estimate_prompt_tokens_by_source(probe_req)
+        baseline_tool_schema_tokens = int(baseline_est['tool_schemas'])
+        recommended_min_budget = max(16000, (baseline_tool_schema_tokens + 2000) * 3)
+        recommended_min_per_call = 4096
+
+        grant_checks: List[dict] = []
+        with self._lease_agent_runner(caller_tenant_id, caller_principal_id, t_tenant) as runner:
+            grants_res = runner.list_grants(
+                caller_tenant_id=caller_tenant_id,
+                caller_principal_id=caller_principal_id,
+            )
+            bound_grant_id: Optional[str] = None
+            if sid is not None:
+                # Fail closed on unauthorized or missing session_id: never degrade to all tenant grants.
+                sess_obj = runner.get_session(
+                    caller_tenant_id=caller_tenant_id,
+                    caller_principal_id=caller_principal_id,
+                    session_id=sid,
+                    include_messages=False,
+                )
+                bound_grant_id = str(sess_obj.get('grant_id') or '')
+                if not bound_grant_id:
+                    raise ValueError('agent-session-missing-grant-binding')
+            for g in grants_res.get('grants', []):
+                if g.get('state') != 'active':
+                    continue
+                if bound_grant_id is not None and g.get('grant_id') != bound_grant_id:
+                    continue
+                rem = int(g.get('remaining_tokens', g.get('budget_token_limit', 0)))
+                per_call = int(g.get('max_tokens_per_call', 0))
+                starvation = rem < recommended_min_budget
+                truncation_risk = per_call < 2048
+                grant_checks.append({
+                    'grant_id': g.get('grant_id'),
+                    'budget_token_limit': int(g.get('budget_token_limit', 0)),
+                    'remaining_tokens': rem,
+                    'max_tokens_per_call': per_call,
+                    'budget_starvation_risk': starvation,
+                    'per_call_truncation_risk': truncation_risk,
+                })
+
+        return {
+            'tenant_id': t_tenant,
+            'session_id': sid,
+            'max_tool_loop_steps': MAX_TOOL_LOOP_STEPS,
+            'capabilities': {
+                'sandbox': sandbox_diag,
+                'web_research': web_diag,
+                'vision_review': vision_diag,
+                'subagent_delegation': delegation_diag,
+                'external_mcp': external_mcp_diag,
+                'long_term_memory': long_term_memory_diag,
+            },
+            'model_profiles': model_profiles,
+            'budget_preflight': {
+                'baseline_tool_schema_tokens': baseline_tool_schema_tokens,
+                'recommended_min_total_budget': recommended_min_budget,
+                'recommended_min_tokens_per_call': recommended_min_per_call,
+                'grants': grant_checks,
+            },
+            'maturity': _honest_maturity(),
+        }
 
     def get_tenant_routing_catalog(
         self,
@@ -6168,6 +7957,10 @@ class MultiTenantPlatformRuntime(
                 'completion_mode': str(off.get('completion_mode', 'sync')),
                 'usage_dimension': str(off.get('usage_dimension', 'tokens')),
                 'context_window': int(off.get('context_window', 128000)),
+                'capabilities': model_compatibility_from_offering(
+                    off,
+                    fallback=resolve_model_compatibility(str(off['model_id']), self._model_compat_map),
+                ).to_public_dict(),
                 'priority': int(off.get('priority', 100)),
                 'allow_tool_calls': bool(off.get('allow_tool_calls', True)),
                 'tier': str(off.get('tier', 'balanced')),
@@ -7711,6 +9504,7 @@ def _make_multitenant_handler(
                     c_tenant,
                     c_principal,
                     payload,
+                    raw_path=self.path,
                     signature_verifier_configured=(hmac_verifier is not None),
                 )
                 if routed is not None:

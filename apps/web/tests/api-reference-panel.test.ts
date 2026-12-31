@@ -140,12 +140,18 @@ test('ApiReferencePanel.tsx enforces strict architecture, monochrome styling, ze
   const adminSrc = fs.readFileSync(path.join(webRoot, 'components/admin/AdminConsoleClient.tsx'), 'utf8');
 
   assert.equal(zhSrc.includes('开发者与 API 文档'), false, 'zh-CN.ts must replace vague 开发者与 API 文档 label');
+  assert.equal(zhSrc.includes('Sig v2'), false, 'zh-CN.ts UI labels must not leak versioned Sig v2 jargon');
+  assert.equal(enSrc.includes('Sig v2'), false, 'en.ts UI labels must not leak versioned Sig v2 jargon');
+  assert.ok(zhSrc.includes("'admin.section.platform': '平台控制平面'"));
+  assert.ok(enSrc.includes("'admin.section.platform': 'Platform Plane'"));
   assert.ok(zhSrc.includes("'tenant.tab.apiDocs': '开发文档'"));
   assert.ok(zhSrc.includes("'admin.tab.apiDocs': '开发文档'"));
   assert.ok(zhSrc.includes("'tenant.apiDocs.title': '开发文档'"));
   assert.ok(zhSrc.includes("'admin.apiDocs.title': '开发文档'"));
   assert.ok(zhSrc.includes('工作区前端定制、受治理模块/外部技能扩展、多语言开发指南与租户级 API 参考。'));
-  assert.ok(zhSrc.includes('企业级定制开发指南、4-SPA 分源部署、Sig v2 签名接入与平台全量 OpenAPI 3.1.0 参考。'));
+  assert.ok(zhSrc.includes('企业级定制开发指南、4-SPA 分源部署、服务端请求签名接入与平台全量 OpenAPI 参考。'));
+  const loginGateSrc = fs.readFileSync(path.join(webRoot, 'components/navigation/LoginGate.tsx'), 'utf8');
+  assert.equal(loginGateSrc.includes('Sig v2'), false, 'LoginGate UI copy must not leak versioned Sig v2 jargon');
 
   assert.ok(enSrc.includes("'tenant.tab.apiDocs': 'Developer Docs'"));
   assert.ok(enSrc.includes("'admin.tab.apiDocs': 'Developer Docs'"));

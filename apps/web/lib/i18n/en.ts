@@ -65,7 +65,7 @@ export const enMessages = {
   'login.runtimeOffline': 'Veronica Runtime Offline',
   'login.title': 'Sign in to your workspace',
   'login.subtitlePrefix': 'Browser sessions use signed',
-  'login.subtitleMid': 'cookies. Upstream Veronica requests are signed server-side via',
+  'login.subtitleMid': 'cookies. Upstream Veronica requests are cryptographically signed server-side; keys never reach the browser.',
   'login.authFailed': 'Authentication failed',
   'login.devPersonasHeading': 'Development Personas ({provider})',
   'login.signingIn': 'Signing in...',
@@ -418,7 +418,7 @@ export const enMessages = {
   'markdown.artifact': 'Code snippet',
 
   // Control Plane Sidebar
-  'admin.section.platform': 'Platform Plane (Sig v2)',
+  'admin.section.platform': 'Platform Plane',
   'admin.section.tenant': 'Tenant Plane ({tenant})',
   'admin.section.developer': 'Developer & Extensions',
   'admin.noPlatformRoles': 'Current principal has no platform roles (fail-closed).',
@@ -433,7 +433,7 @@ export const enMessages = {
   'admin.tab.snapshots': 'Audit Snapshots & Export',
   'admin.apiDocs.title': 'Developer Docs',
   'admin.apiDocs.desc':
-    'Enterprise customization guide, 4-SPA split-origin deployment, Sig v2 request signing, and full platform OpenAPI 3.1.0 reference.',
+    'Enterprise customization guide, 4-SPA split-origin deployment, server-side request signing, and full platform OpenAPI reference.',
   'admin.handoff.title': 'Tenant Governance Has Its Own Console',
   'admin.handoff.disabledTitle': 'Platform Control Plane API Is Disabled',
   'admin.handoff.noPermsDesc':

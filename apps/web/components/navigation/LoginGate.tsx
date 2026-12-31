@@ -325,8 +325,8 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                     <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-foreground/50" />
                     <span className="leading-relaxed">
                       {isZh
-                        ? '服务端全链路 Sig v2 签名鉴权、高危动作人工审批与防篡改审计'
-                        : 'Server-side Sig v2 request signing, HITL approval gates, and tamper-evident audit trails'}
+                        ? '服务端全链路请求签名鉴权、高危动作人工审批与防篡改审计'
+                        : 'Server-side request signing, HITL approval gates, and tamper-evident audit trails'}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
@@ -342,7 +342,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
 
               <div className="relative flex items-center justify-between border-t border-border/60 pt-4 font-mono text-[11px] text-muted-foreground">
                 <span>{sessionInfo.authProvider.isDevelopmentMode ? 'LOCAL DEV MODE' : 'ENTERPRISE SSO'}</span>
-                <span>Sig v2 · Fail-Closed</span>
+                <span>Signed · Fail-Closed</span>
               </div>
             </div>
           </div>
@@ -351,8 +351,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
         {/* Footer Security Note (shadcn login-03/04 bottom caption) */}
         <p className="px-4 text-center text-[11px] leading-relaxed text-muted-foreground">
           {t('login.subtitlePrefix')} <code className="font-mono text-[11px] text-foreground/80">HttpOnly</code>{' '}
-          {t('login.subtitleMid')}{' '}
-          <code className="font-mono text-[11px] text-foreground/80">X-Veronica-Sig-Version: 2</code>.
+          {t('login.subtitleMid')}
         </p>
       </div>
     </div>

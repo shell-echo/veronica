@@ -970,7 +970,7 @@ function mapOperationToBffPath(
 
 /**
  * Generate a same-origin browser/BFF `fetch()` snippet using session cookies and the canonical
- * `X-Studio-Csrf-Token` header for mutating calls (never exposing backend Sig v2 keys to browsers).
+ * `X-Studio-Csrf-Token` header for mutating calls (never exposing backend signing keys to browsers).
  */
 export function buildBffFetchSnippet(
   op: FlattenedOpenApiOperation,
@@ -985,7 +985,7 @@ export function buildBffFetchSnippet(
   if (directRuntimeOnly) {
     return [
       '// Backend runtime or protocol route (not exposed through browser BFF proxy).',
-      '// Call directly from server-side services using Sig v2 credentials.',
+      '// Call directly from server-side services using signed credentials.',
       `// Upstream path: ${method} ${bffPath}`,
     ].join('\n');
   }
@@ -2048,8 +2048,8 @@ export function ApiReferencePanel({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {effectiveScope === 'platform'
                   ? isZh
-                    ? '平台全量 OpenAPI 3.1.0 参考、同源 BFF 路由与 SSE 协议、Sig v2 签名接入、4-SPA 分源部署与企业级定制开发指南。'
-                    : 'Full platform OpenAPI 3.1.0 reference, same-origin BFF routes & SSE protocol, Sig v2 request signing, 4-SPA split-origin deployment, and enterprise customization guide.'
+                    ? '平台全量 OpenAPI 3.1.0 参考、同源 BFF 路由与 SSE 协议、服务端规范签名接入、4-SPA 分源部署与企业级定制开发指南。'
+                    : 'Full platform OpenAPI 3.1.0 reference, same-origin BFF routes & SSE protocol, server-side request signing, 4-SPA split-origin deployment, and enterprise customization guide.'
                   : isZh
                     ? '租户级 OpenAPI 3.1.0 参考、同源 BFF 与 SSE 协议、工作区前端定制、受治理模块/外部技能扩展与多语言开发指南。'
                     : 'Tenant-scoped OpenAPI 3.1.0 reference, same-origin BFF & SSE protocol, Workspace UI customization, governed module/external skill extensions, and multi-language development guide.'}
@@ -2581,7 +2581,7 @@ export function ApiReferencePanel({
                                     : 'text-muted-foreground hover:text-foreground',
                                 )}
                               >
-                                {isZh ? '后端 cURL (Sig v2)' : 'Backend cURL (Sig v2)'}
+                                {isZh ? '后端 cURL（服务端签名）' : 'Backend cURL (Signed)'}
                               </button>
                               <button
                                 type="button"
@@ -2939,8 +2939,8 @@ export function ApiReferencePanel({
             icon: Globe,
             label: { 'zh-CN': '协议直连与 4-SPA 部署', en: 'Protocol & 4-SPA Deploy' },
             summary: {
-              'zh-CN': 'OpenAI SDK 直连、Sig v2 规范签名、4-SPA 同源/分源部署拓扑与仓库文档索引',
-              en: 'Headless OpenAI SDK, canonical Sig v2 signing, co-hosted vs split-origin 4-SPA topology & docs map',
+              'zh-CN': 'OpenAI SDK 直连、服务端规范签名、4-SPA 同源/分源部署拓扑与仓库文档索引',
+              en: 'Headless OpenAI SDK, canonical server-side signing, co-hosted vs split-origin 4-SPA topology & docs map',
             },
           },
         ];
@@ -3649,7 +3649,7 @@ export function ApiReferencePanel({
             {/* CHAPTER 4: Headless Protocol Integration & 4-SPA Deployment */}
             {showChapter('protocol-deploy') && (
               <section data-testid="guide-section-protocol-deploy" className="min-w-0 space-y-4">
-                {/* Headless OpenAI SDK & Sig v2 */}
+                {/* Headless OpenAI SDK & Server-Side Signing */}
                 <Card className="min-w-0 overflow-hidden border-border bg-card">
                   <CardHeader className="pb-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -3658,14 +3658,14 @@ export function ApiReferencePanel({
                       </Badge>
                       <CardTitle className="text-sm">
                         {isZh
-                          ? '无 UI 协议直连（OpenAI 兼容网关与 Sig v2 规范签名）'
-                          : 'Headless Protocol Integration (OpenAI-Compatible Gateway & Sig v2 Signing)'}
+                          ? '无 UI 协议直连（OpenAI 兼容网关与服务端规范签名）'
+                          : 'Headless Protocol Integration (OpenAI-Compatible Gateway & Server-Side Signing)'}
                       </CardTitle>
                     </div>
                     <CardDescription className="text-xs leading-relaxed">
                       {isZh
-                        ? '后端服务与工作流引擎可直接对接 Veronica 的受治理 OpenAI 兼容网关与 MCP 端点，全程保留预算预留、动态模型路由与防篡改审计。严禁在浏览器中持有 Sig v2 签名密钥。'
-                        : 'Backend services and automation pipelines can call Veronica directly via its governed OpenAI-compatible and MCP endpoints while retaining budget reservations, dynamic model routing, and tamper-evident audit. Never expose Sig v2 keys to browsers.'}
+                        ? '后端服务与工作流引擎可直接对接 Veronica 的受治理 OpenAI 兼容网关与 MCP 端点，全程保留预算预留、动态模型路由与防篡改审计。严禁在浏览器中持有服务端签名密钥。'
+                        : 'Backend services and automation pipelines can call Veronica directly via its governed OpenAI-compatible and MCP endpoints while retaining budget reservations, dynamic model routing, and tamper-evident audit. Never expose server-side signing keys to browsers.'}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4 pt-0">
@@ -3698,8 +3698,8 @@ export function ApiReferencePanel({
                               route: 'POST /v1/tenants/{tenant_id}/openai/v1/responses',
                               transport: 'JSON / SSE / WS',
                               notes: isZh
-                                ? '受治理 OpenAI Responses API；同步、SSE 与 ASGI WebSocket 均强制 Sig v2（禁用查询串传密）。'
-                                : 'Governed OpenAI Responses API across JSON, SSE, and ASGI WebSocket; enforces Sig v2 (forbids query-string secrets).',
+                                ? '受治理 OpenAI Responses API；同步、SSE 与 ASGI WebSocket 均强制服务端规范签名（禁用查询串传密）。'
+                                : 'Governed OpenAI Responses API across JSON, SSE, and ASGI WebSocket; enforces canonical server-side signing (forbids query-string secrets).',
                             },
                             {
                               route: 'POST /v1/tenants/{tenant_id}/mcp',

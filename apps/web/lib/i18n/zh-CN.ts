@@ -67,7 +67,7 @@ export const zhCnMessages: MessageCatalog = {
   'login.runtimeOffline': 'Veronica 运行时离线',
   'login.title': '登录到你的工作区',
   'login.subtitlePrefix': '浏览器会话使用带签名的',
-  'login.subtitleMid': 'Cookie；所有上游 Veronica 请求均在服务端通过',
+  'login.subtitleMid': 'Cookie；所有上游 Veronica 请求均在服务端完成加密签名鉴权，密钥不会暴露给浏览器。',
   'login.authFailed': '身份认证失败',
   'login.devPersonasHeading': '本地开发快速体验角色（{provider}）',
   'login.signingIn': '登录中...',
@@ -413,7 +413,7 @@ export const zhCnMessages: MessageCatalog = {
   'markdown.artifact': '代码片段',
 
   // 控制平面侧栏
-  'admin.section.platform': '平台控制平面（Sig v2）',
+  'admin.section.platform': '平台控制平面',
   'admin.section.tenant': '租户平面（{tenant}）',
   'admin.section.developer': '开发与扩展',
   'admin.noPlatformRoles': '当前主体无平台级角色（默认拒绝）。',
@@ -427,7 +427,7 @@ export const zhCnMessages: MessageCatalog = {
   'admin.tab.modules': '受治理模块',
   'admin.tab.snapshots': '审计快照与导出',
   'admin.apiDocs.title': '开发文档',
-  'admin.apiDocs.desc': '企业级定制开发指南、4-SPA 分源部署、Sig v2 签名接入与平台全量 OpenAPI 3.1.0 参考。',
+  'admin.apiDocs.desc': '企业级定制开发指南、4-SPA 分源部署、服务端请求签名接入与平台全量 OpenAPI 参考。',
   'admin.handoff.title': '租户管理已独立部署在租户管理台',
   'admin.handoff.disabledTitle': '当前节点未开启平台运维接口',
   'admin.handoff.noPermsDesc':

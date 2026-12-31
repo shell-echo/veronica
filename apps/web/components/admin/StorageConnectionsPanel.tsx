@@ -225,9 +225,9 @@ export function StorageConnectionsPanel({ csrf, canManage }: { csrf: string; can
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     {conn.backend_kind === 'object_storage' ? (
-                      <Cloud className="size-4 shrink-0 text-sky-500" />
+                      <Cloud className="size-4 shrink-0 text-muted-foreground" />
                     ) : (
-                      <HardDrive className="size-4 shrink-0 text-amber-500" />
+                      <HardDrive className="size-4 shrink-0 text-muted-foreground" />
                     )}
                     <span className="font-semibold">{conn.display_name}</span>
                     <span className="font-mono text-[10.5px] text-muted-foreground">{conn.connection_id}</span>

@@ -68,30 +68,30 @@ export type SemanticTone =
   | 'cyan'
   | 'indigo';
 
+const NEUTRAL_BADGE_CLASS = 'border-border/70 bg-muted/55 text-foreground/80';
+
 export const SEMANTIC_TONE_BADGE_CLASSES: Readonly<Record<SemanticTone, string>> = {
-  neutral: 'border-border/70 bg-muted/60 text-muted-foreground',
-  blue: 'border-blue-500/20 bg-blue-500/10 text-blue-600 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-400',
+  neutral: NEUTRAL_BADGE_CLASS,
+  blue: NEUTRAL_BADGE_CLASS,
+  violet: NEUTRAL_BADGE_CLASS,
+  cyan: NEUTRAL_BADGE_CLASS,
+  indigo: NEUTRAL_BADGE_CLASS,
   emerald:
-    'border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-400',
+    'border-emerald-500/20 bg-emerald-500/8 text-emerald-700/85 dark:border-emerald-400/20 dark:bg-emerald-500/10 dark:text-emerald-400/80',
   amber:
-    'border-amber-500/20 bg-amber-500/10 text-amber-600 dark:border-amber-400/25 dark:bg-amber-500/15 dark:text-amber-400',
-  violet:
-    'border-violet-500/20 bg-violet-500/10 text-violet-600 dark:border-violet-400/25 dark:bg-violet-500/15 dark:text-violet-400',
-  rose: 'border-rose-500/20 bg-rose-500/10 text-rose-600 dark:border-rose-400/25 dark:bg-rose-500/15 dark:text-rose-400',
-  cyan: 'border-cyan-500/20 bg-cyan-500/10 text-cyan-600 dark:border-cyan-400/25 dark:bg-cyan-500/15 dark:text-cyan-400',
-  indigo:
-    'border-indigo-500/20 bg-indigo-500/10 text-indigo-600 dark:border-indigo-400/25 dark:bg-indigo-500/15 dark:text-indigo-400',
+    'border-amber-500/20 bg-amber-500/8 text-amber-700/85 dark:border-amber-400/20 dark:bg-amber-500/10 dark:text-amber-400/80',
+  rose: 'border-destructive/20 bg-destructive/8 text-destructive/85 dark:border-destructive/25 dark:bg-destructive/10 dark:text-destructive/85',
 };
 
 export const SEMANTIC_TONE_ICON_CLASSES: Readonly<Record<SemanticTone, string>> = {
   neutral: 'text-muted-foreground',
-  blue: 'text-blue-600 dark:text-blue-400',
-  emerald: 'text-emerald-600 dark:text-emerald-400',
-  amber: 'text-amber-600 dark:text-amber-400',
-  violet: 'text-violet-600 dark:text-violet-400',
-  rose: 'text-rose-600 dark:text-rose-400',
-  cyan: 'text-cyan-600 dark:text-cyan-400',
-  indigo: 'text-indigo-600 dark:text-indigo-400',
+  blue: 'text-muted-foreground',
+  violet: 'text-muted-foreground',
+  cyan: 'text-muted-foreground',
+  indigo: 'text-muted-foreground',
+  emerald: 'text-emerald-600/85 dark:text-emerald-400/80',
+  amber: 'text-amber-600/85 dark:text-amber-400/80',
+  rose: 'text-destructive/85',
 };
 
 export interface SemanticVisualDescriptor {
@@ -107,7 +107,8 @@ export interface SectionIconBadgeProps {
 }
 
 /**
- * Tinted rounded icon container for section headings, card headers, and capability tiles.
+ * Monochrome-first rounded icon container for section headings, card headers, and capability tiles,
+ * reserving subtle tints strictly for semantic status tones.
  */
 export function SectionIconBadge({
   icon,
@@ -143,7 +144,7 @@ function renderSemanticIcon(
     const badgeSize = options.size ?? 'sm';
     return (
       <SectionIconBadge
-        tone={visual.tone}
+        tone="neutral"
         size={badgeSize}
         className={options.className}
         icon={<Icon className={badgeSize === 'sm' ? 'size-3.5 shrink-0' : 'size-4 shrink-0'} aria-hidden="true" />}
@@ -152,7 +153,7 @@ function renderSemanticIcon(
   }
   return (
     <Icon
-      className={cn('size-4 shrink-0', SEMANTIC_TONE_ICON_CLASSES[visual.tone], options.className)}
+      className={cn('size-4 shrink-0 text-muted-foreground', options.className)}
       aria-hidden="true"
     />
   );

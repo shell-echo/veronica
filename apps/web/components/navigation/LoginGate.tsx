@@ -24,7 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SectionIconBadge, type SemanticTone } from '@/components/ui/semanticIcons';
+import { SectionIconBadge } from '@/components/ui/semanticIcons';
 
 interface LoginGateProps {
   sessionInfo: SessionInfoResponse;
@@ -33,11 +33,11 @@ interface LoginGateProps {
 
 const KNOWN_PERSONA_IDS = new Set(['platform-admin', 'tenant-admin', 'agent-operator', 'auditor']);
 
-const PERSONA_VISUALS: Readonly<Record<string, { icon: LucideIcon; tone: SemanticTone }>> = {
-  'platform-admin': { icon: ShieldCheck, tone: 'emerald' },
-  'tenant-admin': { icon: Settings2, tone: 'blue' },
-  'agent-operator': { icon: Bot, tone: 'violet' },
-  auditor: { icon: Eye, tone: 'amber' },
+const PERSONA_ICONS: Readonly<Record<string, LucideIcon>> = {
+  'platform-admin': ShieldCheck,
+  'tenant-admin': Settings2,
+  'agent-operator': Bot,
+  auditor: Eye,
 };
 
 /**
@@ -166,8 +166,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                         const label = known ? t(`login.persona.${p.id}.label` as MessageKey) : p.label;
                         const desc = known ? t(`login.persona.${p.id}.desc` as MessageKey) : p.description;
                         const badge = known ? t(`login.persona.${p.id}.badge` as MessageKey) : p.badge;
-                        const personaVisual = PERSONA_VISUALS[p.id] ?? { icon: KeyRound, tone: 'neutral' as SemanticTone };
-                        const PersonaIcon = personaVisual.icon;
+                        const PersonaIcon = PERSONA_ICONS[p.id] ?? KeyRound;
                         return (
                           <button
                             key={p.id}
@@ -179,7 +178,7 @@ export function LoginGate({ sessionInfo, onAuthenticated }: LoginGateProps) {
                             <div>
                               <div className="flex items-start gap-2.5">
                                 <SectionIconBadge
-                                  tone={personaVisual.tone}
+                                  tone="neutral"
                                   size="sm"
                                   icon={<PersonaIcon className="size-3.5 shrink-0" aria-hidden="true" />}
                                 />

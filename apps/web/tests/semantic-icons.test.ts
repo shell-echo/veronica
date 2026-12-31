@@ -5,6 +5,7 @@ import test from 'node:test';
 
 const webRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const semanticIconsPath = path.join(webRoot, 'components/ui/semanticIcons.tsx');
+const fileTypeIconPath = path.join(webRoot, 'components/preview/FileTypeIcon.tsx');
 
 const CANONICAL_SANDBOX_PROFILES = [
   'browser',
@@ -125,6 +126,18 @@ test('semanticIcons.tsx enforces strict domain neutrality, zero external URLs, z
   assert.equal(/<script\b/i.test(src), false, 'semanticIcons.tsx must contain zero <script> tags');
   assert.equal(/\btransition-all\b/.test(src), false, 'semanticIcons.tsx must not use transition-all');
   assert.equal(/from\s+['"]next(?:\/[^'"]*)?['"]/.test(src), false, 'semanticIcons.tsx must not import next/*');
+
+  // FileTypeIcon.tsx must remain pure monochrome currentColor without hardcoded hex fills
+  const fileIconSrc = fs.readFileSync(fileTypeIconPath, 'utf8');
+  assert.equal(
+    /#[0-9a-fA-F]{3,8}\b/.test(fileIconSrc),
+    false,
+    'FileTypeIcon.tsx must contain zero hardcoded hex colors',
+  );
+  assert.ok(
+    fileIconSrc.includes('currentColor') && fileIconSrc.includes('text-muted-foreground'),
+    'FileTypeIcon.tsx must render monochrome SVGs using currentColor and text-muted-foreground',
+  );
 });
 
 test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, extensions, statuses, and admin sections cleanly', async () => {
@@ -212,7 +225,7 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
       );
     };
 
-    // 1. SectionIconBadge sizes & all tones
+    // 1. SectionIconBadge sizes & all tones (decorative tones stay monochrome neutral; status tones stay restrained)
     for (const tone of SEMANTIC_TONES) {
       const smHtml = renderToStaticMarkup(
         React.createElement(mod.SectionIconBadge, {
@@ -223,6 +236,12 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
       );
       assert.ok(smHtml.includes('size-7'), `SectionIconBadge(sm, ${tone}) must use size-7`);
       assert.ok(smHtml.includes('shrink-0'), `SectionIconBadge(sm, ${tone}) must include shrink-0`);
+      if (['neutral', 'blue', 'violet', 'cyan', 'indigo'].includes(tone)) {
+        assert.ok(
+          smHtml.includes('bg-muted/55') && smHtml.includes('text-foreground/80'),
+          `SectionIconBadge(${tone}) must render monochrome neutral`,
+        );
+      }
       assertCleanSvgHtml(smHtml, `SectionIconBadge(sm, ${tone})`);
 
       const mdHtml = renderToStaticMarkup(
@@ -251,7 +270,12 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
       );
       assertCleanSvgHtml(inlineHtml, `CapabilityProfileIcon(${profileId})`);
       assertCleanSvgHtml(badgedHtml, `CapabilityProfileIcon(${profileId}, badged)`);
+      assert.ok(inlineHtml.includes('text-muted-foreground'), `Inline CapabilityProfileIcon(${profileId}) must be monochrome neutral`);
       assert.ok(badgedHtml.includes('<span'), `Badged CapabilityProfileIcon(${profileId}) must wrap in badge span`);
+      assert.ok(
+        badgedHtml.includes('bg-muted/55') && badgedHtml.includes('text-foreground/80'),
+        `Badged CapabilityProfileIcon(${profileId}) must render monochrome neutral`,
+      );
     }
     assert.equal(profileIconSet.size, CANONICAL_SANDBOX_PROFILES.length, 'Each of the 10 sandbox profiles should have a distinct semantic icon');
     assert.equal(
@@ -359,6 +383,10 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
         React.createElement(mod.AdminSectionIcon, { section, badged: true }),
       );
       assert.ok(badgedHtml.includes('size-8'), `AdminSectionIcon(${section}, badged) defaults to md size-8`);
+      assert.ok(
+        badgedHtml.includes('bg-muted/55') && badgedHtml.includes('text-foreground/80'),
+        `AdminSectionIcon(${section}, badged) must render monochrome neutral`,
+      );
       assertCleanSvgHtml(badgedHtml, `AdminSectionIcon(${section})`);
     }
     assert.equal(mod.resolveAdminSectionVisual('custom-unmapped-section').tone, 'neutral');
@@ -366,6 +394,43 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
       renderToStaticMarkup(React.createElement(mod.AdminSectionIcon, { section: 'custom-unmapped-section' })),
       'AdminSectionIcon(fallback)',
     );
+
+    // 8. FileTypeIcon renders all 22 file types cleanly in monochrome currentColor without hex fills
+    const fileTypeMod = (await server.ssrLoadModule('/components/preview/FileTypeIcon.tsx')) as {
+      FileTypeIcon: React.ComponentType<{ filename?: string; format?: string; mediaType?: string; className?: string }>;
+      resolveFileIconKind: (opts: { filename?: string; format?: string; mediaType?: string }) => string;
+    };
+    const sampleFiles: Array<[string, string]> = [
+      ['report.pdf', 'pdf'],
+      ['brief.docx', 'word'],
+      ['deck.pptx', 'ppt'],
+      ['sheet.xlsx', 'excel'],
+      ['data.csv', 'csv'],
+      ['README.md', 'markdown'],
+      ['index.html', 'html'],
+      ['logo.svg', 'svg'],
+      ['photo.png', 'image'],
+      ['clip.mp4', 'video'],
+      ['track.mp3', 'audio'],
+      ['config.json', 'json'],
+      ['deploy.yaml', 'yaml'],
+      ['main.py', 'python'],
+      ['app.tsx', 'typescript'],
+      ['util.js', 'javascript'],
+      ['server.go', 'go'],
+      ['run.sh', 'shell'],
+      ['lib.rs', 'code'],
+      ['notes.txt', 'text'],
+      ['bundle.zip', 'archive'],
+      ['blob.wasm', 'binary'],
+    ];
+    for (const [filename, expectedKind] of sampleFiles) {
+      assert.equal(fileTypeMod.resolveFileIconKind({ filename }), expectedKind);
+      const html = renderToStaticMarkup(React.createElement(fileTypeMod.FileTypeIcon, { filename }));
+      assertCleanSvgHtml(html, `FileTypeIcon(${filename})`);
+      assert.ok(html.includes('currentColor'), `FileTypeIcon(${filename}) must use currentColor`);
+      assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(html), false, `FileTypeIcon(${filename}) must emit zero hex colors`);
+    }
   } finally {
     await server.close();
   }

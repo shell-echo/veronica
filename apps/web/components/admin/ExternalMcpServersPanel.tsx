@@ -197,7 +197,7 @@ export function ExternalMcpServersPanel({
               <div className="rounded-lg border bg-muted/20 p-3">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <Cpu className="size-3.5 shrink-0 text-indigo-500" />
+                    <Cpu className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{zh ? '并行只读子代理' : 'Parallel Subagents'}</span>
                   </span>
                   <Badge variant={caps?.subagent_delegation?.available ? 'success' : 'secondary'} className="text-[10px]">
@@ -214,7 +214,7 @@ export function ExternalMcpServersPanel({
               <div className="rounded-lg border bg-muted/20 p-3">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <Globe className="size-3.5 shrink-0 text-emerald-500" />
+                    <Globe className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{zh ? '外部 MCP 延迟加载' : 'Deferred External MCP'}</span>
                   </span>
                   <Badge variant="outline" className="text-[10px] tabular-nums">
@@ -233,7 +233,7 @@ export function ExternalMcpServersPanel({
               <div className="rounded-lg border bg-muted/20 p-3">
                 <div className="flex items-center justify-between gap-2 text-xs font-medium">
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <ShieldCheck className="size-3.5 shrink-0 text-violet-500" />
+                    <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" />
                     <span className="truncate">{zh ? '隔离长期记忆' : 'Isolated Long-Term Memory'}</span>
                   </span>
                   <Badge variant={caps?.long_term_memory?.available ? 'success' : 'secondary'} className="text-[10px]">

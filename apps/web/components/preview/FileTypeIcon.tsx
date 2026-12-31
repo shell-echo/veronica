@@ -103,34 +103,57 @@ export function resolveFileIconKind({
   return 'text';
 }
 
+const FOLDED_PAGE_PATH =
+  'M4.9 2h7.1l4.5 4.5v10.1a1.4 1.4 0 0 1-1.4 1.4H4.9a1.4 1.4 0 0 1-1.4-1.4V3.4A1.4 1.4 0 0 1 4.9 2Z';
+const FOLDED_CORNER_PATH = 'M12 2v3.3a1.2 1.2 0 0 0 1.2 1.2h3.3L12 2Z';
+
 function FoldedDocBadge({
-  fill,
-  foldFill,
   label,
-  labelColor = '#FFFFFF',
-  fontSize = 6.2,
+  fontSize = 6,
+  y = 14.5,
+  letterSpacing = '-0.25',
   className,
 }: {
-  fill: string;
-  foldFill: string;
   label: string;
-  labelColor?: string;
   fontSize?: number;
+  y?: number;
+  letterSpacing?: string;
   className?: string;
 }) {
   return (
-    <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cn('size-4 shrink-0', className)}>
-      <path d="M4.5 2.25h7.25L16.5 7v10.25a1.25 1.25 0 0 1-1.25 1.25H4.75a1.25 1.25 0 0 1-1.25-1.25V3.5A1.25 1.25 0 0 1 4.75 2.25Z" fill={fill} />
-      <path d="M11.75 2.25V6a1 1 0 0 0 1 1h3.75l-4.75-4.75Z" fill={foldFill} />
+    <svg
+      viewBox="0 0 20 20"
+      fill="none"
+      aria-hidden="true"
+      className={cn('size-4 shrink-0 text-muted-foreground', className)}
+    >
+      <path
+        d={FOLDED_PAGE_PATH}
+        fill="currentColor"
+        fillOpacity="0.06"
+        stroke="currentColor"
+        strokeOpacity="0.72"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d={FOLDED_CORNER_PATH}
+        fill="currentColor"
+        fillOpacity="0.18"
+        stroke="currentColor"
+        strokeOpacity="0.55"
+        strokeWidth="1"
+        strokeLinejoin="round"
+      />
       <text
         x="10"
-        y="14.3"
+        y={y}
         textAnchor="middle"
-        fill={labelColor}
+        fill="currentColor"
         fontSize={fontSize}
-        fontWeight="800"
+        fontWeight="700"
         fontFamily="ui-sans-serif, -apple-system, BlinkMacSystemFont, sans-serif"
-        letterSpacing="-0.25"
+        letterSpacing={letterSpacing}
       >
         {label}
       </text>
@@ -139,8 +162,8 @@ function FoldedDocBadge({
 }
 
 /**
- * Industry-consensus, color-coded file type icon used consistently across
- * Sandbox Explorer, Preview Header, Artifacts Panel, Library, and Public Share.
+ * Monochrome, silhouette-coded file type icon harmonized with Veronica's neutral
+ * design system across Sandbox Explorer, Preview Header, Artifacts Panel, Library, and Public Share.
  */
 export function FileTypeIcon({
   filename,
@@ -154,102 +177,222 @@ export function FileTypeIcon({
   className?: string;
 }) {
   const kind = resolveFileIconKind({ filename, format, mediaType });
-  const cls = cn('size-4 shrink-0', className);
+  const cls = cn('size-4 shrink-0 text-muted-foreground', className);
 
   switch (kind) {
     case 'pdf':
-      return <FoldedDocBadge fill="#E53935" foldFill="#B71C1C" label="PDF" fontSize={5.1} className={cls} />;
+      return <FoldedDocBadge label="PDF" fontSize={4.8} y={14.2} letterSpacing="-0.25" className={cls} />;
     case 'word':
-      return <FoldedDocBadge fill="#2563EB" foldFill="#1D4ED8" label="W" fontSize={8.2} className={cls} />;
+      return <FoldedDocBadge label="W" fontSize={7.4} y={14.9} letterSpacing="-0.2" className={cls} />;
     case 'ppt':
-      return <FoldedDocBadge fill="#EA580C" foldFill="#C2410C" label="P" fontSize={8.4} className={cls} />;
+      return <FoldedDocBadge label="P" fontSize={7.8} y={15} letterSpacing="-0.2" className={cls} />;
     case 'excel':
-      return <FoldedDocBadge fill="#16A34A" foldFill="#15803D" label="X" fontSize={8.4} className={cls} />;
+      return <FoldedDocBadge label="X" fontSize={7.8} y={15} letterSpacing="-0.2" className={cls} />;
     case 'csv':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.5" y="3" width="15" height="14" rx="2.2" fill="#0D9488" />
-          <path d="M2.5 7.2h15M2.5 11.4h15M7.5 7.2V17M12.5 7.2V17" stroke="#CCFBF1" strokeWidth="1.25" />
-          <path d="M4.5 5.1h11" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
+          <rect
+            x="2.5"
+            y="3"
+            width="15"
+            height="14"
+            rx="2.2"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
+          <path d="M2.5 5.2A2.2 2.2 0 0 1 4.7 3h10.6a2.2 2.2 0 0 1 2.2 2.2v2.1h-15V5.2Z" fill="currentColor" fillOpacity="0.16" />
+          <path
+            d="M2.5 7.3h15M2.5 11.7h15M7.5 7.3V17M12.5 7.3V17"
+            stroke="currentColor"
+            strokeOpacity="0.65"
+            strokeWidth="1.1"
+          />
         </svg>
       );
     case 'markdown':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.2" y="3.5" width="15.6" height="13" rx="2.2" fill="#0284C7" />
-          <path d="M4.8 13.2V6.8h1.5l1.95 2.7 1.95-2.7h1.5v6.4h-1.4V9.1l-2.05 2.75L6.2 9.1v4.1H4.8Z" fill="#FFFFFF" />
-          <path d="M14.3 6.8v3.7h1.4l-2.1 2.7-2.1-2.7h1.4V6.8h1.4Z" fill="#BAE6FD" />
+          <rect
+            x="2.2"
+            y="3.5"
+            width="15.6"
+            height="13"
+            rx="2.2"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M4.6 13.1V6.9h1.4l1.8 2.6L9.6 6.9H11v6.2H9.65V9.2L7.8 11.8 5.95 9.2v3.9H4.6Z"
+            fill="currentColor"
+          />
+          <path
+            d="M13.7 6.9v3.4h1.35l-2 2.8-2-2.8h1.35V6.9h1.3Z"
+            fill="currentColor"
+            fillOpacity="0.85"
+          />
         </svg>
       );
     case 'html':
-      return <FoldedDocBadge fill="#F97316" foldFill="#C2410C" label="&lt;/&gt;" fontSize={5.8} className={cls} />;
+      return <FoldedDocBadge label="HTM" fontSize={4.6} y={14.2} letterSpacing="-0.3" className={cls} />;
     case 'svg':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.5" y="2.5" width="15" height="15" rx="2.4" fill="#D97706" />
-          <path d="M6 14C6 9.5 14 10.5 14 6" stroke="#FEF3C7" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="6" cy="14" r="1.7" fill="#FFFFFF" />
-          <circle cx="14" cy="6" r="1.7" fill="#FFFFFF" />
-          <rect x="8.8" y="8.8" width="2.4" height="2.4" rx="0.5" fill="#FDE68A" />
+          <rect
+            x="2.5"
+            y="2.5"
+            width="15"
+            height="15"
+            rx="2.4"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M6.2 13.8C6.2 9.4 13.8 10.6 13.8 6.2"
+            stroke="currentColor"
+            strokeOpacity="0.75"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+          />
+          <circle cx="6.2" cy="13.8" r="1.5" fill="currentColor" />
+          <circle cx="13.8" cy="6.2" r="1.5" fill="currentColor" />
+          <rect x="8.9" y="8.9" width="2.2" height="2.2" rx="0.45" fill="currentColor" fillOpacity="0.7" />
         </svg>
       );
     case 'image':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.5" y="3" width="15" height="14" rx="2.2" fill="#0891B2" />
-          <circle cx="7" cy="7.3" r="1.5" fill="#FEF08A" />
-          <path d="M3.8 14.8l3.7-4.1 2.6 2.7 2.2-2.4 3.9 3.8H3.8Z" fill="#ECFEFF" />
+          <rect
+            x="2.5"
+            y="3"
+            width="15"
+            height="14"
+            rx="2.2"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
+          <circle cx="7" cy="7.3" r="1.35" fill="currentColor" fillOpacity="0.82" />
+          <path
+            d="M3.9 15.1l3.5-4 2.45 2.55 2.1-2.25 4.15 3.7H3.9Z"
+            fill="currentColor"
+            fillOpacity="0.42"
+            stroke="currentColor"
+            strokeOpacity="0.82"
+            strokeWidth="0.9"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case 'video':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.2" y="3.2" width="15.6" height="13.6" rx="2.4" fill="#7C3AED" />
-          <path d="M8.3 6.9l5.5 3.1-5.5 3.1V6.9Z" fill="#FFFFFF" />
+          <rect
+            x="2.2"
+            y="3.2"
+            width="15.6"
+            height="13.6"
+            rx="2.4"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M8.35 7l5.3 3-5.3 3V7Z"
+            fill="currentColor"
+            stroke="currentColor"
+            strokeWidth="0.6"
+            strokeLinejoin="round"
+          />
         </svg>
       );
     case 'audio':
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <rect x="2.5" y="2.5" width="15" height="15" rx="3" fill="#DB2777" />
+          <rect
+            x="2.5"
+            y="2.5"
+            width="15"
+            height="15"
+            rx="2.6"
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+          />
           <path
-            d="M8.7 13.4V7.3l5-1.1v5.8"
-            stroke="#FFFFFF"
-            strokeWidth="1.45"
+            d="M8.8 13.3V7.3l4.9-1.1v5.7"
+            stroke="currentColor"
+            strokeWidth="1.35"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <circle cx="7.3" cy="13.6" r="1.55" fill="#FFFFFF" />
-          <circle cx="12.3" cy="12.3" r="1.55" fill="#FFFFFF" />
+          <circle cx="7.4" cy="13.5" r="1.45" fill="currentColor" />
+          <circle cx="12.3" cy="12.2" r="1.45" fill="currentColor" />
         </svg>
       );
     case 'json':
-      return <FoldedDocBadge fill="#CA8A04" foldFill="#A16207" label="{ }" fontSize={7.2} className={cls} />;
+      return <FoldedDocBadge label="{ }" fontSize={6.2} y={14.3} letterSpacing="-0.35" className={cls} />;
     case 'yaml':
-      return <FoldedDocBadge fill="#E11D48" foldFill="#BE123C" label="YML" fontSize={4.9} className={cls} />;
+      return <FoldedDocBadge label="YML" fontSize={4.6} y={14.2} letterSpacing="-0.3" className={cls} />;
     case 'python':
-      return <FoldedDocBadge fill="#2563EB" foldFill="#1E40AF" label="PY" labelColor="#FDE047" fontSize={6.5} className={cls} />;
+      return <FoldedDocBadge label="PY" fontSize={6.1} y={14.5} letterSpacing="-0.25" className={cls} />;
     case 'typescript':
-      return <FoldedDocBadge fill="#3178C6" foldFill="#1E4E8C" label="TS" fontSize={6.5} className={cls} />;
+      return <FoldedDocBadge label="TS" fontSize={6.1} y={14.5} letterSpacing="-0.25" className={cls} />;
     case 'javascript':
-      return <FoldedDocBadge fill="#EAB308" foldFill="#CA8A04" label="JS" labelColor="#18181B" fontSize={6.6} className={cls} />;
+      return <FoldedDocBadge label="JS" fontSize={6.1} y={14.5} letterSpacing="-0.25" className={cls} />;
     case 'go':
-      return <FoldedDocBadge fill="#00ADD8" foldFill="#0284C7" label="GO" fontSize={6.3} className={cls} />;
+      return <FoldedDocBadge label="GO" fontSize={5.9} y={14.5} letterSpacing="-0.25" className={cls} />;
     case 'shell':
-      return <FoldedDocBadge fill="#15803D" foldFill="#166534" label="&gt;_" fontSize={6.8} className={cls} />;
+      return <FoldedDocBadge label="&gt;_" fontSize={6.2} y={14.3} letterSpacing="-0.2" className={cls} />;
     case 'code':
-      return <FoldedDocBadge fill="#4F46E5" foldFill="#3730A3" label="&lt;/&gt;" fontSize={5.8} className={cls} />;
+      return <FoldedDocBadge label="&lt;/&gt;" fontSize={5.4} y={14.3} letterSpacing="-0.35" className={cls} />;
     case 'archive':
-      return <FoldedDocBadge fill="#B45309" foldFill="#92400E" label="ZIP" fontSize={5.2} className={cls} />;
+      return <FoldedDocBadge label="ZIP" fontSize={4.9} y={14.2} letterSpacing="-0.2" className={cls} />;
     case 'binary':
-      return <FoldedDocBadge fill="#52525B" foldFill="#3F3F46" label="01" fontSize={6.8} className={cls} />;
+      return <FoldedDocBadge label="01" fontSize={6.2} y={14.5} letterSpacing="-0.2" className={cls} />;
     case 'text':
     default:
       return (
         <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className={cls}>
-          <path d="M4.5 2.25h7.25L16.5 7v10.25a1.25 1.25 0 0 1-1.25 1.25H4.75a1.25 1.25 0 0 1-1.25-1.25V3.5A1.25 1.25 0 0 1 4.75 2.25Z" fill="#64748B" />
-          <path d="M11.75 2.25V6a1 1 0 0 0 1 1h3.75l-4.75-4.75Z" fill="#475569" />
-          <path d="M6.4 10h7.2M6.4 12.6h7.2M6.4 15.2h4.8" stroke="#F1F5F9" strokeWidth="1.25" strokeLinecap="round" />
+          <path
+            d={FOLDED_PAGE_PATH}
+            fill="currentColor"
+            fillOpacity="0.06"
+            stroke="currentColor"
+            strokeOpacity="0.72"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
+          <path
+            d={FOLDED_CORNER_PATH}
+            fill="currentColor"
+            fillOpacity="0.18"
+            stroke="currentColor"
+            strokeOpacity="0.55"
+            strokeWidth="1"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M6.4 9.8h7.2M6.4 12.4h7.2M6.4 15h4.6"
+            stroke="currentColor"
+            strokeOpacity="0.82"
+            strokeWidth="1.25"
+            strokeLinecap="round"
+          />
         </svg>
       );
   }

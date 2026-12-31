@@ -1187,7 +1187,7 @@ export function ArtifactsLibraryClient({
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           {entry.is_dir ? (
-                            <Folder className="size-4 shrink-0 text-amber-500" aria-hidden="true" />
+                            <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                           ) : (
                             <FileTypeIcon filename={entry.name || entry.path} className="size-4 shrink-0" />
                           )}

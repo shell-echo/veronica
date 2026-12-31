@@ -276,6 +276,18 @@ test('ModelPresetSvg renders crisp inline SVGs for all 46 presets with zero exte
   assert.equal(/https?:\/\//i.test(iconSrc), false, 'ModelIcon.tsx must contain zero external URLs');
   assert.equal(/<script\b/i.test(iconSrc), false, 'ModelIcon.tsx must contain zero <script> tags');
   assert.equal(/\btransition-all\b/.test(iconSrc), false, 'ModelIcon.tsx must not use transition-all');
+  assert.equal(
+    /#[0-9a-fA-F]{3,8}\b/.test(iconSrc),
+    false,
+    'ModelIcon.tsx must contain zero hardcoded hex colors',
+  );
+  assert.equal(
+    /\b(?:text|fill|stroke|bg)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|slate|zinc)-/.test(
+      iconSrc,
+    ),
+    false,
+    'ModelIcon.tsx must contain zero chromatic or non-neutral Tailwind color classes',
+  );
   // Every preset key must be explicitly handled in ModelPresetSvg
   for (const key of BUILTIN_MODEL_ICON_KEYS) {
     assert.ok(
@@ -314,6 +326,10 @@ test('ModelPresetSvg renders crisp inline SVGs for all 46 presets with zero exte
       assert.ok(singleHtml.includes('aria-hidden="true"'), `${preset} SVG must be aria-hidden`);
       const scrubbed = singleHtml.replace(/xmlns="http:\/\/www\.w3\.org\/2000\/svg"/g, '');
       assert.equal(/https?:\/\/|data:|javascript:|<script|<image|<foreignObject/i.test(scrubbed), false, `${preset} SVG must not embed external URLs or scripts`);
+      assert.equal(/#[0-9a-fA-F]{3,8}\b/.test(singleHtml), false, `${preset} SVG must emit zero hardcoded hex colors`);
+      if (preset === 'deepseek' || preset === 'deepseek-reasoner' || preset === 'huggingface') {
+        assert.ok(singleHtml.includes('<mask '), `${preset} SVG must use transparent <mask> cutouts`);
+      }
 
       // Render twice together to ensure zero duplicate SVG <defs> IDs across multiple instances
       combinedNodes.push(

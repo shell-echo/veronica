@@ -331,9 +331,9 @@ export function SandboxFilesExplorer({
                 <ChevronRight className="size-3 shrink-0 text-muted-foreground" />
               )}
               {isOpen ? (
-                <FolderOpen className="size-3.5 shrink-0 text-amber-500" />
+                <FolderOpen className="size-3.5 shrink-0 text-foreground/75" />
               ) : (
-                <Folder className="size-3.5 shrink-0 text-amber-500/85" />
+                <Folder className="size-3.5 shrink-0 text-muted-foreground" />
               )}
               <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{entry.name}</span>
             </button>

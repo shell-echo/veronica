@@ -4,7 +4,7 @@
 
 Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高保真公众号排版预览、合规体检与一键复制导出微信公众号（服务号/订阅号）互动图文。
 
-本插件严格遵循**薄领域插件原则**，独立位于 `corePlugins` 与 `src/veronica/` 之外；所有通用流解析、CoW 状态归约、无脚本安全预览帧、本地矢量二维码编码、只读宿主联动与集中权限门禁均直接消费 Veronica 平台扩展底座（见 [PLATFORM_EXTENSION_FOUNDATION.md](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.md)）。
+本插件严格遵循**薄领域插件原则**，独立位于 `corePlugins` 与 `src/veronica/` 之外；所有通用流解析、CoW 状态归约、无脚本安全预览帧、本地矢量二维码编码、只读宿主联动与集中权限门禁均直接消费 Veronica 平台扩展底座（见 [PLATFORM_EXTENSION_FOUNDATION.zh-CN.md](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)）。
 
 ## 基本信息
 
@@ -42,7 +42,7 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 
 ## 启用方式与权限治理
 
-1. **构建期按需启用**：上游默认不注册该插件包；在构建或启动 `apps/web` 时设置 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article` 即可启用。未知或非法包名在解析阶段严格 fail-closed 抛错。
+1. **构建期按需启用**：上游默认不注册该插件包；在构建或启动 `apps/web` 时设置 `VITE_VERONICA_PLUGIN_PACKS=wechat-article`（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`）即可启用。未知或非法包名在解析阶段严格 fail-closed 抛错。
 2. **运行期权限判定**（见 [pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)）：
    - 当 `capabilityUiPolicy` 处于加载中、错误或结构非法状态时，技能、面板、渲染器与结构化流一律 fail-closed 隐藏。
    - 当 `capabilityUiPolicy.enforced === true` 时：技能 `skill.wechat.article` 须同时命中 `allowed_ui_skills` 与所属插件 `allowed_ui_extensions`；右栏面板 `wechat.live-studio` 须命中 `allowed_ui_extensions` 且在启用 RBAC 时具备 `agent:grant:read`；制品渲染器与结构化流语言须命中 `allowed_ui_extensions`。
@@ -90,9 +90,9 @@ Veronica Web Studio 官方可选垂直插件包，用于实时流式创作、高
 ```bash
 VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 pnpm test
 pnpm typecheck
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS= pnpm build
-VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm test
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
+VITE_VERONICA_PLUGIN_PACKS= pnpm build
+VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 VITE_VERONICA_PLUGIN_PACKS=wechat-article pnpm test
+VITE_VERONICA_PLUGIN_PACKS=wechat-article pnpm build
 ```
 
 在仓库根目录运行平台底座与插件文档同步门禁：
@@ -105,6 +105,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m unittest tests.integrat
 
 ## 相关文档
 
-- [Veronica 平台扩展底座能力台账](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.md)
-- [扩展开发 SDK 指南](../../../../docs/EXTENSION_SDK_GUIDE.md)
-- [平台底座需求准入与协同协议](../../../../docs/PLATFORM_REQUIREMENT_INTAKE.md)
+- [Veronica 平台扩展底座能力台账](../../../../docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)
+- [扩展开发 SDK 指南](../../../../docs/EXTENSION_SDK_GUIDE.zh-CN.md)
+- [官方可选插件包目录](../packs/README.zh-CN.md)
+- [平台底座需求准入与协同协议](../../../../docs/PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)

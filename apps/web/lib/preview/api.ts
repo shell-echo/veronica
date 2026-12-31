@@ -206,7 +206,7 @@ export async function resolvePreviewDescriptor(
   }
 }
 
-/** Poll an asynchronous preview conversion job (deliberately omits AbortSignal for Next.js 16 dev stability). */
+/** Poll an asynchronous preview conversion job (deliberately omits AbortSignal; caller guards stale responses). */
 export async function getPreviewJob(
   jobId: string,
 ): Promise<{ ok: true; job: PreviewJobDescriptor } | { ok: false; status: number; error: string }> {
@@ -319,7 +319,7 @@ export async function fetchOfficeEditModel(
   return { ok: true, data: res.data };
 }
 
-/** Fetch interactive PPTX presentation scene (deliberately omits AbortSignal for Next.js 16 dev stability). */
+/** Fetch interactive PPTX presentation scene (deliberately omits AbortSignal; caller guards stale responses). */
 export async function fetchPresentationScene(
   sceneUrl: string,
 ): Promise<{ ok: true; scene: PresentationScenePayload } | { ok: false; status: number; error: string }> {
@@ -634,7 +634,7 @@ export async function fetchSharedItemDescriptor(
   }
 }
 
-/** Short request helper: deliberately omits AbortSignal for Next.js 16 dev-mode stability. */
+/** Short request helper: deliberately omits AbortSignal; caller guards stale responses. */
 export async function fetchTextWindow(
   windowUrl: string,
   params: { mode?: 'head' | 'tail' | 'window'; offset?: number; limit?: number },

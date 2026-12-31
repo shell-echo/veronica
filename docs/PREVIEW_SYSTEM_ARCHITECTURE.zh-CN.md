@@ -32,11 +32,11 @@
 ```mermaid
 flowchart LR
     Browser["Browser / Web Studio"] -->|"Same-Origin Session + CSRF"| BFF["Studio BFF (/api/tenant/*)"]
-    Browser -.->|"Cross-Site HTTPS, Cookieless, MessageChannel v2"| Frame["Boundary 2: Cookieless Frame Site (/frame)"]
-    BFF -->|"Sig v2 (binds Range / If-Range / If-Match / Idempotency)"| Control["Boundary 1: Veronica Control Plane & PreviewService"]
+    Browser -.->|"Cross-Site HTTPS, Cookieless, MessageChannel v2"| Frame["Cookieless Frame Site (/frame)"]
+    BFF -->|"Sig v2 (binds Range / If-Range / If-Match / Idempotency)"| Control["Veronica Control Plane & PreviewService"]
     Control -->|"SSRF-Pinned + Logical Secret"| ObjStore["Object Storage / Cloud FS"]
     Control -->|"Encrypted Per-Generation Chunks"| Derived["Derived & Chunk Store"]
-    Control -->|"Sig v2 + Job/Digest Binding"| Worker["Boundary 3: Isolated Conversion Worker (No Egress)"]
+    Control -->|"Sig v2 + Job/Digest Binding"| Worker["Isolated Conversion Worker (No Egress)"]
 ```
 
 1. **边界一（Veronica 控制面与存储适配器）**：负责全部身份校验、策略评估、SSRF 防护（禁用重定向、禁用代理、IP 固定防 DNS 重绑定、恒久阻断 IMDS 元数据地址）、逻辑密钥解析、原生条件写/原子锁写与会话级加密擦除。
@@ -70,7 +70,7 @@ flowchart LR
 > **当前实现边界与验收诚实说明**：
 > 1. **多副本共享存储**：支持通过可选 Apache-2.0 `asyncpg` 适配器（[preview_postgres_store.py](../src/veronica/adapters/preview_postgres_store.py)）接入共享 PostgreSQL，覆盖策略/连接治理、会话擦除代际与密钥、分块索引、任务状态、加密描述符、幂等对账与跨副本 Range 租约；未注入 `VERONICA_POSTGRES_DSN` 时开启 `VERONICA_PREVIEW_REQUIRE_SHARED_PG=1` 将主动 fail-closed 拒启。
 > 2. **转换任务生命周期与主动取消**：支持同步与异步（`async: true`）转换模式；远程 Worker（[preview_worker_service.py](../src/veronica/preview_worker_service.py)）提供 Sig v2 鉴权的 `POST /internal/v1/jobs/<job_id>/cancel` 接口，在用户取消、保存覆盖失效或会话彻底擦除时主动回收子进程树。
-> 3. **部署镜像与实时联调**：独立 Boundary-3 转换镜像定义于 [Dockerfile.preview-worker](../deploy/docker/Dockerfile.preview-worker)（内置 `libreoffice-nogui`、`poppler-utils`、`ffmpeg` 与 `fonts-noto-cjk` 中文字体，子进程受 `RLIMIT_AS=1536 MiB` / `RLIMIT_NOFILE=512` 约束，并对 Poppler 亚像素舍入溢出自动执行精确像素钳制以消除 16:9 幻灯片边缘白线；macOS 本地开发支持隔离 PDFKit 降级）；端到端多副本联调脚本见 [verify_preview_stack_live.py](../tests/integration/verify_preview_stack_live.py)。
+> 3. **部署镜像与实时联调**：独立隔离转换 Worker 镜像定义于 [Dockerfile.preview-worker](../deploy/docker/Dockerfile.preview-worker)（内置 `libreoffice-nogui`、`poppler-utils`、`ffmpeg` 与 `fonts-noto-cjk` 中文字体，子进程受 `RLIMIT_AS=1536 MiB` / `RLIMIT_NOFILE=512` 约束，并对 Poppler 亚像素舍入溢出自动执行精确像素钳制以消除 16:9 幻灯片边缘白线；macOS 本地开发支持隔离 PDFKit 降级）；端到端多副本联调脚本见 [verify_preview_stack_live.py](../tests/integration/verify_preview_stack_live.py)。
 
 ## 6. 运维排障要点
 
@@ -97,22 +97,22 @@ flowchart LR
    - 独立只读分享页（`/share/[token]`）直接复用统一 `<PreviewHost />` 与独立跨站 Frame 沙箱，支持多格式分页/表格/媒体流式拖动播放。
    - **治理边界说明**：分享契约（`preview_share_contract.py` 与 `shareContract.ts`）当前作为应用与适配器边界的受控候选能力运行在已批准预览底座之上，默认策略全关（fail-closed）；正式上游 Blueprint/Contract 提升仍按仓库治理流程单独推进。
 
-## 八、Boundary-4 可插拔专业 Office 引擎与企业级全格式能力矩阵
+## 八、可插拔专业 Office 引擎与企业级全格式能力矩阵
 
-为在不引入重型核心依赖的前提下提供企业级 DOCX / XLSX / PPTX / ODT / ODS / ODP 高保真渲染、原生动效放映、电子表格公式与所见即所得编辑，Veronica 在 `PreviewService` 之外增加**可插拔 Boundary-4 专业 Office 引擎层**（[office_engine_boundary.py](../src/veronica/adapters/office_engine_boundary.py)）：
+为在不引入重型核心依赖的前提下提供企业级 DOCX / XLSX / PPTX / ODT / ODS / ODP 高保真渲染、原生动效放映、电子表格公式与所见即所得编辑，Veronica 在 `PreviewService` 之外增加**可插拔专业 Office 引擎层**（[office_engine_boundary.py](../src/veronica/adapters/office_engine_boundary.py)）：
 
 1. **三类标准引擎适配器（租户/应用级可配）**：
    - **`collabora_wopi`（标准 MS-WOPI Host）**：完整实现 `CheckFileInfo`、`GetFile`、`LOCK`、`GET_LOCK`、`REFRESH_LOCK`、`UNLOCK`、`UNLOCK_AND_RELOCK`、`PutFile` 与 `PutRelativeFile`，通过 Veronica 签发的单文件短期 `voff_...` Token（数据库仅存 SHA-256 哈希）鉴权，直接兼容 **Collabora Online（MPL-2.0 开源许可，推荐企业自托管默认选项）** 与 Microsoft 365 WOPI。
    - **`onlyoffice`（ONLYOFFICE Docs，AGPL-3.0 / 商业许可）**：纯标准库 HS256 JWT 签名会话配置（`view` / `edit` / `present`）与受验签且强制同源防 SSRF 校验的 Callback 写回。
    - **`wps_weboffice`（启动契约只读原型）**：依托 `LogicalSecretRegistry` 零硬编码凭据治理生成标准 WPS 签名启动链接；在完整文件回调写回链路落地与验收前，显式限定为只读原型（`maturity: prototype_launch_only`）。
 2. **可控降级与安全闭环**：
-   - 支持 `fallback_to_raster`（降级至 Boundary-3 LibreOffice + Poppler 高清逐页图）、`fallback_to_minimal`（纯 Python 安全解析，PPTX 优先提取 OOXML `ctrTitle`/`title` 标题占位符与演讲者备注）与 `fail_closed`（引擎不可用即显式拒绝预览，前端同步禁止切换降级分页视图）。
+   - 支持 `fallback_to_raster`（降级至独立隔离转换 Worker 的 LibreOffice + Poppler 高清逐页图）、`fallback_to_minimal`（纯 Python 安全解析，PPTX 优先提取 OOXML `ctrTitle`/`title` 标题占位符与演讲者备注）与 `fail_closed`（引擎不可用即显式拒绝预览，前端同步禁止切换降级分页视图）。
    - **会话最小权限与下载防绕过**：`view` / `present` 只读会话强制持久化 `can_edit = 0` 且禁止 WOPI 锁/写；跨协议令牌严格拒绝；当策略禁止下载原件（`allow_download = false`）时，仅在配置可信引擎通道密钥（`VERONICA_OFFICE_ENGINE_TRUSTED_SECRET`）并完成服务端通道校验时允许引擎拉取原件，杜绝浏览器凭令牌直接提取原始文件。
    - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；OOXML（`docx`/`pptx`/`xlsx`）与 ODF（`odt`/`odp`/`ods`）均具备纯标准库写入前全包内容安全扫描（阻断宏、脚本、事件监听器、加密归档、DDE/外链媒体、嵌入式对象、XXE 与未识别二进制成员）并支持开启在线编辑，而 `image`/`pdf`/`video`/`audio`/`binary` 始终保持严格只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + 写入前全字节内容安全扫描 + 原子幂等预约。
    - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
    - **会话擦除级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
 3. **统一 Office 编辑入口与 Veronica 原生极简视觉定制（`deploy/office/`）**：
-   - 前端对 Office 套件（`docx` / `pptx` / `xlsx` / `odt` / `odp` / `ods`）仅保留**单一「预览 / 编辑 / 放映」统一切换入口**（不强制自动全屏，无独立「快捷编辑」拆分）。启用 Boundary-4 Collabora Online 时，挂载 `deploy/office/` 主题资产（`veronica-collabora-theme.css`、`veronica-collabora-branding.js`、`veronica-collabora-fonts.conf` 与深色补全图标 `dark-icons/`），去除第三方品牌与红/绿/橙旧色头，对齐 Veronica Zinc 中性设计令牌与简体中文 `Noto Sans SC` 字体映射，并通过版本化主题目录名实现静态资源强缓存失效控制。
+   - 前端对 Office 套件（`docx` / `pptx` / `xlsx` / `odt` / `odp` / `ods`）仅保留**单一「预览 / 编辑 / 放映」统一切换入口**（不强制自动全屏，无独立「快捷编辑」拆分）。启用可插拔 Collabora Online Office 引擎时，挂载 `deploy/office/` 主题资产（`veronica-collabora-theme.css`、`veronica-collabora-branding.js`、`veronica-collabora-fonts.conf` 与深色补全图标 `dark-icons/`），去除第三方品牌与红/绿/橙旧色头，对齐 Veronica Zinc 中性设计令牌与简体中文 `Noto Sans SC` 字体映射，并通过版本化主题目录名实现静态资源强缓存失效控制。
    - **预览与编辑双模式原地深浅色同步**：切换 Studio 深浅色模式时通过源校验 `Veronica_SetTheme` PostMessage 在 Collabora 内部确定性切换主题，**零 iframe 重载**（完整保留未保存修改、撤销栈、活动工作表页签与滚动位置，并免疫历史 `localStorage` 偏好失步）；表格（`xlsx`/`ods`）在深色模式下自动切换为 `#141417` 深色网格画布、`#71717a` 清晰网格线与 `#18181b` 滚动条轨道，而文档与演示（`docx`/`odt`/`pptx`/`odp`）保持 WYSIWYG 纸张/幻灯片渲染并在外围绘制统一 16×16 棋盘格与四边对称页框；只读预览态自动隐藏闪烁文字光标，编辑态保持完整编辑体验与确定性保存/重连状态机（`officeSessionState.ts`）。
    - 在零外部依赖部署或仅允许另存的交付修订场景下，仍支持 Veronica 原生无损 OOXML 编辑视图（[office_ooxml_patch.py](../src/veronica/office_ooxml_patch.py)），与 WOPI 共享源级写互斥锁并强制校验 `If-Match` / `expected_version_token` / `X-Veronica-Idempotency-Key` 与双重写入前内容安全扫描。
 4. **统一前端全格式专业查看器与 16×16 网格画布（`PreviewHost` + `ProViewers` + `FileTypeIcon`）**：

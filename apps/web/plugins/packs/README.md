@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md"><strong>English</strong></a> · <a href="README.zh-CN.md">简体中文</a></p>
+
 # Official Optional Plugin Packs (`apps/web/plugins/packs/`)
 
 This directory registers **opt-in first-party vertical plugin packs** outside `corePlugins` (`apps/web/studio.config.ts`), keeping upstream default builds strictly domain-neutral while letting operators enable official vertical capabilities at build time.

@@ -98,7 +98,7 @@ const inflightLibraryThumbs = new Map<string, Promise<Blob | null>>();
 function fetchLibraryThumbBlob(url: string, mediaType: string, cacheKey: string): Promise<Blob | null> {
   const existing = inflightLibraryThumbs.get(cacheKey);
   if (existing) return existing;
-  // Never pass AbortSignal to window.fetch in Next.js 16 dev mode (avoids Runtime Error Overlay on StrictMode unmount).
+  // Never pass AbortSignal to window.fetch (avoids spurious AbortError noise on React StrictMode unmount/remount).
   const pending = fetch(url, {
     credentials: 'same-origin',
     redirect: 'error',

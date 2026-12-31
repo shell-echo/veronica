@@ -21,4 +21,4 @@ This directory is the **upgrade-safe downstream customization zone** for Veronic
 - [Business Development & Upgrade Guide](../../../docs/BUSINESS_DEVELOPMENT_GUIDE.md) — downstream branching, custom pages, and upstream rebase/merge SOP
 - [Extension SDK Guide](../../../docs/EXTENSION_SDK_GUIDE.md) ([简体中文](../../../docs/EXTENSION_SDK_GUIDE.zh-CN.md)) — `StudioPluginHost`, CAS documents, server actions, CoW streaming, and compiler-scoped scriptless HTML/SVG preview primitives
 - [Platform Extension Foundation](../../../docs/PLATFORM_EXTENSION_FOUNDATION.md) — platform extension capability ledger
-- [Official Optional Plugin Packs](../plugins/packs/README.md) — opt-in first-party packs controlled by `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`
+- [Official Optional Plugin Packs](../plugins/packs/README.md) — opt-in first-party packs controlled by `VITE_VERONICA_PLUGIN_PACKS` (legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback)

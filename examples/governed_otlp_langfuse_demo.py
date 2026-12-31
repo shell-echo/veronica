@@ -1,7 +1,7 @@
 """Self-contained zero-dependency OTLP & Langfuse v4 observability demo.
 
 Demonstrates Veronica's pure-stdlib internal tracing pipeline (`CAP-13`) with:
-1. Fail-closed default governance for external endpoints without an authoritative BP03R2 authorizer.
+1. Fail-closed default governance for external endpoints without an authoritative export authorizer.
 2. Full Langfuse v4 OTLP/HTTP JSON trace tree (`x-langfuse-ingestion-version: 4`, Basic Auth,
    parent/child causal spans with monotonic containment, token usage, catalog-allowlisted model)
    in `prod_zero_pii`.
@@ -358,7 +358,7 @@ def _emit_synthetic_trace(
 
 
 def run_offline_demo() -> None:
-    print('=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without BP03R2 Authorizer) ===')
+    print('=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without Export Authorizer) ===')
     saved_env = dict(os.environ)
     try:
         os.environ.clear()

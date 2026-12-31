@@ -1,4 +1,4 @@
-"""End-to-end governed Agent demo: Sig v2 + OpenAI SSE + BP03R1 budget circuit breaker + BP03R2 erasure.
+"""End-to-end governed Agent demo: Sig v2 + OpenAI SSE + token budget circuit breaker + cryptographic session erasure.
 
 Runs completely offline with Python 3.14+ standard library only (zero external packages).
 
@@ -172,7 +172,7 @@ def main() -> None:
             else:
                 raise RuntimeError('Veronica server did not become healthy')
 
-            print('=== 1. Tenant Admin (alice) issues BP03 Grant for Bob ===')
+            print('=== 1. Tenant Admin (alice) issues Agent Grant for Bob ===')
             status, body = call_api(
                 base_url,
                 'POST',
@@ -228,7 +228,7 @@ def main() -> None:
             print(f'HTTP {status}: {body}\n')
             assert status == 403
 
-            print('=== 4. Hard BP03R1 token budget circuit breaker fails closed (403) ===')
+            print('=== 4. Hard token budget circuit breaker fails closed (403) ===')
             status, body = call_api(
                 base_url,
                 'POST',
@@ -245,7 +245,7 @@ def main() -> None:
             print(f'HTTP {status}: {body}\n')
             assert status == 403
 
-            print('=== 5. Governed branching session + BP03R2 v2 cryptographic erasure ===')
+            print('=== 5. Governed branching session + v2 cryptographic erasure ===')
             status, _ = call_api(
                 base_url,
                 'POST',
@@ -286,7 +286,7 @@ def main() -> None:
             verify_doc = json.loads(verify_out)
             print(f'Offline verifier result: verified={verify_doc.get("verified")} tenant={verify_doc.get("tenant_id")}')
             assert verify_doc.get('verified') is True
-            print('\nDEMO_PASSED: Sig v2 + SSE + BP03R1 circuit breaker + BP03R2 erasure + offline audit verified.')
+            print('\nDEMO_PASSED: Sig v2 + SSE + budget circuit breaker + cryptographic erasure + offline audit verified.')
         finally:
             proc.terminate()
             try:

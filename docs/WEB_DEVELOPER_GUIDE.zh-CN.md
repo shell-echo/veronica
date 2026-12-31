@@ -126,13 +126,13 @@ flowchart LR
 
     subgraph Edge["受信任服务端边缘 (BFF + 隔离预览)"]
         BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/share, /api/handoff)"]
-        B2["边界 2 无 Cookie 隔离预览帧 (scripts/preview-server.ts)"]
+        B2["无 Cookie 隔离预览帧 (scripts/preview-server.ts)"]
     end
 
     subgraph Runtime["Veronica 核心与隔离执行边界"]
         CORE["Veronica Python ASGI 内核 (强制 Sig v2、无 CORS、零外部依赖)"]
         SBX["可组合沙箱与实时画面 (wss:// RFB/终端/WebRTC)"]
-        OFF["边界 4 原生 Office 套件 (Collabora / ONLYOFFICE WOPI)"]
+        OFF["可插拔原生 Office 套件 (Collabora / ONLYOFFICE WOPI)"]
     end
 
     APP -->|"HttpOnly Cookie + CSRF"| BFF
@@ -166,7 +166,7 @@ flowchart LR
   - `apps/web/server/standalone/` 与 `apps/web/server/api/`：零第三方运行时依赖的纯 Node 26 Web Fetch BFF（`cli.ts`、`router.ts`、`server.ts`、`runtimeConfig.ts`、`securityHeaders.ts`、`connectorChannel.ts`），统一托管 `/api/*`、`/healthz`、`/diagram-library` 与三套静态 SPA 产物。
   - `apps/web/sdk/index.ts`：纯 TS、零 React/Router 开发者出口，统一导出 `CAP-01`–`CAP-06`/`CAP-11`/`CAP-14`、流式续写工具、`uiCapabilityManifest`、`studioApi` 与 `runtimeConfigClient`。
   - `apps/web/components/ui/stability.tsx`：可复用的 `<ScrollViewport>`、`<PageCanvas>`、`<CardGrid>` 与 `<MetricValue>` 结构化防抖动组件。
-  - `apps/web/scripts/preview-server.ts`：现有边界 2 无 Cookie HTTPS `/frame` 服务。
+  - `apps/web/scripts/preview-server.ts`：现有无 Cookie HTTPS `/frame` 隔离预览服务。
   - `apps/web/spa/{studio,control-plane,public-surfaces}/` 与 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)：三套隔离 Vite 8 + React 19 + React Router 8 SPA 及可直接复制的极简自定义模板。
 - **规划中的后续分包与阶段 2 提案（路线图，尚未实施）**：
   - 将 `server/standalone`、`sdk`、`components/ui` 与 `preview-server` 进一步抽离为独立发布的 npm 工作区包（`@veronica/bff`、`@veronica/sdk`、`@veronica/ui`、`@veronica/preview-frame`）。
@@ -252,7 +252,7 @@ flowchart LR
 | `CAP-06` | `ready` | `ArtifactDelivery` + `liveDeliveries` 临时交付对账 | 未经权威对账的前端自维护下载列表 |
 | `CAP-07` | `ready` | 受治理扩展模块自描述 `manifest.json`（`description`、`input_schema`、`annotations`、`side_effect_level`） | MCP 与 Agent 侧两套不一致的工具 Schema |
 | `CAP-08` | `partial` | `VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`） | monkey-patch 内置技能发现逻辑 |
-| `CAP-09` | `ready` | 三边界 20 格式 `PreviewHost`、边界 2 `/frame`、边界 4 Office 套件、`/share/[token]` | 在 Studio 同源内联渲染不可信 HTML/SVG/Office |
+| `CAP-09` | `ready` | 多层隔离 20 格式 `PreviewHost`、无 Cookie 隔离 `/frame`、可插拔 Office 套件、`/share/[token]` | 在 Studio 同源内联渲染不可信 HTML/SVG/Office |
 | `CAP-10` | `partial` | 可组合沙箱能力槽（`coding`/`office`/`full`/`desktop`）、`ComputerLiveViewer`、接管租约 | 未经治理的命令执行或浏览器桥接 |
 | `CAP-11` | `ready` | 通过 `host.view.streamMode` 透出的 `stream_mode`（`incremental` \| `buffered_fallback` \| `unknown`） | 仅靠前端分片时间猜测流式状态 |
 | `CAP-12` | `planned` | 规划中的交互式视觉叠加层 / 页面契约面 | 未提交缺口提案即私自引入跨页面 DOM 叠加契约 |
@@ -305,9 +305,9 @@ flowchart LR
 
 ### 7.1 拓扑一：同源共置部署（推荐默认）
 
-单个 HTTPS 源站同时承载上层工作区（`/`）、控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），同时将边界 2 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
+单个 HTTPS 源站同时承载上层工作区（`/`）、控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），同时将无 Cookie 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
 
-- **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供边界 4 Collabora/ONLYOFFICE 与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及容器化 Docker Compose 开箱即用对齐。
+- **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供 Collabora/ONLYOFFICE 专业 Office 套件与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及容器化 Docker Compose 开箱即用对齐。
 - **必备安全响应头**（由 [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) 与 [csp.ts](../apps/web/lib/security/csp.ts) 在所有响应上强制下发，并在入口反代保持一致）：
   - 全局 `/*`：`X-Content-Type-Options: nosniff`、`X-Frame-Options: DENY`、`Referrer-Policy: strict-origin-when-cross-origin` 以及 CSP（`frame-ancestors 'none'`）。
   - 公开媒体交接 `/p/*`（及私有分享令牌页）：`Referrer-Policy: no-referrer`、`Cache-Control: no-store, private`、`X-Robots-Tag: noindex, nofollow`。
@@ -320,14 +320,14 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | `https://admin.corp.internal` | 仅限内网 VPN / mTLS | 控制平面（`dist/control-plane`）+ BFF | `BFF_ENABLE_PLATFORM_API=1`（启用 `/api/platform/*`，后端仍强制 `platform:*` RBAC）；独立 OIDC 回调 |
 | `https://app.corp.example` | 企业内网 / 客户侧边缘 | 定制上层应用（`dist/studio`）+ 公开页面（`dist/public-surfaces`）+ BFF | `BFF_ENABLE_PLATFORM_API=0`（在 BFF 边缘硬关闭 `/api/platform/*` 并返回 `403 platform-api-disabled`）；如需跳转控制平面通过显式 `CONTROL_PLANE_URL` 配置；独立 OIDC 回调 |
-| `https://preview.corp-sandbox.example` | 独立无 Cookie HTTPS 源站 | 边界 2 `scripts/preview-server.ts`（`/frame`、`/healthz`） | 设置 `STUDIO_ORIGIN=https://app.corp.example`；不共享 Cookie 或鉴权头 |
+| `https://preview.corp-sandbox.example` | 独立无 Cookie HTTPS 源站 | 隔离预览服务 `scripts/preview-server.ts`（`/frame`、`/healthz`） | 设置 `STUDIO_ORIGIN=https://app.corp.example`；不共享 Cookie 或鉴权头 |
 
 ### 7.3 跨源契约与多副本运维核查
 
 - **辅助通道精确源站绑定**：
   - 沙箱实时画面（`ComputerLiveViewer.tsx`）：浏览器持一次性 `connection_ticket` 直连沙箱 `wss://` 网关，应用源站必须精确列入 `[composable.live].allowed_origins`。
-  - 边界 4 Office 套件（`OfficeEngineFrame.tsx`）：应用源站必须与 `STUDIO_SITE_ORIGIN`、`VERONICA_OFFICE_POSTMESSAGE_ORIGIN` 及 Collabora `--o:net.frame_ancestors` 一致。
-  - 边界 2 隔离预览（`IsolatedPreview.tsx` + `lib/security/csp.ts` + `server/standalone/runtimeConfig.ts`）：在容器运行时设置 `VERONICA_ISOLATED_PREVIEW_ORIGIN` 即可生效（无需重构建镜像），独立 BFF 通过 `GET /api/config` 下发并自动对齐 CSP `frame-src`（旧变量 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` 与 `NEXT_PUBLIC_PREVIEW_ORIGIN` 仍保留低优先级向后兼容）。
+  - 专业 Office 套件（`OfficeEngineFrame.tsx`）：应用源站必须与 `STUDIO_SITE_ORIGIN`、`VERONICA_OFFICE_POSTMESSAGE_ORIGIN` 及 Collabora `--o:net.frame_ancestors` 一致。
+  - 无 Cookie 隔离预览（`IsolatedPreview.tsx` + `lib/security/csp.ts` + `server/standalone/runtimeConfig.ts`）：在容器运行时设置 `VERONICA_ISOLATED_PREVIEW_ORIGIN` 即可生效（无需重构建镜像），独立 BFF 通过 `GET /api/config` 下发并自动对齐 CSP `frame-src`（旧变量 `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` 与 `NEXT_PUBLIC_PREVIEW_ORIGIN` 仍保留低优先级向后兼容）。
 - **BFF 多副本扩展注意**：当前 `apps/web/server/` 中的会话吊销表（`server/auth/session.ts`）与公开分享/媒体交接限流器（`server/share/rateLimiter.ts`、`server/handoff/rateLimiter.ts`）为进程内内存实现；横向扩展多副本 BFF 前需启用粘性会话或接入共享 Redis/PostgreSQL 存储。
 
 ---

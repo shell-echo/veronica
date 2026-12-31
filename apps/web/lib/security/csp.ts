@@ -33,8 +33,8 @@ export function normalizeStrictOrigin(raw: string | undefined | null): string {
  * Resolve the configured isolated preview origin from environment variables.
  *
  * Precedence:
- * 1. `VERONICA_ISOLATED_PREVIEW_ORIGIN` (server/runtime override)
- * 2. `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` (canonical public env var)
+ * 1. `VERONICA_ISOLATED_PREVIEW_ORIGIN` (canonical runtime env var served via `/api/config`)
+ * 2. `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` (legacy fallback)
  * 3. `NEXT_PUBLIC_PREVIEW_ORIGIN` (legacy backward-compatible fallback)
  */
 export function resolveConfiguredIsolatedPreviewOrigin(

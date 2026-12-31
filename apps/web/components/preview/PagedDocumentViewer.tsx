@@ -1127,7 +1127,7 @@ export function ProDocumentReader({
     return () => window.clearInterval(id);
   }, [presenting, showNotes]);
 
-  // Fetch hardened OOXML Presentation Scene when available (no AbortSignal for Next.js 16 dev stability)
+  // Fetch hardened OOXML Presentation Scene when available (omits AbortSignal; sequence/scope guards discard stale responses)
   useEffect(() => {
     const sceneUrl = descriptor.presentation_scene_url;
     if (!isSlideDeck || !sceneUrl) {

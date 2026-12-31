@@ -710,7 +710,7 @@ describe('CAP-02 & CAP-04: Right-Pane Arbitration, Scoped Live Artifacts, Tool B
   });
 
   it('strips csrfToken from extension page sessionSummary and projects real /api/auth/session fields (P2-01)', () => {
-    // Matches the exact JSON shape returned by `apps/web/app/api/auth/session/route.ts`
+    // Matches the exact JSON shape returned by `apps/web/server/api/auth/session/route.ts`
     const summary = projectSessionSummaryForExtensionPage(
       {
         authenticated: true,

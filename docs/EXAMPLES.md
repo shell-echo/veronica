@@ -48,7 +48,7 @@ Source: [examples/governed_openai_sse_demo.py](../examples/governed_openai_sse_d
 Expected output highlights:
 
 ```text
-=== 1. Tenant Admin (alice) issues BP03 Grant for Bob ===
+=== 1. Tenant Admin (alice) issues Agent Grant for Bob ===
 HTTP 200: {"allowed_models": ["gpt-4o-mini"], "budget_token_limit": 120, ...}
 
 === 2. Bob runs governed OpenAI Chat Completions SSE stream ===
@@ -60,16 +60,16 @@ HTTP 200 (first 4 SSE lines):
 === 3. Model allowlist violation fails closed (403) ===
 HTTP 403: {"error": "agent-model-not-allowed:unapproved-model-xl"}
 
-=== 4. Hard BP03R1 token budget circuit breaker fails closed (403) ===
+=== 4. Hard token budget circuit breaker fails closed (403) ===
 HTTP 403: {"error": "agent-budget-exceeded"}
 
-=== 5. Governed branching session + BP03R2 v2 cryptographic erasure ===
+=== 5. Governed branching session + v2 cryptographic erasure ===
 HTTP 200: {"deletion_state": "deleted", "erasure_guarantee": "sqlite-secure-delete-and-wal-checkpoint", "erasure_proof_version": 2, ...}
 
 === 6. Read-only Auditor (carol) exports & offline-verifies Agent audit snapshot ===
 Offline verifier result: verified=True tenant=acme
 
-DEMO_PASSED: Sig v2 + SSE + BP03R1 circuit breaker + BP03R2 erasure + offline audit verified.
+DEMO_PASSED: Sig v2 + SSE + budget circuit breaker + cryptographic erasure + offline audit verified.
 ```
 
 ---
@@ -132,7 +132,7 @@ Source: [examples/governed_otlp_langfuse_demo.py](../examples/governed_otlp_lang
 Expected terminal output:
 
 ```text
-=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without BP03R2 Authorizer) ===
+=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without Export Authorizer) ===
   Verified fail-closed external runtime export: enabled=1 authorizer_configured=0 auth_denied_total=1 exported=0
 
 === 2. Offline Loopback Langfuse v4 Trace Tree (`prod_zero_pii`) ===

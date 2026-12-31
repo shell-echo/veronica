@@ -23,9 +23,8 @@ function formatByteSize(bytes: number): string {
 function fetchInlineImageBlob(url: string, mediaType: string, cacheKey: string): Promise<Blob | null> {
   const existing = inflightThumbFetches.get(cacheKey);
   if (existing) return existing;
-  // Do NOT pass an AbortSignal to window.fetch: Next.js 16 dev fetch instrumentation
-  // surfaces aborted fetch reasons into the Runtime Error Overlay on React StrictMode
-  // unmount/remount even when caught. Logical cancellation in the caller handles unmount cleanly.
+  // Do NOT pass an AbortSignal to window.fetch: avoids spurious aborted-fetch noise
+  // on React StrictMode unmount/remount. Logical cancellation in the caller handles unmount cleanly.
   const pending = fetch(url, {
     credentials: 'same-origin',
     redirect: 'error',

@@ -1,4 +1,4 @@
-"""Zero-CDN built-in Governed Operator & Agent Workbench UI (CT718).
+"""Zero-CDN built-in Governed Operator & Agent Workbench UI.
 
 Pure Python standard library static HTML/CSS/JS shell served at `GET /ui` over
 both the stdlib HTTP runtime (`tenant_runtime.py`) and the ASGI 3.0 adapter

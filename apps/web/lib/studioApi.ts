@@ -41,7 +41,7 @@ export interface ApiResult<T = Record<string, unknown>> {
 
 /**
  * Abort an `AbortController` safely with an explicit non-Error string reason so
- * Chromium / Next.js dev overlays never synthesize an uncaught `AbortError: signal is aborted without reason`.
+ * Chromium / dev overlays never synthesize an uncaught `AbortError: signal is aborted without reason`.
  */
 export function safeAbort(ctrl: AbortController | null | undefined): void {
   if (!ctrl || ctrl.signal.aborted) return;
@@ -96,10 +96,9 @@ export async function apiJson<T = Record<string, unknown>>(
   let res: Response;
   try {
     // Do NOT forward `options.signal` to `window.fetch` for short JSON RPCs:
-    // Next.js 16 dev-mode fetch instrumentation surfaces aborted fetch reasons
-    // into the Runtime Error Overlay on React 19 StrictMode unmount/remount even
-    // when caught. Logical cancellation via `options.signal.aborted` + caller
-    // sequence guards discards stale responses cleanly without triggering overlays.
+    // avoids spurious aborted-fetch noise on React 19 StrictMode unmount/remount.
+    // Logical cancellation via `options.signal.aborted` + caller sequence guards
+    // discards stale responses cleanly.
     res = await fetch(url, {
       method,
       headers,

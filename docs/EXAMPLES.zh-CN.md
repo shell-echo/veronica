@@ -48,7 +48,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_openai_s
 实测关键输出：
 
 ```text
-=== 1. Tenant Admin (alice) issues BP03 Grant for Bob ===
+=== 1. Tenant Admin (alice) issues Agent Grant for Bob ===
 HTTP 200: {"allowed_models": ["gpt-4o-mini"], "budget_token_limit": 120, ...}
 
 === 2. Bob runs governed OpenAI Chat Completions SSE stream ===
@@ -60,16 +60,16 @@ HTTP 200 (first 4 SSE lines):
 === 3. Model allowlist violation fails closed (403) ===
 HTTP 403: {"error": "agent-model-not-allowed:unapproved-model-xl"}
 
-=== 4. Hard BP03R1 token budget circuit breaker fails closed (403) ===
+=== 4. Hard token budget circuit breaker fails closed (403) ===
 HTTP 403: {"error": "agent-budget-exceeded"}
 
-=== 5. Governed branching session + BP03R2 v2 cryptographic erasure ===
+=== 5. Governed branching session + v2 cryptographic erasure ===
 HTTP 200: {"deletion_state": "deleted", "erasure_guarantee": "sqlite-secure-delete-and-wal-checkpoint", "erasure_proof_version": 2, ...}
 
 === 6. Read-only Auditor (carol) exports & offline-verifies Agent audit snapshot ===
 Offline verifier result: verified=True tenant=acme
 
-DEMO_PASSED: Sig v2 + SSE + BP03R1 circuit breaker + BP03R2 erasure + offline audit verified.
+DEMO_PASSED: Sig v2 + SSE + budget circuit breaker + cryptographic erasure + offline audit verified.
 ```
 
 ---
@@ -132,7 +132,7 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B examples/governed_otlp_lan
 预期终端输出：
 
 ```text
-=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without BP03R2 Authorizer) ===
+=== 1. Fail-Closed Default Governance (External Langfuse Cloud Without Export Authorizer) ===
   Verified fail-closed external runtime export: enabled=1 authorizer_configured=0 auth_denied_total=1 exported=0
 
 === 2. Offline Loopback Langfuse v4 Trace Tree (`prod_zero_pii`) ===
@@ -180,7 +180,7 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-官方可选插件包（`wechat-article`、`xiaohongshu-note`）在上游默认关闭，可通过构建期环境变量 `VITE_VERONICA_PLUGIN_PACKS` 按需启用（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`，详见 [官方可选插件包目录](../apps/web/plugins/packs/README.md)）。如需从零构建基于 Veronica BFF 契约的自定义 SPA，可直接复制 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md) 起步模板。完整的分层定制架构、多 SPA 解耦、BFF/SSE 线协议与上游升级 SOP，请参阅 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) 与 [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)。
+官方可选插件包（`wechat-article`、`xiaohongshu-note`）在上游默认关闭，可通过构建期环境变量 `VITE_VERONICA_PLUGIN_PACKS` 按需启用（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`，详见 [官方可选插件包目录](../apps/web/plugins/packs/README.zh-CN.md)）。如需从零构建基于 Veronica BFF 契约的自定义 SPA，可直接复制 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md) 起步模板。完整的分层定制架构、多 SPA 解耦、BFF/SSE 线协议与上游升级 SOP，请参阅 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) 与 [业务二次开发与升级规范](BUSINESS_DEVELOPMENT_GUIDE.md)。
 
 如需切换为企业 OIDC 单点登录（Okta、Entra ID、Keycloak、Google Workspace），直接通过环境变量启用即可，无需改代码：
 

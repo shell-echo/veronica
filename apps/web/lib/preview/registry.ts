@@ -173,7 +173,8 @@ function hasPermittedSaveAction(
  * - Share snapshots are strictly read-only.
  * - OOXML formats (`xlsx`, `docx`, `pptx`) require explicit server `office_patch.operations`
  *   matching the exact format plus at least one permitted save mode matching `allowed_actions`.
- * - ODF formats (`odt`, `odp`, `ods`) remain read-only (`false`).
+ * - ODF formats (`odt`, `odp`, `ods`) edit online via WOPI/ONLYOFFICE `office_session`;
+ *   native structured OOXML `office_patch` remains scoped to `docx`/`pptx`/`xlsx` (`false` here).
  * - Text-structured formats (`json`, `yaml`, `csv`, `tsv`) require `structured_or_source`
  *   edit mode plus at least one permitted save mode matching `allowed_actions`.
  */
@@ -202,7 +203,8 @@ export function resolveStructuredEditSupport(
     return hasPermittedSaveAction(descriptor, patch.save_modes);
   }
 
-  // ODF (`odt`, `odp`, `ods`) are strictly read-only until full ODF BP03R3 verification lands
+  // ODF online editing runs via WOPI/ONLYOFFICE `office_session`; native structured OOXML
+  // `office_patch` remains scoped to `docx`/`pptx`/`xlsx`.
   if (fmt === 'odt' || fmt === 'odp' || fmt === 'ods') {
     return false;
   }

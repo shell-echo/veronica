@@ -245,7 +245,7 @@ export interface StudioPlugin {
 export type ExtensionPageLayoutMode = 'default' | 'fullscreen-studio';
 
 export interface ExtensionPageDefinition {
-  /** Safe URL slug automatically mounted at `/ext/<slug>` without editing `apps/web/app/`. */
+  /** Safe URL slug automatically mounted at `/ext/<slug>` without editing `apps/web/spa/`. */
   slug: string;
   title: LocalizedText;
   description?: LocalizedText;

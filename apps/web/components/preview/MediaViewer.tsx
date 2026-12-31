@@ -677,7 +677,7 @@ export function ProMediaPlayer({
     const seq = ++probeSeqRef.current;
     const expectedScope = scopeKey;
     try {
-      // Deliberately omit AbortSignal on short request (Next.js 16 dev rule)
+      // Deliberately omit AbortSignal on short request; sequence/scope guards discard stale responses cleanly.
       const res = await fetch(src, {
         method: 'HEAD',
         credentials: 'same-origin',

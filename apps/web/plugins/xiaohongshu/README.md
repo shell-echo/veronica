@@ -33,7 +33,7 @@ This plugin is engineered as a **thin vertical domain shell** strictly outside `
 
 Official optional plugin packs are **disabled by default** in upstream Veronica builds.
 
-1. **Build-time opt-in**: set `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=xiaohongshu-note` (or combine with `wechat-article`: `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note`) when building or starting `apps/web`. Unknown or malformed pack tokens fail closed at startup/build time.
+1. **Build-time opt-in**: set `VITE_VERONICA_PLUGIN_PACKS=xiaohongshu-note` (or combine with `wechat-article`: `VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note`; legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback also supported) when building or starting `apps/web`. Unknown or malformed pack tokens fail closed at startup/build time.
 2. **Runtime authorization** ([pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)):
    - While `capabilityUiPolicy` is loading, errored, or malformed, all skills, panels, renderers, and structured streams fail closed.
    - When `capabilityUiPolicy.enforced === true`: skill `skill.xiaohongshu.note` requires both `allowed_ui_skills` and `allowed_ui_extensions`; panel `xiaohongshu.live-studio` requires `allowed_ui_extensions` plus RBAC `agent:grant:read` (when RBAC is enabled); artifact renderer and structured stream language require `allowed_ui_extensions`.
@@ -74,9 +74,9 @@ Run the automated test, typecheck, and dual-mode build checks from `apps/web/`:
 ```bash
 VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 pnpm test
 pnpm typecheck
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS= pnpm build
-VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm test
-NEXT_PUBLIC_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
+VITE_VERONICA_PLUGIN_PACKS= pnpm build
+VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1 VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm test
+VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
 ```
 
 Run the repository governance and README sync gate from the repository root:

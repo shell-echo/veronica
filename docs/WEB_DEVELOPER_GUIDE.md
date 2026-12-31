@@ -126,13 +126,13 @@ flowchart LR
 
     subgraph Edge["Trusted Server Edge (BFF + Isolated Preview)"]
         BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/share, /api/handoff)"]
-        B2["Boundary-2 Cookieless Preview Frame (scripts/preview-server.ts)"]
+        B2["Cookieless Isolated Preview Frame (scripts/preview-server.ts)"]
     end
 
     subgraph Runtime["Veronica Core & Execution Boundaries"]
         CORE["Veronica Python ASGI Core (Sig v2 enforced, zero CORS, zero external deps)"]
         SBX["Composable Sandbox & Live Viewer (wss:// RFB/Terminal/WebRTC)"]
-        OFF["Boundary-4 Office Studio (Collabora / ONLYOFFICE WOPI)"]
+        OFF["Pluggable Office Studio (Collabora / ONLYOFFICE WOPI)"]
     end
 
     APP -->|"HttpOnly Cookie + CSRF"| BFF
@@ -166,7 +166,7 @@ Control Plane, Upper-Layer Workspace, and Public Surfaces are now **independentl
   - `apps/web/server/standalone/` + `apps/web/server/api/`: Zero-external-dep Node 26 Web Fetch BFF (`cli.ts`, `router.ts`, `server.ts`, `runtimeConfig.ts`, `securityHeaders.ts`, `connectorChannel.ts`), serving `/api/*`, `/healthz`, `/diagram-library`, and all 3 static SPA bundles.
   - `apps/web/sdk/index.ts`: Pure-TS, zero-React/zero-Router developer barrel exporting `CAP-01`–`CAP-06`/`CAP-11`/`CAP-14`, streaming continuation helpers, `uiCapabilityManifest`, `studioApi`, and `runtimeConfigClient`.
   - `apps/web/components/ui/stability.tsx`: Reusable `<ScrollViewport>`, `<PageCanvas>`, `<CardGrid>`, and `<MetricValue>` structural layout-stability primitives.
-  - `apps/web/scripts/preview-server.ts`: Existing Boundary-2 cookieless HTTPS `/frame` server.
+  - `apps/web/scripts/preview-server.ts`: Existing cookieless HTTPS `/frame` isolated preview server.
   - `apps/web/spa/{studio,control-plane,public-surfaces}/` and [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md): Three isolated Vite 8 + React 19 + React Router 8 SPAs plus a copyable minimal custom starter.
 - **Planned Future Packaging & Stage-2 Intake (Roadmap — Not Yet Implemented)**:
   - Extracting internal `server/standalone`, `sdk`, `components/ui`, and `preview-server` modules into independently published workspace packages (`@veronica/bff`, `@veronica/sdk`, `@veronica/ui`, `@veronica/preview-frame`).
@@ -252,7 +252,7 @@ Per [AGENTS.md](../AGENTS.md) and [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQU
 | `CAP-06` | `ready` | `ArtifactDelivery` + `liveDeliveries` provisional reconciliation | Unreconciled client-only download lists |
 | `CAP-07` | `ready` | Governed extension module self-describing `manifest.json` (`description`, `input_schema`, `annotations`, `side_effect_level`) | Divergent MCP vs. Agent tool schemas |
 | `CAP-08` | `partial` | `VERONICA_EXTRA_SKILLS_DIR` + `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` (`ext.<ns>.<name>`) | Monkey-patching built-in skill discovery |
-| `CAP-09` | `ready` | 3-boundary 20-format `PreviewHost`, Boundary-2 `/frame`, Boundary-4 Office Studio, `/share/[token]` | Rendering untrusted HTML/SVG/Office inline on the Studio origin |
+| `CAP-09` | `ready` | Multi-tier 20-format `PreviewHost`, isolated cookieless `/frame`, pluggable Office Studio, `/share/[token]` | Rendering untrusted HTML/SVG/Office inline on the Studio origin |
 | `CAP-10` | `partial` | Composable sandbox slots (`coding`/`office`/`full`/`desktop`), `ComputerLiveViewer`, takeover leases | Unaudited exec/browser bridges |
 | `CAP-11` | `ready` | `stream_mode` (`incremental` \| `buffered_fallback` \| `unknown`) via `host.view.streamMode` | Guessing streaming fidelity from client chunk timings |
 | `CAP-12` | `planned` | Deferred interactive visual overlay / page contract surface | Private cross-page DOM overlay contracts without a gap proposal |
@@ -305,9 +305,9 @@ Auditing `apps/web/` exposed a recurring class of horizontal jumps and CLS flash
 
 ### 7.1 Topology 1: Co-Hosted Same-Origin (Recommended Default)
 
-A single HTTPS origin serves the Upper-Layer Workspace (`/`), Control Plane (`/admin`), Public Surfaces (`/share/*`, `/p/*`), and BFF (`/api/*`), while Boundary-2 Isolated Preview (`scripts/preview-server.ts`) runs on a **separate cross-site HTTPS origin** (never under the Studio cookie domain):
+A single HTTPS origin serves the Upper-Layer Workspace (`/`), Control Plane (`/admin`), Public Surfaces (`/share/*`, `/p/*`), and BFF (`/api/*`), while the isolated preview service (`scripts/preview-server.ts`) runs on a **separate cross-site HTTPS origin** (never under the Studio cookie domain):
 
-- **Strengths**: Zero CORS overhead, single OIDC client/callback (`OIDC_REDIRECT_URI`), single `STUDIO_SITE_ORIGIN` for Boundary-4 Collabora/ONLYOFFICE and Sandbox Live Viewer `[composable.live].allowed_origins`, and seamless local `pnpm bootstrap` / containerized Docker Compose startup.
+- **Strengths**: Zero CORS overhead, single OIDC client/callback (`OIDC_REDIRECT_URI`), single `STUDIO_SITE_ORIGIN` for Collabora/ONLYOFFICE Office Studio and Sandbox Live Viewer `[composable.live].allowed_origins`, and seamless local `pnpm bootstrap` / containerized Docker Compose startup.
 - **Security Headers** (enforced on every response by [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) and [csp.ts](../apps/web/lib/security/csp.ts), and preserved across reverse proxies):
   - Global `/*`: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and CSP (`frame-ancestors 'none'`).
   - Public handoff `/p/*` (and `/share/*` private tokens): `Referrer-Policy: no-referrer`, `Cache-Control: no-store, private`, `X-Robots-Tag: noindex, nofollow`.
@@ -320,14 +320,14 @@ Enterprise deployments that must isolate `/admin` from public internet traffic �
 | :--- | :--- | :--- | :--- |
 | `https://admin.corp.internal` | Private VPN / mTLS only | Control Plane (`dist/control-plane`) + BFF | `BFF_ENABLE_PLATFORM_API=1` (platform routes `/api/platform/*` enabled; `platform:*` RBAC still enforced by Veronica); own OIDC redirect URI |
 | `https://app.corp.example` | Corporate / Customer edge | Customized Upper-Layer App (`dist/studio`) + Public Surfaces (`dist/public-surfaces`) + BFF | `BFF_ENABLE_PLATFORM_API=0` (`/api/platform/*` hard-blocked with `403 platform-api-disabled` at BFF edge); explicit `CONTROL_PLANE_URL` link (if shown); own OIDC redirect URI |
-| `https://preview.corp-sandbox.example` | Isolated cookieless HTTPS origin | Boundary-2 `scripts/preview-server.ts` (`/frame`, `/healthz`) | `STUDIO_ORIGIN=https://app.corp.example`; zero shared cookies or auth headers |
+| `https://preview.corp-sandbox.example` | Isolated cookieless HTTPS origin | Isolated preview server `scripts/preview-server.ts` (`/frame`, `/healthz`) | `STUDIO_ORIGIN=https://app.corp.example`; zero shared cookies or auth headers |
 
 ### 7.3 Cross-Origin & Operational Checklist
 
 - **Exact origin matching across auxiliary channels**:
   - Sandbox Live Viewer (`ComputerLiveViewer.tsx`): Browser connects directly via `wss://` with a single-use `connection_ticket`; the App origin must match `[composable.live].allowed_origins`.
-  - Boundary-4 Office Studio (`OfficeEngineFrame.tsx`): App origin must match `STUDIO_SITE_ORIGIN`, `VERONICA_OFFICE_POSTMESSAGE_ORIGIN`, and Collabora `--o:net.frame_ancestors`.
-  - Boundary-2 Isolated Preview (`IsolatedPreview.tsx` + `lib/security/csp.ts` + `server/standalone/runtimeConfig.ts`): Configure `VERONICA_ISOLATED_PREVIEW_ORIGIN` at container runtime (zero image rebuilds required); the standalone BFF serves it via `GET /api/config` and aligns CSP `frame-src` automatically (legacy `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` and `NEXT_PUBLIC_PREVIEW_ORIGIN` remain supported as lower-precedence fallbacks).
+  - Pluggable Office Studio (`OfficeEngineFrame.tsx`): App origin must match `STUDIO_SITE_ORIGIN`, `VERONICA_OFFICE_POSTMESSAGE_ORIGIN`, and Collabora `--o:net.frame_ancestors`.
+  - Isolated Preview (`IsolatedPreview.tsx` + `lib/security/csp.ts` + `server/standalone/runtimeConfig.ts`): Configure `VERONICA_ISOLATED_PREVIEW_ORIGIN` at container runtime (zero image rebuilds required); the standalone BFF serves it via `GET /api/config` and aligns CSP `frame-src` automatically (legacy `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` and `NEXT_PUBLIC_PREVIEW_ORIGIN` remain supported as lower-precedence fallbacks).
 - **Multi-replica BFF scaling note**: In the current `apps/web/server/` implementation, the session revocation map (`server/auth/session.ts`) and public share/handoff rate limiters (`server/share/rateLimiter.ts`, `server/handoff/rateLimiter.ts`) are process-local in-memory structures. Multi-replica BFF deployments require sticky sessions or plugging in a shared Redis/PostgreSQL backing store before scaling horizontally.
 
 ---

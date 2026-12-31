@@ -408,7 +408,7 @@ describe('Wave 2 StudioPluginHost Scoped Mutation Clients (CAP-02 / CAP-03)', ()
   });
 });
 
-describe('Wave 2 Public Handoff BFF Pattern & Next.js Header Guards', () => {
+describe('Wave 2 Public Handoff BFF Pattern & Standalone BFF Header Guards', () => {
   it('strictly validates handoff tokens, media caps, and PNG/JPEG slot filenames', () => {
     assert.equal(HANDOFF_TOKEN_RE.test('vhnd_' + 'a'.repeat(43)), true);
     assert.equal(HANDOFF_TOKEN_RE.test('vshr_' + 'a'.repeat(43)), false);

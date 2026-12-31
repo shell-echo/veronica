@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import {
+  BookOpen,
   Layers2,
   ShieldAlert,
   ShieldCheck,
@@ -12,6 +13,7 @@ import {
   useShellConfig,
   type SpaAppId,
 } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { resolveCatalogLocalizedText } from '@/lib/i18n/catalogLabels';
@@ -41,7 +43,9 @@ export function SidebarSecondaryNav({
   className,
 }: SidebarSecondaryNavProps) {
   const { t, locale } = useI18n();
-  const { navigation, platformApiEnabled } = useShellConfig();
+  const { navigation, platformApiEnabled, tenantConsoleUrl } = useShellConfig();
+  const showWorkspaceDevDocs = scope === 'workspace' && canAccessTenantConsole(sessionInfo);
+  const devDocsHref = `${tenantConsoleUrl.replace(/\/$/, '')}/api-docs?view=guide`;
 
   const allPerms = new Set([
     ...(sessionInfo.tenantPermissions ?? []),
@@ -101,6 +105,22 @@ export function SidebarSecondaryNav({
             </SidebarMenuItem>
           );
         })}
+
+        {showWorkspaceDevDocs && (
+          <SidebarMenuItem>
+            <SidebarMenuButton asChild size="sm" className="text-muted-foreground hover:text-sidebar-foreground">
+              <a
+                href={devDocsHref}
+                data-testid="workspace-sidebar-dev-docs"
+                onPointerEnter={() => prefetchSpaPlane(devDocsHref)}
+                onFocus={() => prefetchSpaPlane(devDocsHref)}
+              >
+                <BookOpen className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{t('tenant.tab.apiDocs')}</span>
+              </a>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        )}
 
         <SidebarMenuItem>
           <Popover>

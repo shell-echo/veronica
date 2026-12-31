@@ -156,6 +156,19 @@ test('ApiReferencePanel.tsx enforces strict architecture, monochrome styling, ze
   assert.ok(adminSrc.includes("'platform-api-docs': '/api-docs'"), 'AdminConsoleClient must preserve /api-docs route');
   assert.ok(tenantSrc.includes('urlSearch={location.search}'), 'TenantConsoleClient must pass location.search to ApiReferencePanel');
   assert.ok(adminSrc.includes('urlSearch={location.search}'), 'AdminConsoleClient must pass location.search to ApiReferencePanel');
+
+  const secondaryNavSrc = fs.readFileSync(
+    path.join(webRoot, 'components/navigation/SidebarSecondaryNav.tsx'),
+    'utf8',
+  );
+  assert.ok(
+    secondaryNavSrc.includes("scope === 'workspace' && canAccessTenantConsole(sessionInfo)"),
+    'SidebarSecondaryNav must role-gate Workspace Developer Docs link to tenant/platform admins',
+  );
+  assert.ok(
+    secondaryNavSrc.includes('/api-docs?view=guide') && secondaryNavSrc.includes('prefetchSpaPlane(devDocsHref)'),
+    'SidebarSecondaryNav must link to /api-docs?view=guide with hover prefetch',
+  );
 });
 
 test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, snippets) and SSR render cleanly', async () => {

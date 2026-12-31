@@ -163,7 +163,7 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
     _r('/v1/tenants/{tenant_id}/workorders/{work_order_id}/observation', 'GET', 'Inspect work-order observation projection', 'workorders'),
     _r('/v1/tenants/{tenant_id}/workorders/{work_order_id}/audit', 'GET', 'Export tamper-evident per-work-order audit snapshot', 'workorders'),
 
-    # ── 3. Governed Modules (B08) ──
+    # ── 3. Governed Modules ──
     _r('/v1/tenants/{tenant_id}/modules', 'GET', 'List admitted tenant governed modules', 'modules'),
     _r('/v1/tenants/{tenant_id}/modules/audit', 'GET', 'Export tamper-evident per-tenant module audit snapshot', 'modules'),
     _r('/v1/tenants/{tenant_id}/modules/{module_id}/{action}', 'POST', 'Admit, invoke, deprecate, or revoke a governed module', 'modules', request_body_schema='ModuleActionRequest', request_body_required=False),
@@ -189,14 +189,14 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
 
     # ── 6. Governed Agent Grants, Turns, Sessions, Context, Plan, Uploads, Artifacts ──
     _r('/v1/tenants/{tenant_id}/agent/grants', 'GET', 'List caller agent grants', 'agent'),
-    _r('/v1/tenants/{tenant_id}/agent/grants', 'POST', 'Issue a BP03 agent grant', 'agent', request_body_schema='IssueAgentGrantRequest'),
+    _r('/v1/tenants/{tenant_id}/agent/grants', 'POST', 'Issue an agent grant', 'agent', request_body_schema='IssueAgentGrantRequest'),
     _r('/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke', 'POST', 'Revoke an agent grant and cascade-revoke dependent leases', 'agent', request_body_schema='EmptyObjectRequest', request_body_required=False),
     _r('/v1/tenants/{tenant_id}/agent/turns', 'POST', 'Execute a single governed agent LLM turn', 'agent', request_body_schema='AgentTurnRequest'),
     _r('/v1/tenants/{tenant_id}/agent/tool-turns', 'POST', 'Execute a governed multi-step agent tool-calling loop', 'agent', request_body_schema='AgentToolTurnRequest'),
     _r('/v1/tenants/{tenant_id}/agent/sessions', 'GET', 'List caller agent sessions', 'agent'),
     _r('/v1/tenants/{tenant_id}/agent/sessions', 'POST', 'Create an agent session bound to a grant', 'agent', request_body_schema='CreateAgentSessionRequest'),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'GET', 'Get agent session detail and history', 'agent'),
-    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'DELETE', 'Erase agent session (BP03R2 tombstone + cascade teardown)', 'agent', request_body_schema='DeleteAgentSessionRequest', request_body_required=False, response_profile='tenant_delete'),
+    _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}', 'DELETE', 'Erase agent session (cryptographic tombstone + cascade teardown)', 'agent', request_body_schema='DeleteAgentSessionRequest', request_body_required=False, response_profile='tenant_delete'),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns', 'POST', 'Execute an agent session turn (JSON or SSE when stream=true)', 'agent', request_body_schema='AgentSessionTurnRequest', response_profile='tenant_stream'),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/turns/stream', 'POST', 'Stream an agent session turn over Server-Sent Events (SSE)', 'agent', request_body_schema='AgentSessionTurnRequest', response_profile='tenant_stream', streaming=True),
     _r('/v1/tenants/{tenant_id}/agent/sessions/{session_id}/tree', 'GET', 'Inspect branching session entry tree', 'agent'),
@@ -377,8 +377,8 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
     _r('/v1/tenants/{tenant_id}/preview/descriptors/{representation_id}/annotations/{annotation_id}', 'DELETE', 'Delete a document annotation', 'annotations', request_body_schema='EmptyObjectRequest', request_body_required=False, response_profile='tenant_delete', delegated_router='preview'),
     _r('/v1/tenants/{tenant_id}/preview/jobs/{job_id}', 'GET', 'Get async preview conversion job status', 'preview', delegated_router='preview'),
     _r('/v1/tenants/{tenant_id}/preview/jobs/{job_id}/cancel', 'POST', 'Cancel an in-flight preview conversion job', 'preview', request_body_schema='EmptyObjectRequest', request_body_required=False, delegated_router='preview'),
-    _r('/v1/tenants/{tenant_id}/preview/sessions/{session_id}/erase', 'POST', 'Trigger BP03R2 cryptographic erasure for session previews', 'preview', request_body_schema='EmptyObjectRequest', request_body_required=False, delegated_router='preview'),
-    _r('/v1/tenants/{tenant_id}/preview/erasure/{scope_id}', 'GET', 'Inspect BP03R2 erasure verification status for scope', 'preview', delegated_router='preview'),
+    _r('/v1/tenants/{tenant_id}/preview/sessions/{session_id}/erase', 'POST', 'Trigger cryptographic erasure for session previews', 'preview', request_body_schema='EmptyObjectRequest', request_body_required=False, delegated_router='preview'),
+    _r('/v1/tenants/{tenant_id}/preview/erasure/{scope_id}', 'GET', 'Inspect erasure verification status for scope', 'preview', delegated_router='preview'),
 
     # ── 12. Preview External Shares (Tenant Management) ──
     _r('/v1/tenants/{tenant_id}/preview/shares', 'GET', 'List tenant external share grants', 'shares', delegated_router='preview'),
@@ -435,10 +435,10 @@ TENANT_HTTP_ROUTES: Tuple[RouteSpec, ...] = (
     _r('/v1/platform/tenants/{tenant_id}/rbac/policy', 'PUT', 'Update tenant-tier dynamic RBAC policy with atomic platform admin verification', 'platform', auth_tier='platform', request_body_schema='RbacPolicyUpdateRequest', delegated_router='platform'),
     _r('/v1/platform/tenants/{tenant_id}/capabilities/entitlements', 'GET', 'Get platform-governed tenant capability entitlements', 'platform', auth_tier='platform', delegated_router='platform'),
     _r('/v1/platform/tenants/{tenant_id}/capabilities/entitlements', 'PUT', 'Update platform-governed tenant capability entitlements', 'platform', auth_tier='platform', request_body_schema='TenantCapabilityEntitlementRequest', delegated_router='platform'),
-    _r('/v1/platform/tenants/{tenant_id}/budget/reservations', 'GET', 'List tenant BP03R1 budget reservations', 'platform', auth_tier='platform', delegated_router='platform'),
+    _r('/v1/platform/tenants/{tenant_id}/budget/reservations', 'GET', 'List tenant budget reservations', 'platform', auth_tier='platform', delegated_router='platform'),
     _r('/v1/platform/tenants/{tenant_id}/budget/grants/{grant_id}/freeze', 'POST', 'Freeze or unfreeze a tenant agent grant budget', 'platform', auth_tier='platform', request_body_schema='GrantFreezeRequest', delegated_router='platform'),
     _r('/v1/platform/tenants/{tenant_id}/budget/reservations/{turn_id}/reconcile', 'POST', 'Reconcile an unresolved budget reservation', 'platform', auth_tier='platform', request_body_schema='BudgetReconcileRequest', delegated_router='platform'),
-    _r('/v1/platform/tenants/{tenant_id}/sessions/{session_id}', 'DELETE', 'Platform-initiated BP03R2 session erasure', 'platform', auth_tier='platform', request_body_schema='DeleteAgentSessionRequest', request_body_required=False, delegated_router='platform'),
+    _r('/v1/platform/tenants/{tenant_id}/sessions/{session_id}', 'DELETE', 'Platform-initiated session erasure', 'platform', auth_tier='platform', request_body_schema='DeleteAgentSessionRequest', request_body_required=False, delegated_router='platform'),
     _r('/v1/platform/audit', 'GET', 'List hash-chained platform control-plane audit events', 'platform', auth_tier='platform', delegated_router='platform'),
     _r('/v1/platform/providers', 'GET', 'List configured LLM model providers', 'platform', auth_tier='platform', delegated_router='platform'),
     _r('/v1/platform/providers', 'POST', 'Register a new LLM model provider', 'platform', auth_tier='platform', request_body_schema='CreateModelProviderRequest', delegated_router='platform'),

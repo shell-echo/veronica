@@ -120,7 +120,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
       <div className="mx-auto max-w-lg space-y-4">
         <header className="flex items-center justify-between border-b border-zinc-800 pb-3">
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-wider text-sky-400">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-400">
               Veronica Media Handoff
             </p>
             <h1 className="text-base font-semibold text-zinc-50">
@@ -129,7 +129,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
           </div>
           {data && (
             <span className="inline-flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 font-mono text-xs text-zinc-300 tabular-nums">
-              <Clock className="size-3.5 text-sky-400" />
+              <Clock className="size-3.5 text-zinc-400" />
               {formatCountdown(data.expires_at, nowMs)}
             </span>
           )}
@@ -137,7 +137,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
 
         {loading && (
           <div className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 text-sm text-zinc-300">
-            <Loader2 className="size-4 animate-spin text-sky-400" />
+            <Loader2 className="size-4 animate-spin text-zinc-300" />
             Loading handoff package...
           </div>
         )}
@@ -176,7 +176,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
             <section className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ImageIcon className="size-4 text-sky-400" />
+                  <ImageIcon className="size-4 text-zinc-300" />
                   <span className="text-sm font-medium text-zinc-100 tabular-nums">
                     Media Assets ({data.slots.length})
                   </span>
@@ -185,7 +185,7 @@ export function PublicHandoffClient({ token }: { token: string }) {
                   type="button"
                   onClick={handlePrepare}
                   disabled={preparing || data.remaining_prepares <= 0}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-950 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {preparing && <Loader2 className="size-3.5 animate-spin" />}
                   {media.length > 0 ? 'Refresh Media Links' : 'Prepare Media'}

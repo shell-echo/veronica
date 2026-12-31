@@ -248,9 +248,13 @@ class OpenApiExportCliTests(unittest.TestCase):
         self.assertEqual(maturity['r36_49_formal_status'], 'not_executed')
         self.assertEqual(maturity['original_parents_open'], 8600)
 
-        # Zero local paths, credentials, or PII in exported OpenAPI schema
+        # Zero local paths, credentials, internal milestone jargon, or PII in exported OpenAPI schema
         self.assertIsNone(_LOCAL_ABS_PATH_RE.search(raw))
         self.assertIsNone(_EMAIL_PII_RE.search(raw))
+        self.assertIsNone(
+            re.search(r'\b(?:BP\d+\w*|AP\d+\w*|B0\d+\w*|Option A\d+|ap00)\b', raw, re.IGNORECASE),
+            msg='Exported OpenAPI specification must remain human-readable without internal milestone codes',
+        )
         for pat in _SECRET_LEAK_PATTERNS:
             self.assertIsNone(pat.search(raw))
 

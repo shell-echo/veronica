@@ -34,7 +34,7 @@
 
 | 端点 | 方法 | 用途 |
 | :--- | :--- | :--- |
-| `/api/config` | `GET` | 读取非敏感运行时配置（`controlPlaneUrl`、`platformApiEnabled`、`isolatedPreviewOrigin`） |
+| `/api/config` | `GET` | 读取非敏感运行时配置（`tenantConsoleUrl`、`controlPlaneUrl`、`platformApiEnabled`、`isolatedPreviewOrigin`） |
 | `/api/auth/session` | `GET` | 查询登录状态、当前认证提供方/本地角色、`csrfToken` 与 BFF 健康状态 |
 | `/api/auth/login` | `POST` | 本地开发模式角色登录（OIDC 模式跳转 `/api/auth/oidc/start`） |
 | `/api/auth/logout` | `POST` | 吊销当前 BFF 会话（需携带 `X-Studio-Csrf-Token`） |

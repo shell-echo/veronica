@@ -223,7 +223,7 @@ export function PublicShareViewer({ token }: { token: string }) {
           className="w-full max-w-md space-y-4 rounded-2xl border bg-card p-6 shadow-sm"
         >
           <div className="flex items-center gap-2.5">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600 dark:text-violet-400">
+            <div className="flex size-10 items-center justify-center rounded-xl border border-border/70 bg-muted/60 text-foreground/80">
               <KeyRound className="size-5" />
             </div>
             <div className="min-w-0">
@@ -260,13 +260,13 @@ export function PublicShareViewer({ token }: { token: string }) {
       {/* Standalone Zero-Tenant-Chrome Header */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card/80 px-4 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-muted/60 text-foreground/80">
             <Share2 className="size-4" />
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="truncate text-sm font-semibold">{view.title}</h1>
-              <Badge variant="outline" className="h-4 gap-1 border-violet-500/40 bg-violet-500/10 px-1.5 text-[10px] font-normal text-violet-700 dark:text-violet-300">
+              <Badge variant="outline" className="h-4 gap-1 border-border/80 bg-muted/40 px-1.5 text-[10px] font-normal text-muted-foreground">
                 <ShieldCheck className="size-2.5" />
                 {zh ? '受控只读快照' : 'Read-Only Snapshot'}
               </Badge>

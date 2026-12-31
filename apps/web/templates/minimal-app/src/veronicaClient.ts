@@ -1,6 +1,7 @@
 export interface RuntimeConfig {
   isolatedPreviewOrigin: string;
   allowSandboxedHtmlInteraction: boolean;
+  tenantConsoleUrl?: string;
   controlPlaneUrl: string;
   platformApiEnabled: boolean;
 }

@@ -56,7 +56,7 @@ export const DEFAULT_SHELL_BRANDING: ShellBrandingConfig = {
 
 export const TENANT_CONSOLE_BRANDING: ShellBrandingConfig = {
   productName: 'Veronica Tenant',
-  tagline: 'Tenant Agent Grants, Modules, Capabilities, Sandboxes, Preview & Developer API Reference',
+  tagline: 'Tenant Agent Grants, Modules, Capabilities, Sandboxes, Preview & Developer Docs',
   logoText: 'V',
   logoImageUrl: resolveSpaBaseAssetUrl('logo.png'),
 };

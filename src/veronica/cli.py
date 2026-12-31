@@ -1985,7 +1985,11 @@ def main(argv=None) -> int:
                 allow_nan=False,
             ) + '\n'
         if args.out is None:
-            sys.stdout.write(encoded)
+            try:
+                sys.stdout.write(encoded)
+                sys.stdout.flush()
+            except BrokenPipeError:
+                return 0
             return 0
         payload_bytes = _atomic_write_text_file(args.out, encoded)
         canonical_bytes = json.dumps(

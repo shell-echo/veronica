@@ -94,13 +94,28 @@ class StdlibEtMCryptoEnvelope:
 
     @staticmethod
     def _keystream(enc_key: bytes, nonce: bytes, length: int) -> bytes:
-        out = bytearray()
-        ctr = 0
-        while len(out) < length:
-            block = hmac.new(enc_key, nonce + struct.pack('>Q', ctr), hashlib.sha256).digest()
-            out.extend(block)
-            ctr += 1
-        return bytes(out[:length])
+        if length <= 0:
+            return b''
+        # Precompute RFC 2104 HMAC-SHA256 ipad/opad states with fixed `nonce` hashed once
+        # (bit-for-bit identical to `hmac.new(enc_key, nonce + struct.pack('>Q', ctr), sha256)`).
+        key_block = enc_key if len(enc_key) <= 64 else hashlib.sha256(enc_key).digest()
+        key_block = key_block.ljust(64, b'\x00')
+        inner_base = hashlib.sha256(bytes(b ^ 0x36 for b in key_block))
+        inner_base.update(nonce)
+        outer_base = hashlib.sha256(bytes(b ^ 0x5C for b in key_block))
+        copy_in = inner_base.copy
+        copy_out = outer_base.copy
+        pack_q = struct.Struct('>Q').pack
+        n_blocks = (length + 31) // 32
+        blocks: List[bytes] = []
+        append = blocks.append
+        for ctr in range(n_blocks):
+            h_in = copy_in()
+            h_in.update(pack_q(ctr))
+            h_out = copy_out()
+            h_out.update(h_in.digest())
+            append(h_out.digest())
+        return b''.join(blocks)[:length]
 
     def seal(self, key: bytes, *, aad: bytes, plaintext: bytes) -> bytes:
         nonce = os.urandom(16)

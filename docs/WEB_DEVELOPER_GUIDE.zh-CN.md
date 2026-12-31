@@ -6,7 +6,7 @@
 
 > **诚实性与实现状态边界**
 >
-> - **当前已实现状态**：Veronica Web 前端与 BFF 位于 [apps/web/](../apps/web/README.md)，已完成**零 Next.js** 的纯多 SPA 化架构（**Node.js 26 Active LTS**、**Vite 8**、**React 19**、**React Router 8**、**TypeScript 7**、**Tailwind CSS v4**、**Radix UI / shadcn**）。`apps/web/` 独立构建为**四个隔离 SPA**，精准匹配 **用户（User） -> 租户（Tenant） -> 平台（Platform）** 三级身份架构（`spa/studio` -> `dist/studio`、`spa/tenant-console` -> `dist/tenant-console`、`spa/control-plane` -> `dist/control-plane`、`spa/public-surfaces` -> `dist/public-surfaces`），由零第三方运行时依赖的独立 Node 26 Web Fetch BFF（[cli.ts](../apps/web/server/standalone/cli.ts)，挂载 `apps/web/server/api/**` 下全部路由处理器——含带 fail-closed 视角裁剪的 `GET /api/dev/openapi`——以及 `/healthz`、`/diagram-library`、`/api/config`、`/api/config/ui-capabilities`）统一托管。同时已交付纯 TS 开发者 SDK 出口（[sdk/index.ts](../apps/web/sdk/index.ts)）、可复用防抖动布局原语（[stability.tsx](../apps/web/components/ui/stability.tsx)）、构建期纯 JSON 清单生成（[generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)）、挂载于 `/tenant/api-docs` 与 `/admin/api-docs` 的零 CDN 交互式 **开发者与 API 参考面板**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）、零外部依赖 CLI OpenAPI 3.1.0 导出命令（`python3 -B -m veronica.cli export-openapi`）、可直接复制的极简起步模板（[templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)）以及默认关闭的可选 `/api/connector/*` BFF 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。
+> - **当前已实现状态**：Veronica Web 前端与 BFF 位于 [apps/web/](../apps/web/README.md)，已完成**零 Next.js** 的纯多 SPA 化架构（**Node.js 26 Active LTS**、**Vite 8**、**React 19**、**React Router 8**、**TypeScript 7**、**Tailwind CSS v4**、**Radix UI / shadcn**）。`apps/web/` 独立构建为**四个隔离 SPA**，精准匹配 **用户（User） -> 租户（Tenant） -> 平台（Platform）** 三级身份架构（`spa/studio` -> `dist/studio`、`spa/tenant-console` -> `dist/tenant-console`、`spa/control-plane` -> `dist/control-plane`、`spa/public-surfaces` -> `dist/public-surfaces`），由零第三方运行时依赖的独立 Node 26 Web Fetch BFF（[cli.ts](../apps/web/server/standalone/cli.ts)，挂载 `apps/web/server/api/**` 下全部路由处理器——含带 fail-closed 视角裁剪的 `GET /api/dev/openapi`——以及 `/healthz`、`/diagram-library`、`/api/config`、`/api/config/ui-capabilities`）统一托管。同时已交付纯 TS 开发者 SDK 出口（[sdk/index.ts](../apps/web/sdk/index.ts)）、可复用防抖动布局原语（[stability.tsx](../apps/web/components/ui/stability.tsx)）、构建期纯 JSON 清单生成（[generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)）、挂载于 `/tenant/api-docs`（工作区侧栏底部同时提供按权限显示的快捷入口）与 `/admin/api-docs` 的零 CDN 交互式 **开发文档**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）、零外部依赖 CLI OpenAPI 3.1.0 导出命令（`python3 -B -m veronica.cli export-openapi`）、可直接复制的极简起步模板（[templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)）以及默认关闭的可选 `/api/connector/*` BFF 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。
 > - **规划中的后续分包路线**：将内部模块进一步拆分为独立发布的 npm 工作区包（`@veronica/bff`、`@veronica/sdk`、`@veronica/ui`、`@veronica/preview-frame`）以及阶段 2 在 `ApplicationCapabilityProfile` 上持久化 `declared_ui_manifest` 元数据仍属路线图规划项，文中会明确标注**规划中**。
 > - **治理与成熟度边界**：平台扩展底座能力（`CAP-01`–`CAP-14`）位于应用层内部原型边界（`application_internal_prototype`；正式内核标志保持 `prototype_only=true`、`production_approved=false`）。所有 JavaScript/TypeScript 依赖严格隔离在 Web 目录内，不污染零外部依赖的 Python 内核（[pyproject.toml](../pyproject.toml)）、Go Witness 离线校验器（[tools/witness_go/go.mod](../tools/witness_go/go.mod)）、零外部运行时依赖的独立 Node 26 BFF 以及内置零 CDN 诊断工作台（`GET /ui`）。
 
@@ -166,7 +166,7 @@ flowchart LR
   - 租户管理台与平台控制平面均通过 [uiCapabilityManifest.ts](../apps/web/lib/capabilities/uiCapabilityManifest.ts) 消费 `GET /api/config/ui-capabilities` 并保留手动 ID 输入兜底，零导入 `studio.config.ts` 或 `@/plugins/registry`。
 - **已落地的内部模块边界（`apps/web/`）**：
   - `apps/web/server/standalone/` 与 `apps/web/server/api/`：零第三方运行时依赖的纯 Node 26 Web Fetch BFF（`cli.ts`、`router.ts`、`server.ts`、`runtimeConfig.ts`、`securityHeaders.ts`、`connectorChannel.ts`、`bffApiCatalog.ts`），统一托管 `/api/*`（含视角裁剪 `GET /api/dev/openapi`）、`/healthz`、`/diagram-library` 与四套静态 SPA 产物（`BFF_STUDIO_DIST_DIR`、`BFF_TENANT_CONSOLE_DIST_DIR`、`BFF_CONTROL_PLANE_DIST_DIR`、`BFF_PUBLIC_SURFACES_DIST_DIR`）。
-  - `apps/web/components/shared/ApiReferencePanel.tsx`：挂载于 `/tenant/api-docs`（`scope="tenant"`）与 `/admin/api-docs`（`scope="platform"`）的零 CDN 黑白极简交互式 API 参考面板，零耦合 `WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco。
+  - `apps/web/components/shared/ApiReferencePanel.tsx`：挂载于 `/tenant/api-docs`（`scope="tenant"`）与 `/admin/api-docs`（`scope="platform"`）的零 CDN 黑白极简交互式 **开发文档**（含 4 章定制开发指南、后端 OpenAPI 参考与 BFF/SSE 协议），零耦合 `WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco。
   - `apps/web/sdk/index.ts`：纯 TS、零 React/Router 开发者出口，统一导出 `CAP-01`–`CAP-06`/`CAP-11`/`CAP-14`、流式续写工具、`uiCapabilityManifest`、`studioApi` 与 `runtimeConfigClient`。
   - `apps/web/components/ui/stability.tsx`：可复用的 `<ScrollViewport>`、`<PageCanvas>`、`<CardGrid>` 与 `<MetricValue>` 结构化防抖动组件。
   - `apps/web/scripts/preview-server.ts`：现有无 Cookie HTTPS `/frame` 隔离预览服务。
@@ -240,7 +240,7 @@ flowchart LR
 
 `CAP-03`（`.../documents`、`.../actions`）与 `CAP-14`（`.../artifacts/bundle.zip`、`/v1/public/handoff/*`）的完整 HTTP Schema 与错误码请查阅 [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)。
 
-### 4.5 开发者自助 API 参考与 CLI OpenAPI 导出
+### 4.5 内置开发文档与 CLI OpenAPI 导出
 
 Veronica 提供三套零 CDN、互补协同的自助 API 发现与契约导出入口：
 
@@ -258,9 +258,9 @@ Veronica 提供三套零 CDN、互补协同的自助 API 发现与契约导出�
 2. **带鉴权与视角收窄的 BFF 发现接口（`GET /api/dev/openapi`）**（[route.ts](../apps/web/server/api/dev/openapi/route.ts)、[bffApiCatalog.ts](../apps/web/server/standalone/bffApiCatalog.ts)）：
    - 仅限已登录 Studio 会话访问（未认证返回 `401`），支持 `?scope=tenant|platform|all`。
    - 强制执行 **fail-closed 视角收窄**：非平台管理员或运行在 `BFF_ENABLE_PLATFORM_API=0` 的边缘节点一律收到 `effective_scope: "tenant"`（完整剔除 `/v1/platform/*` 路径与平台专属 Schema），同时附带实时 BFF 路由状态、SSE 事件目录与 SDK 入口；仅当节点开启 `BFF_ENABLE_PLATFORM_API=1` 且调用方经 Sig v2 `GET /v1/platform/whoami` 实时验权通过时，才返回全量 `effective_scope: "platform"` OpenAPI 3.1.0 规范。
-3. **内置零 CDN 交互式开发者与 API 参考面板**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）：
-   - 同时挂载在租户管理台（`/tenant/api-docs`，租户视角）与平台控制平面（`/admin/api-docs`，平台全量视角），零第三方 CDN 依赖。
-   - 内置路径/标签/HTTP 方法检索、防环递归 `$ref` Schema 展开器、可复制的后端 Sig v2 cURL 与 BFF `fetch` 代码片段、实时 BFF 路由与 SSE 协议表、自主定制 SDK 快速卡片，以及一键下载 OpenAPI JSON（`veronica-openapi-3.1-{effectiveScope}.json`）。
+3. **内置零 CDN 交互式开发文档**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）：
+   - 同时挂载在租户管理台（`/tenant/api-docs`，租户视角；工作区侧栏底部同时为具备权限的开发者提供快捷入口）与平台控制平面（`/admin/api-docs`，平台全量视角），零第三方 CDN 依赖。
+   - 默认展示 4 章 **定制开发指南**（定制架构与扩展分层、插件与扩展开发、目录多语言覆盖、独立自定义应用模板），同时提供 **后端 OpenAPI 参考**（路径/标签/HTTP 方法检索、防环递归 `$ref` Schema 展开、可复制后端 Sig v2 cURL 与 BFF `fetch` 片段、一键下载 `veronica-openapi-3.1-{effectiveScope}.json`）以及 **BFF 路由与 SSE 协议** 目录。
 
 ---
 

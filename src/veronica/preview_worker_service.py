@@ -1039,10 +1039,15 @@ class IsolatedLocalConversionWorker:
                             sf.write_text(probe_swift, encoding='utf-8')
                             mc = root / 'mc'
                             mc.mkdir(mode=0o700)
-                            rc, out, _ = run_isolated_command(
-                                [macos_swift, '-module-cache-path', str(mc), str(sf), str(file_path)],
-                                cwd=root, task_home=root, timeout_seconds=min(15.0, self._timeout), cancel_event=ev,
-                            )
+                            try:
+                                rc, out, _ = run_isolated_command(
+                                    [macos_swift, '-module-cache-path', str(mc), str(sf), str(file_path)],
+                                    cwd=root, task_home=root, timeout_seconds=min(25.0, self._timeout), cancel_event=ev,
+                                )
+                            except TimeoutError:
+                                if ev is not None and ev.is_set():
+                                    raise
+                                rc, out = -1, b''
                     if rc == 0:
                         m = re.search(rb'^PAGES:(\d+)', out, re.M)
                         total_pages = int(m.group(1)) if m else 0
@@ -3375,6 +3380,15 @@ def create_preview_worker_server(
                     self.send_header('X-Content-Type-Options', 'nosniff')
                     self.end_headers()
                     self.wfile.write(frame)
+                    return
+                except TimeoutError as exc:
+                    cleaned_ok = _cleanup_wtmp_and_release()
+                    self._send_json(504, {
+                        'ok': False,
+                        'error': str(exc) or 'worker-timeout',
+                        'worker_instance_id': instance_id,
+                        'plaintext_cleaned': cleaned_ok,
+                    })
                     return
                 finally:
                     _cleanup_wtmp_and_release()

@@ -37,8 +37,8 @@ cd apps/web && pnpm install && pnpm bootstrap
 打开 `http://127.0.0.1:3000` 即可体验与 **用户 -> 租户 -> 平台** 架构精准对齐的四 SPA 工作流：
 
 - **用户工作区（`/chat`、`/workspace`、`/projects`、`/capabilities`、`/library`）**：面向终端用户的实时 SSE 对话、Markdown 与代码高亮、CSP 沙箱 Artifacts 预览、层级分支树图与服务端强制 HITL 工具审批门禁。
-- **租户管理台（`/tenant`，含 `/tenant/grants`、`/tenant/modules`、`/tenant/capabilities`、`/tenant/sandboxes`、`/tenant/preview`、`/tenant/applications`、`/tenant/snapshots` 与 `/tenant/api-docs`）**：面向客户的独立租户自助治理与租户视角交互式 **开发者与 API 参考**（零平台运维代码，即使在 `BFF_ENABLE_PLATFORM_API=0` 的客户侧边缘仍可安全使用）。
-- **平台控制平面（`/admin`，含 `/admin/tenants`、`/admin/capabilities`、`/admin/providers`、`/admin/rbac`、`/admin/budget`、`/admin/audit` 与 `/admin/api-docs`）**：纯粹跨租户平台运维与全量视角交互式 **开发者与 API 参考**（可安全隔离在内网 VPN 后方；历史 `/admin/*` 租户书签链接自动重定向至 `/tenant/*`）。
+- **租户管理台（`/tenant`，含 `/tenant/grants`、`/tenant/modules`、`/tenant/capabilities`、`/tenant/sandboxes`、`/tenant/preview`、`/tenant/applications`、`/tenant/snapshots` 与 `/tenant/api-docs`）**：面向客户的独立租户自助治理与租户视角交互式 **开发文档**（默认展示定制开发指南，并提供后端 OpenAPI 参考与 BFF/SSE 协议；零平台运维代码，即使在 `BFF_ENABLE_PLATFORM_API=0` 的客户侧边缘仍可安全使用）。
+- **平台控制平面（`/admin`，含 `/admin/tenants`、`/admin/capabilities`、`/admin/providers`、`/admin/rbac`、`/admin/budget`、`/admin/audit` 与 `/admin/api-docs`）**：纯粹跨租户平台运维与全量视角交互式 **开发文档**（可安全隔离在内网 VPN 后方；历史 `/admin/*` 租户书签链接自动重定向至 `/tenant/*`）。
 - **公开免登录界面（`/share/:token`、`/p/:token`）**：轻量只读对外分享页与隔离移动端媒体交接页。
 
 界面实机截图与零依赖可运行示例（`examples/governed_openai_sse_demo.py`、`examples/provider_routing_and_rbac_demo.py`）见 [实机演示与可运行示例](EXAMPLES.zh-CN.md)，分源部署与 API 发现见 [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md)，OIDC PKCE/JWKS 接入与插件定制详见 [apps/web/README.md](../apps/web/README.md)。

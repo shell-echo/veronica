@@ -85,6 +85,7 @@ MAX_JSON_DEPTH = 32
 MAX_CSV_ROWS_PAGE = 500
 MAX_CSV_FIELD_BYTES = 128 * 1024
 MAX_CSV_RECORD_BYTES = 512 * 1024
+_CSV_FAST_SKIP_SPECIAL_RE = re.compile(rb'["\r\n]')
 MAX_OFFICE_OUTLINE_ITEMS = 200
 MAX_OFFICE_TEXT_BYTES = 2 * 1024 * 1024
 
@@ -1543,6 +1544,50 @@ def read_delimited_window_streaming(
         i = 0
         n = len(chunk)
         while i < n:
+            if (
+                not pending_cr
+                and not in_quotes
+                and cur_record_bytes == 0
+                and rec_no > 0
+                and headers
+                and (rec_no - 1) < safe_offset
+            ):
+                # Fast-path unquoted single-line record skip (exact RFC 4180 + cap + checkpoint parity)
+                while i < n and (rec_no - 1) < safe_offset:
+                    m = _CSV_FAST_SKIP_SPECIAL_RE.search(chunk, i)
+                    if m is None:
+                        break
+                    pos = m.start()
+                    ch = chunk[pos]
+                    rec_len = pos - i
+                    if (
+                        ch == 34
+                        or rec_len >= MAX_CSV_FIELD_BYTES
+                        or (rec_len + 1) > MAX_CSV_RECORD_BYTES
+                        or chunk.count(delim_b, i, pos) >= HARD_MAX_SHEET_COLS
+                    ):
+                        break
+                    if ch == 13:
+                        if pos + 1 < n and chunk[pos + 1] == 10:
+                            rec_no += 1
+                            _record_checkpoint(rec_no, abs_pos + pos + 2)
+                            i = pos + 2
+                            continue
+                        if pos + 1 >= n:
+                            rec_no += 1
+                            pending_cr = True
+                            pending_cp_rec = rec_no
+                            i = pos + 1
+                            break
+                        rec_no += 1
+                        _record_checkpoint(rec_no, abs_pos + pos + 1)
+                        i = pos + 1
+                        continue
+                    rec_no += 1
+                    _record_checkpoint(rec_no, abs_pos + pos + 1)
+                    i = pos + 1
+                if i >= n:
+                    break
             b = chunk[i]
             if pending_cr:
                 pending_cr = False

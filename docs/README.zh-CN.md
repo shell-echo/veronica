@@ -7,7 +7,7 @@
 | 文档 | 内容说明 | English |
 | :--- | :--- | :--- |
 | [实机演示与示例](EXAMPLES.zh-CN.md) | Web Studio 实机截图、零依赖可运行 Python 示例脚本、`apps/web/extensions/` 定制配方与离线审计示例 | [Live Demos & Examples](EXAMPLES.md) |
-| [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) | 将 Veronica Web 作为应用模板进行二次开发的完整手册：定制分层、四 SPA 解耦（`studio`、`tenant-console`、`control-plane`、`public-surfaces`）、BFF 与 SSE 及 `/api/dev/openapi` 线协议、内置 API 参考与 CLI OpenAPI 导出、平台扩展底座复用、UI 布局稳定性不变量、分源部署拓扑与上游升级 SOP | [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) |
+| [Web 应用模板开发指南](WEB_DEVELOPER_GUIDE.zh-CN.md) | 将 Veronica Web 作为应用模板进行二次开发的完整手册：定制分层、四 SPA 解耦（`studio`、`tenant-console`、`control-plane`、`public-surfaces`）、BFF 与 SSE 及 `/api/dev/openapi` 线协议、内置开发文档与 CLI OpenAPI 导出、平台扩展底座复用、UI 布局稳定性不变量、分源部署拓扑与上游升级 SOP | [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) |
 | [统一双模式浏览器与本地浏览器连接器架构规范](BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md) | 模式 1 云端沙箱浏览器与模式 2 本地 MV3 用户浏览器连接器提案：可选 `/api/connector/*` 与 Native Messaging MCP 拓扑、双门禁 HITL、`outcome_unknown` 围栏及底座需求准入提案 | [Browser Connector Architecture](BROWSER_CONNECTOR_ARCHITECTURE.md) |
 | [平台扩展底座能力台账](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md) | 平台级扩展底座能力唯一事实源，涵盖官方可选插件包、可写 Host SDK、服务端动作与 HITL、CoW 流式画布、编译器级无脚本 HTML/SVG 隔离预览与通用画布套件、自描述受治理扩展模块、外部声明式技能目录、OTLP 遥测及受治理 ZIP/媒体交接 | [Platform Extension Foundation](PLATFORM_EXTENSION_FOUNDATION.md) |
 | [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md) | 含 TypeScript/HTTP/JSON 实战配方的开发者参考手册，详述 `StudioPluginHost`、CAS 文档与 HITL 动作、CoW 流式归约、编译器级无脚本 HTML/SVG 隔离预览与 `PresentationStageChrome`/本地二维码弹窗、受治理扩展模块、外部声明式技能与 ZIP/公开媒体交接 | [Extension SDK Guide](EXTENSION_SDK_GUIDE.md) |
@@ -32,7 +32,7 @@
 - [当前状态](../STATUS.zh-CN.md)（[English](../STATUS.md)）：各子系统已验证状态与后续规划
 - [安全策略](../SECURITY.zh-CN.md)（[English](../SECURITY.md)）：支持范围、漏洞私密披露流程与生产加固核查清单
 - [开源协议](../LICENSE)：MIT License
-- [Web Studio 多 SPA 与独立 BFF 说明](../apps/web/README.md)：Node.js 26 + Vite 8 四 SPA 套件（`studio`、`tenant-console`、`control-plane`、`public-surfaces`）、内置零 CDN API 参考（`/tenant/api-docs`、`/admin/api-docs`）与零外部运行时依赖独立 BFF 指南（附可复制 [极简自定义应用模板](../apps/web/templates/minimal-app/README.zh-CN.md)）
+- [Web Studio 多 SPA 与独立 BFF 说明](../apps/web/README.md)：Node.js 26 + Vite 8 四 SPA 套件（`studio`、`tenant-console`、`control-plane`、`public-surfaces`）、内置零 CDN 开发文档（`/tenant/api-docs`、`/admin/api-docs`）与零外部运行时依赖独立 BFF 指南（附可复制 [极简自定义应用模板](../apps/web/templates/minimal-app/README.zh-CN.md)）
 - [下游前端扩展区](../apps/web/extensions/README.md) 与 [官方可选插件包目录](../apps/web/plugins/packs/README.md)：上游空桩约束与 `VITE_VERONICA_PLUGIN_PACKS` 启用机制（参考范例：[微信公众号排版插件](../apps/web/plugins/wechat/README.zh-CN.md) / [English](../apps/web/plugins/wechat/README.md)、[小红书图文笔记插件](../apps/web/plugins/xiaohongshu/README.zh-CN.md) / [English](../apps/web/plugins/xiaohongshu/README.md)）
 - [扩展与声明式技能目录](../extensions/README.md)：内置 5 项技能、`VERONICA_EXTRA_SKILLS_DIR` 与 `VERONICA_EXTRA_MODULES_DIR` 说明
 - [受治理模块说明](../modules/README.zh-CN.md)（[English](../modules/README.md)）：内置模块清单、准入校验与隔离规则

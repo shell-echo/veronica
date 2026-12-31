@@ -4430,7 +4430,7 @@ class PreviewIngestMixin:
 
         delimiter = '\t' if fmt == 'tsv' else ','
         target_rec = offset + 1  # data row `offset` lives at record index `offset + 1` (record 0 = headers)
-        overall_deadline = time.monotonic() + 3.0
+        overall_deadline = time.monotonic() + 8.0
         dirty = False
         result: Optional[Dict[str, Any]] = None
 
@@ -4457,7 +4457,7 @@ class PreviewIngestMixin:
                 checkpoint_record=best_rec,
                 headers_hint=headers_hint if best_rec > 0 else None,
                 max_scan_bytes=16 * 1024 * 1024,
-                time_budget_ms=min(2000, rem_ms),
+                time_budget_ms=min(4000, rem_ms),
             )
             result = step
             if not headers_hint and step.get('headers'):

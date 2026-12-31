@@ -34,7 +34,7 @@ All requests stay same-origin against the Veronica BFF (`credentials: 'same-orig
 
 | Endpoint | Method | Purpose |
 | :--- | :--- | :--- |
-| `/api/config` | `GET` | Load non-secret runtime configuration (`controlPlaneUrl`, `platformApiEnabled`, `isolatedPreviewOrigin`) |
+| `/api/config` | `GET` | Load non-secret runtime configuration (`tenantConsoleUrl`, `controlPlaneUrl`, `platformApiEnabled`, `isolatedPreviewOrigin`) |
 | `/api/auth/session` | `GET` | Inspect session status, active persona/OIDC provider, CSRF token, and BFF health |
 | `/api/auth/login` | `POST` | Authenticate a local-dev persona (or redirect to `/api/auth/oidc/start` in OIDC mode) |
 | `/api/auth/logout` | `POST` | Revoke the current BFF session (`X-Studio-Csrf-Token` required) |

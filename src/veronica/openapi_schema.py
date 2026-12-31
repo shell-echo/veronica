@@ -117,32 +117,32 @@ def _response_profiles() -> Mapping[str, Dict[str, Any]]:
         'session_document_read': {
             **tenant_auth,
             '404': {'description': 'Session or structured document not found'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
         },
         'session_document_write': {
             **tenant_auth,
             '404': {'description': 'Session or structured document not found'},
             '409': {'description': 'Optimistic CAS revision, branch leaf, or idempotency payload conflict'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
             '412': {'description': 'Explicit strong If-Match precondition failed'},
         },
         'session_action_read': {
             **tenant_auth,
             '404': {'description': 'Session, action, or handoff not found'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
         },
         'session_action_create': {
             **tenant_auth,
             '201': {'description': 'Created'},
             '404': {'description': 'Session or referenced resource not found'},
             '409': {'description': 'Idempotency payload conflict or state mismatch'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
         },
         'session_action_mutate': {
             **tenant_auth,
             '404': {'description': 'Session, action, or handoff not found'},
             '409': {'description': 'State transition, target/type/digest mismatch, document revision drift, or expiry conflict'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
         },
         'handoff_create': {
             '201': {'description': 'External media handoff created'},
@@ -151,7 +151,7 @@ def _response_profiles() -> Mapping[str, Dict[str, Any]]:
             '403': {'description': 'Outbound preview policy, watermark, approval, or active share quota denied'},
             '404': {'description': 'Session or active-branch artifact revision not found'},
             '409': {'description': 'Source artifact digest drift or action approval conflict'},
-            '410': {'description': 'Session erased under BP03R2 barrier'},
+            '410': {'description': 'Session permanently erased'},
             '413': {'description': 'Single image or total handoff media size exceeds policy limit'},
             '415': {'description': 'Unsupported media representation (verified PNG/JPEG only)'},
             '422': {'description': 'Image magic/trailer verification mismatch'},
@@ -1178,11 +1178,11 @@ def build_openapi_schema(routes: Sequence[RouteSpec] = TENANT_HTTP_ROUTES) -> Di
     return {
         'openapi': '3.1.0',
         'info': {
-            'title': 'Veronica Multi-Tenant Governed Platform API (Option A2 Prototype)',
-            'version': '0.1.0-ap00',
+            'title': 'Veronica Multi-Tenant Governed Platform API (Prototype)',
+            'version': '0.1.0-prototype',
             'description': (
-                'Per-tenant physically isolated governed runtime covering 17-store WorkOrders, '
-                'B08 Governed Modules, BP03/B08 dual-gated Agent LLM Tool-Calling, Sandbox & Computer Live Viewer, '
+                'Per-tenant physically isolated governed runtime covering WorkOrders, '
+                'Governed Modules, dual-gated Agent LLM Tool-Calling, Sandbox & Computer Live Viewer, '
                 'Projects, Unified Preview/Share/Annotations/Office/Storage, and Enterprise Control Plane.'
             ),
         },
@@ -1193,7 +1193,7 @@ def build_openapi_schema(routes: Sequence[RouteSpec] = TENANT_HTTP_ROUTES) -> Di
                     'type': 'apiKey',
                     'in': 'header',
                     'name': 'X-Veronica-Ed25519-Signature',
-                    'description': 'Option A2 Ed25519 request signature with key_id rotation and timestamp/nonce replay guard.',
+                    'description': 'Ed25519 request signature with key_id rotation and timestamp/nonce replay guard.',
                 },
                 'VeronicaHmacSha256': {
                     'type': 'apiKey',

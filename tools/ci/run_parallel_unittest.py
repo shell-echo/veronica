@@ -2,8 +2,15 @@
 """Zero-dependency parallel unittest runner for CI and local verification.
 
 Runs requested unittest modules in isolated Python subprocesses (each with its
-own `TMPDIR` and `-B` bytecode suppression), keeping output readable, surfacing
-slowest modules, and failing closed if any module exits non-zero.
+own `TMPDIR`), keeping output readable, surfacing slowest modules, and failing
+closed if any module exits non-zero.
+
+Bytecode hygiene:
+- When `PYTHONPYCACHEPREFIX` is set to a directory strictly outside the working
+  tree (e.g. `${RUNNER_TEMP}/pycache` in CI), subprocesses reuse out-of-tree
+  `.pyc` files for ~2.5x faster import startup with zero repo `__pycache__`
+  pollution.
+- Otherwise, subprocesses run with `-B` and `PYTHONDONTWRITEBYTECODE=1`.
 
 Use `--serial` for heavy multi-process suites (e.g. 5-process SIGKILL/burst
 topologies) that spawn many child HTTP servers and should hold full VM CPU
@@ -15,23 +22,42 @@ from __future__ import annotations
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import os
+from pathlib import Path
 import subprocess
 import sys
 import tempfile
 import time
 
 
+def _has_external_pycache_prefix(env: dict[str, str]) -> bool:
+    raw = env.get('PYTHONPYCACHEPREFIX', '').strip()
+    if not raw:
+        return False
+    try:
+        prefix = Path(raw).resolve()
+        cwd = Path.cwd().resolve()
+        return prefix != cwd and cwd not in prefix.parents
+    except OSError:
+        return False
+
+
 def _run_module(module: str, timeout_seconds: int) -> tuple[str, int, float, str]:
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix='veronica-ut-') as tmpdir:
         env = dict(os.environ)
-        env['PYTHONDONTWRITEBYTECODE'] = '1'
         env['TMPDIR'] = tmpdir
         env['TEMP'] = tmpdir
         env['TMP'] = tmpdir
+        use_external_cache = _has_external_pycache_prefix(env)
+        if use_external_cache:
+            env.pop('PYTHONDONTWRITEBYTECODE', None)
+            cmd = [sys.executable, '-m', 'unittest', module]
+        else:
+            env['PYTHONDONTWRITEBYTECODE'] = '1'
+            cmd = [sys.executable, '-B', '-m', 'unittest', module]
         try:
             proc = subprocess.run(
-                [sys.executable, '-B', '-m', 'unittest', module],
+                cmd,
                 env=env,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,

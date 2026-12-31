@@ -6,7 +6,7 @@ This guide shows what Veronica looks like when running and provides copy-pasteab
 
 ---
 
-## 1. Visual Tour: Veronica Web Studio & Enterprise Control Plane
+## 1. Visual Tour: Four-SPA Web Studio, Tenant Console, Control Plane & Developer Docs
 
 Run the one-command local bootstrap (requires **Node.js 26+ Active LTS** and **pnpm 12+**):
 
@@ -16,22 +16,34 @@ cd apps/web && pnpm install && pnpm bootstrap
 node scripts/bootstrap.mjs --with-sandbox
 ```
 
-### Governed Agent Workspace (`/workspace`)
+### User Workspace SPA (`/chat`, `/workspace`)
 
-![Veronica Web Studio Workspace](assets/studio-workspace.png)
-
-What you are looking at:
-- **Left Pane**: Tenant-scoped session manager (`acme / plat-admin`), Agent budget grant selector with live remaining token balance, and one-click verified cryptographic session erasure.
-- **Center Pane**: Live SSE streaming conversation signed server-side via `X-Veronica-Sig-Version: 2`, rendering safe Markdown tables, syntax-highlighted code blocks, and one-click Artifact/Copy actions.
-- **Right Pane**: Live **Token Budget Meter** (`35%` · `424 / 1200`), tabbed **Visual Branching Tree Graph** (`Fork / Switch` with CAS version control), **CSP-sandboxed HTML/SVG Artifacts Panel**, and **Tools / HITL Approval** audit log.
-
-### Enterprise Platform & Tenant Control Plane (`/admin`)
-
-![Veronica Enterprise Control Plane](assets/studio-control-plane.png)
+![Veronica User Workspace](assets/studio-workspace.png)
 
 What you are looking at:
-- **Platform Plane (Sig v2 enforced)**: Tenant Registry & Lifecycle (`active` / `suspended` `423` / `archived` `410`), **Model Providers & Multi-Tenant Routing** (showing `deepseek-prod` with `VERONICA_LLM_KEY_DEEPSEEK: set` and live green probe `reachable=true status=200`, plus tenant-scoped keyless `ollama-local`), Dynamic RBAC Policies, Budget Freeze & Recovery, and Hash-Chained Platform Audit Ledger.
-- **Tenant Plane**: Agent Grants, Governed Extension Modules lifecycle (`admit` / `deprecate` / `revoke`), and Audit Snapshot exports.
+- **Left Sidebar**: Monochrome workspace navigation (`New Chat`, `Projects`, `Capability Hub`, `Library`), role-aware 3-plane switcher (`Workspace` / `Tenant Console` / `Platform Ops`) with zero-flash cross-SPA transitions, and a role-gated **Developer Docs** footer shortcut straight to `/tenant/api-docs?view=guide`.
+- **Center Stage**: Skill launchpad cards (including optional official packs when enabled via `VITE_VERONICA_PLUGIN_PACKS`), live SSE streaming signed server-side via the zero-dependency BFF, drag/paste attachment uploads, and structured interactive decision cards.
+
+### Tenant Console SPA (`/tenant/*`)
+
+![Veronica Tenant Console](assets/studio-tenant-console.png)
+
+What you are looking at:
+- **Isolated Customer-Facing Administration (`spa/tenant-console`)**: Agent Grants, Governed Modules & external MCP servers, Tenant Capabilities authoring, Sandbox Connections, **Preview & Storage Governance** (15/20 editable formats including OOXML and ODF `odt`/`ods`/`odp` with pure-stdlib pre-write safety checks, 5 read-only formats with `<CircleHelp>` reason tooltips, and unified monochrome `<FileTypeIcon>` parity), Application profiles, Audit Snapshots, and tenant-scoped Developer Docs — zero platform ops code, safe to deploy with `BFF_ENABLE_PLATFORM_API=0`.
+
+### Platform Control Plane SPA (`/admin/*`)
+
+![Veronica Platform Control Plane](assets/studio-control-plane.png)
+
+What you are looking at:
+- **Pure Cross-Tenant Platform Operations (`spa/control-plane`)**: Tenant Registry & Lifecycle (`active` / `suspended` `423` / `archived` `410`), **Platform Capability Entitlements** (stacked bilingual 2-column capability cards powered by 4-tier catalog i18n), Model Providers & Multi-Tenant Routing, Dynamic RBAC Policies, Budget Freeze & Recovery, Hash-Chained Platform Audit Ledger, and full-scope Developer Docs — safely lockable behind internal VPN/mTLS.
+
+### Built-In Zero-CDN Developer Docs (`/tenant/api-docs`, `/admin/api-docs`)
+
+![Veronica Built-In Developer Docs](assets/studio-developer-docs.png)
+
+What you are looking at:
+- **Self-Service Customization & API Discovery**: Defaults to a 4-chapter interactive **Customization Guide** (Customization Layers, Workspace Plugins & Extensions, Catalog i18n Overrides, and Standalone Custom App Starter) alongside the **Backend OpenAPI Reference** (real-time search, tag/method filters, recursive `$ref` schema inspector, copyable cURL & BFF `fetch` snippets, one-click OpenAPI 3.1.0 JSON download matching `python3 -B -m veronica.cli export-openapi`) and live **BFF Routes & SSE Protocol** catalog.
 
 ---
 
@@ -194,9 +206,15 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 7. Offline Dual-Language Audit Verification (Python + Go)
+## 7. CLI OpenAPI Export & Offline Dual-Language Audit Verification (Python + Go)
 
-Export any tenant audit snapshot (via `/ui`, `/admin`, or `GET /v1/tenants/{tenant}/agent/audit`) and verify it completely offline with both independent implementations:
+Export the deterministic OpenAPI 3.1.0 specification offline with zero external dependencies (matching `GET /openapi.json` and `GET /api/dev/openapi`):
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json
+```
+
+Export any tenant audit snapshot (via `/ui`, `/tenant/snapshots`, or `GET /v1/tenants/{tenant}/agent/audit`) and verify it completely offline with both independent implementations:
 
 ```bash
 # Python 3.14+ verifier (zero external deps)

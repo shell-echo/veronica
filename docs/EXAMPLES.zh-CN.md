@@ -6,7 +6,7 @@
 
 ---
 
-## 1. 界面实机效果：Veronica Web Studio 与企业控制平面
+## 1. 界面实机效果：四 SPA 工作区、租户管理台、平台控制平面与开发文档
 
 在 **Node.js 26+（Active LTS）** 与 **pnpm 12+** 环境下，一条命令即可启动完整演示环境：
 
@@ -16,22 +16,34 @@ cd apps/web && pnpm install && pnpm bootstrap
 node scripts/bootstrap.mjs --with-sandbox
 ```
 
-### 受治理 Agent 工作区（`/workspace`）
+### 用户工作区 SPA（`/chat`、`/workspace`）
 
-![Veronica Web Studio 工作区实机截图](assets/studio-workspace.png)
-
-界面核心亮点：
-- **左侧会话栏**：按当前租户/主体隔离（`acme / plat-admin`），展示 Agent 预算授权余额，支持一键发起可验证会话加密擦除。
-- **中间流式对话区**：通过服务端 BFF 自动完成 `X-Veronica-Sig-Version: 2` 签名与 SSE 流式渲染，原生支持安全 Markdown 表格、代码语法高亮及一键提取 Artifact / 复制。
-- **右侧治理与检查面板**：实时 **令牌预算进度条**（`35%` · `424 / 1200`）、可交互**层级分支树图**（基于版本 CAS 一键 `Fork / Switch`）、**CSP 沙箱隔离 HTML/SVG Artifacts 面板**，以及工具调用与 HITL 审批记录。
-
-### 企业级平台与租户管理平面（`/admin`）
-
-![Veronica 企业控制平面实机截图](assets/studio-control-plane.png)
+![Veronica 用户工作区实机截图](assets/studio-workspace.png)
 
 界面核心亮点：
-- **平台控制平面（强制 Sig v2 鉴权）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**多模型 Provider 注册与租户路由**（如图中全局 `deepseek-prod` 仅引用环境变量 `VERONICA_LLM_KEY_DEEPSEEK` 并完成绿色健康探测 `reachable=true status=200`，同时为 `acme` 配置无密钥本地 `ollama-local` 覆盖）、动态 RBAC 策略编辑器、预算冻结与恢复及哈希链平台审计账本。
-- **租户平面**：Agent 授权管理、受治理扩展模块生命周期（准入 / 弃用 / 吊销）及离线防篡改审计快照导出。
+- **左侧导航栏**：中性单色工作区导航（新建对话、项目空间、能力中心、产物库）、按角色动态显示的三平面切换器（工作区 / 租户管理 / 平台运维，跨 SPA 零闪烁过渡），以及面向有权限开发者的底部 **开发文档** 快捷入口（直达 `/tenant/api-docs?view=guide`）。
+- **中间主舞台**：技能启动卡片（启用 `VITE_VERONICA_PLUGIN_PACKS` 时自动呈现官方可选包）、由零依赖 BFF 服务端签名驱动的实时 SSE 流式对话、拖拽/粘贴附件上传与结构化交互决策卡片。
+
+### 租户管理台 SPA（`/tenant/*`）
+
+![Veronica 租户管理台实机截图](assets/studio-tenant-console.png)
+
+界面核心亮点：
+- **独立客户侧租户自助治理（`spa/tenant-console`）**：涵盖 Agent 授权、受治理模块与外部 MCP、租户技能与扩展编排、沙箱连接、**预览与存储治理**（20 种格式中 15 种支持在线编辑——含 OOXML 与纯标准库预写安检的 ODF `odt`/`ods`/`odp`，5 种只读格式配 `<CircleHelp>` 说明提示，全站统一单色 `<FileTypeIcon>`）、应用配置、审计快照与租户视角开发文档——零平台运维代码，可在 `BFF_ENABLE_PLATFORM_API=0` 的边缘安全运行。
+
+### 平台控制平面 SPA（`/admin/*`）
+
+![Veronica 平台控制平面实机截图](assets/studio-control-plane.png)
+
+界面核心亮点：
+- **纯粹跨租户平台运维（`spa/control-plane`）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**平台能力授权**（4 层向后兼容目录多语言驱动的双列卡片）、多模型 Provider 注册与动态路由、动态 RBAC 策略、预算冻结与恢复、哈希链平台审计账本与全量开发文档——可独立隔离在内网 VPN/mTLS 后方。
+
+### 内置零 CDN 开发文档（`/tenant/api-docs`、`/admin/api-docs`）
+
+![Veronica 内置开发文档实机截图](assets/studio-developer-docs.png)
+
+界面核心亮点：
+- **自助定制指南与 API 发现**：默认展示 4 章交互式 **定制开发指南**（定制架构与扩展分层、插件与扩展开发、目录多语言覆盖、独立自定义应用模板），同时内置 **后端 OpenAPI 参考**（实时检索、标签/方法筛选、防环递归 `$ref` 模型展开、可复制后端 cURL 与 BFF `fetch` 代码片段、一键下载与 `python3 -B -m veronica.cli export-openapi` 一致的 OpenAPI 3.1.0 JSON）以及 **BFF 路由与 SSE 协议** 目录。
 
 ---
 
@@ -194,9 +206,15 @@ export OIDC_REDIRECT_URI=https://studio.example.com/api/auth/oidc/callback
 
 ---
 
-## 7. Python + Go 跨语言离线审计验真示例
+## 7. 离线 OpenAPI 导出与 Python + Go 跨语言审计验真示例
 
-通过 `/ui`、`/admin` 或 `GET /v1/tenants/{tenant}/agent/audit` 导出任意租户审计快照后，可在完全断网环境下使用双语言独立复核：
+零外部依赖离线导出确定性 OpenAPI 3.1.0 规范（与 `GET /openapi.json`、`GET /api/dev/openapi` 保持一致）：
+
+```bash
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json
+```
+
+通过 `/ui`、`/tenant/snapshots` 或 `GET /v1/tenants/{tenant}/agent/audit` 导出任意租户审计快照后，可在完全断网环境下使用双语言独立复核：
 
 ```bash
 # Python 3.14+ 离线校验（零外部依赖）

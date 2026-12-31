@@ -160,7 +160,7 @@ def main() -> None:
             stderr=subprocess.STDOUT,
         )
         try:
-            for _ in range(50):
+            for _ in range(160):
                 try:
                     with urllib.request.urlopen(f'{base_url}/health', timeout=1) as resp:
                         if resp.status == 200:
@@ -170,7 +170,7 @@ def main() -> None:
                         raise RuntimeError(proc.stdout.read().decode('utf-8', 'replace'))
                     time.sleep(0.15)
             else:
-                raise RuntimeError('Veronica server did not become healthy')
+                raise RuntimeError('Veronica server did not become healthy within 24s')
 
             print('=== 1. Tenant Admin (alice) issues Agent Grant for Bob ===')
             status, body = call_api(

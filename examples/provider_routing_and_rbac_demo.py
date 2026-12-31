@@ -196,7 +196,7 @@ def main() -> None:
         )
 
         try:
-            for _ in range(50):
+            for _ in range(160):
                 try:
                     with urllib.request.urlopen(f'{base}/health', timeout=1) as resp:
                         if resp.status == 200:
@@ -206,7 +206,7 @@ def main() -> None:
                         raise RuntimeError(proc.stdout.read().decode('utf-8', 'replace'))
                     time.sleep(0.15)
             else:
-                raise RuntimeError('Veronica server did not become healthy')
+                raise RuntimeError('Veronica server did not become healthy within 24s')
 
             print('=== 1. Register tenant `acme` in Platform Control Plane ===')
             st, tenant = call_json(

@@ -35,27 +35,37 @@
 `veronica` is a governed enterprise AI Agent runtime designed around strict authority boundaries, fail-closed execution invariants, and independent dual-language verification across **Python 3.14+** and **Go 1.26+**:
 
 - **Three-Tier Multi-Tenant Isolation & Enterprise Control Plane (`User -- Tenant (Business Layer) -- Platform Core Layer`)**: Strictly separates End Users (`principal`), Tenant Business Workspaces (`tenant_id`), and the Platform Core Control Plane. Isolates every WorkOrder, Module grant, Agent turn, and session by tenant and principal, backed by explicit Tenant RBAC (`tenant_admin`, `agent_operator`, `workorder_operator`, `module_operator`, `auditor`), fail-closed Platform Core APIs (`/v1/platform/*` for tenant lifecycle `active`/`suspended`/`archived`, dynamic RBAC with version CAS & anti-lockout, tenant-aware **Model Provider Registry & Routing** with env-var-only key references and live `/models` health probes, budget freeze & recovery, and hash-chained audit logging), and request-level HMAC-SHA256 / 3-phase rotatable Ed25519 signatures.
-- **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), an embedded zero-CDN diagnostic workbench (`GET /ui`), and a customizable **Node.js 26 Active LTS + Vite 8 Multi-SPA + Standalone Node 26 BFF** Web Studio & Control Plane suite (`apps/web/`: isolated `spa/studio`, `spa/control-plane`, `spa/public-surfaces`, plus copyable `templates/minimal-app/`) with OIDC PKCE + pure-Node JWKS verification, live RBAC session eviction, Markdown/Artifacts/Branch Tree Graph, and server-side HITL tool approval gating.
+- **Governed Agent & Open-Protocol Surface**: Provides model allowlists, atomic pre-call budget reservations + lease/epoch fencing, post-call hard circuit breakers with overage visibility, crash reconciliation across independent stores, branching tree sessions with cryptographic full-tree erasure tombstones, OpenAI Chat Completions (sync + SSE) & Responses API (`/openai/v1/responses`), pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`), multi-revision MCP host (`HTTP` & `stdio`), an embedded zero-CDN diagnostic workbench (`GET /ui`), and a customizable **Node.js 26 Active LTS + Vite 8 Four-SPA + Standalone Node 26 BFF** Web Studio & Control Plane suite (`apps/web/`: isolated `spa/studio`, `spa/tenant-console`, `spa/control-plane`, `spa/public-surfaces`, built-in zero-CDN **Developer Docs** at `/tenant/api-docs` & `/admin/api-docs`, deterministic CLI OpenAPI 3.1.0 export, plus copyable `templates/minimal-app/`) with OIDC PKCE + pure-Node JWKS verification, live RBAC session eviction, 4-tier catalog i18n, monochrome UI consistency, zero-flash cross-SPA switching, Markdown/Artifacts/Branch Tree Graph, and server-side HITL tool approval gating.
 - **Dual-Language Offline Audit**: Core Python and independent Go Witness binaries share strict canonical JSON rules and verify audit snapshots, lock baselines, kernel freeze chains, and signed gate bundles completely offline.
 
 ---
 
-## Live Preview (Web Studio & Enterprise Control Plane)
+## Live Preview (Four-SPA Web Studio, Tenant Console, Control Plane & Developer Docs)
 
 <table>
   <tr>
     <td width="50%">
-      <strong>Governed Agent Workspace (<code>/workspace</code>)</strong><br/>
-      <img src="docs/assets/studio-workspace.png" alt="Veronica Web Studio Workspace" />
+      <strong>User Workspace (<code>/chat</code>)</strong><br/>
+      <img src="docs/assets/studio-workspace.png" alt="Veronica User Workspace" />
     </td>
     <td width="50%">
-      <strong>Enterprise Control Plane (<code>/admin</code>)</strong><br/>
-      <img src="docs/assets/studio-control-plane.png" alt="Veronica Enterprise Control Plane" />
+      <strong>Tenant Console (<code>/tenant/preview</code>)</strong><br/>
+      <img src="docs/assets/studio-tenant-console.png" alt="Veronica Tenant Console" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Platform Control Plane (<code>/admin/capabilities</code>)</strong><br/>
+      <img src="docs/assets/studio-control-plane.png" alt="Veronica Platform Control Plane" />
+    </td>
+    <td width="50%">
+      <strong>Built-In Developer Docs (<code>/tenant/api-docs</code>)</strong><br/>
+      <img src="docs/assets/studio-developer-docs.png" alt="Veronica Built-In Developer Docs" />
     </td>
   </tr>
 </table>
 
-See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`, `office_and_preview_studio_demo.py`, `governed_otlp_langfuse_demo.py`), expected terminal output, and `studio.config.ts` customization recipes.
+See [Live Demos & Runnable Examples](docs/EXAMPLES.md) and [examples/](examples/README.md) for zero-dependency runnable Python scripts (`governed_openai_sse_demo.py`, `provider_routing_and_rbac_demo.py`, `office_and_preview_studio_demo.py`, `governed_otlp_langfuse_demo.py`), expected terminal output, `export-openapi` CLI usage, and `apps/web/extensions/` customization recipes.
 
 ---
 
@@ -99,7 +109,7 @@ Open the printed `/ui` URL in your browser to run governed WorkOrders, admit/inv
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-Starts a local Veronica runtime with an ephemeral HMAC secret, demo Platform/Tenant/User RBAC policies, seeded `acme` tenant, admitted governed extension modules, and the **Node.js 26 Active LTS + Vite 8 Multi-SPA + Standalone Node 26 BFF** Web Studio (`http://127.0.0.1:3000`) reflecting the three-tier **User -- Tenant (Business Layer) -- Platform Core Layer** model across three isolated SPAs: `/workspace` & `/chat` (`spa/studio`, end-user live SSE chat with Markdown/syntax highlighting, CSP-sandboxed HTML/SVG Artifacts panel, visual branching tree graph, server-enforced HITL tool approval gate, budget meter, and plugin tool renderers), `/admin` (`spa/control-plane`, Tenant Business Administration & Platform Core Control Plane decoupled via pure-JSON `ui-capabilities.manifest.json`), and `/share/:token` & `/p/:token` (`spa/public-surfaces`). Downstream teams should customize branding, business plugins, custom `/ext/<slug>` pages, copy overrides, and additive HITL policies inside the upgrade-safe `apps/web/extensions/` zone (or copy [apps/web/templates/minimal-app/](apps/web/templates/minimal-app/README.md)) and load custom governed extension modules or declarative skills via `VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` (see [Web Developer Guide](docs/WEB_DEVELOPER_GUIDE.md), [Platform Extension Foundation](docs/PLATFORM_EXTENSION_FOUNDATION.md), [Extension SDK Guide](docs/EXTENSION_SDK_GUIDE.md), [Business Development & Upgrade Guide](docs/BUSINESS_DEVELOPMENT_GUIDE.md), [Plugins & Security Sandbox Guide](docs/PLUGIN_AND_SANDBOX_GUIDE.md), and [apps/web/README.md](apps/web/README.md)), or overlay on Docker Compose via `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build`.
+Starts a local Veronica runtime with an ephemeral HMAC secret, demo Platform/Tenant/User RBAC policies, seeded `acme` tenant, admitted governed extension modules, and the **Node.js 26 Active LTS + Vite 8 Four-SPA + Standalone Node 26 BFF** Web Studio (`http://127.0.0.1:3000`) reflecting the three-tier **User -> Tenant -> Platform** model across four isolated SPAs: `/chat` & `/workspace` (`spa/studio`, end-user live SSE chat with Markdown/syntax highlighting, CSP-sandboxed HTML/SVG Artifacts panel, visual branching tree graph, server-enforced HITL tool approval gate, role-gated Developer Docs shortcut, and plugin tool renderers), `/tenant` (`spa/tenant-console`, dedicated customer-facing Tenant Administration & tenant-scoped Developer Docs decoupled via pure-JSON `ui-capabilities.manifest.json`, zero platform ops code), `/admin` (`spa/control-plane`, pure cross-tenant Platform Operations & full-scope Developer Docs), and `/share/:token` & `/p/:token` (`spa/public-surfaces`). Downstream teams should customize branding, business plugins, custom `/ext/<slug>` pages, copy overrides, and additive HITL policies inside the upgrade-safe `apps/web/extensions/` zone (or copy [apps/web/templates/minimal-app/](apps/web/templates/minimal-app/README.md)) and load custom governed extension modules or declarative skills via `VERONICA_EXTRA_MODULES_DIR` / `VERONICA_EXTRA_SKILLS_DIR` (see [Web Developer Guide](docs/WEB_DEVELOPER_GUIDE.md), [Platform Extension Foundation](docs/PLATFORM_EXTENSION_FOUNDATION.md), [Extension SDK Guide](docs/EXTENSION_SDK_GUIDE.md), [Business Development & Upgrade Guide](docs/BUSINESS_DEVELOPMENT_GUIDE.md), [Plugins & Security Sandbox Guide](docs/PLUGIN_AND_SANDBOX_GUIDE.md), and [apps/web/README.md](apps/web/README.md)), or overlay on Docker Compose via `docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build`.
 
 ### 3. Multi-Tenant Container Stack (ASGI + Ed25519 + PostgreSQL 18)
 
@@ -128,6 +138,7 @@ For stdlib HTTP, ASGI, OpenAI SDK base URL wiring, MCP `stdio`, and Kubernetes i
 | `serve-multitenant` | Run the pure-stdlib multi-tenant HTTP server (optional `--require-hmac`) |
 | `serve-asgi` | Run the optional Uvicorn ASGI server (SQLite or PostgreSQL) with Ed25519 or HMAC auth |
 | `serve-mcp` | Run the tenant-bound MCP `stdio` JSON-RPC tool host |
+| `export-openapi` | Deterministically export the OpenAPI 3.1.0 JSON specification (`--out`, `--compact`) with zero external dependencies |
 | `verify-audit-snapshot` | Offline tamper-evident verification of WorkOrder audit snapshots |
 | `verify-module-audit-snapshot` | Offline verification of governed module audit snapshots |
 | `verify-agent-audit-snapshot` | Offline verification of Agent session & erasure audit snapshots |
@@ -144,7 +155,7 @@ See [Verification & Audit Guide](docs/VERIFICATION.md) and [Go Witness Manual](t
 | Path | Responsibility |
 | :--- | :--- |
 | `src/veronica/` | Platform runtime, CLI, Enterprise Control Plane, multi-tenant HTTP/ASGI adapters, Ed25519/HMAC auth, Agent gateway, MCP host, offline verifiers |
-| `apps/web/` | Decoupled, developer-customizable multi-SPA Web Studio & Enterprise Control Plane suite (Node.js 26 Active LTS, Vite 8, React 19, React Router 8, TypeScript 7, **shadcn/ui** + Radix UI Light/Dark theme, zero-dep standalone Node 26 Sig v2 BFF, OIDC PKCE + pure-Node JWKS, isolated `spa/studio`, `spa/control-plane`, `spa/public-surfaces`, `sdk/index.ts`, `templates/minimal-app/`, plugin & HITL policy) |
+| `apps/web/` | Decoupled, developer-customizable four-SPA Web Studio, Tenant Console & Platform Control Plane suite (Node.js 26 Active LTS, Vite 8, React 19, React Router 8, TypeScript 7, **shadcn/ui** + Radix UI monochrome Light/Dark theme, zero-dep standalone Node 26 BFF, OIDC PKCE + pure-Node JWKS, isolated `spa/studio`, `spa/tenant-console`, `spa/control-plane`, `spa/public-surfaces`, built-in zero-CDN Developer Docs, 4-tier catalog i18n, `sdk/index.ts`, `templates/minimal-app/`, plugin & HITL policy) |
 | `examples/` | Self-contained zero-dependency runnable demos (Sig v2 + OpenAI SSE + budget circuit breaker + erasure, dynamic Model Provider routing + tenant lifecycle + audit chain, Office Studio theming + on-demand `office` sandbox plugin + governed share isolation, and OTLP/Langfuse v4 trace tree + redaction & fail-closed authorization) |
 | `modules/` | Built-in audited governed modules (`echo`, `audit_summary`, `workspace_search`, `json_policy_eval`) |
 | `extensions/` | Built-in declarative skills (`extensions/skills/`) and upgrade-safe downstream extension zones (`extensions/modules/` via `VERONICA_EXTRA_MODULES_DIR`, plus external governed skill catalogs via `VERONICA_EXTRA_SKILLS_DIR`; see [extensions/README.md](extensions/README.md)) |

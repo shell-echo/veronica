@@ -1,0 +1,74 @@
+name: Feature Request
+description: Propose a new capability, integration, developer experience improvement, or platform contract
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For general-purpose Web Studio or platform extension primitives, please review `docs/PLATFORM_EXTENSION_FOUNDATION.md` and `docs/PLATFORM_REQUIREMENT_INTAKE.md` first.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      description: Where does this proposal belong?
+      options:
+        - Core Runtime & Governance Engine (src/veronica/)
+        - OpenAI / MCP Gateway & Protocol Support
+        - Web Studio, Tenant Console & Control Plane (apps/web/)
+        - Optional Plugin Pack or Skill (apps/web/plugins/packs/, extensions/)
+        - Go Offline Witness & Audit Tooling (tools/witness_go/)
+        - Deployment, Containers & Developer Experience (deploy/, .github/)
+        - Documentation & Examples
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What user or operator pain point does this solve?
+      placeholder: I am trying to ... but currently ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the API, CLI, UI, or contract behavior you have in mind.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: dependency_impact
+    attributes:
+      label: Dependency & Architecture Impact
+      description: Core Python (`pyproject.toml`) and Go Witness (`tools/witness_go/go.mod`) maintain zero mandatory third-party dependencies.
+      options:
+        - Zero external dependencies (pure stdlib / existing workspace packages)
+        - Optional adapter behind boundary (lazy-imported & lockable)
+        - Optional Web Studio plugin pack
+        - Deployment / CI / documentation only
+        - Unsure
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered & Additional Context
+      description: Any workarounds, trade-offs, or related references.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Alignment Checklist
+      options:
+        - label: I checked existing documentation and issues to avoid duplicates.
+          required: true
+        - label: If proposing a reusable platform capability, it is framed in domain-neutral terms rather than vertical-specific business logic.
+          required: false

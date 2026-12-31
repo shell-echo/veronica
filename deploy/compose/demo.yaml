@@ -1,0 +1,70 @@
+# Veronica Zero-Config Local Demo Stack (LOCAL NON-PRODUCTION DEMO ONLY).
+#
+# Starts the pure-Python stdlib runtime (`Dockerfile` target `core`, zero third-party wheels)
+# with pre-initialized demo tenant (`tenant-demo`), principal (`principal-demo`), starter
+# token-budget grant (`grant-ui-1`), sandbox directory, and 3 starter governed modules.
+#
+# Security & honesty notice:
+#   - LOCAL EVALUATION ONLY: runs without HMAC/Ed25519 request signing and binds strictly to
+#     loopback (`127.0.0.1`). Do NOT expose this demo stack to untrusted networks or use in
+#     production. For signed multi-tenant / PostgreSQL deployments, use root `compose.yaml`
+#     or `deploy/compose/multitenant.yaml`.
+#   - Operational demo packaging only; does NOT alter formal governance gate status
+#     (`prototype_only=true`, `production_approved=false`; see `plans/README.md`).
+#
+# Quickstart (zero manual keygen or secrets required):
+#   docker compose -f deploy/compose/demo.yaml up --build
+#
+# Local endpoints once healthy (override host port with VERONICA_DEMO_PORT):
+#   - Built-in Zero-CDN Web Workbench : http://127.0.0.1:8080/ui
+#   - Governed OpenAI-Compatible API  : http://127.0.0.1:8080/v1/tenants/tenant-demo/openai/v1
+#   - Governed MCP HTTP Endpoint      : http://127.0.0.1:8080/v1/tenants/tenant-demo/mcp
+#   - OpenAPI 3.1.0 Specification     : http://127.0.0.1:8080/openapi.json
+#   - Health / Readiness Probes       : http://127.0.0.1:8080/health  |  /ready
+#
+# Optional: connect a live OpenAI-compatible LLM instead of the built-in deterministic stub:
+#   VERONICA_LLM_BASE_URL=https://api.openai.com/v1 VERONICA_LLM_API_KEY=<key> \
+#   docker compose -f deploy/compose/demo.yaml up --build
+#
+# For the full 4-SPA Web Studio + Tenant Console + Control Plane UI (`apps/web/`), run:
+#   cd apps/web && pnpm install && pnpm bootstrap
+
+services:
+  veronica-demo:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: core
+    command:
+      - demo-workbench
+      - --work-dir
+      - /var/lib/veronica/demo
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8080"
+    environment:
+      VERONICA_LLM_BASE_URL: ${VERONICA_LLM_BASE_URL:-}
+      VERONICA_LLM_API_KEY: ${VERONICA_LLM_API_KEY:-}
+      VERONICA_LLM_PROVIDER_ID: ${VERONICA_LLM_PROVIDER_ID:-}
+    healthcheck:
+      test: ["CMD", "python", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 3s
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${VERONICA_DEMO_PORT:-8080}:8080"
+    volumes:
+      - veronica_demo_data:/var/lib/veronica
+    restart: unless-stopped
+
+volumes:
+  veronica_demo_data:

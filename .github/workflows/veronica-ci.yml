@@ -339,8 +339,6 @@ jobs:
           PYTHONPYCACHEPREFIX: ${{ runner.temp }}/pycache
         run: >-
           python tools/ci/run_parallel_unittest.py --jobs 2
-          tests.integration.test_deployment_qualification_verifier
-          tests.integration.test_kernel_freeze_chain
           tests.integration.test_container_verifier
           tests.integration.test_gate_preflight_cli
           tests.unit.test_wave1_remediation
@@ -369,6 +367,8 @@ jobs:
         run: >-
           python tools/ci/run_parallel_unittest.py --jobs 2
           --serial tests.integration.test_handoff_packet
+          tests.integration.test_deployment_qualification_verifier
+          tests.integration.test_kernel_freeze_chain
           tests.integration.test_production_readiness_verifier
           tests.integration.test_module_host
           tests.integration.test_gate_submission_bundle
@@ -530,7 +530,7 @@ jobs:
         run: |
           python -m compileall -q src spec/contract/source_inputs &
           p_pyc=$!
-          docker compose -f deploy/compose/multitenant.yaml build &
+          docker build --target core . >/dev/null &
           p_img=$!
           wait "$p_pyc" && wait "$p_img"
 

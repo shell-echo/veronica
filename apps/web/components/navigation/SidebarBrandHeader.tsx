@@ -136,23 +136,23 @@ export function SidebarBrandHeader({
           )}
         >
           {pills.map(({ id, href, label, fullLabel, Icon, active }) => {
+            const compact = pills.length === 3;
             const pillClass = cn(
               'inline-flex h-7 min-w-0 items-center justify-center rounded-md font-medium',
-              pills.length === 3 ? 'gap-1 px-1.5 text-[11px]' : 'gap-1.5 px-2 text-xs',
+              compact ? 'px-1 text-[11px]' : 'gap-1.5 px-2 text-xs',
               active ? cn('select-none', activePillClass) : cn('transition-colors', inactivePillClass),
             );
-            const iconClass = pills.length === 3 ? 'size-3 shrink-0' : 'size-3.5 shrink-0';
             if (active) {
               return (
                 <span key={id} aria-current="page" title={fullLabel} className={pillClass}>
-                  <Icon className={iconClass} />
+                  {!compact && <Icon className="size-3.5 shrink-0" />}
                   <span className="truncate">{label}</span>
                 </span>
               );
             }
             return (
               <a key={id} href={href} title={fullLabel} className={pillClass}>
-                <Icon className={iconClass} />
+                {!compact && <Icon className="size-3.5 shrink-0" />}
                 <span className="truncate">{label}</span>
               </a>
             );

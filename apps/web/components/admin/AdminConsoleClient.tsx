@@ -224,6 +224,10 @@ export function AdminConsoleClient({
       if (location.pathname !== targetPath || location.search.includes('tab=')) {
         const params = new URLSearchParams(location.search);
         params.delete('tab');
+        if (nextTab !== 'platform-api-docs') {
+          params.delete('view');
+          params.delete('chapter');
+        }
         const qs = params.toString();
         void navigate(`${targetPath}${qs ? `?${qs}` : ''}`);
       }
@@ -1707,12 +1711,13 @@ export function AdminConsoleClient({
                   />
                 )}
 
-                {/* PLATFORM: DEVELOPER & API REFERENCE */}
+                {/* PLATFORM: API & CUSTOMIZATION */}
                 {tab === 'platform-api-docs' && (
                   <ApiReferencePanel
                     scope="platform"
                     tenantId={sessionInfo.session?.tenantId}
                     principalId={sessionInfo.session?.principalId}
+                    urlSearch={location.search}
                   />
                 )}
               </>

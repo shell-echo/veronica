@@ -132,6 +132,30 @@ test('ApiReferencePanel.tsx enforces strict architecture, monochrome styling, ze
   for (const ext of graph.externalSpecifiers) {
     assert.equal(ext === 'next' || ext.startsWith('next/'), false, `ApiReferencePanel must not depend on ${ext}`);
   }
+
+  // Honest naming & URL query sync wiring across Tenant Console, Control Plane, and i18n catalogs
+  const enSrc = fs.readFileSync(path.join(webRoot, 'lib/i18n/en.ts'), 'utf8');
+  const zhSrc = fs.readFileSync(path.join(webRoot, 'lib/i18n/zh-CN.ts'), 'utf8');
+  const tenantSrc = fs.readFileSync(path.join(webRoot, 'components/tenant/TenantConsoleClient.tsx'), 'utf8');
+  const adminSrc = fs.readFileSync(path.join(webRoot, 'components/admin/AdminConsoleClient.tsx'), 'utf8');
+
+  assert.equal(zhSrc.includes('开发者与 API 文档'), false, 'zh-CN.ts must replace vague 开发者与 API 文档 label');
+  assert.ok(zhSrc.includes("'tenant.tab.apiDocs': 'API 与定制开发'"));
+  assert.ok(zhSrc.includes("'admin.tab.apiDocs': 'API 与定制开发'"));
+  assert.ok(zhSrc.includes("'tenant.apiDocs.title': 'API 与定制开发'"));
+  assert.ok(zhSrc.includes("'admin.apiDocs.title': 'API 与定制开发'"));
+  assert.ok(zhSrc.includes('租户级 API 参考、工作区前端定制、受治理模块/外部技能扩展与多语言开发指南。'));
+  assert.ok(zhSrc.includes('平台全量 OpenAPI 3.1.0 参考、Sig v2 签名接入、4-SPA 分源部署与企业级定制开发指南。'));
+
+  assert.ok(enSrc.includes("'tenant.tab.apiDocs': 'API & Customization'"));
+  assert.ok(enSrc.includes("'admin.tab.apiDocs': 'API & Customization'"));
+  assert.ok(enSrc.includes("'tenant.apiDocs.title': 'API & Customization'"));
+  assert.ok(enSrc.includes("'admin.apiDocs.title': 'API & Customization'"));
+
+  assert.ok(tenantSrc.includes("'tenant-api-docs': '/api-docs'"), 'TenantConsoleClient must preserve /api-docs route');
+  assert.ok(adminSrc.includes("'platform-api-docs': '/api-docs'"), 'AdminConsoleClient must preserve /api-docs route');
+  assert.ok(tenantSrc.includes('urlSearch={location.search}'), 'TenantConsoleClient must pass location.search to ApiReferencePanel');
+  assert.ok(adminSrc.includes('urlSearch={location.search}'), 'AdminConsoleClient must pass location.search to ApiReferencePanel');
 });
 
 test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, snippets) and SSR render cleanly', async () => {
@@ -165,8 +189,13 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
 
     const {
       ApiReferencePanel,
+      GUIDE_CHAPTER_ORDER,
       OPENAPI_CLI_EXPORT_CMD,
       MAX_SCHEMA_RESOLVE_DEPTH,
+      normalizeApiReferenceSubView,
+      resolveApiReferenceSubViewFromSearch,
+      resolveGuideChapterFromSearch,
+      buildUpdatedUrlSearch,
       extractOpenApiOperations,
       resolveSchemaNode,
       buildEndpointCurlSnippet,
@@ -174,6 +203,33 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
       buildOpenApiDownloadFilename,
     } = panelMod;
     const { I18nProvider } = i18nMod;
+
+    // 0. URL query sync & view/chapter normalization helpers
+    assert.deepEqual(GUIDE_CHAPTER_ORDER, ['workspace', 'sdk', 'backend-ext', 'protocol-deploy']);
+    assert.equal(normalizeApiReferenceSubView('backend'), 'backend');
+    assert.equal(normalizeApiReferenceSubView('bff'), 'bff');
+    assert.equal(normalizeApiReferenceSubView('guide'), 'guide');
+    assert.equal(normalizeApiReferenceSubView('sdk'), 'guide');
+    assert.equal(normalizeApiReferenceSubView('unknown', 'bff'), 'bff');
+
+    assert.equal(resolveApiReferenceSubViewFromSearch('?view=guide'), 'guide');
+    assert.equal(resolveApiReferenceSubViewFromSearch('?view=bff'), 'bff');
+    assert.equal(resolveApiReferenceSubViewFromSearch('?view=backend'), 'backend');
+    assert.equal(resolveApiReferenceSubViewFromSearch('?foo=1&view=guide&chapter=sdk'), 'guide');
+    assert.equal(resolveApiReferenceSubViewFromSearch('?view=sdk'), 'guide');
+    assert.equal(resolveApiReferenceSubViewFromSearch('?view=bogus', 'backend'), 'backend');
+    assert.equal(resolveApiReferenceSubViewFromSearch('', 'bff'), 'bff');
+
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=workspace'), 'workspace');
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=sdk'), 'sdk');
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=backend-ext'), 'backend-ext');
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=protocol-deploy'), 'protocol-deploy');
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=all'), 'all');
+    assert.equal(resolveGuideChapterFromSearch('?view=guide&chapter=invalid'), 'workspace');
+
+    assert.equal(buildUpdatedUrlSearch('', 'guide', 'sdk'), '?view=guide&chapter=sdk');
+    assert.equal(buildUpdatedUrlSearch('?foo=1&view=guide&chapter=sdk', 'bff'), '?foo=1&view=bff');
+    assert.equal(buildUpdatedUrlSearch('?foo=1&view=bff', 'backend'), '?foo=1&view=backend');
 
     // 1. extractOpenApiOperations: handles empty/null gracefully and flattens + resolves parameter $refs
     assert.deepEqual(extractOpenApiOperations(null), []);
@@ -580,10 +636,16 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
         }),
       );
 
-    // 4a. Loading skeleton (no initialData)
+    // 4a. Loading skeleton (no initialData, default backend sub-view)
     const skeletonHtml = renderPanel('zh-CN', { scope: 'tenant' });
     assert.ok(skeletonHtml.includes('data-testid="api-ref-skeleton"'));
     assertCleanRenderedHtml(skeletonHtml, 'ApiReferencePanel(skeleton)');
+
+    // 4a-2. Deep-link ?view=guide renders Customization Guide immediately without blocking on skeleton
+    const deepLinkColdHtml = renderPanel('zh-CN', { scope: 'tenant', urlSearch: '?view=guide' });
+    assert.ok(deepLinkColdHtml.includes('data-testid="api-ref-panel-guide"'));
+    assert.equal(deepLinkColdHtml.includes('data-testid="api-ref-skeleton"'), false);
+    assertCleanRenderedHtml(deepLinkColdHtml, 'ApiReferencePanel(cold ?view=guide)');
 
     const samplePayload: import('../components/shared/ApiReferencePanel.tsx').DevOpenApiResponse = {
       effective_scope: 'tenant',
@@ -624,9 +686,10 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
 
     // 4b. Tenant scope backend view (zh-CN)
     const tenantZhHtml = renderPanel('zh-CN', { scope: 'tenant', initialData: samplePayload });
-    assert.ok(tenantZhHtml.includes('开发者与 API 参考'));
+    assert.ok(tenantZhHtml.includes('API 与定制开发'));
     assert.ok(tenantZhHtml.includes('OpenAPI 3.1.0'));
     assert.ok(tenantZhHtml.includes('租户视角'));
+    assert.ok(tenantZhHtml.includes('定制开发指南'));
     assert.ok(tenantZhHtml.includes('下载 OpenAPI JSON'));
     assert.ok(tenantZhHtml.includes('复制 CLI 导出命令'));
     assert.ok(tenantZhHtml.includes('/v1/tenants/'));
@@ -639,17 +702,19 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
       scope: 'platform',
       initialData: { ...samplePayload, effective_scope: 'platform', platform_api_enabled: true },
     });
-    assert.ok(platformEnHtml.includes('Developer &amp; API Reference'));
+    assert.ok(platformEnHtml.includes('API &amp; Customization'));
     assert.ok(platformEnHtml.includes('Platform Full Scope'));
+    assert.ok(platformEnHtml.includes('Customization Guide'));
     assert.ok(platformEnHtml.includes('Download OpenAPI JSON'));
     assertCleanRenderedHtml(platformEnHtml, 'ApiReferencePanel(platform, en)');
 
-    // 4d. BFF routes & SSE view
+    // 4d. BFF routes & SSE view via ?view=bff URL query sync
     const bffHtml = renderPanel('zh-CN', {
       scope: 'tenant',
       initialData: samplePayload,
-      initialSubView: 'bff',
+      urlSearch: '?view=bff',
     });
+    assert.ok(bffHtml.includes('data-testid="api-ref-panel-bff"'));
     assert.ok(bffHtml.includes('BFF_ENABLE_PLATFORM_API=0'));
     assert.ok(bffHtml.includes('BFF_ENABLE_CONNECTOR_CHANNEL=0'));
     assert.ok(bffHtml.includes('/api/tenant/[[...path]]'));
@@ -658,21 +723,110 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
     assert.ok(bffHtml.includes('助手增量文本片段'));
     assertCleanRenderedHtml(bffHtml, 'ApiReferencePanel(bff)');
 
-    // 4e. SDK & Customization view (exercises built-in fallback developer_surfaces)
-    const sdkHtml = renderPanel('en', {
+    // 4e. Customization Guide — all 4 chapters in BOTH zh-CN and en via ?view=guide&chapter=<id> and all
+    for (const loc of ['zh-CN', 'en'] as const) {
+      const ch1Html = renderPanel(loc, {
+        scope: 'tenant',
+        initialData: samplePayload,
+        urlSearch: '?view=guide&chapter=workspace',
+      });
+      assert.ok(ch1Html.includes('data-testid="api-ref-panel-guide"'));
+      assert.ok(ch1Html.includes('data-testid="guide-section-workspace"'));
+      assert.ok(ch1Html.includes('apps/web/extensions/index.ts'));
+      assert.ok(ch1Html.includes('apps/web/extensions/policy.ts'));
+      assert.ok(ch1Html.includes('defineStudioExtension'));
+      assert.ok(ch1Html.includes('disabledStarterSkillIds'));
+      assert.ok(ch1Html.includes('fullscreen-studio'));
+      assert.ok(ch1Html.includes('StudioPluginHost'));
+      assert.ok(ch1Html.includes('LocalizedText'));
+      assert.ok(ch1Html.includes('My Tool'));
+      assert.ok(ch1Html.includes('i18nOverrides'));
+      assert.ok(ch1Html.includes('catalog.module.'));
+      assert.ok(ch1Html.includes('LocalQrHandoffModal'));
+      assertCleanRenderedHtml(ch1Html, `ApiReferencePanel(guide:workspace,${loc})`);
+
+      const ch2Html = renderPanel(loc, {
+        scope: 'tenant',
+        initialData: samplePayload,
+        urlSearch: '?view=guide&chapter=sdk',
+      });
+      assert.ok(ch2Html.includes('data-testid="guide-section-sdk"'));
+      assert.ok(ch2Html.includes('apps/web/templates/minimal-app/'));
+      assert.ok(ch2Html.includes('apps/web/sdk/index.ts'));
+      assert.ok(ch2Html.includes('parseOfficialPluginPackSelection'));
+      assert.ok(ch2Html.includes('resolveAuthorizedStudioCapabilities'));
+      assert.ok(ch2Html.includes('resolveCatalogEntryDisplay'));
+      assert.ok(ch2Html.includes('apiJson'));
+      assert.ok(ch2Html.includes('fetchRuntimeConfig'));
+      assert.ok(ch2Html.includes('StructuredStreamParser'));
+      assert.ok(ch2Html.includes('reduceStructuredDocumentSnapshots'));
+      assertCleanRenderedHtml(ch2Html, `ApiReferencePanel(guide:sdk,${loc})`);
+
+      const ch3Html = renderPanel(loc, {
+        scope: 'tenant',
+        initialData: samplePayload,
+        urlSearch: '?view=guide&chapter=backend-ext',
+      });
+      assert.ok(ch3Html.includes('data-testid="guide-section-backend-ext"'));
+      assert.ok(ch3Html.includes('VERONICA_EXTRA_MODULES_DIR'));
+      assert.ok(ch3Html.includes('manifest.json'));
+      assert.ok(ch3Html.includes('display_name_i18n'));
+      assert.ok(ch3Html.includes('description_i18n'));
+      assert.ok(ch3Html.includes('VERONICA_EXTRA_SKILLS_DIR'));
+      assert.ok(ch3Html.includes('SKILL.md'));
+      assert.ok(ch3Html.includes('VERONICA_EXTRA_SKILLS_CATALOG_DIGEST'));
+      assert.ok(ch3Html.includes('/tenant/modules'));
+      assert.ok(ch3Html.includes(OPENAPI_CLI_EXPORT_CMD));
+      assertCleanRenderedHtml(ch3Html, `ApiReferencePanel(guide:backend-ext,${loc})`);
+
+      const ch4Html = renderPanel(loc, {
+        scope: 'platform',
+        initialData: { ...samplePayload, effective_scope: 'platform', platform_api_enabled: true },
+        urlSearch: '?view=guide&chapter=protocol-deploy',
+      });
+      assert.ok(ch4Html.includes('data-testid="guide-section-protocol-deploy"'));
+      assert.ok(ch4Html.includes('/openai/v1/chat/completions'));
+      assert.ok(ch4Html.includes('/openai/v1/responses'));
+      assert.ok(ch4Html.includes('/openai/v1/models'));
+      assert.ok(ch4Html.includes('X-Veronica-Sig-Version: 2'));
+      assert.ok(ch4Html.includes('X-Veronica-Signed-Headers'));
+      assert.ok(ch4Html.includes('spa/studio'));
+      assert.ok(ch4Html.includes('spa/tenant-console'));
+      assert.ok(ch4Html.includes('spa/control-plane'));
+      assert.ok(ch4Html.includes('spa/public-surfaces'));
+      assert.ok(ch4Html.includes('BFF_ENABLE_PLATFORM_API=0'));
+      assert.ok(ch4Html.includes('docs/WEB_DEVELOPER_GUIDE.zh-CN.md'));
+      assert.ok(ch4Html.includes('docs/EXTENSION_SDK_GUIDE.zh-CN.md'));
+      assert.ok(ch4Html.includes('docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md'));
+      assert.ok(ch4Html.includes('docs/BUSINESS_DEVELOPMENT_GUIDE.md'));
+      assert.ok(ch4Html.includes('docs/BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md'));
+      assertCleanRenderedHtml(ch4Html, `ApiReferencePanel(guide:protocol-deploy,${loc})`);
+
+      // Expand-all chapter view renders all 4 chapter sections together cleanly
+      const allChaptersHtml = renderPanel(loc, {
+        scope: 'tenant',
+        initialData: samplePayload,
+        urlSearch: '?view=guide&chapter=all',
+      });
+      assert.ok(allChaptersHtml.includes('data-testid="guide-section-workspace"'));
+      assert.ok(allChaptersHtml.includes('data-testid="guide-section-sdk"'));
+      assert.ok(allChaptersHtml.includes('data-testid="guide-section-backend-ext"'));
+      assert.ok(allChaptersHtml.includes('data-testid="guide-section-protocol-deploy"'));
+      assertCleanRenderedHtml(allChaptersHtml, `ApiReferencePanel(guide:all,${loc})`);
+    }
+
+    // Legacy initialSubView: 'sdk' alias continues to render Customization Guide cleanly
+    const legacySdkAliasHtml = renderPanel('en', {
       scope: 'tenant',
       initialData: samplePayload,
       initialSubView: 'sdk',
     });
-    assert.ok(sdkHtml.includes('apps/web/extensions/index.ts'));
-    assert.ok(sdkHtml.includes('apps/web/sdk/index.ts'));
-    assert.ok(sdkHtml.includes('apps/web/templates/minimal-app/'));
-    assert.ok(sdkHtml.includes(OPENAPI_CLI_EXPORT_CMD));
-    assertCleanRenderedHtml(sdkHtml, 'ApiReferencePanel(sdk)');
+    assert.ok(legacySdkAliasHtml.includes('data-testid="api-ref-panel-guide"'));
+    assertCleanRenderedHtml(legacySdkAliasHtml, 'ApiReferencePanel(legacy sdk alias)');
 
     // 4f. Resilience to partial/empty API payload across all sub-views
     const emptyPayload: import('../components/shared/ApiReferencePanel.tsx').DevOpenApiResponse = {};
-    for (const subView of ['backend', 'bff', 'sdk'] as const) {
+    for (const subView of ['backend', 'bff', 'guide'] as const) {
       const html = renderPanel('zh-CN', {
         scope: 'tenant',
         initialData: emptyPayload,

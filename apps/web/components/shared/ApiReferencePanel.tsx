@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   BookOpen,
   Boxes,
   Check,
@@ -10,12 +12,15 @@ import {
   Copy,
   Download,
   FileCode2,
+  Globe,
+  Languages,
   Layers,
   Lock,
   Radio,
   RefreshCw,
   Search,
   Server,
+  Shield,
   Terminal,
   X,
 } from 'lucide-react';
@@ -31,9 +36,75 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export type ApiReferenceScope = 'tenant' | 'platform';
-export type ApiReferenceSubView = 'backend' | 'bff' | 'sdk';
+export type ApiReferenceSubView = 'backend' | 'bff' | 'guide';
+export type GuideChapterId = 'workspace' | 'sdk' | 'backend-ext' | 'protocol-deploy';
+export type GuideChapterView = GuideChapterId | 'all';
 export type HttpMethodUpper = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
 export type MethodFilterValue = 'ALL' | 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+export const GUIDE_CHAPTER_ORDER: readonly GuideChapterId[] = [
+  'workspace',
+  'sdk',
+  'backend-ext',
+  'protocol-deploy',
+];
+
+export function normalizeApiReferenceSubView(
+  raw: string | null | undefined,
+  fallback: ApiReferenceSubView = 'backend',
+): ApiReferenceSubView {
+  const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (normalized === 'backend') return 'backend';
+  if (normalized === 'bff') return 'bff';
+  if (normalized === 'guide' || normalized === 'sdk' || normalized === 'customization') {
+    return 'guide';
+  }
+  return fallback;
+}
+
+export function resolveApiReferenceSubViewFromSearch(
+  search: string | null | undefined,
+  fallback: ApiReferenceSubView = 'backend',
+): ApiReferenceSubView {
+  if (!search || typeof search !== 'string') return fallback;
+  const rawView = new URLSearchParams(search).get('view');
+  if (!rawView) return fallback;
+  return normalizeApiReferenceSubView(rawView, fallback);
+}
+
+export function resolveGuideChapterFromSearch(
+  search: string | null | undefined,
+  fallback: GuideChapterView = 'workspace',
+): GuideChapterView {
+  if (!search || typeof search !== 'string') return fallback;
+  const raw = new URLSearchParams(search).get('chapter')?.trim().toLowerCase() ?? '';
+  if (
+    raw === 'workspace' ||
+    raw === 'sdk' ||
+    raw === 'backend-ext' ||
+    raw === 'protocol-deploy' ||
+    raw === 'all'
+  ) {
+    return raw;
+  }
+  return fallback;
+}
+
+export function buildUpdatedUrlSearch(
+  currentSearch: string,
+  nextView: ApiReferenceSubView,
+  nextChapter?: GuideChapterView,
+): string {
+  const params = new URLSearchParams(currentSearch);
+  params.set('view', nextView);
+  if (nextView === 'guide' && nextChapter) {
+    params.set('chapter', nextChapter);
+  } else if (nextView !== 'guide') {
+    params.delete('chapter');
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : '';
+}
 
 export interface LocalizedCopy {
   en: string;
@@ -239,7 +310,12 @@ export interface ApiReferencePanelProps {
   tenantId?: string;
   principalId?: string;
   initialData?: DevOpenApiResponse | null;
-  initialSubView?: ApiReferenceSubView;
+  /** Initial sub-view (`'backend' | 'bff' | 'guide'`; legacy `'sdk'` maps to `'guide'`). */
+  initialSubView?: ApiReferenceSubView | 'sdk';
+  /** Optional initial Customization Guide chapter (defaults to `'workspace'`). */
+  initialGuideChapter?: GuideChapterView;
+  /** Optional URL query string (e.g. `location.search`) for reactive `?view=` & `?chapter=` sync. */
+  urlSearch?: string;
   className?: string;
 }
 
@@ -1200,10 +1276,506 @@ function ApiReferenceSkeleton() {
   );
 }
 
+const GUIDE_SNIPPET_EXTENSION_INDEX = [
+  '// --- 1) apps/web/extensions/contractPlugin.tsx (JSX plugin & fullscreen page) ---',
+  "import { resolveLocalizedText, type StudioPlugin } from '../plugins/registry.ts';",
+  "import type { ExtensionPageSearchParams, StudioPageSessionSummary } from '../lib/workspace/studioPluginHost.ts';",
+  '',
+  'export const contractReviewPlugin: StudioPlugin = {',
+  "  id: 'plugin.acme-contract',",
+  "  name: { 'zh-CN': '合同审查工作台', en: 'Contract Review Studio' },",
+  "  description: { 'zh-CN': '结构化条款核查与流式审阅面板', en: 'Structured clause audit and live review canvas' },",
+  "  structuredStreamLanguages: ['acme-contract-jsonl'],",
+  '  skills: [',
+  '    {',
+  "      id: 'skill.acme.contract-review',",
+  "      name: { 'zh-CN': '合同风控审查', en: 'Contract Risk Review' },",
+  "      description: { 'zh-CN': '按条款维度输出风险等级与修订建议', en: 'Analyze clauses with risk levels and redlines' },",
+  "      category: 'governance',",
+  "      slashCommand: '/review',",
+  "      intentKeywords: ['contract', 'clause', 'redline', '合同', '条款'],",
+  '      starterPrompts: [',
+  "        { 'zh-CN': '请审查这份 SaaS 采购合同的赔偿上限与终止条款', en: 'Review liability cap and termination clauses in this MSA' },",
+  '      ],',
+  "      outputHint: 'Emit fenced acme-contract-jsonl records ending with {\"op\":\"commit\"}.',",
+  '    },',
+  '  ],',
+  '  workspacePanels: [',
+  '    {',
+  "      id: 'panel.acme-contract-inspector',",
+  "      label: { 'zh-CN': '条款审查画布', en: 'Clause Inspector' },",
+  "      permission: 'agent:turn:execute',",
+  "      placement: 'primary',",
+  '      keepAlive: true,',
+  "      subscribedArtifactLanguages: ['acme-contract-jsonl'],",
+  '      render: ({ sessionId, locale, liveArtifacts, host }) => {',
+  "        const streamMode = host?.view.streamMode ?? 'unknown';",
+  '        const activeDocCount = liveArtifacts?.length ?? 0;',
+  '        const handleSaveDraft = async () => {',
+  '          if (!host?.workspace) return;',
+  "          const existing = await host.workspace.getDocument('contract-draft');",
+  "          await host.workspace.saveDocument('contract-draft', {",
+  "            documentType: 'acme.contract_review',",
+  '            expectedRevision: existing?.revision ?? 0,',
+  '            idempotencyKey: `save-${sessionId}-${Date.now()}`,',
+  "            ifMatch: existing?.etag ?? '\"0\"',",
+  '            payload: { activeDocCount, streamMode },',
+  '          });',
+  '        };',
+  '        const handleRequestApproval = async () => {',
+  '          await host?.actions.requestAction?.({',
+  "            actionType: 'export.contract_redline',",
+  '            idempotencyKey: `act-${sessionId}-${Date.now()}`,',
+  '            requiresApproval: true,',
+  "            payload: { format: 'docx' },",
+  '          });',
+  '        };',
+  '        return (',
+  '          <div className="space-y-2 p-3 text-xs">',
+  "            <div>{resolveLocalizedText({ 'zh-CN': '实时流模式', en: 'Stream mode' }, locale)}: {streamMode}</div>",
+  '            <button type="button" onClick={() => void handleSaveDraft()}>Save CAS Draft</button>',
+  '            <button type="button" onClick={() => void handleRequestApproval()}>Request Governed Export</button>',
+  '          </div>',
+  '        );',
+  '      },',
+  '    },',
+  '  ],',
+  '};',
+  '',
+  'export function renderContractOpsPage(ctx: {',
+  '  sessionSummary?: StudioPageSessionSummary;',
+  '  searchParams?: ExtensionPageSearchParams;',
+  "  locale: 'en' | 'zh-CN';",
+  '}) {',
+  '  return (',
+  '    <section className="p-6 text-xs">',
+  '      {/* sessionSummary omits csrfToken and tenantId; re-authorize all backend fetches */}',
+  "      <h1>{resolveLocalizedText({ 'zh-CN': '操作主体', en: 'Principal' }, ctx.locale)}: {ctx.sessionSummary?.principalId}</h1>",
+  "      <p>Session: {ctx.searchParams?.sessionId ?? 'none'}</p>",
+  '    </section>',
+  '  );',
+  '}',
+  '',
+  '// --- 2) apps/web/extensions/index.ts (clean .ts entrypoint, zero JSX) ---',
+  "import { defineStudioExtension } from '../plugins/registry.ts';",
+  "import { contractReviewPlugin, renderContractOpsPage } from './contractPlugin.tsx';",
+  '',
+  'export const studioExtension = defineStudioExtension({',
+  '  branding: {',
+  "    productName: 'Acme Governed Workspace',",
+  "    tagline: 'Multi-Tenant Governed Agent Studio',",
+  "    logoText: 'A',",
+  "    accentColor: 'var(--foreground)',",
+  "    accentMuted: 'var(--muted)',",
+  '  },',
+  '  includeStarterTemplates: true,',
+  "  disabledStarterSkillIds: ['skill.template.deck'],",
+  '  plugins: [contractReviewPlugin],',
+  '  pages: [',
+  '    {',
+  "      slug: 'contract-ops',",
+  "      title: { 'zh-CN': '合同交付中心', en: 'Contract Operations' },",
+  "      description: { 'zh-CN': '挂载在 /ext/contract-ops 的全屏工作台', en: 'Fullscreen workspace at /ext/contract-ops' },",
+  "      permission: 'agent:grant:read',",
+  "      layout: 'fullscreen-studio',",
+  '      showInNav: true,',
+  '      render: renderContractOpsPage,',
+  '    },',
+  '  ],',
+  "  themeTokens: { '--studio-accent': 'var(--foreground)' },",
+  '  i18nOverrides: {',
+  "    'zh-CN': {",
+  "      'shell.subtitle': 'Acme 受治理智能体工作台',",
+  "      'catalog.module.workspace_search_module.name': '企业知识库检索',",
+  '    },',
+  '    en: {',
+  "      'shell.subtitle': 'Acme Governed Agent Workspace',",
+  "      'catalog.module.workspace_search_module.name': 'Enterprise Knowledge Search',",
+  '    },',
+  '  },',
+  '});',
+].join('\n');
+
+const GUIDE_SNIPPET_EXTENSION_POLICY = [
+  '// apps/web/extensions/policy.ts',
+  '// Pure TypeScript only (zero React, JSX, or DOM imports): shared by BFF routes and Studio UI.',
+  '// Always merged additively on top of upstream DEFAULT_HITL_APPROVAL_TOOLS.',
+  'export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [',
+  "  'invoice_audit_module',",
+  "  'contract_publish_module',",
+  '];',
+].join('\n');
+
+const GUIDE_SNIPPET_LOCALIZED_TEXT = [
+  "import type { LocalizedText, StudioPlugin } from '../plugins/registry.ts';",
+  '',
+  '// Style A: Bilingual or multi-locale object (automatic fallback: zh-CN -> zh -> default -> en)',
+  'const bilingualName: LocalizedText = {',
+  "  'zh-CN': '发票合规核验',",
+  "  en: 'Invoice Compliance Audit',",
+  "  default: 'Invoice Compliance Audit',",
+  '};',
+  '',
+  '// Style B: Zero-i18n plain string — works out of the box with no translation files required!',
+  'const plainCustomPlugin: StudioPlugin = {',
+  "  id: 'plugin.my-tool',",
+  "  name: 'My Tool',",
+  "  description: 'Internal team helper without extra locale boilerplate.',",
+  '};',
+  '',
+  '// Style C: Downstream enterprise override (Tier 1) — relabel any built-in or third-party entry',
+  '// Key pattern: catalog.<kind>.<id>.name  |  catalog.<kind>.<id>.description',
+  '// <kind> = module | skill | sandbox_profile | extension',
+  'const i18nOverrides = {',
+  "  'zh-CN': {",
+  "    'catalog.module.echo_governed_module.name': '连通性回显检查',",
+  "    'catalog.skill.deep-research.name': '行业深度尽调',",
+  "    'catalog.sandbox_profile.browser.name': '受控云端浏览器',",
+  "    'catalog.extension.plugin.my-tool.name': '财务内部助手',",
+  '  },',
+  '  en: {',
+  "    'catalog.module.echo_governed_module.name': 'Connectivity Echo Check',",
+  "    'catalog.skill.deep-research.name': 'Executive Deep Due Diligence',",
+  '  },',
+  '};',
+].join('\n');
+
+const GUIDE_SNIPPET_MINIMAL_APP_CLI = [
+  '# 1. Copy the standalone Vite 8 + React 19 starter outside upstream Studio core',
+  'cp -r apps/web/templates/minimal-app my-veronica-app',
+  'cd my-veronica-app && pnpm install',
+  '',
+  '# 2. Point Vite dev proxy (changeOrigin: false) at your running Veronica BFF',
+  'VERONICA_BFF_URL="$VERONICA_BFF_ORIGIN" pnpm dev',
+  '',
+  '# 3. Typecheck, build, and mount dist/ into the standalone BFF while keeping /tenant and /admin turnkey',
+  'pnpm typecheck && pnpm build',
+  'BFF_STUDIO_DIST_DIR="$PWD/dist" \\',
+  'BFF_TENANT_CONSOLE_DIST_DIR="/srv/veronica/dist/tenant-console" \\',
+  'BFF_CONTROL_PLANE_DIST_DIR="/srv/veronica/dist/control-plane" \\',
+  'node /srv/veronica/apps/web/server/standalone/cli.ts',
+].join('\n');
+
+const GUIDE_SNIPPET_TS_SDK = [
+  '// Pure TypeScript platform SDK (apps/web/sdk/index.ts): zero React, zero Router, zero vertical packs',
+  'import {',
+  '  apiJson,',
+  '  consumeSseStream,',
+  '  fetchRuntimeConfig,',
+  '  parseOfficialPluginPackSelection,',
+  '  reduceStructuredDocumentSnapshots,',
+  '  resolveAuthorizedStudioCapabilities,',
+  '  resolveCatalogEntryDisplay,',
+  '  StructuredStreamParser,',
+  "} from '@/sdk';",
+  '',
+  '// 1. Fetch non-secret runtime flags (preview origin, platformApiEnabled, controlPlaneUrl)',
+  'const runtimeConfig = await fetchRuntimeConfig();',
+  '',
+  '// 2. Parse build-time optional plugin pack allowlist (fail-closed on unknown pack IDs)',
+  "const packs = parseOfficialPluginPackSelection('wechat-article,xiaohongshu-note');",
+  '',
+  '// 3. Resolve fail-closed authorized Studio capabilities against live tenant/app policy & RBAC',
+  'const authorized = resolveAuthorizedStudioCapabilities({',
+  '  config: studioConfig,',
+  "  policyStatus: 'ready',",
+  '  uiPolicy: livePolicy,',
+  '  rbacEnabled: true,',
+  "  tenantPermissions: new Set(['agent:turn:execute']),",
+  '  platformPermissions: new Set(),',
+  '});',
+  '',
+  '// 4. Resolve 4-tier localized catalog display (works with overrides, LocalizedText, or plain IDs)',
+  'const modDisplay = resolveCatalogEntryDisplay({',
+  "  kind: 'module',",
+  "  id: 'workspace_search_module',",
+  "  locale: 'zh-CN',",
+  '  overrides: activeI18nOverrides,',
+  '});',
+  '',
+  '// 5. Call same-origin BFF APIs with CSRF + pipe SSE text_delta into incremental CoW parser',
+  "const session = await apiJson<{ session_id: string }>('/api/tenant/agent/sessions', {",
+  "  method: 'POST',",
+  '  csrfToken,',
+  "  body: { grant_id: 'grant-studio-1' },",
+  '});',
+  '',
+  "const parser = new StructuredStreamParser(new Set(['acme-contract-jsonl']));",
+  'const streamRes = await fetch(`/api/stream/agent/sessions/${session.data.session_id}/turns/stream`, {',
+  "  method: 'POST',",
+  "  credentials: 'same-origin',",
+  '  headers: {',
+  "    Accept: 'text/event-stream',",
+  "    'Content-Type': 'application/json',",
+  "    'X-Studio-Csrf-Token': csrfToken,",
+  '  },',
+  "  body: JSON.stringify({ prompt: 'Audit clause 7 liability cap' }),",
+  '});',
+  'await consumeSseStream(streamRes, (ev) => {',
+  "  if (ev.event === 'text_delta' && typeof ev.payload.delta === 'string') {",
+  '    parser.push(ev.payload.delta);',
+  '    const state = reduceStructuredDocumentSnapshots(toSnapshots(parser.getArtifacts()), myDocAdapter);',
+  '    renderPreview(state.activeDocument, state.status, runtimeConfig.platformApiEnabled, packs.enabledPackIds, authorized.ready, modDisplay.label);',
+  '  }',
+  '});',
+].join('\n');
+
+const GUIDE_SNIPPET_MODULE_LAYOUT = [
+  '# External governed module directory (never modify upstream modules/)',
+  'extensions/modules/',
+  '└── invoice_audit_module/',
+  '    ├── manifest.json',
+  '    └── module.py',
+  '',
+  '# Mount one or more colon-separated module roots into Veronica runtime',
+  'export VERONICA_EXTRA_MODULES_DIR="/opt/veronica/extensions/modules"',
+  '',
+  '# Admit after SHA-256 verification (or click "Admit" in Tenant Console -> /tenant/modules)',
+  'curl -sS -X POST "${VERONICA_API_BASE_URL}/v1/tenants/$TENANT_ID/modules/invoice_audit_module/admit" \\',
+  '  -H "X-Veronica-Sig-Version: 2" \\',
+  '  -H "X-Veronica-Tenant-Id: $TENANT_ID" \\',
+  '  -H "X-Veronica-Principal-Id: $PRINCIPAL_ID" \\',
+  '  -H "X-Veronica-Signed-Headers: x-veronica-principal-id,x-veronica-tenant-id" \\',
+  '  -H "X-Veronica-Timestamp: <unix_ts>" \\',
+  '  -H "X-Veronica-Nonce: <uuid>" \\',
+  '  -H "X-Veronica-Signature: sha256:<sig_v2>" \\',
+  '  -H "Content-Type: application/json" -d \'{}\'',
+].join('\n');
+
+const GUIDE_SNIPPET_MODULE_MANIFEST = [
+  '{',
+  '  "format": "veronica-module-manifest-v1",',
+  '  "module_id": "invoice-audit-module",',
+  '  "version": "0.1.0",',
+  '  "entrypoint": "module.py",',
+  '  "entrypoint_sha256": "sha256:<64-hex-sha256-of-module-py>",',
+  '  "dependency_ids": [],',
+  '  "prototype_only": true,',
+  '  "display_name": "Invoice Audit",',
+  '  "display_name_i18n": {',
+  '    "zh-CN": "发票合规审计",',
+  '    "en": "Invoice Compliance Audit"',
+  '  },',
+  '  "description": "Validate invoice totals, tax rates, and policy thresholds.",',
+  '  "description_i18n": {',
+  '    "zh-CN": "校验发票金额、税率与费用审批阈值。",',
+  '    "en": "Validate invoice totals, tax rates, and policy thresholds."',
+  '  },',
+  '  "side_effect_level": "read_only",',
+  '  "annotations": {',
+  '    "title": "Invoice Audit",',
+  '    "readOnlyHint": true,',
+  '    "destructiveHint": false,',
+  '    "idempotentHint": true,',
+  '    "openWorldHint": false',
+  '  },',
+  '  "input_schema": {',
+  '    "type": "object",',
+  '    "properties": {',
+  '      "invoice_id": { "type": "string", "minLength": 1, "maxLength": 64 }',
+  '    },',
+  '    "required": ["invoice_id"],',
+  '    "additionalProperties": false',
+  '  },',
+  '  "manifest_digest": "sha256:<64-hex-canonical-manifest-digest>"',
+  '}',
+].join('\n');
+
+const GUIDE_SNIPPET_EXTERNAL_SKILL = [
+  '# Directory structure (mandatory ext.<namespace>.<name> prefix prevents shadowing built-in skills)',
+  'my-skills/',
+  '├── registry.json',
+  '└── ext.acme.contract-review/',
+  '    ├── manifest.json',
+  '    ├── SKILL.md',
+  '    └── template.md',
+  '',
+  '# --- ext.acme.contract-review/SKILL.md ---',
+  '---',
+  'name: ext.acme.contract-review',
+  'version: 1.0.0',
+  'display_name: Contract Review',
+  'display_name_i18n:',
+  '  zh-CN: 合同条款审查',
+  '  en: Contract Clause Review',
+  'description: Produce a structured risk register and redline checklist.',
+  'description_i18n:',
+  '  zh-CN: 输出结构化风险台账与修订核查清单。',
+  '  en: Produce a structured risk register and redline checklist.',
+  'requires:',
+  '  - present_files',
+  '  - sandbox_write_file',
+  '---',
+  '',
+  '# ext.acme.contract-review',
+  '1. Verify governing law, indemnity cap, and termination notice periods.',
+  '2. Emit risk_register.md and redlines.json, then verify before calling present_files.',
+  '',
+  '# --- Deployment trust-anchor pinning (both env vars required; fail-closed on mismatch) ---',
+  'export VERONICA_EXTRA_SKILLS_DIR="/opt/veronica/my-skills"',
+  'export VERONICA_EXTRA_SKILLS_CATALOG_DIGEST="$(sha256sum /opt/veronica/my-skills/registry.json | awk \'{print $1}\')"',
+].join('\n');
+
+const GUIDE_SNIPPET_OPENAPI_EXPORT = [
+  '# Export formatted OpenAPI 3.1.0 contract offline (zero external Python dependencies)',
+  'PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json',
+  '',
+  '# Export compact JSON for CI schema diffing or SDK codegen pipelines',
+  'PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --compact > openapi.compact.json',
+].join('\n');
+
+const GUIDE_SNIPPET_OPENAI_DIRECT = [
+  '// Server-side headless OpenAI SDK integration signed with canonical X-Veronica-Sig-Version: 2',
+  "import OpenAI from 'openai';",
+  "import { resolveSignerFromEnv, signVeronicaV2Headers } from './apps/web/server/veronica/signer.ts';",
+  '',
+  'const signer = resolveSignerFromEnv(process.env); // VERONICA_ED25519_* or VERONICA_INTERSERVICE_SECRET',
+  'const apiBase = process.env.VERONICA_API_BASE_URL!; // e.g. internal Veronica runtime origin',
+  "const tenantId = process.env.VERONICA_TENANT_ID ?? 'acme';",
+  "const principalId = process.env.VERONICA_PRINCIPAL_ID ?? 'svc-backend';",
+  "const grantId = process.env.VERONICA_GRANT_ID ?? 'grant-studio-1';",
+  '',
+  'const client = new OpenAI({',
+  "  apiKey: 'veronica-sig-v2-signed',",
+  '  baseURL: `${apiBase}/v1/tenants/${encodeURIComponent(tenantId)}/openai/v1`,',
+  '  fetch: async (url, init = {}) => {',
+  '    const parsed = new URL(typeof url === "string" ? url : url.toString());',
+  "    const method = (init.method ?? 'GET').toUpperCase();",
+  "    const bodyStr = typeof init.body === 'string' ? init.body : '';",
+  '    const signed = signVeronicaV2Headers(signer, {',
+  '      method,',
+  '      path: `${parsed.pathname}${parsed.search}`,',
+  '      body: bodyStr,',
+  '      boundHeaders: {',
+  "        'X-Veronica-Tenant-Id': tenantId,",
+  "        'X-Veronica-Principal-Id': principalId,",
+  "        'X-Veronica-Grant-Id': grantId,",
+  '      },',
+  '    });',
+  '    return globalThis.fetch(url, {',
+  '      ...init,',
+  '      headers: { ...(init.headers as Record<string, string>), ...signed },',
+  '    });',
+  '  },',
+  '});',
+  '',
+  '// Supports /openai/v1/models, /openai/v1/chat/completions (sync & SSE), and /openai/v1/responses',
+  'const models = await client.models.list();',
+  'const stream = await client.chat.completions.create({',
+  "  model: models.data[0]?.id ?? 'gpt-4o-mini',",
+  '  stream: true,',
+  "  messages: [{ role: 'user', content: 'Summarize tenant audit posture.' }],",
+  '});',
+  'for await (const chunk of stream) {',
+  "  process.stdout.write(chunk.choices[0]?.delta?.content ?? '');",
+  '}',
+].join('\n');
+
+const GUIDE_SNIPPET_SIGV2_SPEC = [
+  '# Required Wire Headers (60s timestamp window + anti-replay nonce; server-to-server only)',
+  'X-Veronica-Sig-Version: 2',
+  'X-Veronica-Signed-Headers: x-veronica-principal-id,x-veronica-tenant-id',
+  'X-Veronica-Timestamp: <unix_seconds>',
+  'X-Veronica-Nonce: <unique_hex_or_uuid>',
+  '# Plus either HMAC-SHA256 (X-Veronica-Signature: sha256:<hex>) or Ed25519 (X-Veronica-Key-Id + X-Veronica-Ed25519-Signature)',
+  '',
+  '# Canonical Signing Input — HMAC-SHA256 (newline-delimited UTF-8)',
+  'veronica-hmac-req-v2',
+  '<UPPERCASE_METHOD>',
+  '<PATH_INCLUDING_QUERY>',
+  '<UNIX_TIMESTAMP_SECONDS>',
+  '<UNIQUE_NONCE_HEX>',
+  '<SHA256_HEX_OF_RAW_BODY_BYTES>',
+  'x-veronica-principal-id:<principal_id>',
+  'x-veronica-sig-version:2',
+  'x-veronica-signed-headers:x-veronica-principal-id,x-veronica-tenant-id',
+  'x-veronica-tenant-id:<tenant_id>',
+  '',
+  '# Canonical Signing Input — Ed25519 (newline-delimited UTF-8)',
+  'veronica-ed25519-req-v2',
+  '<KEY_ID>',
+  '<UPPERCASE_METHOD>',
+  '<PATH_INCLUDING_QUERY>',
+  '<UNIX_TIMESTAMP_SECONDS>',
+  '<UNIQUE_NONCE_HEX>',
+  '<SHA256_HEX_OF_RAW_BODY_BYTES>',
+  '<sorted lowercase bound header k:v lines...>',
+].join('\n');
+
+const GUIDE_SNIPPET_SPLIT_ORIGIN_DEPLOY = [
+  '# Profile A — Co-Hosted Single Origin (all 4 SPAs behind one standalone Node 26 BFF)',
+  'BFF_STUDIO_DIST_DIR=apps/web/dist/studio',
+  'BFF_TENANT_CONSOLE_DIST_DIR=apps/web/dist/tenant-console',
+  'BFF_CONTROL_PLANE_DIST_DIR=apps/web/dist/control-plane',
+  'BFF_PUBLIC_SURFACES_DIST_DIR=apps/web/dist/public-surfaces',
+  'BFF_ENABLE_PLATFORM_API=1',
+  '',
+  '# Profile B — Split-Origin Customer Edge (public/customer VPC; hard-blocks /api/platform/* with 403)',
+  'BFF_ENABLE_PLATFORM_API=0',
+  'VITE_TENANT_CONSOLE_BASE=/',
+  'BFF_STUDIO_DIST_DIR=/srv/dist/studio',
+  'BFF_TENANT_CONSOLE_DIST_DIR=/srv/dist/tenant-console',
+  'BFF_PUBLIC_SURFACES_DIST_DIR=/srv/dist/public-surfaces',
+  '',
+  '# Profile C — Split-Origin Internal Platform Ops Plane (VPN / mTLS only)',
+  'BFF_ENABLE_PLATFORM_API=1',
+  'VITE_CONTROL_PLANE_BASE=/',
+  'BFF_CONTROL_PLANE_DIST_DIR=/srv/dist/control-plane',
+].join('\n');
+
+function GuideCodeBlock({
+  copyId,
+  title,
+  language,
+  code,
+  copiedKey,
+  onCopy,
+  isZh,
+}: {
+  copyId: string;
+  title: string;
+  language: string;
+  code: string;
+  copiedKey: string | null;
+  onCopy: (key: string, text: string, labelZh: string, labelEn: string) => Promise<void>;
+  isZh: boolean;
+}) {
+  const isCopied = copiedKey === copyId;
+  return (
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border bg-muted/25">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-muted/40 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <code className="truncate font-mono text-[11px] font-medium text-foreground">{title}</code>
+          <span className="shrink-0 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] uppercase text-muted-foreground">
+            {language}
+          </span>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="xs"
+          onClick={() => void onCopy(copyId, code, ` ${title}`, title)}
+          className="h-6 shrink-0 gap-1 px-2 text-[11px] transition-colors"
+        >
+          {isCopied ? (
+            <Check className="size-3 shrink-0" aria-hidden="true" />
+          ) : (
+            <Copy className="size-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>{isCopied ? (isZh ? '已复制' : 'Copied') : isZh ? '复制代码' : 'Copy'}</span>
+        </Button>
+      </div>
+      <pre className="min-w-0 overflow-x-auto bg-background px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
 /**
- * Built-in monochrome Developer & API Reference panel shared between Tenant Console (`scope="tenant"`)
+ * Built-in monochrome API & Customization panel shared between Tenant Console (`scope="tenant"`)
  * and Platform Control Plane (`scope="platform"`). Consumes `GET /api/dev/openapi?scope=<scope>`
- * with zero external CDNs and strict bundle isolation.
+ * with zero external CDNs, `?view=backend|bff|guide` URL sync, and strict bundle isolation.
  */
 export function ApiReferencePanel({
   scope = 'tenant',
@@ -1211,6 +1783,8 @@ export function ApiReferencePanel({
   principalId,
   initialData = null,
   initialSubView = 'backend',
+  initialGuideChapter = 'workspace',
+  urlSearch,
   className,
 }: ApiReferencePanelProps) {
   const { locale } = useI18n();
@@ -1218,11 +1792,20 @@ export function ApiReferencePanel({
   const isZhRef = useRef(isZh);
   isZhRef.current = isZh;
 
+  const fallbackSubView = normalizeApiReferenceSubView(initialSubView, 'backend');
+  const getRuntimeSearch = () =>
+    urlSearch !== undefined ? urlSearch : typeof window !== 'undefined' ? window.location.search : '';
+
   const [data, setData] = useState<DevOpenApiResponse | null>(initialData);
   const [loading, setLoading] = useState<boolean>(initialData === null);
   const [error, setError] = useState<string | null>(null);
 
-  const [subView, setSubView] = useState<ApiReferenceSubView>(initialSubView);
+  const [subView, setSubView] = useState<ApiReferenceSubView>(() =>
+    resolveApiReferenceSubViewFromSearch(getRuntimeSearch(), fallbackSubView),
+  );
+  const [guideChapter, setGuideChapter] = useState<GuideChapterView>(() =>
+    resolveGuideChapterFromSearch(getRuntimeSearch(), initialGuideChapter),
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [methodFilter, setMethodFilter] = useState<MethodFilterValue>('ALL');
   const [tagFilter, setTagFilter] = useState<string>('ALL');
@@ -1235,6 +1818,59 @@ export function ApiReferencePanel({
   const abortRef = useRef<AbortController | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const skipInitialFetchRef = useRef<boolean>(initialData !== null);
+  const prevUrlSearchRef = useRef<string | undefined>(urlSearch);
+
+  const syncBrowserQuery = useCallback(
+    (nextView: ApiReferenceSubView, nextChapter?: GuideChapterView) => {
+      if (typeof window === 'undefined' || typeof window.history?.replaceState !== 'function') {
+        return;
+      }
+      const nextSearch = buildUpdatedUrlSearch(window.location.search, nextView, nextChapter);
+      if (nextSearch === window.location.search) return;
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      window.history.replaceState(window.history.state, '', nextUrl);
+    },
+    [],
+  );
+
+  const selectSubView = useCallback(
+    (nextView: ApiReferenceSubView) => {
+      setSubView(nextView);
+      syncBrowserQuery(nextView, nextView === 'guide' ? guideChapter : undefined);
+    },
+    [guideChapter, syncBrowserQuery],
+  );
+
+  const selectGuideChapter = useCallback(
+    (nextChapter: GuideChapterView) => {
+      setGuideChapter(nextChapter);
+      syncBrowserQuery('guide', nextChapter);
+    },
+    [syncBrowserQuery],
+  );
+
+  useEffect(() => {
+    if (urlSearch === undefined || urlSearch === prevUrlSearchRef.current) return;
+    prevUrlSearchRef.current = urlSearch;
+    const params = new URLSearchParams(urlSearch);
+    if (params.has('view')) {
+      setSubView(resolveApiReferenceSubViewFromSearch(urlSearch, fallbackSubView));
+    }
+    if (params.has('chapter')) {
+      setGuideChapter(resolveGuideChapterFromSearch(urlSearch, initialGuideChapter));
+    }
+  }, [urlSearch, fallbackSubView, initialGuideChapter]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onPopState = () => {
+      const search = window.location.search;
+      setSubView(resolveApiReferenceSubViewFromSearch(search, fallbackSubView));
+      setGuideChapter(resolveGuideChapterFromSearch(search, initialGuideChapter));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [fallbackSubView, initialGuideChapter]);
 
   const loadCatalog = useCallback(async () => {
     safeAbort(abortRef.current);
@@ -1356,12 +1992,6 @@ export function ApiReferencePanel({
     () => (Array.isArray(data?.sse_events) ? data.sse_events : []),
     [data],
   );
-  const developerSurfaces = useMemo<readonly DeveloperSurfaceEntry[]>(() => {
-    if (Array.isArray(data?.developer_surfaces) && data.developer_surfaces.length > 0) {
-      return data.developer_surfaces;
-    }
-    return DEFAULT_DEVELOPER_SURFACES;
-  }, [data]);
 
   const handleDownloadOpenApi = useCallback(() => {
     if (!backendOpenApi) {
@@ -1392,7 +2022,7 @@ export function ApiReferencePanel({
 
   const hasActiveFilter = searchQuery.trim().length > 0 || methodFilter !== 'ALL' || tagFilter !== 'ALL';
 
-  if (loading && !data && !error) {
+  if (subView !== 'guide' && loading && !data && !error) {
     return (
       <div data-testid="api-reference-panel" className={cn('min-w-0', className)}>
         <ApiReferenceSkeleton />
@@ -1412,13 +2042,17 @@ export function ApiReferencePanel({
                   <BookOpen className="size-3.5" aria-hidden="true" />
                 </span>
                 <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
-                  {isZh ? '开发者与 API 参考' : 'Developer & API Reference'}
+                  {isZh ? 'API 与定制开发' : 'API & Customization'}
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                {isZh
-                  ? '实时 OpenAPI 3.1.0 运行时契约、同源 BFF 路由目录、SSE 流式协议与零耦合 SDK 自主定制入口。'
-                  : 'Live OpenAPI 3.1.0 runtime contract, same-origin BFF route catalog, SSE protocol reference, and self-service SDK entrypoints.'}
+                {effectiveScope === 'platform'
+                  ? isZh
+                    ? '平台全量 OpenAPI 3.1.0 参考、同源 BFF 路由与 SSE 协议、Sig v2 签名接入、4-SPA 分源部署与企业级定制开发指南。'
+                    : 'Full platform OpenAPI 3.1.0 reference, same-origin BFF routes & SSE protocol, Sig v2 request signing, 4-SPA split-origin deployment, and enterprise customization guide.'
+                  : isZh
+                    ? '租户级 OpenAPI 3.1.0 参考、同源 BFF 与 SSE 协议、工作区前端定制、受治理模块/外部技能扩展与多语言开发指南。'
+                    : 'Tenant-scoped OpenAPI 3.1.0 reference, same-origin BFF & SSE protocol, Workspace UI customization, governed module/external skill extensions, and multi-language development guide.'}
               </p>
 
               {/* Monochrome Metrics Bar */}
@@ -1513,7 +2147,7 @@ export function ApiReferencePanel({
       </Card>
 
       {/* Graceful Error Banner */}
-      {error && (
+      {error && subView !== 'guide' && (
         <Alert variant="destructive" data-testid="api-ref-error-banner">
           <AlertCircle className="size-4" aria-hidden="true" />
           <AlertTitle>{isZh ? 'API 参考加载失败' : 'Failed to load API reference'}</AlertTitle>
@@ -1537,7 +2171,7 @@ export function ApiReferencePanel({
       {/* 3 Clean Sub-View Segmented Tabs */}
       <div
         role="tablist"
-        aria-label={isZh ? 'API 参考视图切换' : 'API Reference Views'}
+        aria-label={isZh ? 'API 与定制开发视图切换' : 'API & Customization Views'}
         className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
       >
         {(
@@ -1545,20 +2179,20 @@ export function ApiReferencePanel({
             {
               id: 'backend' as const,
               icon: Server,
-              label: isZh ? '后端运行时 API（OpenAPI 3.1.0）' : 'Backend Runtime API (OpenAPI 3.1.0)',
+              label: isZh ? '后端 OpenAPI 参考' : 'Backend OpenAPI Reference',
               count: operations.length,
             },
             {
               id: 'bff' as const,
               icon: Radio,
-              label: isZh ? 'BFF 路由与 SSE 协议（/api/*）' : 'BFF Routes & SSE Protocol (/api/*)',
+              label: isZh ? 'BFF 路由与 SSE 协议' : 'BFF Routes & SSE Protocol',
               count: bffRoutes.length,
             },
             {
-              id: 'sdk' as const,
+              id: 'guide' as const,
               icon: Code2,
-              label: isZh ? '自主定制与 SDK 入口' : 'Customization & SDK Entrypoints',
-              count: developerSurfaces.length,
+              label: isZh ? '定制开发指南' : 'Customization Guide',
+              count: GUIDE_CHAPTER_ORDER.length,
             },
           ] as const
         ).map((tabItem) => {
@@ -1571,12 +2205,12 @@ export function ApiReferencePanel({
               role="tab"
               aria-selected={active}
               data-testid={`api-ref-tab-${tabItem.id}`}
-              onClick={() => setSubView(tabItem.id)}
+              onClick={() => selectSubView(tabItem.id)}
               className={cn(
-                'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                'inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
                 active
-                  ? 'bg-background text-foreground shadow-xs border border-border/70'
-                  : 'border border-transparent text-muted-foreground hover:text-foreground',
+                  ? 'border-border/70 bg-background text-foreground shadow-xs'
+                  : 'border-transparent text-muted-foreground hover:text-foreground',
               )}
             >
               <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -2260,70 +2894,1083 @@ export function ApiReferencePanel({
         </div>
       )}
 
-      {/* Sub-View 3: Customization & SDK Entrypoints */}
-      {subView === 'sdk' && (
-        <div role="tabpanel" data-testid="api-ref-panel-sdk" className="min-w-0 space-y-4">
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-            {developerSurfaces.map((surface) => {
-              const surfaceKey = `surface:${surface.id}`;
-              const titleText = pickLocalized(surface.title, locale) || surface.id;
-              const summaryText = pickLocalized(surface.summary, locale);
-              return (
-                <Card
-                  key={surface.id}
-                  className="flex min-w-0 flex-col overflow-hidden border-border bg-card"
-                >
-                  <CardHeader className="pb-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 flex-1 items-start gap-2.5">
-                        <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/55 text-foreground/80">
-                          {surface.id.includes('cli') || surface.id.includes('backend') ? (
-                            <Terminal className="size-3.5" aria-hidden="true" />
-                          ) : surface.id.includes('template') || surface.id.includes('minimal') ? (
-                            <Layers className="size-3.5" aria-hidden="true" />
-                          ) : (
-                            <FileCode2 className="size-3.5" aria-hidden="true" />
-                          )}
-                        </span>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <CardTitle className="truncate text-sm">{titleText}</CardTitle>
-                          <code className="block truncate font-mono text-[11px] text-muted-foreground">
-                            {surface.path}
-                          </code>
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() =>
-                          void handleCopy(surfaceKey, surface.snippet, ` ${titleText}`, titleText)
-                        }
-                        className="h-7 shrink-0 gap-1.5 text-xs transition-colors"
-                      >
-                        {copiedKey === surfaceKey ? (
-                          <Check className="size-3 shrink-0" aria-hidden="true" />
-                        ) : (
-                          <Copy className="size-3 shrink-0" aria-hidden="true" />
-                        )}
-                        <span>{isZh ? '复制' : 'Copy'}</span>
-                      </Button>
+      {/* Sub-View 3: Substantive 4-Chapter Customization Guide */}
+      {subView === 'guide' && (() => {
+        const chapterMeta: ReadonlyArray<{
+          id: GuideChapterId;
+          num: string;
+          icon: React.ComponentType<{ className?: string }>;
+          label: LocalizedCopy;
+          summary: LocalizedCopy;
+        }> = [
+          {
+            id: 'workspace',
+            num: '01',
+            icon: FileCode2,
+            label: { 'zh-CN': '工作区前端定制', en: 'Workspace Customization' },
+            summary: {
+              'zh-CN': '扩展所有权边界、defineStudioExtension 完整模板、四层多语言体系与平台底座原语',
+              en: 'Extension ownership boundaries, defineStudioExtension template, 4-tier i18n, and platform primitives',
+            },
+          },
+          {
+            id: 'sdk',
+            num: '02',
+            icon: Layers,
+            label: { 'zh-CN': '独立应用与 TS SDK', en: 'Standalone App & TS SDK' },
+            summary: {
+              'zh-CN': '基于 minimal-app 构建自定义工作区 SPA，免改造复用 /tenant 与 /admin 管理面与纯 TS SDK',
+              en: 'Build a bespoke Vite 8 + React 19 app from minimal-app while keeping /tenant & /admin turnkey',
+            },
+          },
+          {
+            id: 'backend-ext',
+            num: '03',
+            icon: Boxes,
+            label: { 'zh-CN': '后端模块、技能与 MCP', en: 'Backend Modules & Skills' },
+            summary: {
+              'zh-CN': '受治理模块目录与 manifest.json、外部声明式技能与摘要钉扎、外部 MCP 与离线 OpenAPI 导出',
+              en: 'Extra governed modules, external declarative skills with digest pinning, MCP registration & OpenAPI CLI',
+            },
+          },
+          {
+            id: 'protocol-deploy',
+            num: '04',
+            icon: Globe,
+            label: { 'zh-CN': '协议直连与 4-SPA 部署', en: 'Protocol & 4-SPA Deploy' },
+            summary: {
+              'zh-CN': 'OpenAI SDK 直连、Sig v2 规范签名、4-SPA 同源/分源部署拓扑与仓库文档索引',
+              en: 'Headless OpenAI SDK, canonical Sig v2 signing, co-hosted vs split-origin 4-SPA topology & docs map',
+            },
+          },
+        ];
+
+        const showChapter = (id: GuideChapterId) => guideChapter === 'all' || guideChapter === id;
+        const activeIdx =
+          guideChapter === 'all' ? -1 : GUIDE_CHAPTER_ORDER.indexOf(guideChapter);
+        const prevChapter = activeIdx > 0 ? chapterMeta[activeIdx - 1] : null;
+        const nextChapter =
+          activeIdx >= 0 && activeIdx < chapterMeta.length - 1 ? chapterMeta[activeIdx + 1] : null;
+
+        return (
+          <div role="tabpanel" data-testid="api-ref-panel-guide" className="min-w-0 space-y-5">
+            {/* Monochrome Interactive Chapter Pill Nav */}
+            <Card className="min-w-0 overflow-hidden border-border bg-card">
+              <CardContent className="space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-foreground">
+                      {isZh ? '端到端定制开发指南（4 章）' : 'End-to-End Customization Guide (4 Chapters)'}
                     </div>
-                  </CardHeader>
-                  <CardContent className="flex min-w-0 flex-1 flex-col justify-between gap-3 pt-0">
-                    {summaryText && (
-                      <p className="text-xs leading-relaxed text-muted-foreground">{summaryText}</p>
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {isZh
+                        ? '覆盖工作区扩展区、四层多语言契约、纯 TS SDK、独立应用模板、后端模块/外部技能及协议直连部署。'
+                        : 'Covers Workspace extension zones, 4-tier localization, pure TS SDK, standalone app template, backend extensions, and headless deployment.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="guide-chapter-all"
+                    onClick={() => selectGuideChapter(guideChapter === 'all' ? 'workspace' : 'all')}
+                    className={cn(
+                      'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors',
+                      guideChapter === 'all'
+                        ? 'border-foreground/30 bg-foreground text-background'
+                        : 'border-border bg-background text-muted-foreground hover:text-foreground',
                     )}
-                    <pre className="min-w-0 overflow-x-auto rounded-lg border border-border bg-muted/35 px-3.5 py-3 font-mono text-xs leading-relaxed text-foreground">
-                      <code>{surface.snippet}</code>
-                    </pre>
+                  >
+                    {guideChapter === 'all'
+                      ? isZh
+                        ? '按章节浏览'
+                        : 'Single Chapter View'
+                      : isZh
+                        ? '展开全部 4 章'
+                        : 'Expand All 4 Chapters'}
+                  </button>
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label={isZh ? '定制开发指南章节' : 'Customization Guide Chapters'}
+                  className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(4,minmax(0,1fr))]"
+                >
+                  {chapterMeta.map((ch) => {
+                    const active = guideChapter === ch.id;
+                    const Icon = ch.icon;
+                    return (
+                      <button
+                        key={ch.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        data-testid={`guide-chapter-pill-${ch.id}`}
+                        onClick={() => selectGuideChapter(ch.id)}
+                        className={cn(
+                          'flex min-w-0 cursor-pointer flex-col gap-1 rounded-lg border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+                          active
+                            ? 'border-foreground/35 bg-foreground text-background'
+                            : 'border-border bg-background text-foreground hover:bg-muted/40',
+                        )}
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <span
+                            className={cn(
+                              'shrink-0 font-mono text-[10px] font-semibold tabular-nums',
+                              active ? 'text-background/75' : 'text-muted-foreground',
+                            )}
+                          >
+                            {ch.num}
+                          </span>
+                          <Icon
+                            className={cn(
+                              'size-3.5 shrink-0',
+                              active ? 'text-background/90' : 'text-muted-foreground',
+                            )}
+                            aria-hidden="true"
+                          />
+                          <span className="truncate text-xs font-medium">{pickLocalized(ch.label, locale)}</span>
+                        </div>
+                        <p
+                          className={cn(
+                            'line-clamp-2 text-[11px] leading-snug',
+                            active ? 'text-background/80' : 'text-muted-foreground',
+                          )}
+                        >
+                          {pickLocalized(ch.summary, locale)}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* CHAPTER 1: Workspace Customization & Extensions */}
+            {showChapter('workspace') && (
+              <section data-testid="guide-section-workspace" className="min-w-0 space-y-4">
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                        01
+                      </Badge>
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? '工作区前端定制与升级安全所有权边界'
+                          : 'Workspace Customization & Upgrade-Safe Ownership Boundaries'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '所有垂直业务插件、自定义技能、侧边画布、全屏页面与品牌覆盖统一收敛在扩展区，避免修改上游核心文件，保障后续零冲突合并上游更新。'
+                        : 'Keep custom business plugins, skills, inspector panels, fullscreen pages, and branding strictly inside the downstream extension zone so upstream merges stay conflict-free.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    {/* File Ownership Table */}
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[34%]">{isZh ? '仓库路径' : 'Repository Path'}</TableHead>
+                            <TableHead className="w-[18%]">{isZh ? '所有者' : 'Owner'}</TableHead>
+                            <TableHead>{isZh ? '职责与升级规则' : 'Purpose & Upgrade Contract'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              path: 'apps/web/extensions/index.ts',
+                              owner: isZh ? '下游业务方' : 'Downstream',
+                              rule: isZh
+                                ? '唯一前端扩展注册入口（defineStudioExtension）；上游 CI 强制检查为空桩，用于注册品牌、插件、技能、/ext/<slug> 页面、主题变量与 i18nOverrides。'
+                                : 'Single frontend extension entry (defineStudioExtension); upstream CI asserts an empty stub. Registers branding, plugins, skills, /ext/<slug> pages, themeTokens, and i18nOverrides.',
+                            },
+                            {
+                              path: 'apps/web/extensions/policy.ts',
+                              owner: isZh ? '下游业务方' : 'Downstream',
+                              rule: isZh
+                                ? '服务端安全增量 HITL 工具名单（EXTENSION_HITL_APPROVAL_TOOLS）；零 React/DOM 依赖，由 BFF 与 UI 共同加载，严格叠加于上游默认策略之上。'
+                                : 'Server-safe additive HITL tool allowlist (EXTENSION_HITL_APPROVAL_TOOLS); zero React/DOM imports, shared by BFF routes and UI, strictly additive over upstream defaults.',
+                            },
+                            {
+                              path: 'apps/web/extensions/**',
+                              owner: isZh ? '下游业务方' : 'Downstream',
+                              rule: isZh
+                                ? '存放全部私有业务组件、产物渲染器、工作区画布面板与 /ext/<slug> 扩展页面源码。'
+                                : 'Home for all custom business components, artifact/tool renderers, inspector panels, and custom /ext/<slug> pages.',
+                            },
+                            {
+                              path: 'apps/web/plugins/packs/',
+                              owner: isZh ? '官方可选包' : 'Official Packs',
+                              rule: isZh
+                                ? '按需构建期白名单启用（VITE_VERONICA_PLUGIN_PACKS），上游默认关闭，遇到未知包名 fail-closed 拒绝；运行期仍受租户/应用授权与 RBAC 约束。'
+                                : 'Build-time opt-in allowlist (VITE_VERONICA_PLUGIN_PACKS), default-off upstream, fail-closed on unknown IDs; runtime visibility still gated by tenant/app entitlements and RBAC.',
+                            },
+                            {
+                              path: 'apps/web/{spa,components,lib,sdk,server}/, studio.config.ts, studio.policy.ts',
+                              owner: isZh ? '上游只读核心' : 'Upstream Read-Only',
+                              rule: isZh
+                                ? '严禁直接修改；通用平台底座缺口应通过领域无关契约沉淀至上游核心，确保 git merge upstream/main 平滑升级。'
+                                : 'Do not edit directly in downstream forks; upstream generic capabilities via domain-neutral contracts to preserve clean upstream merges.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.path}>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground">
+                                  {row.path}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5">
+                                <Badge
+                                  variant="outline"
+                                  className="border-border bg-muted/40 text-[10px] font-medium text-foreground"
+                                >
+                                  {row.owner}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.rule}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    {/* Complete Copyable defineStudioExtension + policy.ts Templates */}
+                    <div className="space-y-3">
+                      <div className="text-xs font-semibold text-foreground">
+                        {isZh
+                          ? '完整可复制模板：品牌、技能、StudioPluginHost 侧边画布、全屏 /ext/<slug> 与文案覆盖'
+                          : 'Complete Copyable Template: Branding, Skill, StudioPluginHost Panel, Fullscreen /ext/<slug> & Overrides'}
+                      </div>
+                      <GuideCodeBlock
+                        copyId="guide:ext-index"
+                        title="apps/web/extensions/index.ts"
+                        language="tsx"
+                        code={GUIDE_SNIPPET_EXTENSION_INDEX}
+                        copiedKey={copiedKey}
+                        onCopy={handleCopy}
+                        isZh={isZh}
+                      />
+                      <GuideCodeBlock
+                        copyId="guide:ext-policy"
+                        title="apps/web/extensions/policy.ts"
+                        language="ts"
+                        code={GUIDE_SNIPPET_EXTENSION_POLICY}
+                        copiedKey={copiedKey}
+                        onCopy={handleCopy}
+                        isZh={isZh}
+                      />
+                    </div>
                   </CardContent>
                 </Card>
-              );
-            })}
+
+                {/* 4-Tier Multi-Language Guide */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                      <Languages className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? '四层多语言体系（LocalizedText 与零国际化兼容）'
+                          : '4-Tier Multi-Language System (LocalizedText & Zero-i18n Compatibility)'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '平台目录与插件均支持四层确定性文案解析：企业可在不改第三方代码的前提下全局覆写任意标签；双语插件书写多语言映射；简单内部插件直接传纯字符串即可零配置工作。'
+                        : 'Catalog entries and plugins resolve display labels deterministically across 4 tiers: enterprises can override any third-party label cleanly, bilingual plugins supply locale maps, and plain-string internal plugins work with zero i18n setup.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[14%]">{isZh ? '优先级' : 'Tier'}</TableHead>
+                            <TableHead className="w-[26%]">{isZh ? '来源与形式' : 'Source & Contract'}</TableHead>
+                            <TableHead>{isZh ? '解析规则与适用场景' : 'Resolution Behavior & Use Case'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              tier: 'Tier 1',
+                              source: 'i18nOverrides (catalog.<kind>.<id>.name)',
+                              desc: isZh
+                                ? '最高优先级。下游企业在 apps/web/extensions/index.ts 中按 catalog.<kind>.<id>.name（及 .description）覆盖内置或第三方插件/模块/技能/沙箱剖面文案，无需分叉上游代码。'
+                                : 'Highest priority. Downstream enterprises override any built-in or third-party module, skill, sandbox profile, or extension via catalog.<kind>.<id>.name (and .description) in i18nOverrides without forking.',
+                            },
+                            {
+                              tier: 'Tier 2',
+                              source: "LocalizedText ({ 'zh-CN', en } | string)",
+                              desc: isZh
+                                ? '作者声明文案：多语言对象按「精确匹配 -> 语言主标签（如 zh-CN -> zh）-> default -> en -> 首个非空串」回退；纯字符串（如 name: "My Tool"）开箱即用，零国际化门槛。'
+                                : 'Author-provided LocalizedText: locale maps resolve via exact match -> language subtag -> default -> en -> first non-empty string; plain strings (e.g. name: "My Tool") work out of the box with zero i18n boilerplate.',
+                            },
+                            {
+                              tier: 'Tier 3',
+                              source: 'Built-in Platform Catalog Dictionary',
+                              desc: isZh
+                                ? '内置领域无关词典：覆盖 10 项厂商中立沙箱能力剖面（自动归一化规范 URN）、内置受治理模块、内置技能包与核心扩展。'
+                                : 'Domain-neutral built-in dictionary covering all 10 vendor-neutral sandbox capability profiles (auto-normalizing canonical URNs), built-in governed modules, built-in skill packages, and core extensions.',
+                            },
+                            {
+                              tier: 'Tier 4',
+                              source: 'Raw ID Fallback (Zero Duplicate Subtext)',
+                              desc: isZh
+                                ? '未提供任何文案时优雅回退至原始资源 ID，并在主标题等于 ID 时自动隐藏次级 ID 副标题，避免界面出现重复文本。'
+                                : 'Gracefully falls back to raw resource ID and suppresses secondaryId whenever label matches id so unlocalized items never display duplicated text.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.tier}>
+                              <TableCell className="align-top py-2.5 font-mono text-xs font-semibold tabular-nums text-foreground">
+                                {row.tier}
+                              </TableCell>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground">
+                                  {row.source}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.desc}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <GuideCodeBlock
+                      copyId="guide:localized-text"
+                      title="LocalizedText & i18nOverrides"
+                      language="ts"
+                      code={GUIDE_SNIPPET_LOCALIZED_TEXT}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* StudioPluginHost & Platform Primitives Table */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center gap-2">
+                      <Shield className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? 'StudioPluginHost 与平台底座复用原语速查'
+                          : 'StudioPluginHost & Platform Foundation Primitives Reference'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '业务插件严禁重复实现流式解析、CoW 归约、安全预览框、本地二维码、交付对账或审批门禁；统一消费下方底座原语（完整台账见 docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md 与 tools/platform_foundation_registry.py）。'
+                        : 'Never re-implement streaming parsers, CoW reducers, scriptless preview frames, offline QR, delivery reconciliation, or HITL gates inside business plugins. Reuse these platform primitives (full ledger in docs/PLATFORM_EXTENSION_FOUNDATION.md and tools/platform_foundation_registry.py).'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[24%]">{isZh ? '底座能力域' : 'Primitive Area'}</TableHead>
+                            <TableHead className="w-[34%]">{isZh ? '核心符号 / 路径' : 'Primary Symbols / Paths'}</TableHead>
+                            <TableHead>{isZh ? '关键契约与安全不变量' : 'Key Contracts & Safety Invariants'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              area: isZh ? '插件宿主 SDK' : 'Scoped Plugin Host',
+                              symbols: 'StudioPluginHost (host.view, host.actions, host.workspace)',
+                              notes: isZh
+                                ? '暴露只读会话视图（sessionId、activeBranchLeafId、streamMode、planSteps、deliveries、pendingDeliveries）与安全预填/导航；DTO 严格剥离 csrfToken、tenantId 与 approval_token，keepAlive 面板内置单调 scopeEpoch ABA 防串写围栏。'
+                                : 'Read-only view (sessionId, activeBranchLeafId, streamMode, planSteps, deliveries, pendingDeliveries) plus safe prefill/navigation; strips csrfToken, tenantId, and approval_token, with monotonic scopeEpoch ABA fencing for keepAlive panels.',
+                            },
+                            {
+                              area: isZh ? '结构化流与 CoW 归约' : 'Streaming Parser & CoW Reducer',
+                              symbols: 'StructuredStreamParser, reduceStructuredDocumentSnapshots, inspectorArbitration.ts',
+                              notes: isZh
+                                ? '跨任意 SSE 分片边界确定性解析围栏 JSONL，区分代码围栏闭合与显式 commit 提交，保留上一个合法 committed 版本，并集中仲裁右侧画布焦点。'
+                                : 'Chunk-boundary-safe fenced JSONL parser with six-exit prose projection, strict committed vs working CoW revision safety requiring explicit commit ops, and centralized inspector focus arbitration.',
+                            },
+                            {
+                              area: isZh ? '无脚本安全预览与画布' : 'Scriptless Preview & Stage Kit',
+                              symbols: 'verifyCompiledScriptlessHtml, CompilerOnlyScriptlessFrame, LiveCanvasShell, PresentationStageChrome',
+                              notes: isZh
+                                ? '面向确定性编译器产物的结构 + DOMParser 双重校验，在零能力 sandbox="" iframe + 严格 CSP 下渲染，并复用 16:9 演示舞台与快捷键。'
+                                : 'Structural + browser DOMParser verification for deterministic compiler output mounted in a zero-capability sandbox="" iframe with strict CSP, plus reusable studio shell and 16:9 presentation stage.',
+                            },
+                            {
+                              area: isZh ? '本地二维码与媒体交接' : 'Offline QR & Media Handoff',
+                              symbols: 'encodeQrMatrix, renderQrSvgString, LocalQrHandoffModal, POST .../artifacts/bundle.zip',
+                              notes: isZh
+                                ? '零 CDN 纯 TS ISO/IEC 18004 矢量二维码编码，自动识别不可外连内网主机并提供 zip-slip 防护的多产物 ZIP 降级下载与受策略管控的 PNG/JPEG 公开交接（/p/<token>）。'
+                                : 'Zero-CDN TypeScript ISO/IEC 18004 SVG QR encoder with local/private host detection, zip-slip-safe multi-artifact ZIP export, and policy-gated PNG/JPEG mobile handoff (/p/<token>).',
+                            },
+                            {
+                              area: isZh ? '临时交付对账' : 'Delivery Reconciliation',
+                              symbols: 'liveDeliveries.ts, artifacts.ts (artifact_published SSE)',
+                              notes: isZh
+                                ? '回合中临时交付状态机（published_pending -> awaiting_catalog -> confirmed/unavailable）自动与后端活跃分支权威交付目录对账。'
+                                : 'Mid-turn provisional pending-delivery state machine reconciled deterministically against authoritative active-branch server deliveries.',
+                            },
+                            {
+                              area: isZh ? '文档 CAS 与服务端 HITL' : 'Document CAS & HITL Actions',
+                              symbols: 'host.workspace.saveDocument, host.actions.requestAction / cancelAction',
+                              notes: isZh
+                                ? '乐观锁 CAS（expectedRevision + 强 If-Match）与有界幂等重放；敏感动作前缀强制服务端审批与一次性 SHA-256 approval_token，插件仅保留发起/取消权限。'
+                                : 'Optimistic CAS (expectedRevision + strong If-Match) and bounded idempotency; sensitive action prefixes force server-side approval with single-use SHA-256 approval_token while plugins stay requester-only.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.area}>
+                              <TableCell className="align-top py-2.5 text-xs font-medium text-foreground">
+                                {row.area}
+                              </TableCell>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground/90">
+                                  {row.symbols}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.notes}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
+            {/* CHAPTER 2: Standalone App Template & Pure TS SDK */}
+            {showChapter('sdk') && (
+              <section data-testid="guide-section-sdk" className="min-w-0 space-y-4">
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                        02
+                      </Badge>
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? '独立工作区应用模板（minimal-app）与零改造管理面复用'
+                          : 'Standalone Workspace App Template (minimal-app) & Turnkey Consoles'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '当需要构建完全独立的交互体验时，直接复制 apps/web/templates/minimal-app/ 起步（Vite 8 + React 19 + TypeScript），同时开箱即用保留上游 /tenant（租户管理台）、/admin（平台控制平面）与 /_public（公开分享与交接）SPA，无需重复开发治理后台。'
+                        : 'Copy apps/web/templates/minimal-app/ to build a completely bespoke Vite 8 + React 19 workspace SPA while keeping upstream /tenant (Tenant Console), /admin (Platform Control Plane), and /_public (Share & Handoff) turnkey behind the standalone Node 26 BFF.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(3,minmax(0,1fr))]">
+                      {[
+                        {
+                          title: isZh ? '自定义用户工作区' : 'Custom End-User SPA',
+                          path: 'apps/web/templates/minimal-app/',
+                          detail: isZh
+                            ? '替换 BFF_STUDIO_DIST_DIR，自带主题/语言防闪烁初始化、同源 Cookie/CSRF 客户端与 SSE 流式对话。'
+                            : 'Swap BFF_STUDIO_DIST_DIR with your own Vite 8 build; includes pre-paint theme/locale init, same-origin CSRF client, and SSE turn streaming.',
+                        },
+                        {
+                          title: isZh ? '开箱保留租户管理台' : 'Turnkey Tenant Console',
+                          path: '/tenant/* (dist/tenant-console/)',
+                          detail: isZh
+                            ? '免改造获得预算授权、模块与外部 MCP、技能编排、沙箱连接、预览与存储治理、应用切片及 API 面板。'
+                            : 'Keep grants, governed modules & MCP, tenant skills, sandboxes, preview/storage policies, apps, and API docs out of the box.',
+                        },
+                        {
+                          title: isZh ? '开箱保留平台控制平面' : 'Turnkey Control Plane',
+                          path: '/admin/* (dist/control-plane/)',
+                          detail: isZh
+                            ? '跨租户生命周期、能力开通、模型 Provider/动态路由、动态 RBAC 与平台审计通过清单 JSON 与前端完全解耦。'
+                            : 'Cross-tenant lifecycle, entitlements, providers/routing, dynamic RBAC, and audit stay decoupled via pure-JSON ui-capabilities.manifest.json.',
+                        },
+                      ].map((item) => (
+                        <div
+                          key={item.path}
+                          className="flex min-w-0 flex-col gap-1.5 overflow-hidden rounded-lg border border-border bg-muted/20 p-3"
+                        >
+                          <div className="text-xs font-semibold text-foreground">{item.title}</div>
+                          <code className="truncate font-mono text-[11px] text-muted-foreground">
+                            {item.path}
+                          </code>
+                          <p className="text-xs leading-relaxed text-muted-foreground">{item.detail}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    <GuideCodeBlock
+                      copyId="guide:minimal-app-cli"
+                      title="apps/web/templates/minimal-app/ Quickstart"
+                      language="bash"
+                      code={GUIDE_SNIPPET_MINIMAL_APP_CLI}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* Pure TypeScript Platform SDK */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">
+                      {isZh
+                        ? '纯 TypeScript 平台 SDK（apps/web/sdk/index.ts）'
+                        : 'Pure TypeScript Platform SDK (apps/web/sdk/index.ts)'}
+                    </CardTitle>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '严格零 React、零 React Router、零 studio.config.ts、零垂直插件包依赖，可在浏览器自定义框架或纯 Node 26 服务端直接导入复用。'
+                        : 'Zero React, zero React Router, zero studio.config.ts, and zero vertical domain pack imports — usable directly in custom frontend frameworks or pure Node 26 runtimes.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <GuideCodeBlock
+                      copyId="guide:ts-sdk"
+                      title="apps/web/sdk/index.ts — Complete Import Example"
+                      language="ts"
+                      code={GUIDE_SNIPPET_TS_SDK}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[34%]">{isZh ? 'SDK 导出符号' : 'SDK Export'}</TableHead>
+                            <TableHead>{isZh ? '用途说明' : 'Responsibility'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              sym: 'parseOfficialPluginPackSelection / resolveEnabledOfficialPluginPackIds',
+                              desc: isZh
+                                ? '解析并 fail-closed 校验构建期 VITE_VERONICA_PLUGIN_PACKS 白名单。'
+                                : 'Parse and fail-closed validate build-time VITE_VERONICA_PLUGIN_PACKS allowlists.',
+                            },
+                            {
+                              sym: 'resolveAuthorizedStudioCapabilities',
+                              desc: isZh
+                                ? '集中执行租户/应用能力授权策略与 RBAC 权限裁剪（策略未就绪时全部默认拒绝）。'
+                                : 'Centralized fail-closed capability & RBAC gating across skills, panels, renderers, and structured streams.',
+                            },
+                            {
+                              sym: 'resolveCatalogEntryDisplay / resolveCatalogNoteText',
+                              desc: isZh
+                                ? '四层多语言目录标签解析器，依次匹配企业覆盖、作者 LocalizedText、平台词典与原始 ID。'
+                                : '4-tier catalog display resolver honoring enterprise i18nOverrides, author LocalizedText, built-in dictionary, and raw ID fallback.',
+                            },
+                            {
+                              sym: 'apiJson / consumeSseStream / fetchRuntimeConfig',
+                              desc: isZh
+                                ? '同源 BFF HTTP/CSRF 客户端、支持 AbortSignal 的 4 MiB 有界 SSE 流解析器与非敏感运行时配置读取。'
+                                : 'Same-origin BFF HTTP/CSRF client, AbortSignal-aware 4 MiB bounded SSE parser, and non-secret runtime config loader.',
+                            },
+                            {
+                              sym: 'StructuredStreamParser / reduceStructuredDocumentSnapshots',
+                              desc: isZh
+                                ? '增量 JSONL 围栏解析器与 CoW 多轮键值实体归约器，内置提交校验与幂等重放。'
+                                : 'Incremental fenced JSONL parser and copy-on-write keyed-entity reducer with commit verification and idempotent replay.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.sym}>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground">
+                                  {row.sym}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.desc}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
+            {/* CHAPTER 3: Backend Modules, External Skills & MCP */}
+            {showChapter('backend-ext') && (
+              <section data-testid="guide-section-backend-ext" className="min-w-0 space-y-4">
+                {/* Custom Governed Modules */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                        03
+                      </Badge>
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? '外部受治理后端模块（VERONICA_EXTRA_MODULES_DIR）'
+                          : 'External Governed Backend Modules (VERONICA_EXTRA_MODULES_DIR)'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '无需修改上游 modules/ 目录；通过 VERONICA_EXTRA_MODULES_DIR 挂载私有 Python 受治理模块，享受与内置模块完全一致的反遮蔽、符号链接拒绝、子进程隔离与 SHA-256 显式准入保护。'
+                        : 'Mount custom governed Python modules outside upstream modules/ via VERONICA_EXTRA_MODULES_DIR with identical cross-root anti-shadowing, symlink rejection, subprocess isolation, and explicit SHA-256 admission.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <GuideCodeBlock
+                      copyId="guide:module-layout"
+                      title="VERONICA_EXTRA_MODULES_DIR Layout & Admission"
+                      language="bash"
+                      code={GUIDE_SNIPPET_MODULE_LAYOUT}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                    <GuideCodeBlock
+                      copyId="guide:module-manifest"
+                      title="extensions/modules/invoice_audit_module/manifest.json"
+                      language="json"
+                      code={GUIDE_SNIPPET_MODULE_MANIFEST}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                    <div className="rounded-lg border border-border bg-muted/25 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                      <strong className="font-medium text-foreground">
+                        {isZh ? '多语言与准入提示：' : 'Localization & Admission Notes: '}
+                      </strong>
+                      {isZh
+                        ? 'display_name_i18n 与 description_i18n 完全可选，未配置时模块照常运行；所有外部模块永不自动准入，必须由租户管理员在「租户管理 -> 受治理模块（/tenant/modules）」或调用 /admit 接口校验 manifest_digest 与 entrypoint_sha256 后方可激活。'
+                        : 'display_name_i18n and description_i18n are 100% optional — unlocalized manifests continue working identically. External modules are never auto-admitted; a tenant admin must explicitly admit them in Tenant Console (/tenant/modules) or via POST .../admit after SHA-256 verification.'}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* External Governed Declarative Skills */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">
+                      {isZh
+                        ? '外部受治理声明式技能目录（VERONICA_EXTRA_SKILLS_DIR）'
+                        : 'External Governed Declarative Skills (VERONICA_EXTRA_SKILLS_DIR)'}
+                    </CardTitle>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '在不改动内置 5 项技能目录的前提下按需挂载下游声明式技能包：强制 ext.<namespace>.<name> 命名空间、O_NOFOLLOW 防符号链接读取、部署期 SHA-256 摘要钉扎（VERONICA_EXTRA_SKILLS_CATALOG_DIGEST）与默认拒绝授权白名单。'
+                        : 'Mount external declarative skill packages without modifying built-in skills: enforces ext.<namespace>.<name> anti-shadowing, O_NOFOLLOW anti-symlink reads, mandatory VERONICA_EXTRA_SKILLS_CATALOG_DIGEST pinning, and default-deny tenant entitlements.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <GuideCodeBlock
+                      copyId="guide:external-skill"
+                      title="VERONICA_EXTRA_SKILLS_DIR + SKILL.md + Digest Pinning"
+                      language="yaml"
+                      code={GUIDE_SNIPPET_EXTERNAL_SKILL}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* External MCP Server Registration & Offline OpenAPI CLI */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">
+                      {isZh
+                        ? '外部 MCP 服务动态接入与离线 OpenAPI CLI 导出'
+                        : 'External MCP Server Registration & Offline OpenAPI CLI Export'}
+                    </CardTitle>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '无需改代码即可在租户管理台接入外部 MCP 工具服务，并可通过零依赖 Python CLI 离线导出完整 OpenAPI 3.1.0 契约用于 CI 变更比对与客户端代码生成。'
+                        : 'Attach external MCP tool servers dynamically in Tenant Console without code changes, and export the complete OpenAPI 3.1.0 contract offline via the zero-dependency Python CLI.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
+                      <div className="min-w-0 space-y-1.5 rounded-lg border border-border bg-muted/20 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {isZh ? '外部 MCP 服务接入' : 'External MCP Servers'}
+                          </span>
+                          <code className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            /tenant/modules
+                          </code>
+                        </div>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {isZh
+                            ? '具备 module:manage 权限的租户管理员可在「受治理模块」页签下方的外部 MCP 面板动态登记受控 MCP 端点、配置逻辑凭据引用、同步工具投影并一键停用或吊销。'
+                            : 'Tenant admins with module:manage can register governed external MCP endpoints, bind logical secret references, refresh tool projections, and disable or revoke them directly from /tenant/modules.'}
+                        </p>
+                      </div>
+                      <div className="min-w-0 space-y-1.5 rounded-lg border border-border bg-muted/20 p-3.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-foreground">
+                            {isZh ? '离线 OpenAPI 3.1.0 导出' : 'Offline OpenAPI 3.1.0 CLI'}
+                          </span>
+                          <code className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                            veronica.cli
+                          </code>
+                        </div>
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          {isZh
+                            ? '无需启动服务即可导出与 GET /openapi.json 完全一致的机器可执行契约文件，适用于 TypeScript/Go/Python SDK 生成与回归门禁校验。'
+                            : 'Generate the exact OpenAPI 3.1.0 JSON served by GET /openapi.json without booting a server — ideal for CI contract diffing and typed SDK generation.'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <GuideCodeBlock
+                      copyId="guide:openapi-cli"
+                      title="python3 -B -m veronica.cli export-openapi"
+                      language="bash"
+                      code={GUIDE_SNIPPET_OPENAPI_EXPORT}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
+            {/* CHAPTER 4: Headless Protocol Integration & 4-SPA Deployment */}
+            {showChapter('protocol-deploy') && (
+              <section data-testid="guide-section-protocol-deploy" className="min-w-0 space-y-4">
+                {/* Headless OpenAI SDK & Sig v2 */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline" className="font-mono text-[10px] tabular-nums">
+                        04
+                      </Badge>
+                      <CardTitle className="text-sm">
+                        {isZh
+                          ? '无 UI 协议直连（OpenAI 兼容网关与 Sig v2 规范签名）'
+                          : 'Headless Protocol Integration (OpenAI-Compatible Gateway & Sig v2 Signing)'}
+                      </CardTitle>
+                    </div>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '后端服务与工作流引擎可直接对接 Veronica 的受治理 OpenAI 兼容网关与 MCP 端点，全程保留预算预留、动态模型路由与防篡改审计。严禁在浏览器中持有 Sig v2 签名密钥。'
+                        : 'Backend services and automation pipelines can call Veronica directly via its governed OpenAI-compatible and MCP endpoints while retaining budget reservations, dynamic model routing, and tamper-evident audit. Never expose Sig v2 keys to browsers.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[46%]">{isZh ? '协议端点' : 'Protocol Route'}</TableHead>
+                            <TableHead className="w-[20%]">{isZh ? '传输形态' : 'Transport'}</TableHead>
+                            <TableHead>{isZh ? '签名与治理约束' : 'Signing & Governance'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              route: 'GET /v1/tenants/{tenant_id}/openai/v1/models',
+                              transport: 'JSON',
+                              notes: isZh
+                                ? '列出当前租户已授权模型；强制校验租户/主体头与服务端签名。'
+                                : 'Lists entitled tenant models; validates tenant/principal headers and server signature.',
+                            },
+                            {
+                              route: 'POST /v1/tenants/{tenant_id}/openai/v1/chat/completions',
+                              transport: 'JSON / SSE',
+                              notes: isZh
+                                ? '支持同步与 stream: true SSE；流式请求强制 X-Veronica-Sig-Version: 2 与 X-Veronica-Grant-Id。'
+                                : 'Sync JSON and SSE stream: true; streaming enforces X-Veronica-Sig-Version: 2 and X-Veronica-Grant-Id.',
+                            },
+                            {
+                              route: 'POST /v1/tenants/{tenant_id}/openai/v1/responses',
+                              transport: 'JSON / SSE / WS',
+                              notes: isZh
+                                ? '受治理 OpenAI Responses API；同步、SSE 与 ASGI WebSocket 均强制 Sig v2（禁用查询串传密）。'
+                                : 'Governed OpenAI Responses API across JSON, SSE, and ASGI WebSocket; enforces Sig v2 (forbids query-string secrets).',
+                            },
+                            {
+                              route: 'POST /v1/tenants/{tenant_id}/mcp',
+                              transport: 'JSON-RPC',
+                              notes: isZh
+                                ? '统一暴露已准入受治理模块工具描述符，执行租户 RBAC 与策略门禁。'
+                                : 'Exposes admitted governed module descriptors over MCP JSON-RPC with tenant RBAC enforcement.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.route}>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground">
+                                  {row.route}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5">
+                                <Badge variant="outline" className="font-mono text-[10px] text-muted-foreground">
+                                  {row.transport}
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.notes}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <GuideCodeBlock
+                      copyId="guide:openai-sigv2"
+                      title="OpenAI SDK + X-Veronica-Sig-Version: 2 (Server-Side)"
+                      language="ts"
+                      code={GUIDE_SNIPPET_OPENAI_DIRECT}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                    <GuideCodeBlock
+                      copyId="guide:sigv2-spec"
+                      title="X-Veronica-Sig-Version: 2 Canonical Header Signing Specification"
+                      language="text"
+                      code={GUIDE_SNIPPET_SIGV2_SPEC}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* 4-SPA Topology: Co-Hosted vs Split-Origin */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">
+                      {isZh
+                        ? '4-SPA 隔离部署拓扑（同源一体化 vs 分源边缘/内网隔离）'
+                        : '4-SPA Isolated Deployment Topology (Co-Hosted vs Split-Origin)'}
+                    </CardTitle>
+                    <CardDescription className="text-xs leading-relaxed">
+                      {isZh
+                        ? '四套独立构建的 Vite 8 SPA 严格匹配「用户 -> 租户 -> 平台 -> 公开」安全边界；生产环境可将客户侧边缘节点设为 BFF_ENABLE_PLATFORM_API=0，将平台控制平面单独隔离在内网 VPN/mTLS 后方。'
+                        : 'Four independently built Vite 8 SPAs mirror the User -> Tenant -> Platform -> Public security boundaries. Lock customer edge nodes to BFF_ENABLE_PLATFORM_API=0 and isolate the Control Plane behind internal VPN/mTLS.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4 pt-0">
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[20%]">{isZh ? 'SPA 入口' : 'SPA Package'}</TableHead>
+                            <TableHead className="w-[14%]">{isZh ? '默认挂载' : 'Base Path'}</TableHead>
+                            <TableHead className="w-[24%]">{isZh ? 'BFF 环境变量' : 'BFF Dist Env'}</TableHead>
+                            <TableHead>{isZh ? '隔离姿态与部署定位' : 'Isolation & Deployment Role'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              spa: 'spa/studio',
+                              base: '/',
+                              env: 'BFF_STUDIO_DIST_DIR',
+                              role: isZh
+                                ? '终端用户工作区（/chat、/projects、/capabilities、/library、/ext/*）；零管理员与控制平面代码，可自由二次定制。'
+                                : 'End-user Workspace (/chat, /projects, /capabilities, /library, /ext/*); zero console code, fully customizable.',
+                            },
+                            {
+                              spa: 'spa/tenant-console',
+                              base: '/tenant/',
+                              env: 'BFF_TENANT_CONSOLE_DIST_DIR',
+                              role: isZh
+                                ? '客户租户自助管理台（含 /tenant/api-docs）；零 /api/platform/* 调用，可安全部署在 BFF_ENABLE_PLATFORM_API=0 客户边缘节点（分源设 VITE_TENANT_CONSOLE_BASE=/）。'
+                                : 'Customer self-service Tenant Console (incl. /tenant/api-docs); zero /api/platform/* calls, safe on BFF_ENABLE_PLATFORM_API=0 customer edges (split-origin: VITE_TENANT_CONSOLE_BASE=/).',
+                            },
+                            {
+                              spa: 'spa/control-plane',
+                              base: '/admin/',
+                              env: 'BFF_CONTROL_PLANE_DIST_DIR',
+                              role: isZh
+                                ? '纯粹跨租户平台运维面（含 /admin/api-docs）；部署于内网 VPN/mTLS 节点并开启 BFF_ENABLE_PLATFORM_API=1（分源设 VITE_CONTROL_PLANE_BASE=/）。'
+                                : 'Pure cross-tenant Platform Ops plane (incl. /admin/api-docs); isolate behind internal VPN/mTLS with BFF_ENABLE_PLATFORM_API=1 (split-origin: VITE_CONTROL_PLANE_BASE=/).',
+                            },
+                            {
+                              spa: 'spa/public-surfaces',
+                              base: '/_public/',
+                              env: 'BFF_PUBLIC_SURFACES_DIST_DIR',
+                              role: isZh
+                                ? '免登录公开分享与移动端媒体交接（/share/:token、/p/:token）；零工作区与管理台依赖，最小匿名攻击面。'
+                                : 'Anonymous share and mobile media handoff (/share/:token, /p/:token); zero workspace or console dependencies.',
+                            },
+                          ].map((row) => (
+                            <TableRow key={row.spa}>
+                              <TableCell className="align-top py-2.5 font-mono text-xs font-medium text-foreground">
+                                {row.spa}
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 font-mono text-xs text-muted-foreground">
+                                {row.base}
+                              </TableCell>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] text-foreground/90">
+                                  {row.env}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {row.role}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+
+                    <GuideCodeBlock
+                      copyId="guide:split-origin-deploy"
+                      title="Co-Hosted vs Split-Origin BFF Profiles"
+                      language="bash"
+                      code={GUIDE_SNIPPET_SPLIT_ORIGIN_DEPLOY}
+                      copiedKey={copiedKey}
+                      onCopy={handleCopy}
+                      isZh={isZh}
+                    />
+                  </CardContent>
+                </Card>
+
+                {/* Repository Documentation Map */}
+                <Card className="min-w-0 overflow-hidden border-border bg-card">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-sm">
+                      {isZh ? '仓库权威开发文档索引' : 'Repository Documentation Map'}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {isZh
+                        ? '以下文档直接随代码仓库版本化维护，可离线查阅完整契约、升级 SOP 与架构规范。'
+                        : 'Versioned alongside the codebase for offline reference across contracts, upgrade SOPs, and architecture specs.'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="overflow-hidden rounded-lg border border-border">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead className="w-[44%]">{isZh ? '仓库文档路径' : 'Repository Document Path'}</TableHead>
+                            <TableHead>{isZh ? '核心涵盖内容' : 'Scope & Topics'}</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {[
+                            {
+                              path: 'docs/WEB_DEVELOPER_GUIDE.zh-CN.md',
+                              altPath: 'docs/WEB_DEVELOPER_GUIDE.md',
+                              desc: isZh
+                                ? 'Web 应用模板开发手册：4-SPA 边界、BFF 与 SSE 线协议、防抖动布局基线与部署拓扑。'
+                                : 'Web application template guide: 4-SPA boundaries, BFF & SSE wire protocol, layout stability, and deployment.',
+                            },
+                            {
+                              path: 'docs/EXTENSION_SDK_GUIDE.zh-CN.md',
+                              altPath: 'docs/EXTENSION_SDK_GUIDE.md',
+                              desc: isZh
+                                ? '扩展 SDK 实战手册：StudioPluginHost、文档 CAS 与 HITL 动作、CoW 流、无脚本预览、二维码交接与外部模块/技能。'
+                                : 'Extension SDK manual: StudioPluginHost, document CAS & HITL actions, CoW streams, scriptless preview, QR handoff, modules & skills.',
+                            },
+                            {
+                              path: 'docs/PLATFORM_EXTENSION_FOUNDATION.zh-CN.md',
+                              altPath: 'docs/PLATFORM_EXTENSION_FOUNDATION.md',
+                              desc: isZh
+                                ? '平台扩展底座能力总账与诚实成熟度边界（同步受 tools/platform_foundation_registry.py 门禁保护）。'
+                                : 'Authoritative platform foundation ledger and honest maturity boundaries (synced with tools/platform_foundation_registry.py).',
+                            },
+                            {
+                              path: 'docs/BUSINESS_DEVELOPMENT_GUIDE.md',
+                              altPath: 'apps/web/extensions/index.ts',
+                              desc: isZh
+                                ? '下游业务二次开发与上游零冲突合并 SOP、扩展区所有权契约与安全治理红线。'
+                                : 'Downstream secondary development contract, zero-conflict upstream merge SOP, and governance redlines.',
+                            },
+                            {
+                              path: 'docs/BROWSER_CONNECTOR_ARCHITECTURE.zh-CN.md',
+                              altPath: 'docs/BROWSER_CONNECTOR_ARCHITECTURE.md',
+                              desc: isZh
+                                ? '统一双模式浏览器架构：云端沙箱浏览器与本地浏览器连接器安全通道设计。'
+                                : 'Unified two-mode browser architecture: cloud sandbox browsing and local browser connector security channel.',
+                            },
+                            {
+                              path: 'docs/OBSERVABILITY_OTLP_LANGFUSE.zh-CN.md',
+                              altPath: 'docs/OBSERVABILITY_OTLP_LANGFUSE.md',
+                              desc: isZh
+                                ? '零 PII 遥测与 OTLP / Langfuse 导出边界、封闭词表规范与防漂移校验。'
+                                : 'Zero-PII telemetry and OTLP / Langfuse export boundaries, closed vocabularies, and drift gates.',
+                            },
+                          ].map((doc) => (
+                            <TableRow key={doc.path}>
+                              <TableCell className="align-top py-2.5">
+                                <code className="block break-all font-mono text-[11px] font-medium text-foreground">
+                                  {doc.path}
+                                </code>
+                                <code className="mt-0.5 block break-all font-mono text-[10px] text-muted-foreground">
+                                  {doc.altPath}
+                                </code>
+                              </TableCell>
+                              <TableCell className="align-top py-2.5 text-xs leading-relaxed text-muted-foreground">
+                                {doc.desc}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
+            {/* Chapter Stepper Footer (when browsing one chapter at a time) */}
+            {guideChapter !== 'all' && (prevChapter || nextChapter) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                {prevChapter ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => selectGuideChapter(prevChapter.id)}
+                    className="h-8 gap-1.5 text-xs transition-colors"
+                  >
+                    <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
+                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                      {prevChapter.num}
+                    </span>
+                    <span>{pickLocalized(prevChapter.label, locale)}</span>
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                {nextChapter ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => selectGuideChapter(nextChapter.id)}
+                    className="h-8 gap-1.5 text-xs transition-colors"
+                  >
+                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                      {nextChapter.num}
+                    </span>
+                    <span>{pickLocalized(nextChapter.label, locale)}</span>
+                    <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                  </Button>
+                ) : null}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

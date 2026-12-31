@@ -174,6 +174,10 @@ export function TenantConsoleClient({
       if (location.pathname !== targetPath || location.search.includes('tab=')) {
         const params = new URLSearchParams(location.search);
         params.delete('tab');
+        if (nextTab !== 'tenant-api-docs') {
+          params.delete('view');
+          params.delete('chapter');
+        }
         const qs = params.toString();
         void navigate(`${targetPath}${qs ? `?${qs}` : ''}`);
       }
@@ -963,12 +967,13 @@ export function TenantConsoleClient({
               </div>
             )}
 
-            {/* TENANT: DEVELOPER & API REFERENCE */}
+            {/* TENANT: API & CUSTOMIZATION */}
             {tab === 'tenant-api-docs' && (
               <ApiReferencePanel
                 scope="tenant"
                 tenantId={sessionInfo.session?.tenantId}
                 principalId={sessionInfo.session?.principalId}
+                urlSearch={location.search}
               />
             )}
           </div>

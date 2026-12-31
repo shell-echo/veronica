@@ -420,20 +420,20 @@ export const enMessages = {
   // Control Plane Sidebar
   'admin.section.platform': 'Platform Plane (Sig v2)',
   'admin.section.tenant': 'Tenant Plane ({tenant})',
-  'admin.section.developer': 'Developer & API',
+  'admin.section.developer': 'Developer & Extensions',
   'admin.noPlatformRoles': 'Current principal has no platform roles (fail-closed).',
   'admin.tab.tenants': 'Tenant Registry & Lifecycle',
   'admin.tab.providers': 'Model Providers & Routing',
   'admin.tab.rbac': 'Dynamic RBAC Policies',
   'admin.tab.budget': 'Budget Recovery & Freeze',
   'admin.tab.audit': 'Platform Audit & Health',
-  'admin.tab.apiDocs': 'API Reference',
+  'admin.tab.apiDocs': 'API & Customization',
   'admin.tab.grants': 'Agent Grants',
   'admin.tab.modules': 'Governed Modules',
   'admin.tab.snapshots': 'Audit Snapshots & Export',
-  'admin.apiDocs.title': 'Platform API Reference & Developer Docs',
+  'admin.apiDocs.title': 'API & Customization',
   'admin.apiDocs.desc':
-    'Inspect full platform and tenant OpenAPI 3.1.0 contracts, BFF proxy routes, SSE stream events, and SDK entrypoints.',
+    'Full platform OpenAPI 3.1.0 reference, Sig v2 request signing, 4-SPA split-origin deployment, and enterprise customization guide.',
   'admin.handoff.title': 'Tenant Governance Has Its Own Console',
   'admin.handoff.disabledTitle': 'Platform Control Plane API Is Disabled',
   'admin.handoff.noPermsDesc':
@@ -443,11 +443,11 @@ export const enMessages = {
   'admin.handoff.goToTenant': 'Go to Tenant Console',
   'admin.handoff.backToWorkspace': 'Back to Workspace',
   'admin.redirectingToTenant': 'Redirecting to Tenant Console...',
-  'tenant.section.developer': 'Developer & API',
-  'tenant.tab.apiDocs': 'API Reference',
-  'tenant.apiDocs.title': 'Tenant API Reference & Developer Docs',
+  'tenant.section.developer': 'Developer & Extensions',
+  'tenant.tab.apiDocs': 'API & Customization',
+  'tenant.apiDocs.title': 'API & Customization',
   'tenant.apiDocs.desc':
-    'Inspect tenant-scoped OpenAPI 3.1.0 contracts, BFF proxy routes, SSE stream events, and self-service SDK entrypoints.',
+    'Tenant-scoped API reference, Workspace UI customization, governed module/external skill extensions, and multi-language development guide.',
 
   // Control Plane: Tenants
   'admin.tenants.title': 'Tenant Registry & Lifecycle',

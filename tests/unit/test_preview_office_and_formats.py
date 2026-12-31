@@ -1299,6 +1299,127 @@ class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
                 'blocked-member',
             ),
             (
+                'database-source-sql',
+                _make_minimal_odf(
+                    'ods',
+                    extra_content_xml='<table:database-source-sql table:database-name="extdb" table:sql-statement="SELECT * FROM secrets"/>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'database-source-query',
+                _make_minimal_odf(
+                    'ods',
+                    extra_content_xml='<table:database-source-query table:database-name="extdb" table:query-name="q1"/>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'database-source-table',
+                _make_minimal_odf(
+                    'ods',
+                    extra_content_xml='<table:database-source-table table:database-name="extdb" table:database-table-name="users"/>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'cell-range-source',
+                _make_minimal_odf(
+                    'ods',
+                    extra_content_xml='<table:cell-range-source table:name="Range1" table:filter-name="calc8"/>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'script-module-outside-basic',
+                _make_minimal_odf(
+                    'odt',
+                    extra_members={
+                        'meta-extra.xml': (
+                            '<?xml version="1.0" encoding="UTF-8"?>'
+                            '<script:module xmlns:script="http://openoffice.org/2000/script" script:name="Module1">'
+                            'Sub Main : Shell("calc") : End Sub'
+                            '</script:module>'
+                        ),
+                    },
+                ),
+                'blocked-member',
+            ),
+            (
+                'library-embedded-outside-basic',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<library:libraries xmlns:library="http://openoffice.org/2000/library">'
+                        '<library:library-embedded library:name="Standard"/>'
+                        '</library:libraries>'
+                    ),
+                ),
+                'blocked-member',
+            ),
+            (
+                'library-linked-outside-basic',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<library:library-linked xmlns:library="http://openoffice.org/2000/library" library:name="ExtLib"/>'
+                    ),
+                ),
+                'blocked-member',
+            ),
+            (
+                'xml-base-external-hijack',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<draw:frame xml:base="https://evil.example/">'
+                        '<draw:image xlink:href="Pictures/logo.png"/>'
+                        '</draw:frame>'
+                    ),
+                    extra_members={'Pictures/logo.png': png},
+                ),
+                'blocked-member',
+            ),
+            (
+                'xml-base-traversal-hijack',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<draw:frame xml:base="../../outside/">'
+                        '<draw:image xlink:href="Pictures/logo.png"/>'
+                        '</draw:frame>'
+                    ),
+                    extra_members={'Pictures/logo.png': png},
+                ),
+                'blocked-member',
+            ),
+            (
+                'xml-base-scheme-relative-hijack',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<draw:frame xml:base="//evil.example/assets/">'
+                        '<draw:image xlink:href="Pictures/logo.png"/>'
+                        '</draw:frame>'
+                    ),
+                    extra_members={'Pictures/logo.png': png},
+                ),
+                'blocked-member',
+            ),
+            (
+                'xml-base-root-path-hijack',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<draw:frame xml:base="/etc/">'
+                        '<draw:image xlink:href="Pictures/logo.png"/>'
+                        '</draw:frame>'
+                    ),
+                    extra_members={'Pictures/logo.png': png},
+                ),
+                'blocked-member',
+            ),
+            (
                 'draw-object-ole',
                 _make_minimal_odf(
                     'odt',
@@ -1333,9 +1454,10 @@ class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
                 'blocked-member',
             ),
         ]
+        ods_labels = {'dde-source', 'database-source-sql', 'database-source-query', 'database-source-table', 'cell-range-source'}
         for label, payload, expected_reason in adversarial_failed:
-            rep = 'odf-ods' if label == 'dde-source' else 'odf-odt'
-            fmt = 'ods' if label == 'dde-source' else 'odt'
+            rep = 'odf-ods' if label in ods_labels else 'odf-odt'
+            fmt = 'ods' if label in ods_labels else 'odt'
             obs = inspect_content(payload, rep, subject=f'adv-{label}')
             self.assertEqual(obs.outcome, 'failed', f'{label}: expected failed, got {obs}')
             self.assertEqual(obs.reason, expected_reason, f'{label}: expected {expected_reason}, got {obs.reason}')
@@ -1501,6 +1623,9 @@ class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
                     ),
                     _make_minimal_odf('odt', extra_content_xml='<draw:frame><draw:image xlink:href="https://evil.example/x.png"/></draw:frame>'),
                     _make_minimal_odf('odt', extra_content_xml='<office:dde-source office:dde-application="cmd"/>'),
+                    _make_minimal_odf('odt', extra_content_xml='<table:database-source-sql xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" table:database-name="ext"/>'),
+                    _make_minimal_odf('odt', extra_content_xml='<script:module xmlns:script="http://openoffice.org/2000/script" script:name="M1"/>'),
+                    _make_minimal_odf('odt', extra_content_xml='<draw:frame xml:base="https://evil.example/"><draw:image xlink:href="Pictures/logo.png"/></draw:frame>', extra_members={'Pictures/logo.png': png}),
                     unknown_member_odt,
                     _make_minimal_odf('odt', text='AKIAIOSFODNN7EXAMPLE'),
                 ]

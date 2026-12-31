@@ -92,13 +92,28 @@ _ODF_FORBIDDEN_XML_TAGS = frozenset((
     'dde-links',
     'connection-resource',
     'data-source',
+    'database-source-sql',
+    'database-source-query',
+    'database-source-table',
+    'cell-range-source',
+    'file-based-database',
+    'server-database',
     'table-source',
     'sheet-source',
     'section-source',
     'binary-data',
     'object',
     'object-ole',
+    'library-embedded',
+    'library-linked',
+    'libraries',
 ))
+_ODF_SCRIPT_LIBRARY_NS_PREFIXES = (
+    '{http://openoffice.org/2000/script}',
+    '{http://openoffice.org/2000/library}',
+    '{urn:oasis:names:tc:opendocument:xmlns:script:',
+)
+_XML_BASE_ATTR = '{http://www.w3.org/XML/1998/namespace}base'
 _ODF_DANGEROUS_HREF_SCHEMES = (
     'javascript:',
     'vbscript:',
@@ -734,6 +749,12 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
                                 return observed('failed', 'unsafe-archive')
                             if tag_local in _ODF_FORBIDDEN_XML_TAGS:
                                 return observed('failed', 'blocked-member')
+                            tag_lower = node.tag.lower()
+                            if (
+                                (tag_local == 'module' and ('script' in tag_lower or tag_lower.startswith('{http://openoffice.org/2000/script}')))
+                                or (tag_local in ('library', 'element') and tag_lower.startswith(_ODF_SCRIPT_LIBRARY_NS_PREFIXES))
+                            ):
+                                return observed('failed', 'blocked-member')
                             manifest_full_path = None
                             manifest_media_type = None
                             for attr_key, attr_val in node.attrib.items():
@@ -746,6 +767,17 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
                                     return observed('failed', 'private-member')
                                 if attr_local == 'macro-name':
                                     return observed('failed', 'blocked-member')
+                                if attr_key == _XML_BASE_ATTR:
+                                    base_clean = val_str.strip()
+                                    if (
+                                        any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in val_str)
+                                        or ':' in base_clean
+                                        or '//' in base_clean
+                                        or '\\' in base_clean
+                                        or '..' in base_clean
+                                        or base_clean.startswith('/')
+                                    ):
+                                        return observed('failed', 'blocked-member')
                                 if is_manifest_xml and tag_local == 'file-entry':
                                     if attr_local == 'full-path':
                                         manifest_full_path = val_str

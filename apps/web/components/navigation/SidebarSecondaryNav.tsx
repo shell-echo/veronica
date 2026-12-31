@@ -14,6 +14,7 @@ import {
   type SpaAppId,
 } from '@/lib/shellConfig';
 import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { resolveCatalogLocalizedText } from '@/lib/i18n/catalogLabels';
@@ -91,7 +92,12 @@ export function SidebarSecondaryNav({
             <SidebarMenuItem key={item.id}>
               <SidebarMenuButton asChild size="sm" className="text-muted-foreground hover:text-sidebar-foreground">
                 {useAnchor ? (
-                  <a href={item.href}>
+                  <a
+                    href={item.href}
+                    onClick={(e) => handleSpaPlaneAnchorClick(e, item.href)}
+                    onPointerEnter={() => void prefetchSpaPlane(item.href)}
+                    onFocus={() => void prefetchSpaPlane(item.href)}
+                  >
                     <Layers2 className="size-3.5" />
                     <span>{labelText}</span>
                   </a>
@@ -112,6 +118,7 @@ export function SidebarSecondaryNav({
               <a
                 href={devDocsHref}
                 data-testid="workspace-sidebar-dev-docs"
+                onClick={(e) => handleSpaPlaneAnchorClick(e, devDocsHref)}
                 onPointerEnter={() => prefetchSpaPlane(devDocsHref)}
                 onFocus={() => prefetchSpaPlane(devDocsHref)}
               >

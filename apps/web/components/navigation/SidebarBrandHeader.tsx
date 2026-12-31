@@ -6,6 +6,7 @@ import {
   useShellConfig,
 } from '@/lib/shellConfig';
 import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -157,6 +158,7 @@ export function SidebarBrandHeader({
                 href={href}
                 title={fullLabel}
                 className={pillClass}
+                onClick={(e) => handleSpaPlaneAnchorClick(e, href)}
                 onPointerEnter={() => void prefetchSpaPlane(href)}
                 onFocus={() => void prefetchSpaPlane(href)}
               >

@@ -9,6 +9,7 @@ import {
   type ShellNavEntry,
 } from '@/lib/shellConfig';
 import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import {
   clearShellSessionSnapshot,
   readShellSessionSnapshot,
@@ -237,7 +238,13 @@ export function StudioShell({
         >
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-5">
             {isCrossSpaHref(workspaceUrl, currentApp) ? (
-              <a href={workspaceUrl} className="flex shrink-0 items-center gap-2.5">
+              <a
+                href={workspaceUrl}
+                onClick={(e) => handleSpaPlaneAnchorClick(e, workspaceUrl)}
+                onPointerEnter={() => void prefetchSpaPlane(workspaceUrl)}
+                onFocus={() => void prefetchSpaPlane(workspaceUrl)}
+                className="flex shrink-0 items-center gap-2.5"
+              >
                 {branding.logoImageUrl ? (
                   <img
                     src={branding.logoImageUrl}
@@ -345,6 +352,7 @@ export function StudioShell({
                           key={item.id}
                           href={resolvedHref}
                           className={linkClass}
+                          onClick={!active ? (e) => handleSpaPlaneAnchorClick(e, resolvedHref) : undefined}
                           onPointerEnter={!active ? () => void prefetchSpaPlane(resolvedHref) : undefined}
                           onFocus={!active ? () => void prefetchSpaPlane(resolvedHref) : undefined}
                         >

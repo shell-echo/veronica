@@ -1,19 +1,33 @@
 import React from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, type Root } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import 'katex/dist/katex.min.css';
 import '@/styles/globals.css';
+import { registerSpaPlane } from '@/lib/spaPlaneHost';
 import { StudioApp } from './App';
 
-const rootEl = document.getElementById('root');
-if (!rootEl) {
-  throw new Error('veronica-studio-root-missing');
-}
+let activeRoot: Root | null = null;
 
-createRoot(rootEl).render(
-  <React.StrictMode>
-    <BrowserRouter>
-      <StudioApp />
-    </BrowserRouter>
-  </React.StrictMode>,
-);
+registerSpaPlane('studio', {
+  title: 'Veronica Studio',
+  mount(container) {
+    if (activeRoot) {
+      activeRoot.unmount();
+      activeRoot = null;
+    }
+    activeRoot = createRoot(container);
+    activeRoot.render(
+      <React.StrictMode>
+        <BrowserRouter>
+          <StudioApp />
+        </BrowserRouter>
+      </React.StrictMode>,
+    );
+  },
+  unmount() {
+    if (activeRoot) {
+      activeRoot.unmount();
+      activeRoot = null;
+    }
+  },
+});

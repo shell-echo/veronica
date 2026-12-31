@@ -10,6 +10,12 @@
  * - Deduplicates both fetched plane paths and injected `<link>` hints in `document.head`.
  */
 
+import {
+  cacheSpaPlaneManifest,
+  extractSpaPlaneManifest,
+  resolveSpaPlaneIdForPathname,
+} from './spaPlaneHost.ts';
+
 const MAX_HTML_SCAN_CHARS = 64 * 1024;
 const MAX_PRELOAD_SCRIPTS = 16;
 const MAX_PRELOAD_STYLES = 8;
@@ -211,6 +217,13 @@ export async function prefetchSpaPlane(
 
     const html = await res.text();
     const { scripts, styles } = extractSpaPreloadAssets(html);
+    const targetPlaneId = resolveSpaPlaneIdForPathname(normalizedPath);
+    if (targetPlaneId) {
+      const manifest = extractSpaPlaneManifest(html, targetPlaneId);
+      if (manifest) {
+        cacheSpaPlaneManifest(manifest);
+      }
+    }
 
     for (const scriptHref of scripts) {
       appendPreloadLink(doc, { rel: 'modulepreload', href: scriptHref });

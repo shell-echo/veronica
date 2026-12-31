@@ -62,7 +62,7 @@ export const TENANT_CONSOLE_BRANDING: ShellBrandingConfig = {
 };
 
 export const CONTROL_PLANE_BRANDING: ShellBrandingConfig = {
-  productName: 'Veronica Control Plane',
+  productName: 'Veronica Platform',
   tagline: 'Enterprise Multi-Tenant Governance, RBAC, Model Routing & Audit Control Plane',
   logoText: 'V',
   logoImageUrl: resolveSpaBaseAssetUrl('logo.png'),

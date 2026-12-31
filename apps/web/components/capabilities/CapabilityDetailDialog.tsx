@@ -10,6 +10,8 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useShellConfig } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { resolveLocalizedText, type StudioPlugin, type WorkspaceSkill } from '@/plugins/registry';
 import { apiJson } from '@/lib/studioApi';
 import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillNotes';
@@ -159,7 +161,8 @@ export function CapabilityDetailDialog({
   onUseSkillInWorkspace?: (skillId: string) => void;
 }) {
   const { t, locale, overrides } = useI18n();
-  const { controlPlaneUrl } = useShellConfig();
+  const { tenantConsoleUrl } = useShellConfig();
+  const sandboxAdminUrl = `${tenantConsoleUrl.replace(/\/+$/, '')}/sandboxes`;
   const [busy, setBusy] = useState<string | null>(null);
   const [skillNote, setSkillNote] = useState('');
 
@@ -519,7 +522,12 @@ export function CapabilityDetailDialog({
                       {t('common.disable')}
                     </Button>
                   )}
-                  <a href={controlPlaneUrl} className="ml-auto inline-flex items-center gap-1 text-primary hover:underline">
+                  <a
+                    href={sandboxAdminUrl}
+                    onClick={(e) => handleSpaPlaneAnchorClick(e, sandboxAdminUrl)}
+                    onPointerEnter={() => void prefetchSpaPlane(sandboxAdminUrl)}
+                    className="ml-auto inline-flex items-center gap-1 text-primary hover:underline"
+                  >
                     <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
                     <ExternalLink className="size-3" />
                   </a>
@@ -572,7 +580,12 @@ export function CapabilityDetailDialog({
             )}
             {canManageSandboxes && (
               <div className="pt-1">
-                <a href={controlPlaneUrl} className="inline-flex items-center gap-1 text-primary hover:underline">
+                <a
+                  href={sandboxAdminUrl}
+                  onClick={(e) => handleSpaPlaneAnchorClick(e, sandboxAdminUrl)}
+                  onPointerEnter={() => void prefetchSpaPlane(sandboxAdminUrl)}
+                  className="inline-flex items-center gap-1 text-primary hover:underline"
+                >
                   <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
                   <ExternalLink className="size-3" />
                 </a>

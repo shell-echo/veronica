@@ -26,6 +26,16 @@ import {
   RUNTIME_CONFIG_SNAPSHOT_KEY,
   RUNTIME_CONFIG_SNAPSHOT_TTL_MS,
 } from '../lib/runtimeConfigClient.ts';
+import {
+  extractSpaPlaneManifest,
+  getActiveSpaPlaneId,
+  handleSpaPlaneAnchorClick,
+  isHotNavigableAnchorClick,
+  navigateSpaPlane,
+  registerSpaPlane,
+  resetSpaPlaneHostForTests,
+  resolveSpaPlaneIdForPathname,
+} from '../lib/spaPlaneHost.ts';
 import { buildStudioCspReportOnly } from '../lib/security/csp.ts';
 import type { SessionInfoResponse } from '../lib/studioApi.ts';
 
@@ -505,8 +515,15 @@ test('All 3 authenticated SPAs include pre-CSS dark/light inline <style>, CSP al
 
   const headerSrc = readFileSync(resolve(WEB_ROOT, 'components/navigation/SidebarBrandHeader.tsx'), 'utf8');
   assert.ok(headerSrc.includes('prefetchSpaPlane'));
+  assert.ok(headerSrc.includes('handleSpaPlaneAnchorClick'));
   assert.ok(headerSrc.includes('onPointerEnter'));
   assert.ok(headerSrc.includes('onFocus'));
+
+  const shellConfigSrc = readFileSync(resolve(WEB_ROOT, 'lib/shellConfig.tsx'), 'utf8');
+  assert.ok(
+    shellConfigSrc.includes("productName: 'Veronica Platform'"),
+    'CONTROL_PLANE_BRANDING.productName must stay concise (Veronica Platform) to avoid sidebar truncation',
+  );
 
   for (const relPath of [
     'components/navigation/StudioShell.tsx',
@@ -575,4 +592,262 @@ test('All 3 authenticated SPAs include pre-CSS dark/light inline <style>, CSP al
       );
     }
   }
+});
+
+test('spaPlaneHost: same-origin zero-reload plane swap, back/forward popstate, CSS handoff, and safe fallbacks', async () => {
+  resetSpaPlaneHostForTests();
+  resetSpaPlanePrefetchCacheForTests();
+
+  // 1. Pathname -> plane routing invariants (excludes public & API paths)
+  assert.equal(resolveSpaPlaneIdForPathname('/'), 'studio');
+  assert.equal(resolveSpaPlaneIdForPathname('/chat'), 'studio');
+  assert.equal(resolveSpaPlaneIdForPathname('/capabilities'), 'studio');
+  assert.equal(resolveSpaPlaneIdForPathname('/tenant'), 'tenant-console');
+  assert.equal(resolveSpaPlaneIdForPathname('/tenant/api-docs'), 'tenant-console');
+  assert.equal(resolveSpaPlaneIdForPathname('/admin'), 'control-plane');
+  assert.equal(resolveSpaPlaneIdForPathname('/admin/capabilities'), 'control-plane');
+  assert.equal(resolveSpaPlaneIdForPathname('/share/tok123'), null);
+  assert.equal(resolveSpaPlaneIdForPathname('/p/tok123'), null);
+  assert.equal(resolveSpaPlaneIdForPathname('/api/auth/session'), null);
+  assert.equal(resolveSpaPlaneIdForPathname('/_public/index.html'), null);
+  assert.equal(resolveSpaPlaneIdForPathname('//evil.example/tenant'), null);
+  assert.equal(resolveSpaPlaneIdForPathname('/tenant/../admin'), null);
+
+  // 2. Production manifest extraction rejects Vite dev HMR and untrusted origins
+  const devHtml = `<!doctype html><html><head><script type="module" src="/@vite/client"></script><script type="module" src="/spa/tenant-console/main.tsx"></script></head></html>`;
+  assert.equal(extractSpaPlaneManifest(devHtml, 'tenant-console'), null);
+
+  const prodTenantHtml = `<!doctype html><html><head><title>Veronica Tenant Console</title><script type="module" crossorigin src="/tenant/assets/index-AAA111.js"></script><link rel="stylesheet" crossorigin href="/tenant/assets/index-BBB222.css"><script type="module" src="https://evil.example/x.js"></script></head><body><div id="root"></div></body></html>`;
+  const extracted = extractSpaPlaneManifest(prodTenantHtml, 'tenant-console');
+  assert.deepEqual(extracted, {
+    planeId: 'tenant-console',
+    entryScript: '/tenant/assets/index-AAA111.js',
+    styles: ['/tenant/assets/index-BBB222.css'],
+    title: 'Veronica Tenant Console',
+  });
+
+  // 3. Anchor click eligibility preserves Ctrl/Cmd/Shift/middle-click & rejects cross-origin/public links
+  const baseEvt = {
+    button: 0,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    altKey: false,
+    defaultPrevented: false,
+  };
+  assert.equal(isHotNavigableAnchorClick(baseEvt, '/tenant', { origin: 'http://127.0.0.1:13921' }), true);
+  assert.equal(isHotNavigableAnchorClick({ ...baseEvt, metaKey: true }, '/tenant', { origin: 'http://127.0.0.1:13921' }), false);
+  assert.equal(isHotNavigableAnchorClick({ ...baseEvt, ctrlKey: true }, '/tenant', { origin: 'http://127.0.0.1:13921' }), false);
+  assert.equal(isHotNavigableAnchorClick({ ...baseEvt, button: 1 }, '/tenant', { origin: 'http://127.0.0.1:13921' }), false);
+  assert.equal(isHotNavigableAnchorClick(baseEvt, '/tenant', { origin: 'http://127.0.0.1:13921', target: '_blank' }), false);
+  assert.equal(isHotNavigableAnchorClick(baseEvt, 'https://admin.internal.acme.com/admin', { origin: 'http://127.0.0.1:13921' }), false);
+  assert.equal(isHotNavigableAnchorClick(baseEvt, '/share/abc', { origin: 'http://127.0.0.1:13921' }), false);
+
+  // 4. Full lifecycle mock: studio -> tenant-console -> studio + popstate + cross-origin fallback
+  type FakeLink = {
+    attrs: Record<string, string>;
+    disabled: boolean;
+    listeners: Record<string, Array<() => void>>;
+    getAttribute(name: string): string | null;
+    setAttribute(name: string, val: string): void;
+    addEventListener(type: string, fn: () => void): void;
+  };
+  const makeLink = (initialAttrs: Record<string, string> = {}): FakeLink => {
+    const link: FakeLink = {
+      attrs: { ...initialAttrs },
+      disabled: false,
+      listeners: {},
+      getAttribute(name) {
+        return name in this.attrs ? this.attrs[name] : null;
+      },
+      setAttribute(name, val) {
+        this.attrs[name] = val;
+      },
+      addEventListener(type, fn) {
+        (this.listeners[type] ??= []).push(fn);
+      },
+    };
+    return link;
+  };
+
+  const studioCss = makeLink({ rel: 'stylesheet', href: '/assets/index-STUDIO.css' });
+  const headLinks: FakeLink[] = [studioCss];
+  const rootChildren: Array<{ attrs: Record<string, string>; style: Record<string, string> }> = [];
+  const fakeRoot = {
+    replaceChildren(...els: Array<{ attrs: Record<string, string>; style: Record<string, string> }>) {
+      rootChildren.splice(0, rootChildren.length, ...els);
+    },
+  };
+  const fakeDoc = {
+    title: 'Veronica Studio',
+    head: {
+      getElementsByTagName(tag: string) {
+        return tag === 'link' ? headLinks : [];
+      },
+      appendChild(el: FakeLink) {
+        headLinks.push(el);
+        for (const fn of el.listeners.load ?? []) fn();
+        return el;
+      },
+    },
+    getElementById(id: string) {
+      return id === 'root' ? fakeRoot : null;
+    },
+    createElement(tag: string) {
+      if (tag === 'link') return makeLink();
+      return {
+        attrs: {} as Record<string, string>,
+        style: {} as Record<string, string>,
+        setAttribute(k: string, v: string) {
+          this.attrs[k] = v;
+        },
+        getAttribute(k: string) {
+          return this.attrs[k] ?? null;
+        },
+      };
+    },
+  } as unknown as Document;
+
+  const events: string[] = [];
+  const historyCalls: Array<{ kind: 'push' | 'replace'; url: string }> = [];
+  const navFallbacks: Array<{ kind: 'assign' | 'replace'; url: string }> = [];
+  const popstateHandlers: Array<() => void> = [];
+  const fakeWin = {
+    location: {
+      origin: 'http://127.0.0.1:13921',
+      pathname: '/chat',
+      search: '',
+      hash: '',
+      assign(url: string) {
+        navFallbacks.push({ kind: 'assign', url });
+      },
+      replace(url: string) {
+        navFallbacks.push({ kind: 'replace', url });
+      },
+    },
+    history: {
+      pushState(_s: unknown, _t: string, url: string) {
+        historyCalls.push({ kind: 'push', url });
+        const u = new URL(url, 'http://127.0.0.1:13921');
+        fakeWin.location.pathname = u.pathname;
+        fakeWin.location.search = u.search;
+        fakeWin.location.hash = u.hash;
+      },
+      replaceState(_s: unknown, _t: string, url: string) {
+        historyCalls.push({ kind: 'replace', url });
+        const u = new URL(url, 'http://127.0.0.1:13921');
+        fakeWin.location.pathname = u.pathname;
+        fakeWin.location.search = u.search;
+        fakeWin.location.hash = u.hash;
+      },
+    },
+    addEventListener(type: string, fn: () => void) {
+      if (type === 'popstate') popstateHandlers.push(fn);
+    },
+  } as unknown as Window;
+
+  // Cold-boot Studio plane
+  registerSpaPlane(
+    'studio',
+    {
+      title: 'Veronica Studio',
+      mount() {
+        events.push(`mount:studio@${fakeWin.location.pathname}`);
+      },
+      unmount() {
+        events.push('unmount:studio');
+      },
+    },
+    { doc: fakeDoc, win: fakeWin },
+  );
+  assert.equal(getActiveSpaPlaneId(), 'studio');
+  assert.deepEqual(events, ['mount:studio@/chat']);
+  assert.equal(studioCss.getAttribute('data-veronica-plane-css'), 'studio');
+  assert.equal(popstateHandlers.length, 1);
+
+  const importedUrls: string[] = [];
+  const mockFetch = (async () => ({
+    ok: true,
+    headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+    text: async () => prodTenantHtml,
+  })) as unknown as typeof fetch;
+
+  const mockImport = async (url: string) => {
+    importedUrls.push(url);
+    // Simulates executing tenant-console/main.tsx during hot-import (must NOT double-mount!)
+    registerSpaPlane(
+      'tenant-console',
+      {
+        title: 'Veronica Tenant Console',
+        mount() {
+          events.push(`mount:tenant-console@${fakeWin.location.pathname}${fakeWin.location.search}`);
+        },
+        unmount() {
+          events.push('unmount:tenant-console');
+        },
+      },
+      { doc: fakeDoc, win: fakeWin },
+    );
+  };
+
+  // Switch studio -> tenant-console via zero-reload hot-swap
+  const swapped = await navigateSpaPlane('/tenant/api-docs?view=guide', {
+    fetchImpl: mockFetch,
+    importImpl: mockImport,
+    doc: fakeDoc,
+    win: fakeWin,
+  });
+  assert.equal(swapped, true);
+  assert.equal(getActiveSpaPlaneId(), 'tenant-console');
+  assert.deepEqual(importedUrls, ['/tenant/assets/index-AAA111.js']);
+  assert.deepEqual(events, [
+    'mount:studio@/chat',
+    'unmount:studio',
+    'mount:tenant-console@/tenant/api-docs?view=guide',
+  ]);
+  assert.equal(fakeDoc.title, 'Veronica Tenant Console');
+  assert.equal(navFallbacks.length, 0, 'same-origin production swap must NOT trigger full browser reload');
+  assert.equal(studioCss.disabled, true, 'inactive studio CSS should be disabled after swap');
+  assert.equal(headLinks[1].disabled, false, 'active tenant CSS should remain enabled');
+
+  // Switch back tenant-console -> studio (already registered in memory -> 0 imports, 0 fetches!)
+  const swappedBack = await navigateSpaPlane('/chat', {
+    fetchImpl: (() => {
+      throw new Error('should not re-fetch already-cached studio manifest');
+    }) as unknown as typeof fetch,
+    importImpl: () => {
+      throw new Error('should not re-import already-registered studio plane');
+    },
+    doc: fakeDoc,
+    win: fakeWin,
+  });
+  assert.equal(swappedBack, true);
+  assert.equal(getActiveSpaPlaneId(), 'studio');
+  assert.equal(studioCss.disabled, false, 'studio CSS should be re-enabled on return');
+  assert.equal(headLinks[1].disabled, true, 'tenant CSS should be disabled on return');
+
+  // Cross-origin split deployment falls back cleanly to window.location.assign
+  const crossOriginSwapped = await navigateSpaPlane('https://admin.internal.acme.com/admin', {
+    doc: fakeDoc,
+    win: fakeWin,
+  });
+  assert.equal(crossOriginSwapped, false);
+  assert.deepEqual(navFallbacks, [{ kind: 'assign', url: 'https://admin.internal.acme.com/admin' }]);
+
+  // handleSpaPlaneAnchorClick prevents default on normal same-origin click
+  let prevented = false;
+  handleSpaPlaneAnchorClick(
+    {
+      ...baseEvt,
+      preventDefault() {
+        prevented = true;
+      },
+    },
+    '/tenant',
+    { doc: fakeDoc, win: fakeWin, fetchImpl: mockFetch, importImpl: mockImport },
+  );
+  assert.equal(prevented, true);
+
+  resetSpaPlaneHostForTests();
+  resetSpaPlanePrefetchCacheForTests();
 });

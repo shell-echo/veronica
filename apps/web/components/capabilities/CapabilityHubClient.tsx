@@ -18,6 +18,8 @@ import {
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText, type SkillCategory } from '@/plugins/registry';
 import { canAccessTenantConsole, useShellConfig } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
@@ -245,10 +247,12 @@ export function CapabilityHubClient({
   onUseSkillInWorkspace,
 }: CapabilityHubClientProps) {
   const { t, locale, overrides } = useI18n();
-  const { controlPlaneUrl, tenantConsoleUrl } = useShellConfig();
-  const controlPlaneAuthoringUrl = `${controlPlaneUrl}${controlPlaneUrl.includes('?') ? '&' : '?'}tab=tenant-capabilities`;
+  const { tenantConsoleUrl } = useShellConfig();
+  const tenantBase = tenantConsoleUrl.replace(/\/+$/, '');
+  const controlPlaneAuthoringUrl = `${tenantBase}/capabilities`;
+  const sandboxConsoleUrl = `${tenantBase}/sandboxes`;
   const showAdminGuideLink = canAccessTenantConsole(sessionInfo);
-  const customizationGuideHref = `${tenantConsoleUrl.replace(/\/+$/, '')}/api-docs?view=guide`;
+  const customizationGuideHref = `${tenantBase}/api-docs?view=guide`;
   const [activeTab, setActiveTab] = useState<HubTab>('tools');
   const [statusFilter, setStatusFilter] = useState<'all' | CatalogState>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'platform' | 'tenant'>('all');
@@ -636,6 +640,9 @@ export function CapabilityHubClient({
             {showAdminGuideLink && (
               <a
                 href={customizationGuideHref}
+                onClick={(e) => handleSpaPlaneAnchorClick(e, customizationGuideHref)}
+                onPointerEnter={() => void prefetchSpaPlane(customizationGuideHref)}
+                onFocus={() => void prefetchSpaPlane(customizationGuideHref)}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
               >
                 <BookOpen className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -867,7 +874,9 @@ export function CapabilityHubClient({
                   </div>
                   {canManageSandboxes && (
                     <a
-                      href={controlPlaneUrl}
+                      href={sandboxConsoleUrl}
+                      onClick={(e) => handleSpaPlaneAnchorClick(e, sandboxConsoleUrl)}
+                      onPointerEnter={() => void prefetchSpaPlane(sandboxConsoleUrl)}
                       className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
                       <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
@@ -1068,6 +1077,8 @@ export function CapabilityHubClient({
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_skills || tenantDefs?.ceilings.allow_tenant_custom_skills) && (
                     <a
                       href={controlPlaneAuthoringUrl}
+                      onClick={(e) => handleSpaPlaneAnchorClick(e, controlPlaneAuthoringUrl)}
+                      onPointerEnter={() => void prefetchSpaPlane(controlPlaneAuthoringUrl)}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
                       <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
@@ -1146,6 +1157,8 @@ export function CapabilityHubClient({
                             {canManageCapabilities && (
                               <a
                                 href={controlPlaneAuthoringUrl}
+                                onClick={(e) => handleSpaPlaneAnchorClick(e, controlPlaneAuthoringUrl)}
+                                onPointerEnter={() => void prefetchSpaPlane(controlPlaneAuthoringUrl)}
                                 className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground hover:underline"
                               >
                                 <span>{t('capabilities.editor.manageLink')}</span>
@@ -1347,6 +1360,8 @@ export function CapabilityHubClient({
                   {canManageCapabilities && (uiPolicy?.allow_tenant_custom_extensions || tenantDefs?.ceilings.allow_tenant_custom_extensions) && (
                     <a
                       href={controlPlaneAuthoringUrl}
+                      onClick={(e) => handleSpaPlaneAnchorClick(e, controlPlaneAuthoringUrl)}
+                      onPointerEnter={() => void prefetchSpaPlane(controlPlaneAuthoringUrl)}
                       className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
                     >
                       <span>{t('capabilities.sandboxes.manageInAdmin')}</span>
@@ -1405,6 +1420,8 @@ export function CapabilityHubClient({
                           {canManageCapabilities && (
                             <a
                               href={controlPlaneAuthoringUrl}
+                              onClick={(e) => handleSpaPlaneAnchorClick(e, controlPlaneAuthoringUrl)}
+                              onPointerEnter={() => void prefetchSpaPlane(controlPlaneAuthoringUrl)}
                               className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
                             >
                               <span>{t('capabilities.editor.manageLink')}</span>

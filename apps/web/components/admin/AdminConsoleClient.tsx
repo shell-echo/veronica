@@ -14,6 +14,8 @@ import {
   X,
 } from 'lucide-react';
 import { useShellConfig } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -812,13 +814,28 @@ export function AdminConsoleClient({
                   )}
                   <div className="flex flex-wrap items-center gap-2.5">
                     <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
-                      <a href={tenantConsoleUrl.endsWith('/') ? tenantConsoleUrl : `${tenantConsoleUrl}/`}>
+                      <a
+                        href={tenantConsoleUrl.endsWith('/') ? tenantConsoleUrl : `${tenantConsoleUrl}/`}
+                        onClick={(e) =>
+                          handleSpaPlaneAnchorClick(
+                            e,
+                            tenantConsoleUrl.endsWith('/') ? tenantConsoleUrl : `${tenantConsoleUrl}/`,
+                          )
+                        }
+                        onPointerEnter={() => void prefetchSpaPlane(tenantConsoleUrl)}
+                      >
                         <span>{t('admin.handoff.goToTenant')}</span>
                         <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
                       </a>
                     </Button>
                     <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                      <a href={workspaceUrl}>{t('admin.handoff.backToWorkspace')}</a>
+                      <a
+                        href={workspaceUrl}
+                        onClick={(e) => handleSpaPlaneAnchorClick(e, workspaceUrl)}
+                        onPointerEnter={() => void prefetchSpaPlane(workspaceUrl)}
+                      >
+                        {t('admin.handoff.backToWorkspace')}
+                      </a>
                     </Button>
                   </div>
                 </CardContent>

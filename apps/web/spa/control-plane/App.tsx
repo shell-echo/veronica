@@ -3,6 +3,7 @@ import { Route, Routes, useLocation } from 'react-router';
 import { I18nProvider, useI18n } from '@/lib/i18n/I18nProvider';
 import { ThemeProvider } from '@/lib/theme/ThemeProvider';
 import { CONTROL_PLANE_BRANDING, ShellConfigProvider, useShellConfig } from '@/lib/shellConfig';
+import { handleSpaPlaneAnchorClick } from '@/lib/spaPlaneHost';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/toaster';
 import { StudioShell } from '@/components/navigation/StudioShell';
@@ -48,6 +49,7 @@ function LegacyTenantRedirect({ subpath }: { subpath: string }) {
         <p className="text-sm font-medium text-foreground">{t('admin.redirectingToTenant')}</p>
         <a
           href={targetUrl}
+          onClick={(e) => handleSpaPlaneAnchorClick(e, targetUrl, { replace: true })}
           className="font-mono text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
           {targetUrl}

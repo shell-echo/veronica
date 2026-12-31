@@ -52,6 +52,7 @@ import type {
   SaveMode,
 } from '@/lib/preview/contract';
 import { DynamicWatermarkOverlay } from './DynamicWatermarkOverlay';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { VERONICA_CHECKERBOARD_STYLE } from './MediaViewer';
 import {
   buildNonCollidingCopyFilename,
@@ -2445,7 +2446,7 @@ export function ProDocumentReader({
             </div>
           ) : (
             <div className="m-auto max-w-sm space-y-2 text-center">
-              <FileText className="mx-auto size-8 text-rose-500/80" />
+              <FileTypeIcon format={fmt} filename={descriptor.filename} className="mx-auto size-8 shrink-0" />
               <div className="text-xs font-medium">{descriptor.filename}</div>
               <div className="text-[11px] text-muted-foreground">
                 {descriptor.degraded_reason

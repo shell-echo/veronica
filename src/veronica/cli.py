@@ -3,9 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 from pathlib import Path
+import stat
 import sys
+import tempfile
 from typing import Optional
 
 from veronica.adapters import (
@@ -50,6 +54,7 @@ from veronica.multi_process_topology import (
     verify_multiprocess_concurrent_burst,
     verify_multiprocess_topology,
 )
+from veronica.openapi_schema import build_openapi_schema
 from veronica.reproducible_check import verify_reproducible_without_git
 from veronica.target_env_runner import collect_target_env_acceptance_bundle
 from veronica.tenant_runtime import (
@@ -61,6 +66,49 @@ from veronica.tenant_runtime import (
     verify_multitenant_isolation,
     verify_multitenant_secret_rotation,
 )
+
+
+def _atomic_write_text_file(target: Path, text: str) -> bytes:
+    """Atomically write UTF-8 text to a non-symlink regular file path (stdlib only)."""
+    if target.is_symlink():
+        raise ValueError('openapi-export-output-symlink-rejected')
+    if target.parent.is_symlink():
+        raise ValueError('openapi-export-output-parent-symlink-rejected')
+    try:
+        st = os.lstat(str(target))
+    except FileNotFoundError:
+        st = None
+    if st is not None:
+        if stat.S_ISLNK(st.st_mode):
+            raise ValueError('openapi-export-output-symlink-rejected')
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError('openapi-export-output-must-be-regular')
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = text.encode('utf-8')
+    fd, tmp_name = tempfile.mkstemp(prefix=f'.{target.name}.', suffix='.tmp', dir=str(target.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        view = memoryview(payload)
+        written = 0
+        while written < len(payload):
+            n = os.write(fd, view[written:])
+            if n <= 0:
+                raise OSError('short write while exporting openapi schema')
+            written += n
+        os.fsync(fd)
+        os.close(fd)
+        fd = -1
+        os.chmod(tmp_path, 0o644)
+        os.replace(tmp_path, target)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            tmp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return payload
 
 
 def main(argv=None) -> int:
@@ -802,6 +850,22 @@ def main(argv=None) -> int:
         '--verify-archived-crypto',
         action='store_true',
         help='Require full Ed25519 cryptographic signature verification of the archived r36 8-gate signoff bundle (fail-closed if cryptography is absent)',
+    )
+
+    p_oa = sub.add_parser(
+        'export-openapi',
+        help='Export the declarative OpenAPI 3.1.0 JSON schema directly from veronica.openapi_schema (zero external deps)',
+    )
+    p_oa.add_argument(
+        '--out',
+        type=Path,
+        default=None,
+        help='Optional output file path to write the OpenAPI JSON schema atomically (defaults to stdout)',
+    )
+    p_oa.add_argument(
+        '--compact',
+        action='store_true',
+        help='Emit compact single-line JSON without indentation (default: pretty indent=2)',
     )
 
     args = parser.parse_args(argv)
@@ -1901,6 +1965,49 @@ def main(argv=None) -> int:
             write_gate_evidence_file(args.output, encoded)
         print(encoded)
         return 0 if bundle.get('all_checks_passed') is True else 1
+
+    if args.command == 'export-openapi':
+        schema = build_openapi_schema()
+        if args.compact:
+            encoded = json.dumps(
+                schema,
+                separators=(',', ':'),
+                sort_keys=False,
+                ensure_ascii=False,
+                allow_nan=False,
+            ) + '\n'
+        else:
+            encoded = json.dumps(
+                schema,
+                indent=2,
+                sort_keys=False,
+                ensure_ascii=False,
+                allow_nan=False,
+            ) + '\n'
+        if args.out is None:
+            sys.stdout.write(encoded)
+            return 0
+        payload_bytes = _atomic_write_text_file(args.out, encoded)
+        canonical_bytes = json.dumps(
+            schema,
+            sort_keys=True,
+            separators=(',', ':'),
+            ensure_ascii=False,
+            allow_nan=False,
+        ).encode('utf-8')
+        status = {
+            'ok': True,
+            'openapi': schema['openapi'],
+            'out': str(args.out),
+            'path_count': len(schema['paths']),
+            'schema_count': len(schema['components']['schemas']),
+            'bytes': len(payload_bytes),
+            'compact': bool(args.compact),
+            'file_sha256': 'sha256:' + hashlib.sha256(payload_bytes).hexdigest(),
+            'schema_sha256': 'sha256:' + hashlib.sha256(canonical_bytes).hexdigest(),
+        }
+        print(json.dumps(status, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False))
+        return 0
 
     return 2
 

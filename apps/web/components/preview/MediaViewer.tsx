@@ -1,8 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
-  FileAudio,
-  Film,
   Grid2x2,
   Maximize2,
   Pause,
@@ -18,6 +16,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { resolveWatermarkMediaContainment } from '@/lib/preview/watermarkContainment';
 
 function formatDuration(sec: unknown): string | null {
@@ -765,7 +764,7 @@ export function ProMediaPlayer({
     <div ref={playerRootRef} data-testid="pro-media-player" className="flex min-h-0 flex-1 flex-col bg-muted/10">
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-2.5 py-1 text-[10.5px]">
         <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted-foreground">
-          {kind === 'video' ? <Film className="size-3 text-violet-500" /> : <FileAudio className="size-3 text-fuchsia-500" />}
+          <FileTypeIcon format={kind} filename={filename} className="size-3.5 shrink-0" />
           {dur && <Badge variant="outline" className="h-4 px-1.5 text-[9.5px]">{dur}</Badge>}
           {width && height && <Badge variant="outline" className="h-4 px-1.5 text-[9.5px]">{width}×{height}</Badge>}
           {codec && <Badge variant="outline" className="h-4 px-1.5 text-[9.5px] uppercase">{codec}</Badge>}
@@ -895,7 +894,7 @@ export function ProMediaPlayer({
         ) : (
           <div className="w-full max-w-lg space-y-3 rounded-xl border border-border/80 bg-card/95 p-5 shadow-md backdrop-blur-xs">
             <div className="flex items-center gap-2 text-xs font-medium">
-              <FileAudio className="size-4 text-fuchsia-500" />
+              <FileTypeIcon format="audio" filename={filename} className="size-4 shrink-0" />
               <span className="truncate">{filename}</span>
             </div>
             <audio

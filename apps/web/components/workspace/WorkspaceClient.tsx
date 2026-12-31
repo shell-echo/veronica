@@ -276,6 +276,7 @@ import { SidebarSecondaryNav } from '@/components/navigation/SidebarSecondaryNav
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
 import { CapabilityHubClient } from '@/components/capabilities/CapabilityHubClient';
 import { ArtifactsLibraryClient } from '@/components/library/ArtifactsLibraryClient';
+import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 import { ProjectsHubClient } from '@/components/projects/ProjectsHubClient';
 import {
   assignSessionToProject,
@@ -9502,10 +9503,11 @@ export function WorkspaceClient({
                           setSelectedArtifactId(docTab.refId);
                           setInspectorTab(tabKey);
                         }}
-                        className="truncate cursor-pointer"
+                        className="inline-flex min-w-0 cursor-pointer items-center gap-1"
                         title={docTab.title}
                       >
-                        {docTab.title}
+                        <FileTypeIcon filename={docTab.title} className="size-3 shrink-0" />
+                        <span className="truncate">{docTab.title}</span>
                       </button>
                       <button
                         type="button"

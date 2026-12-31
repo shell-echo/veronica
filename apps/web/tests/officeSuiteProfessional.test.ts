@@ -613,3 +613,69 @@ test('Python <-> TypeScript preview contract parity: all shared enum tuples, sch
   const pyEditableTextFormats = PREVIEW_FORMATS.filter((fmt) => pyDefaultEditModes[fmt] !== 'none');
   assert.deepEqual([...EDITABLE_TEXT_FORMATS], pyEditableTextFormats);
 });
+
+test('FileTypeIcon parity: workspace preview surfaces and policy table all use monochrome FileTypeIcon with zero drifting colored file icons', () => {
+  const canonicalIconSurfaces = [
+    'components/admin/PreviewPolicyCard.tsx',
+    'components/workspace/FilePreviewPane.tsx',
+    'components/preview/PreviewHost.tsx',
+    'components/preview/MediaViewer.tsx',
+    'components/preview/PagedDocumentViewer.tsx',
+    'components/workspace/ArtifactsPanel.tsx',
+    'components/workspace/SandboxFilesExplorer.tsx',
+    'components/workspace/WorkspaceClient.tsx',
+  ] as const;
+
+  const driftingColoredIconPatterns: ReadonlyArray<readonly [string, RegExp]> = [
+    ['FileArchive with amber tint', /FileArchive[^\n]*text-amber/],
+    ['Film with violet tint', /Film[^\n]*text-violet/],
+    ['FileAudio with fuchsia tint', /FileAudio[^\n]*text-fuchsia/],
+    ['FileText with rose tint', /FileText[^\n]*text-rose/],
+  ];
+
+  for (const relPath of canonicalIconSurfaces) {
+    const src = fs.readFileSync(path.resolve(process.cwd(), relPath), 'utf8');
+    assert.match(
+      src,
+      /import\s*\{[^}]*\bFileTypeIcon\b[^}]*\}\s*from\s+['"]@\/components\/preview\/FileTypeIcon['"]/,
+      `${relPath} must import FileTypeIcon from @/components/preview/FileTypeIcon`,
+    );
+    assert.match(
+      src,
+      /<FileTypeIcon\b/,
+      `${relPath} must render <FileTypeIcon>`,
+    );
+    for (const [label, pattern] of driftingColoredIconPatterns) {
+      assert.doesNotMatch(
+        src,
+        pattern,
+        `${relPath} must not contain drifting colored icon (${label})`,
+      );
+    }
+  }
+
+  // Also sweep every preview viewer under components/preview/ for zero drifting colored file icons
+  const previewDir = path.resolve(process.cwd(), 'components/preview');
+  for (const entry of fs.readdirSync(previewDir)) {
+    if (!entry.endsWith('.tsx')) continue;
+    const src = fs.readFileSync(path.join(previewDir, entry), 'utf8');
+    for (const [label, pattern] of driftingColoredIconPatterns) {
+      assert.doesNotMatch(
+        src,
+        pattern,
+        `components/preview/${entry} must not contain drifting colored icon (${label})`,
+      );
+    }
+  }
+
+  // Open document tabs in WorkspaceClient render <FileTypeIcon> matching sidebar preview icons
+  const workspaceSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'components/workspace/WorkspaceClient.tsx'),
+    'utf8',
+  );
+  assert.match(
+    workspaceSrc,
+    /openDocTabs\.map\(\(docTab\)\s*=>[\s\S]{0,1500}<FileTypeIcon\s+filename=\{docTab\.title\}/,
+    'WorkspaceClient openDocTabs must render <FileTypeIcon filename={docTab.title}> inside open document tab buttons',
+  );
+});

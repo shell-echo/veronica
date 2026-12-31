@@ -14,7 +14,6 @@ import {
   Copy,
   Download,
   Eye,
-  FileArchive,
   FileDiff,
   FolderSync,
   Grid2x2,
@@ -3190,7 +3189,7 @@ export function PreviewHost({
           binary_fallback: () => (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2.5 p-6 text-center">
           <div className="flex size-10 items-center justify-center rounded-xl border bg-muted/60">
-            <FileArchive className="size-4 text-amber-500" />
+            <FileTypeIcon format={fmt} filename={descriptor.filename} className="size-4 shrink-0" />
           </div>
           <div className="space-y-0.5">
             <div className="font-mono text-xs font-medium text-foreground">{descriptor.filename}</div>

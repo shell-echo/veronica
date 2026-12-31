@@ -9009,10 +9009,8 @@ export function WorkspaceClient({
                           className={cn(
                             'h-7 shrink-0 gap-1 rounded-full px-1.5 text-xs font-medium',
                             approvalPolicy === 'auto'
-                              ? 'text-orange-600 hover:text-orange-600 dark:text-orange-400'
-                              : approvalPolicy === 'always'
-                                ? 'text-amber-700 dark:text-amber-300'
-                                : 'text-muted-foreground hover:text-foreground',
+                              ? 'text-amber-700/90 hover:text-amber-700 dark:text-amber-400/90'
+                              : 'text-muted-foreground hover:text-foreground',
                           )}
                         >
                           {approvalPolicy === 'auto' ? (
@@ -9055,7 +9053,7 @@ export function WorkspaceClient({
                           ).map((opt) => (
                             <DropdownMenuRadioItem key={opt.id} value={opt.id} className="items-start py-2">
                               <div className="min-w-0">
-                                <div className={cn('text-xs font-medium', opt.accent === 'orange' && 'text-orange-600 dark:text-orange-400')}>
+                                <div className={cn('text-xs font-medium', opt.accent === 'orange' && 'text-amber-700/90 dark:text-amber-400/90')}>
                                   {opt.label}
                                 </div>
                                 <div className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
@@ -9087,7 +9085,7 @@ export function WorkspaceClient({
                                 : ctxPct >= 68
                                   ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                                   : contextCheckpoint
-                                    ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                                    ? 'border-border bg-muted/60 text-foreground'
                                     : 'border-transparent bg-transparent text-muted-foreground hover:text-foreground',
                             )}
                             title={t('workspace.contextMeterTitle')}
@@ -9796,7 +9794,7 @@ export function WorkspaceClient({
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <ShieldCheck className="size-5 text-amber-600" />
+              <ShieldCheck className="size-5 text-foreground/80" />
               {t('workspace.hitlTitle')}
             </DialogTitle>
             <DialogDescription>{t('workspace.hitlDesc')}</DialogDescription>

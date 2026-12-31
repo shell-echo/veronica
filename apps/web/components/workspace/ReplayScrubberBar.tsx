@@ -345,12 +345,12 @@ export function ReplaySpeedMenu({
                 className={cn(
                   'flex w-full cursor-pointer items-center justify-between rounded-md px-2 py-1 font-mono text-[11px] transition-colors',
                   active
-                    ? 'bg-sky-500/15 font-semibold text-sky-300'
+                    ? 'bg-zinc-800 font-semibold text-zinc-100'
                     : 'text-zinc-300 hover:bg-zinc-800 hover:text-white',
                 )}
               >
                 <span>{opt}x</span>
-                {active && <Check className="size-3 text-sky-400" />}
+                {active && <Check className="size-3 text-zinc-100" />}
               </button>
             );
           })}

@@ -3,12 +3,6 @@ import {
   Box,
   ArrowUpRight,
   Check,
-  SquareTerminal,
-  BookOpen,
-  NotepadText,
-  ChartNoAxesColumn,
-  ShieldCheck,
-  Layers2,
 } from 'lucide-react';
 import {
   resolveLocalizedText,
@@ -20,40 +14,7 @@ import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@/components/ui/empty';
-
-function categoryIcon(category: SkillCategory) {
-  switch (category) {
-    case 'document':
-      return <NotepadText className="size-3.5" />;
-    case 'research':
-      return <BookOpen className="size-3.5" />;
-    case 'data':
-      return <ChartNoAxesColumn className="size-3.5" />;
-    case 'governance':
-      return <ShieldCheck className="size-3.5" />;
-    case 'engineering':
-      return <SquareTerminal className="size-3.5" />;
-    default:
-      return <Layers2 className="size-3.5" />;
-  }
-}
-
-function categoryBadgeStyle(category: SkillCategory): string {
-  switch (category) {
-    case 'document':
-      return 'border-sky-500/25 bg-sky-500/10 text-sky-700 dark:text-sky-300';
-    case 'research':
-      return 'border-indigo-500/25 bg-indigo-500/10 text-indigo-700 dark:text-indigo-300';
-    case 'engineering':
-      return 'border-amber-500/25 bg-amber-500/10 text-amber-700 dark:text-amber-300';
-    case 'data':
-      return 'border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-300';
-    case 'governance':
-      return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
-    default:
-      return 'border-border bg-muted text-muted-foreground';
-  }
-}
+import { SkillVisualIcon } from '@/components/ui/semanticIcons';
 
 export interface SkillHubSidebarProps {
   skills: WorkspaceSkill[];
@@ -145,7 +106,7 @@ export function SkillHubSidebar({
                   }
                 }}
                 className={cn(
-                  'group cursor-pointer rounded-lg border p-2.5 transition-all',
+                  'group cursor-pointer rounded-lg border p-2.5 transition-colors',
                   active
                     ? 'border-foreground/35 bg-card shadow-xs ring-1 ring-foreground/10'
                     : 'border-border/70 bg-card/60 hover:border-foreground/20 hover:bg-card',
@@ -153,14 +114,13 @@ export function SkillHubSidebar({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-1.5">
-                    <span
-                      className={cn(
-                        'inline-flex size-6 shrink-0 items-center justify-center rounded-md border',
-                        categoryBadgeStyle(skill.category),
-                      )}
-                    >
-                      {categoryIcon(skill.category)}
-                    </span>
+                    <SkillVisualIcon
+                      skillId={skill.id}
+                      category={skill.category}
+                      badged
+                      size="sm"
+                      className="size-6 rounded-md"
+                    />
                     <div className="min-w-0">
                       <div className="truncate text-xs font-semibold text-foreground">
                         {resolveLocalizedText(skill.name, locale)}
@@ -262,7 +222,7 @@ export function SkillLaunchpad({
               aria-pressed={active}
               title={subtitle}
               className={cn(
-                'group flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'group flex min-w-0 cursor-pointer flex-col gap-2.5 rounded-xl border p-3.5 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 index === skills.length - 1 && skills.length % 2 === 1 && '@[500px]:col-span-2',
                 active
                   ? 'border-foreground/45 bg-accent/70 shadow-xs ring-1 ring-foreground/15'
@@ -270,14 +230,13 @@ export function SkillLaunchpad({
               )}
             >
               <div className="flex w-full items-center gap-2.5">
-                <span
-                  className={cn(
-                    'inline-flex size-7 shrink-0 items-center justify-center rounded-lg border transition-transform group-hover:scale-[1.03]',
-                    categoryBadgeStyle(skill.category),
-                  )}
-                >
-                  {categoryIcon(skill.category)}
-                </span>
+                <SkillVisualIcon
+                  skillId={skill.id}
+                  category={skill.category}
+                  badged
+                  size="sm"
+                  className="transition-transform group-hover:scale-[1.03]"
+                />
                 <span className="truncate text-sm font-medium text-foreground">
                   {resolveLocalizedText(skill.name, locale)}
                 </span>

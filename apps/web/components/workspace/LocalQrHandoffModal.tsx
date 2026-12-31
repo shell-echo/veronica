@@ -152,7 +152,7 @@ export function LocalQrHandoffModal({
       <div className="w-full max-w-md space-y-4 rounded-2xl border border-zinc-800 bg-zinc-950 p-5 text-zinc-100 shadow-2xl">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2">
-            <QrCode className="size-4 text-sky-400" />
+            <QrCode className="size-4 text-zinc-400" />
             <h2 className="text-sm font-semibold">{title}</h2>
           </div>
           <button
@@ -228,7 +228,7 @@ export function LocalQrHandoffModal({
           )}
 
           <div className="flex items-center gap-2 text-xs text-zinc-400">
-            <Clock className="size-3.5 text-sky-400" />
+            <Clock className="size-3.5 text-zinc-400" />
             <span className="font-mono">
               {isTerminal
                 ? zh ? '已失效' : 'Expired'
@@ -264,7 +264,7 @@ export function LocalQrHandoffModal({
                 disabled={busy}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-100 hover:bg-zinc-800 disabled:opacity-50"
               >
-                <Archive className="size-3.5 text-sky-400" />
+                <Archive className="size-3.5 text-zinc-400" />
                 {zh ? 'ZIP 降级下载' : 'ZIP Fallback'}
               </button>
             )}

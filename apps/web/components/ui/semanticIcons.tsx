@@ -277,6 +277,8 @@ const SKILL_ID_VISUALS: Readonly<Record<string, SemanticVisualDescriptor>> = {
   'frontend-design': { icon: Palette, tone: 'violet' },
   'ppt-generation': { icon: Presentation, tone: 'rose' },
   'skill.governance.audit': { icon: ShieldCheck, tone: 'emerald' },
+  'skill.template.research': { icon: Compass, tone: 'blue' },
+  'skill.template.workflow': { icon: Workflow, tone: 'indigo' },
   'skill.template.deck': { icon: Presentation, tone: 'rose' },
   'skill.template.brief': { icon: FileText, tone: 'amber' },
 };
@@ -288,6 +290,7 @@ const SKILL_CATEGORY_VISUALS: Readonly<Record<string, SemanticVisualDescriptor>>
   analysis: { icon: BarChart3, tone: 'cyan' },
   data: { icon: BarChart3, tone: 'cyan' },
   automation: { icon: Workflow, tone: 'indigo' },
+  workflow: { icon: Workflow, tone: 'indigo' },
   coding: { icon: Code2, tone: 'violet' },
   engineering: { icon: Code2, tone: 'violet' },
   creative: { icon: Wand2, tone: 'rose' },
@@ -304,10 +307,6 @@ export function resolveSkillVisual(
   if (id && id in SKILL_ID_VISUALS) {
     return SKILL_ID_VISUALS[id];
   }
-  const cat = normalizeToken(category);
-  if (cat && cat in SKILL_CATEGORY_VISUALS) {
-    return SKILL_CATEGORY_VISUALS[cat];
-  }
   if (id) {
     if (id.includes('research') || id.includes('search')) return { icon: Compass, tone: 'blue' };
     if (id.includes('data') || id.includes('chart') || id.includes('viz') || id.includes('analysis')) {
@@ -316,8 +315,14 @@ export function resolveSkillVisual(
     if (id.includes('ppt') || id.includes('slide') || id.includes('deck')) {
       return { icon: Presentation, tone: 'rose' };
     }
-    if (id.includes('export') || id.includes('doc') || id.includes('pdf') || id.includes('report')) {
+    if (id.includes('note') || id.includes('card') || id.includes('canvas')) {
+      return { icon: LayoutGrid, tone: 'neutral' };
+    }
+    if (id.includes('export') || id.includes('pdf') || id.includes('report')) {
       return { icon: FileOutput, tone: 'amber' };
+    }
+    if (id.includes('brief') || id.includes('article') || id.includes('document') || id.includes('doc')) {
+      return { icon: FileText, tone: 'amber' };
     }
     if (id.includes('design') || id.includes('ui') || id.includes('frontend')) {
       return { icon: Palette, tone: 'violet' };
@@ -325,12 +330,16 @@ export function resolveSkillVisual(
     if (id.includes('audit') || id.includes('governance') || id.includes('policy')) {
       return { icon: ShieldCheck, tone: 'emerald' };
     }
-    if (id.includes('code') || id.includes('dev') || id.includes('engineer')) {
-      return { icon: Code2, tone: 'violet' };
-    }
     if (id.includes('auto') || id.includes('workflow')) {
       return { icon: Workflow, tone: 'indigo' };
     }
+    if (id.includes('code') || id.includes('dev') || id.includes('engineer')) {
+      return { icon: Code2, tone: 'violet' };
+    }
+  }
+  const cat = normalizeToken(category);
+  if (cat && cat in SKILL_CATEGORY_VISUALS) {
+    return SKILL_CATEGORY_VISUALS[cat];
   }
   return { icon: Sparkles, tone: 'neutral' };
 }

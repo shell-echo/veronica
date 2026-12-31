@@ -50,9 +50,9 @@ export function LiveActionHUD({ action, humanControlActive, className }: LiveAct
         ) : isRunning ? (
           <Loader2 className="size-3.5 shrink-0 animate-spin text-sky-400 motion-reduce:animate-none" />
         ) : action.isVisual ? (
-          <Globe className="size-3.5 shrink-0 text-sky-400" />
+          <Globe className="size-3.5 shrink-0 text-zinc-200" />
         ) : (
-          <Sparkles className="size-3.5 shrink-0 text-sky-400" />
+          <Sparkles className="size-3.5 shrink-0 text-zinc-200" />
         )}
         <span className="truncate">{action.label}</span>
       </div>

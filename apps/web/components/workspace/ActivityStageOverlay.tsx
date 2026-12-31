@@ -311,7 +311,7 @@ export function ActivityStageOverlay({
       <div className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-900/85 px-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10.5px] font-medium text-zinc-300">
-            <SurfaceIcon className="size-3 text-emerald-400" />
+            <SurfaceIcon className="size-3 text-zinc-300" />
             <span>{surfaceTag}</span>
           </span>
           <span className="text-zinc-700">/</span>

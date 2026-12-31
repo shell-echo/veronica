@@ -264,10 +264,10 @@ export function AgentMemoryPopover({
           )}
           title={zh ? '管理个人与当前项目的隔离长期记忆' : 'Manage isolated personal & project long-term memories'}
         >
-          <Brain className="size-3.5 text-violet-500" />
+          <Brain className="size-3.5 text-muted-foreground" />
           <span className="hidden sm:inline">{zh ? '记忆' : 'Memory'}</span>
           {items.length > 0 && (
-            <span className="rounded bg-violet-500/15 px-1 text-[10px] font-semibold tabular-nums text-violet-600 dark:text-violet-300">
+            <span className="rounded bg-muted px-1 text-[10px] font-semibold tabular-nums text-foreground">
               {items.length}
             </span>
           )}
@@ -277,7 +277,7 @@ export function AgentMemoryPopover({
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5">
-              <Brain className="size-4 text-violet-500" />
+              <Brain className="size-4 text-muted-foreground" />
               <span className="text-xs font-semibold">{zh ? '隔离长期记忆' : 'Isolated Long-Term Memory'}</span>
             </div>
             <div className="flex items-center gap-1">
@@ -308,7 +308,7 @@ export function AgentMemoryPopover({
           </div>
 
           <div className="flex items-center gap-1.5 rounded-md border border-border/60 bg-muted/30 px-2 py-1 text-[10.5px] text-muted-foreground">
-            <ShieldCheck className="size-3.5 shrink-0 text-emerald-500" />
+            <ShieldCheck className="size-3.5 shrink-0 text-muted-foreground" />
             <span>
               {zh
                 ? '仅当前账号/项目可见，自动拦截密钥与凭据，绝不写入系统提示词。'

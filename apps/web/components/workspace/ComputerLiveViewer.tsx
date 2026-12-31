@@ -384,11 +384,11 @@ export function ComputerLiveViewer({
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-900/85 px-3 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5 font-mono text-[10.5px]">
             {isTerminal ? (
-              <TerminalIcon className="size-3 text-emerald-400" />
+              <TerminalIcon className="size-3 text-zinc-400" />
             ) : isRfb ? (
-              <Monitor className="size-3 text-emerald-400" />
+              <Monitor className="size-3 text-zinc-400" />
             ) : (
-              <Video className="size-3 text-emerald-400" />
+              <Video className="size-3 text-zinc-400" />
             )}
             <span className="truncate font-semibold text-zinc-100">
               {surfaceLabel || activeConnection.slot}

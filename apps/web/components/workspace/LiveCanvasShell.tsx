@@ -223,7 +223,7 @@ export function LiveCanvasShell<TMode extends string = string>({
               }
               onClick={onToggleDarkMode}
             >
-              {darkMode ? <Sun className="size-3.5 text-amber-400" /> : <Moon className="size-3.5" />}
+              {darkMode ? <Sun className="size-3.5 text-foreground/80" /> : <Moon className="size-3.5" />}
             </Button>
           )}
         </div>

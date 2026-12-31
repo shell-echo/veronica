@@ -724,7 +724,7 @@ export function VideoReplayPlayer({
           />
         ) : activeSeg?.kind === 'gap' ? (
           <div className="flex max-w-xs flex-col items-center gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/90 p-5 text-center">
-            <ShieldCheck className="size-6 text-amber-400" />
+            <ShieldCheck className="size-6 text-zinc-400" />
             <div className="text-xs font-medium text-zinc-100">
               {isZh ? '人工接管期间未录制' : 'Not Recorded During Human Takeover'}
             </div>

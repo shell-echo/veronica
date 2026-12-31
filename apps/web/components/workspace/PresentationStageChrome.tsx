@@ -193,7 +193,7 @@ export function PresentationStageChrome({
 
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-800/90 bg-zinc-950/90 px-4 py-2 text-xs">
         <div className="flex min-w-0 items-center gap-2">
-          <Presentation className="size-4 shrink-0 text-sky-400" />
+          <Presentation className="size-4 shrink-0 text-zinc-400" />
           <span className="truncate font-medium text-zinc-100">{title}</span>
           <span className="rounded bg-zinc-800 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
             {clampedIndex + 1} / {safeTotal}
@@ -207,7 +207,7 @@ export function PresentationStageChrome({
 
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="hidden items-center gap-1 rounded border border-zinc-800 bg-zinc-900 px-2 py-0.5 font-mono text-[11px] text-zinc-300 sm:inline-flex">
-            <Clock className="size-3 text-sky-400" />
+            <Clock className="size-3 text-zinc-400" />
             {formatTimer(elapsedSec)}
           </span>
 

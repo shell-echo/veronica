@@ -335,6 +335,42 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
       );
     }
 
+    // Domain-neutral workspace skill visual mappings (distinct icons for research, workflow, deck, brief/article, note/card/canvas, audit)
+    const researchSkill = mod.resolveSkillVisual('skill.template.research', 'research');
+    const workflowSkill = mod.resolveSkillVisual('skill.template.workflow', 'engineering');
+    const deckSkill = mod.resolveSkillVisual('skill.template.deck', 'document');
+    const briefSkill = mod.resolveSkillVisual('skill.template.brief', 'document');
+    const articleSkill = mod.resolveSkillVisual('skill.custom.article', 'document');
+    const auditSkill = mod.resolveSkillVisual('skill.governance.audit', 'governance');
+    const noteSkill = mod.resolveSkillVisual('skill.custom.note', 'document');
+    const cardSkill = mod.resolveSkillVisual('skill.custom.card', 'document');
+    const canvasSkill = mod.resolveSkillVisual('skill.custom.canvas', 'document');
+
+    assert.equal(researchSkill.icon, mod.resolveSkillVisual('deep-research').icon);
+    assert.equal(workflowSkill.icon, mod.resolveSkillVisual(undefined, 'automation').icon);
+    assert.equal(deckSkill.icon, mod.resolveSkillVisual('ppt-generation').icon);
+    assert.equal(briefSkill.icon, mod.resolveSkillVisual(undefined, 'document').icon);
+    assert.equal(articleSkill.icon, briefSkill.icon);
+    assert.equal(auditSkill.icon, mod.resolveSkillVisual(undefined, 'governance').icon);
+    assert.equal(noteSkill.tone, 'neutral');
+    assert.equal(noteSkill.icon, cardSkill.icon);
+    assert.equal(noteSkill.icon, canvasSkill.icon);
+    assert.notEqual(noteSkill.icon, briefSkill.icon, 'note/card/canvas skills must have a distinct icon from generic document');
+    assert.notEqual(deckSkill.icon, briefSkill.icon, 'deck skills must have a distinct icon from brief/document');
+    assert.equal(
+      new Set([researchSkill.icon, workflowSkill.icon, deckSkill.icon, briefSkill.icon, auditSkill.icon, noteSkill.icon]).size,
+      6,
+      'Core domain-neutral skill archetypes must resolve to distinct icons',
+    );
+    const noteBadgedHtml = renderToStaticMarkup(
+      React.createElement(mod.SkillVisualIcon, { skillId: 'skill.custom.note', category: 'document', badged: true }),
+    );
+    assert.ok(
+      noteBadgedHtml.includes('bg-muted/55') && noteBadgedHtml.includes('text-foreground/80'),
+      'Badged SkillVisualIcon must render monochrome neutral',
+    );
+    assertCleanSvgHtml(noteBadgedHtml, 'SkillVisualIcon(skill.custom.note, badged)');
+
     // 5. Strictly domain-neutral extension icons (built-ins + neutral category/suffix heuristics + fallback)
     const govExt = mod.resolveExtensionVisual('builtin.governance');
     assert.equal(govExt.tone, 'emerald');
@@ -434,4 +470,36 @@ test('semanticIcons.tsx renders all sandbox profiles, governed modules, skills, 
   } finally {
     await server.close();
   }
+});
+
+test('workspace and share surfaces enforce monochrome icon conventions without rainbow skill badges or decorative violet accents', () => {
+  const skillHubSrc = fs.readFileSync(path.join(webRoot, 'components/workspace/SkillHubPanel.tsx'), 'utf8');
+  assert.ok(
+    skillHubSrc.includes("from '@/components/ui/semanticIcons'") && skillHubSrc.includes('<SkillVisualIcon'),
+    'SkillHubPanel.tsx must render SkillVisualIcon from semanticIcons.tsx',
+  );
+  assert.equal(
+    skillHubSrc.includes('categoryBadgeStyle'),
+    false,
+    'SkillHubPanel.tsx must not define or use rainbow categoryBadgeStyle',
+  );
+  assert.equal(
+    /\btransition-all\b/.test(skillHubSrc),
+    false,
+    'SkillHubPanel.tsx must use scoped transitions instead of transition-all',
+  );
+
+  const memoryPopoverSrc = fs.readFileSync(path.join(webRoot, 'components/workspace/AgentMemoryPopover.tsx'), 'utf8');
+  assert.equal(
+    /\b(?:text|bg)-violet-/.test(memoryPopoverSrc),
+    false,
+    'AgentMemoryPopover.tsx must contain zero text-violet- or bg-violet- classes',
+  );
+
+  const taskShareSrc = fs.readFileSync(path.join(webRoot, 'components/share/TaskShareDialog.tsx'), 'utf8');
+  assert.equal(
+    /\b(?:text|bg)-violet-/.test(taskShareSrc),
+    false,
+    'TaskShareDialog.tsx must contain zero text-violet- or bg-violet- classes',
+  );
 });

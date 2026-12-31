@@ -383,8 +383,8 @@ export function TaskShareDialog({
         </div>
 
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 text-xs">
-          <Alert className="border-violet-500/30 bg-violet-500/5 py-2">
-            <ShieldCheck className="size-3.5 text-violet-600 dark:text-violet-400" />
+          <Alert className="border-border/70 bg-muted/40 py-2">
+            <ShieldCheck className="size-3.5 text-muted-foreground" />
             <AlertDescription className="text-[11.5px] leading-relaxed">
               {zh
                 ? '每次分享会创建独立只读快照与独立加密密钥，不暴露原始会话 ID、沙箱路径或存储凭据；撤销或擦除原会话后外链立即失效。'

@@ -3070,23 +3070,23 @@ export function SandboxPanel({
                     {capabilities.some((c) => c.id === 'full' && c.enabled !== false) ? (
                       <>
                         <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
-                          <Globe className="size-3 text-sky-500" />
+                          <Globe className="size-3 text-muted-foreground" />
                           {locale === 'zh-CN' ? '浏览器与桌面 (full)' : 'Browser & Desktop (full)'}
                         </Badge>
                         <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
-                          <SquareTerminal className="size-3 text-emerald-500" />
+                          <SquareTerminal className="size-3 text-muted-foreground" />
                           {locale === 'zh-CN' ? '代码与终端' : 'Code & Terminal'}
                         </Badge>
                       </>
                     ) : (
                       <Badge variant="secondary" className="h-5 gap-1 px-2 text-[10.5px] font-normal">
-                        <SquareTerminal className="size-3 text-emerald-500" />
+                        <SquareTerminal className="size-3 text-muted-foreground" />
                         {locale === 'zh-CN' ? '隔离代码环境' : 'Isolated Coding'}
                       </Badge>
                     )}
                     {selectedNetworkPolicy ? (
                       <Badge variant="outline" className="h-5 gap-1 px-2 text-[10.5px] font-normal text-muted-foreground">
-                        <ShieldCheck className="size-3 text-emerald-500" />
+                        <ShieldCheck className="size-3 text-muted-foreground" />
                         {selectedNetworkPolicy}
                       </Badge>
                     ) : (
@@ -3291,7 +3291,7 @@ export function SandboxPanel({
                   onSubmit={(e) => void handleNavigateBrowser(e)}
                   className="flex shrink-0 items-center gap-1.5 border-b border-zinc-800/80 bg-zinc-900/60 px-2.5 py-1.5"
                 >
-                  <Globe className="size-3 shrink-0 text-sky-400" />
+                  <Globe className="size-3 shrink-0 text-zinc-400" />
                   <input
                     type="text"
                     value={browserUrlInput}

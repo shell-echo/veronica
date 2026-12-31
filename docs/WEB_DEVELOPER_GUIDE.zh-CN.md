@@ -6,7 +6,7 @@
 
 > **诚实性与实现状态边界**
 >
-> - **当前已实现状态**：Veronica Web 前端与 BFF 位于 [apps/web/](../apps/web/README.md)，已完成**零 Next.js** 的纯多 SPA 化重构（**Node.js 26 Active LTS**、**Vite 8**、**React 19**、**React Router 8**、**TypeScript 7**、**Tailwind CSS v4**、**Radix UI / shadcn**）。`apps/web/` 独立构建为**三个隔离 SPA**（`spa/studio` -> `dist/studio`、`spa/control-plane` -> `dist/control-plane`、`spa/public-surfaces` -> `dist/public-surfaces`），由零第三方运行时依赖的独立 Node 26 Web Fetch BFF（[cli.ts](../apps/web/server/standalone/cli.ts)，挂载 `apps/web/server/api/**` 下全部 14 个路由处理器以及 `/healthz`、`/diagram-library`、`/api/config`、`/api/config/ui-capabilities`）统一托管。同时已交付纯 TS 开发者 SDK 出口（[sdk/index.ts](../apps/web/sdk/index.ts)）、可复用防抖动布局原语（[stability.tsx](../apps/web/components/ui/stability.tsx)）、构建期纯 JSON 清单生成（[generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)）、可直接复制的极简起步模板（[templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)）以及默认关闭的可选 `/api/connector/*` BFF 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。
+> - **当前已实现状态**：Veronica Web 前端与 BFF 位于 [apps/web/](../apps/web/README.md)，已完成**零 Next.js** 的纯多 SPA 化架构（**Node.js 26 Active LTS**、**Vite 8**、**React 19**、**React Router 8**、**TypeScript 7**、**Tailwind CSS v4**、**Radix UI / shadcn**）。`apps/web/` 独立构建为**四个隔离 SPA**，精准匹配 **用户（User） -> 租户（Tenant） -> 平台（Platform）** 三级身份架构（`spa/studio` -> `dist/studio`、`spa/tenant-console` -> `dist/tenant-console`、`spa/control-plane` -> `dist/control-plane`、`spa/public-surfaces` -> `dist/public-surfaces`），由零第三方运行时依赖的独立 Node 26 Web Fetch BFF（[cli.ts](../apps/web/server/standalone/cli.ts)，挂载 `apps/web/server/api/**` 下全部路由处理器——含带 fail-closed 视角裁剪的 `GET /api/dev/openapi`——以及 `/healthz`、`/diagram-library`、`/api/config`、`/api/config/ui-capabilities`）统一托管。同时已交付纯 TS 开发者 SDK 出口（[sdk/index.ts](../apps/web/sdk/index.ts)）、可复用防抖动布局原语（[stability.tsx](../apps/web/components/ui/stability.tsx)）、构建期纯 JSON 清单生成（[generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)）、挂载于 `/tenant/api-docs` 与 `/admin/api-docs` 的零 CDN 交互式 **开发者与 API 参考面板**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）、零外部依赖 CLI OpenAPI 3.1.0 导出命令（`python3 -B -m veronica.cli export-openapi`）、可直接复制的极简起步模板（[templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)）以及默认关闭的可选 `/api/connector/*` BFF 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。
 > - **规划中的后续分包路线**：将内部模块进一步拆分为独立发布的 npm 工作区包（`@veronica/bff`、`@veronica/sdk`、`@veronica/ui`、`@veronica/preview-frame`）以及阶段 2 在 `ApplicationCapabilityProfile` 上持久化 `declared_ui_manifest` 元数据仍属路线图规划项，文中会明确标注**规划中**。
 > - **治理与成熟度边界**：平台扩展底座能力（`CAP-01`–`CAP-14`）位于应用层内部原型边界（`application_internal_prototype`；正式内核标志保持 `prototype_only=true`、`production_approved=false`）。所有 JavaScript/TypeScript 依赖严格隔离在 Web 目录内，不污染零外部依赖的 Python 内核（[pyproject.toml](../pyproject.toml)）、Go Witness 离线校验器（[tools/witness_go/go.mod](../tools/witness_go/go.mod)）、零外部运行时依赖的独立 Node 26 BFF 以及内置零 CDN 诊断工作台（`GET /ui`）。
 
@@ -21,7 +21,7 @@
 | **模式 A：在 `apps/web/` 上叠加下游扩展区** | **当前可用** | 定制品牌多租户工作台、垂直业务技能与斜杠命令、自定义制品/工具渲染器、`/ext/<slug>` 全屏工作台、增量 HITL 策略 | `apps/web/extensions/index.ts`、`apps/web/extensions/policy.ts`、`apps/web/extensions/**`、`extensions/modules/**`、外部技能目录（`VERONICA_EXTRA_SKILLS_DIR`） | **最低**：可直接干净执行 `git merge upstream/main` |
 | **模式 B：启用官方可选插件包** | **当前可用** | 按需启用官方维护的可选垂直插件包（`wechat-article`、`xiaohongshu-note`），无需自写接入胶水 | 构建期白名单 `VITE_VERONICA_PLUGIN_PACKS`（兼容旧变量 `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS`）+ 运行期租户/应用能力授权 | **零合并冲突** |
 | **模式 C：独立前端应用 + 受信任服务端 BFF** | **当前可用** | 自建完全独立的交互体验或接入既有企业门户，仅将 Veronica 作为受治理的 Agent 运行时与控制平面 | 独立前端仓库 + 自建服务端 BFF 签名 `X-Veronica-Sig-Version: 2`（或服务端直调 OpenAI / MCP 协议） | **在 HTTP / Sig v2 契约层完全解耦** |
-| **模式 D：独立极简 Vite SPA 起步模板 + 独立 BFF** | **当前可用** | 采用与 `/admin` 控制平面、`/share` 与 `/p` 公开页面彻底解耦的轻量 Vite 8 SPA 应用模板 | 复制 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)（或消费 [apps/web/sdk/index.ts](../apps/web/sdk/index.ts)），对接独立 Node 26 BFF（`apps/web/server/standalone/cli.ts`） | **低**：应用模板与控制平面可独立升级 |
+| **模式 D：独立极简 Vite SPA 起步模板 + 独立 BFF** | **当前可用** | 采用与 `/tenant` 租户管理台、`/admin` 平台控制平面及 `/share`/`/p` 公开页面彻底解耦的轻量 Vite 8 SPA 应用模板 | 复制 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)（或消费 [apps/web/sdk/index.ts](../apps/web/sdk/index.ts)），对接独立 Node 26 BFF（`apps/web/server/standalone/cli.ts`） | **低**：应用模板、租户台与平台控制面可独立升级 |
 
 ---
 
@@ -36,7 +36,7 @@ Veronica 严格遵循单向架构权威（`Blueprint -> Contract -> Application 
 | `apps/web/plugins/packs/{selection,catalog}.ts` 与 `apps/web/plugins/<pack>/` | 官方可选插件包 | 上游默认关闭（`VITE_VERONICA_PLUGIN_PACKS=''`），遇到未知包名 fail-closed；每个插件包必须附带干净的 `README.md` | CI 验证默认构建与插件包构建，并校验插件包 README 卫生 |
 | `apps/web/extensions/index.ts` 与 `apps/web/extensions/policy.ts` | **下游业务开发者** | **上游 CI 强制检查为空桩**（`VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1`）；用于注册品牌、插件、`/ext/<slug>` 页面、主题变量、文案覆盖与增量 HITL 工具名 | `pnpm typecheck` + 启动期 fail-closed 契约校验（`applyStudioExtension`） |
 | `extensions/modules/<module_dir>/` 与外部声明式技能目录 | **下游业务开发者** | 通过 `VERONICA_EXTRA_MODULES_DIR`（SHA-256 准入、反遮蔽）与 `VERONICA_EXTRA_SKILLS_DIR` + 钉扎 `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST`（`ext.<ns>.<name>`）加载 | `GovernedModuleHost` 与 `CAP-08`（声明式外部技能清单）摘要/符号链接防护 |
-| 运行期控制平面（`/admin`、`/v1/platform/*`、`/v1/tenants/*`） | 平台 / 租户管理员 | 免改代码动态管理租户、RBAC、模型 Provider、动态模型路由规则、能力授权、预算 Grant、受治理模块准入及预览/沙箱策略 | SQLite / PostgreSQL 18 持久化 + 哈希链审计 |
+| 运行期管理台与控制平面（`/tenant`、`/admin`、`/v1/tenants/*`、`/v1/platform/*`） | 租户 / 平台管理员 | 免改代码动态管理租户授权、模块、能力编排、沙箱、预览/存储策略与租户 API 参考（`/tenant`），以及跨租户生命周期、RBAC、模型 Provider、动态模型路由规则、能力授权、预算与全量平台 API 参考（`/admin`） | SQLite / PostgreSQL 18 持久化 + 哈希链审计 |
 
 ### 2.1 端到端下游定制实战配方（当前可用）
 
@@ -112,20 +112,21 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 
 ---
 
-## 3. 控制平面与上层应用边界
+## 3. 平台控制平面、租户管理台与上层应用边界
 
-Veronica 将前端面明确划分为**四类安全姿态与升级节奏不同的界面面**：
+Veronica 将浏览器端清晰拆分为**四个隔离构建的 Vite 8 SPA**，与 **用户（User） -> 租户（Tenant） -> 平台（Platform）** 身份架构一一对应（另附独立公开免登录包），使每个平面拥有独立的打包边界、安全姿态与网络隔离能力：
 
 ```mermaid
 flowchart LR
-    subgraph Browser["浏览器界面层"]
-        APP["上层应用工作区 (/chat, /projects, /capabilities, /library, /ext/*)"]
-        CP["控制平面 (/admin: 平台核心层 + 租户治理层)"]
-        PUB["公开免登录界面 (/share/:token, /p/:token)"]
+    subgraph Browser["浏览器界面层（4 个隔离 Vite 8 SPA）"]
+        APP["用户工作区 SPA (/chat, /projects, /capabilities, /library, /ext/*)"]
+        TC["租户管理台 SPA (/tenant/*, 含 /tenant/api-docs)"]
+        CP["平台控制平面 SPA (/admin/*, 含 /admin/api-docs)"]
+        PUB["公开免登录界面 SPA (/share/:token, /p/:token)"]
     end
 
     subgraph Edge["受信任服务端边缘 (BFF + 隔离预览)"]
-        BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/share, /api/handoff)"]
+        BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/dev/openapi, /api/share, /api/handoff)"]
         B2["无 Cookie 隔离预览帧 (scripts/preview-server.ts)"]
     end
 
@@ -136,7 +137,8 @@ flowchart LR
     end
 
     APP -->|"HttpOnly Cookie + CSRF"| BFF
-    CP -->|"HttpOnly Cookie + CSRF"| BFF
+    TC -->|"HttpOnly Cookie + CSRF (零 /api/platform/*)"| BFF
+    CP -->|"HttpOnly Cookie + CSRF (内网 VPN / 平台 RBAC)"| BFF
     PUB -->|"匿名 / 访客 Cookie"| BFF
     APP -.->|"跨站 HTTPS postMessage v2"| B2
     APP -.->|"一次性 connection_ticket"| SBX
@@ -144,30 +146,31 @@ flowchart LR
     BFF -->|"X-Veronica-Sig-Version: 2 (HMAC / Ed25519)"| CORE
 ```
 
-### 3.1 各平面的职责边界对照
+### 3.1 各平面的职责与隔离边界对照
 
-| 平面 / 界面面 | 当前对应模块（`apps/web/`） | 对应 API 面 | 所有权与升级特征 |
+| 平面 / SPA | 核心源码模块（`apps/web/`） | 路由与 API 面 | 所有权与隔离特征 |
 | :--- | :--- | :--- | :--- |
-| **平台核心控制平面（`spa/control-plane`）** | `AdminConsoleClient.tsx`（`platform-*` 页签）、`ModelOfferingsPanel.tsx`（模型角色、Offering、动态模型路由规则与分析）、`CapabilityGovernancePanel.tsx`（`PlatformEntitlementsPanel`） | `/api/platform/*` -> `/v1/platform/*`（`platform:*` RBAC） | 上游平台基础设施，构建为独立 Vite 8 SPA（`dist/control-plane/`，基础路径 `/admin/`） |
-| **租户治理控制平面（`spa/control-plane`）** | `AdminConsoleClient.tsx`（`tenant-*` 页签）、`CapabilityGovernancePanel.tsx`（`TenantApplicationsPanel`、`TenantSandboxConnectionsPanel`）、`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`、`PreviewPolicyCard.tsx`、`SandboxInteractionPolicyCard.tsx`、`StorageConnectionsPanel.tsx`、`ExternalMcpServersPanel.tsx` | `/api/tenant/*` -> `/v1/tenants/{tid}/*`（租户管理 RBAC） | 上游租户治理界面；零导入 `WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco |
-| **能力中心解耦（`/capabilities` 与 `/admin/tenant-capabilities`）** | 只读能力目录与启动入口（`CapabilityHubClient.tsx`、`CapabilityDetailDialog.tsx`）留在 `spa/studio/`；租户能力编排与模块/沙箱变更（`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`）归属 `spa/control-plane/` | `/api/tenant/capabilities/*`、`/api/tenant/modules/*`、`/api/tenant/sandbox/connections/*` | 上层应用仅保留只读发现与启动，并通过 `controlPlaneUrl` 跳转至控制平面编排 |
-| **上层业务应用（`spa/studio`）** | `WorkspaceClient.tsx`、`SandboxPanel.tsx`、`ComputerLiveViewer.tsx`、`VideoReplayPlayer.tsx`、`ArtifactsPanel.tsx`、`ProjectsHubClient.tsx`、`ArtifactsLibraryClient.tsx`、`ExtensionSlugClient.tsx`、`extensions/*` 与可选插件包 | `/api/tenant/agent/*`、`/api/stream/*`、`/api/tenant/projects/*`、`/api/tenant/preview/*`、`/api/tenant/capabilities/catalog` | 开发者核心二次定制区域（`dist/studio/`，零导入 `components/admin/**`） |
-| **公开免登录界面（`spa/public-surfaces`）** | `PublicShareViewer.tsx`（`/share/:token`）、`PublicHandoffClient.tsx`（`/p/:token`） | `/api/share/*`、`/api/handoff/*` | 轻量匿名包（`dist/public-surfaces/`，基础路径 `/_public/`）；零导入 `WorkspaceClient`、`AdminConsoleClient`、`studio.config.ts` 或 Monaco |
+| **平台控制平面 SPA（`spa/control-plane`）** | `AdminConsoleClient.tsx`（6 个平台运维页签）、`ModelOfferingsPanel.tsx`（模型角色、Offering、动态模型路由规则与分析）、`CapabilityGovernancePanel.tsx`（`PlatformEntitlementsPanel`）、`ApiReferencePanel.tsx`（`scope="platform"`） | `/admin`、`/admin/tenants`、`/admin/capabilities`、`/admin/providers`、`/admin/rbac`、`/admin/budget`、`/admin/audit`、`/admin/api-docs` -> `/api/platform/*`、`/api/dev/openapi?scope=platform`（`platform:*` RBAC） | 纯粹跨租户平台运维面（`dist/control-plane/`，基础路径 `/admin/`，分源支持 `VITE_CONTROL_PLANE_BASE=/` 与 `BFF_CONTROL_PLANE_DIST_DIR`），可安全封锁在内网 VPN/mTLS 后方（`BFF_ENABLE_PLATFORM_API=1`）。零冗余租户管理面板，零导入 `WorkspaceClient`、`TenantConsoleClient`、`studio.config.ts`、可选插件包或 Monaco；历史书签 `/admin/{grants,modules,tenant-capabilities,sandboxes,preview,applications,snapshots}` 自动重定向至 `/tenant/*`。 |
+| **租户管理台 SPA（`spa/tenant-console`）** | `TenantConsoleClient.tsx`（7 个租户治理页签 + API 文档）、`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`、`PreviewPolicyCard.tsx`、`SandboxInteractionPolicyCard.tsx`、`StorageConnectionsPanel.tsx`、`ExternalMcpServersPanel.tsx`、`ApiReferencePanel.tsx`（`scope="tenant"`） | `/tenant`、`/tenant/grants`、`/tenant/modules`、`/tenant/capabilities`、`/tenant/sandboxes`、`/tenant/preview`、`/tenant/applications`、`/tenant/snapshots`、`/tenant/api-docs` -> `/api/tenant/*`、`/api/dev/openapi?scope=tenant`（租户管理 RBAC） | 独立面向客户的租户自助治理与租户视角 API 参考（`dist/tenant-console/`，基础路径 `/tenant/`，分源支持 `VITE_TENANT_CONSOLE_BASE=/` 与 `BFF_TENANT_CONSOLE_DIST_DIR`）。零平台运维代码、零 `/api/platform/*` 调用、零导入 `AdminConsoleClient`、`WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco，可安全部署在客户侧边缘节点（`BFF_ENABLE_PLATFORM_API=0`）。 |
+| **能力中心解耦（`/capabilities` 与 `/tenant/capabilities`）** | 只读能力目录与启动入口（`CapabilityHubClient.tsx`、`CapabilityDetailDialog.tsx`）留在 `spa/studio/`；租户能力编排与模块/沙箱变更（`TenantCapabilitiesPanel.tsx`、`TenantCapabilityEditorDialog.tsx`）归属 `spa/tenant-console/` | `/api/tenant/capabilities/*`、`/api/tenant/modules/*`、`/api/tenant/sandbox/connections/*` | 上层工作区保留只读发现与启动，租户级编排归口至租户管理台（`/tenant/capabilities`），与跨租户平台授权（`/admin/capabilities`）彻底分离。 |
+| **用户工作区 SPA（`spa/studio`）** | `WorkspaceClient.tsx`、`SandboxPanel.tsx`、`ComputerLiveViewer.tsx`、`VideoReplayPlayer.tsx`、`ArtifactsPanel.tsx`、`ProjectsHubClient.tsx`、`ArtifactsLibraryClient.tsx`、`ExtensionSlugClient.tsx`、`extensions/*` 与可选插件包 | `/`、`/chat`、`/chat/:sessionId`、`/workspace`、`/projects`、`/projects/:projectId`、`/capabilities`、`/library`、`/ext/:slug` -> `/api/tenant/agent/*`、`/api/stream/*`、`/api/tenant/projects/*`、`/api/tenant/preview/*` | 开发者核心二次定制区域（`dist/studio/`，基础路径 `/`；零导入 `components/admin/**` 或 `components/tenant/**`）。导航栏按角色动态显示：租户/平台管理员可见 `/tenant`，仅平台管理员在 `platformApiEnabled` 开启时可见 `/admin`。 |
+| **公开免登录界面 SPA（`spa/public-surfaces`）** | `PublicShareViewer.tsx`（`/share/:token`）、`PublicHandoffClient.tsx`（`/p/:token`） | `/share/:token`、`/p/:token` -> `/api/share/*`、`/api/handoff/*` | 轻量匿名包（`dist/public-surfaces/`，基础路径 `/_public/`）；零导入 `WorkspaceClient`、`TenantConsoleClient`、`AdminConsoleClient`、`studio.config.ts` 或 Monaco。 |
 
-### 3.2 已落地的三 SPA 与清单解耦（及后续分包规划）
+### 3.2 已落地的四 SPA 与清单解耦（及后续分包规划）
 
-控制平面、上层工作区与公开页面现已拆分为**三个独立编译的 Vite 8 SPA**，并受传递导入图测试（`apps/web/tests/spa-architecture.test.ts` 与 `tests/integration/test_platform_foundation_sync.py`）持续门禁保护：
+用户工作区、租户管理台、平台控制平面与公开页面现已拆分为**四个独立编译的 Vite 8 SPA**，并受传递导入图测试（`apps/web/tests/spa-architecture.test.ts` 与 `tests/integration/test_platform_foundation_sync.py`）持续门禁保护：
 
-- **已落地的阶段 1 解耦（控制平面彻底消除 `studioConfig` 编译期依赖）**：
+- **已落地的阶段 1 解耦（租户管理台与平台控制平面彻底消除 `studioConfig` 编译期依赖）**：
   - `apps/web/scripts/generate-ui-manifest.mjs` 在构建期生成经 Schema 校验的纯 JSON 清单 `dist/studio/ui-capabilities.manifest.json`（`UiCapabilityManifestV1`，包含已启用插件包在内的技能 ID、名称、分类与扩展 ID）。
   - 独立 Node 26 BFF 暴露 `GET /api/config/ui-capabilities`（支持环境变量内联 JSON、显式常规文件路径——带符号链接与 256 KiB 校验、自动发现 `dist/studio/ui-capabilities.manifest.json` 或安全空默认值）。
-  - `CapabilityGovernancePanel.tsx` 通过 [uiCapabilityManifest.ts](../apps/web/lib/capabilities/uiCapabilityManifest.ts) 消费 `GET /api/config/ui-capabilities` 并保留手动 ID 输入兜底，零导入 `studio.config.ts` 或 `@/plugins/registry`。
+  - 租户管理台与平台控制平面均通过 [uiCapabilityManifest.ts](../apps/web/lib/capabilities/uiCapabilityManifest.ts) 消费 `GET /api/config/ui-capabilities` 并保留手动 ID 输入兜底，零导入 `studio.config.ts` 或 `@/plugins/registry`。
 - **已落地的内部模块边界（`apps/web/`）**：
-  - `apps/web/server/standalone/` 与 `apps/web/server/api/`：零第三方运行时依赖的纯 Node 26 Web Fetch BFF（`cli.ts`、`router.ts`、`server.ts`、`runtimeConfig.ts`、`securityHeaders.ts`、`connectorChannel.ts`），统一托管 `/api/*`、`/healthz`、`/diagram-library` 与三套静态 SPA 产物。
+  - `apps/web/server/standalone/` 与 `apps/web/server/api/`：零第三方运行时依赖的纯 Node 26 Web Fetch BFF（`cli.ts`、`router.ts`、`server.ts`、`runtimeConfig.ts`、`securityHeaders.ts`、`connectorChannel.ts`、`bffApiCatalog.ts`），统一托管 `/api/*`（含视角裁剪 `GET /api/dev/openapi`）、`/healthz`、`/diagram-library` 与四套静态 SPA 产物（`BFF_STUDIO_DIST_DIR`、`BFF_TENANT_CONSOLE_DIST_DIR`、`BFF_CONTROL_PLANE_DIST_DIR`、`BFF_PUBLIC_SURFACES_DIST_DIR`）。
+  - `apps/web/components/shared/ApiReferencePanel.tsx`：挂载于 `/tenant/api-docs`（`scope="tenant"`）与 `/admin/api-docs`（`scope="platform"`）的零 CDN 黑白极简交互式 API 参考面板，零耦合 `WorkspaceClient`、`studio.config.ts`、可选插件包或 Monaco。
   - `apps/web/sdk/index.ts`：纯 TS、零 React/Router 开发者出口，统一导出 `CAP-01`–`CAP-06`/`CAP-11`/`CAP-14`、流式续写工具、`uiCapabilityManifest`、`studioApi` 与 `runtimeConfigClient`。
   - `apps/web/components/ui/stability.tsx`：可复用的 `<ScrollViewport>`、`<PageCanvas>`、`<CardGrid>` 与 `<MetricValue>` 结构化防抖动组件。
   - `apps/web/scripts/preview-server.ts`：现有无 Cookie HTTPS `/frame` 隔离预览服务。
-  - `apps/web/spa/{studio,control-plane,public-surfaces}/` 与 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)：三套隔离 Vite 8 + React 19 + React Router 8 SPA 及可直接复制的极简自定义模板。
+  - `apps/web/spa/{studio,tenant-console,control-plane,public-surfaces}/` 与 [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.zh-CN.md)：四套隔离 Vite 8 + React 19 + React Router 8 SPA 及可直接复制的极简自定义模板。
 - **规划中的后续分包与阶段 2 提案（路线图，尚未实施）**：
   - 将 `server/standalone`、`sdk`、`components/ui` 与 `preview-server` 进一步抽离为独立发布的 npm 工作区包（`@veronica/bff`、`@veronica/sdk`、`@veronica/ui`、`@veronica/preview-frame`）。
   - 如多应用部署需要在后端持久化有界、仅作展示用途的 `declared_ui_manifest` 元数据，按 [PLATFORM_REQUIREMENT_INTAKE.zh-CN.md](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交领域无关缺口提案并经正式契约/OpenAPI 评审落地（绝不借此放宽租户授权）。
@@ -200,6 +203,7 @@ flowchart LR
 | `POST /api/stream/[...path]` | `api/stream/[...path]/route.ts` | 会话 + CSRF + 同源 + HITL | 仅白名单放行 `/agent/sessions/{sid}/turns/stream`、`/openai/v1/chat/completions`、`/openai/v1/responses`；限制 1 MiB 请求体；校验 `X-Veronica-Grant-Id`；零缓冲 `ReadableStream` 透传并向后端联动传播客户端断连 `AbortController` |
 | `* /api/share/[token]/[[...path]]` | `api/share/[token]/[[...path]]/route.ts` | 匿名 / 口令解锁 Cookie | 使用强制 Sig v2 转发 `/v1/public/shares/*`；签发 `HttpOnly; SameSite=Strict` 访客 SID 与口令 Cookie 及 `X-Veronica-Share-Visitor-Sig`；强制三层 LRU 限流与 `SAFE_INLINE_SHARE_MIMES` |
 | `GET /api/handoff/[token]`、`POST /api/handoff/[token]/prepare`、`GET\|HEAD /api/handoff/media/[cap]/[filename]` | `api/handoff/**/route.ts` | 匿名能力令牌（`X-Veronica-Handoff-Access: public`） | 使用强制 Sig v2 转发 `/v1/public/handoff/*`；强制 `defaultHandoffRateLimiter` 与 `ALLOWED_HANDOFF_MEDIA_MIMES`（仅验真 PNG/JPEG） |
+| `GET\|HEAD /api/dev/openapi` | `api/dev/openapi/route.ts` 与 `standalone/bffApiCatalog.ts` | 已认证 Studio 会话（未登录返回 `401`） | 带 fail-closed 视角收窄的 API 发现端点（`?scope=tenant\|platform\|all`）：非平台管理员或 `BFF_ENABLE_PLATFORM_API=0` 时强制 `effective_scope='tenant'`（剔除 `/v1/platform/*` 路径、平台标签及未引用的平台专属 Schema）；仅当调用方经 Sig v2 `GET /v1/platform/whoami` 实时验证具备平台权限且 `BFF_ENABLE_PLATFORM_API=1` 时返回全量平台 OpenAPI，同时返回 `bff_routes`、`sse_events`、`developer_surfaces`（固定 `Cache-Control: no-store, private`） |
 | `/api/connector/*`（按需开启，默认关闭） | `standalone/connectorChannel.ts` | 精确钉扎 `chrome-extension://<32位ID>` 源 + HMAC Bearer（零 Cookie） | 默认关闭底座（`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`）；处理 `/health`、`/session`、`/revoke-all`，`/events` 与 `/actions` 在实验性能力契约端口批准前保持 fail-closed `501` |
 
 ### 4.3 HITL 工具审批分层策略（`apps/web/studio.policy.ts`）
@@ -235,6 +239,28 @@ flowchart LR
 | `cancelled` / `error` | 协同取消或终态错误 | 稳定错误码（如 `agent-turn-cancelled`、`agent-budget-exceeded`、`agent-grant-revoked`、`agent-session-deleted`、`agent-session-cas-conflict`） |
 
 `CAP-03`（`.../documents`、`.../actions`）与 `CAP-14`（`.../artifacts/bundle.zip`、`/v1/public/handoff/*`）的完整 HTTP Schema 与错误码请查阅 [扩展开发 SDK 指南](EXTENSION_SDK_GUIDE.zh-CN.md)。
+
+### 4.5 开发者自助 API 参考与 CLI OpenAPI 导出
+
+Veronica 提供三套零 CDN、互补协同的自助 API 发现与契约导出入口：
+
+1. **零依赖 CLI OpenAPI 3.1.0 导出**（[cli.py](../src/veronica/cli.py)）：
+   ```bash
+   # 向标准输出导出格式化 OpenAPI 3.1.0 JSON
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi
+
+   # 原子、防符号链接写出到文件（标准输出返回含 path_count、schema_count、摘要的状态 JSON）
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json
+
+   # 紧凑单行 JSON，适合 CI 契约比对或自动生成客户端 SDK
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.min.json --compact
+   ```
+2. **带鉴权与视角收窄的 BFF 发现接口（`GET /api/dev/openapi`）**（[route.ts](../apps/web/server/api/dev/openapi/route.ts)、[bffApiCatalog.ts](../apps/web/server/standalone/bffApiCatalog.ts)）：
+   - 仅限已登录 Studio 会话访问（未认证返回 `401`），支持 `?scope=tenant|platform|all`。
+   - 强制执行 **fail-closed 视角收窄**：非平台管理员或运行在 `BFF_ENABLE_PLATFORM_API=0` 的边缘节点一律收到 `effective_scope: "tenant"`（完整剔除 `/v1/platform/*` 路径与平台专属 Schema），同时附带实时 BFF 路由状态、SSE 事件目录与 SDK 入口；仅当节点开启 `BFF_ENABLE_PLATFORM_API=1` 且调用方经 Sig v2 `GET /v1/platform/whoami` 实时验权通过时，才返回全量 `effective_scope: "platform"` OpenAPI 3.1.0 规范。
+3. **内置零 CDN 交互式开发者与 API 参考面板**（[ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)）：
+   - 同时挂载在租户管理台（`/tenant/api-docs`，租户视角）与平台控制平面（`/admin/api-docs`，平台全量视角），零第三方 CDN 依赖。
+   - 内置路径/标签/HTTP 方法检索、防环递归 `$ref` Schema 展开器、可复制的后端 Sig v2 cURL 与 BFF `fetch` 代码片段、实时 BFF 路由与 SSE 协议表、自主定制 SDK 快速卡片，以及一键下载 OpenAPI JSON（`veronica-openapi-3.1-{effectiveScope}.json`）。
 
 ---
 
@@ -305,7 +331,7 @@ flowchart LR
 
 ### 7.1 拓扑一：同源共置部署（推荐默认）
 
-单个 HTTPS 源站同时承载上层工作区（`/`）、控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），同时将无 Cookie 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
+单个 HTTPS 源站同时承载四套 SPA —— 用户工作区（`/`）、租户管理台（`/tenant`）、平台控制平面（`/admin`）、公开免登录页（`/share/*`、`/p/*`）与 BFF（`/api/*`），对应 [deploy/compose/studio.yaml](../deploy/compose/studio.yaml)；同时将无 Cookie 隔离预览服务（`scripts/preview-server.ts`）部署在**独立的跨站 HTTPS 源站**（绝不与 Studio 共享 Cookie 域）：
 
 - **优势**：零 CORS 复杂度、单一 OIDC 回调地址（`OIDC_REDIRECT_URI`）、统一的 `STUDIO_SITE_ORIGIN`（供 Collabora/ONLYOFFICE 专业 Office 套件与沙箱实时流 `[composable.live].allowed_origins` 校验），并与本地 `pnpm bootstrap` 及容器化 Docker Compose 开箱即用对齐。
 - **必备安全响应头**（由 [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) 与 [csp.ts](../apps/web/lib/security/csp.ts) 在所有响应上强制下发，并在入口反代保持一致）：
@@ -314,12 +340,12 @@ flowchart LR
 
 ### 7.2 拓扑二：企业级分源与网络隔离部署
 
-需要将 `/admin` 与公网彻底隔离，或由单个 Veronica 控制平面服务多个独立定制上层应用时，可拆分为不同源站部署：
+由于租户管理台 SPA（`dist/tenant-console`）不含任何平台运维代码与 `/api/platform/*` 调用，企业环境可以将 `/admin` 完全隔离在内网 VPN / mTLS 后方，同时在客户侧边缘继续安全提供用户工作区与租户自助管理台（`/tenant/*`，含租户视角 `/tenant/api-docs`）：
 
-| 源站 | 网络可达范围 | 承载界面面 | BFF 边缘策略 |
+| 源站 | 网络可达范围 | 承载界面面与 Compose 叠加层 | BFF 边缘策略 |
 | :--- | :--- | :--- | :--- |
-| `https://admin.corp.internal` | 仅限内网 VPN / mTLS | 控制平面（`dist/control-plane`）+ BFF | `BFF_ENABLE_PLATFORM_API=1`（启用 `/api/platform/*`，后端仍强制 `platform:*` RBAC）；独立 OIDC 回调 |
-| `https://app.corp.example` | 企业内网 / 客户侧边缘 | 定制上层应用（`dist/studio`）+ 公开页面（`dist/public-surfaces`）+ BFF | `BFF_ENABLE_PLATFORM_API=0`（在 BFF 边缘硬关闭 `/api/platform/*` 并返回 `403 platform-api-disabled`）；如需跳转控制平面通过显式 `CONTROL_PLANE_URL` 配置；独立 OIDC 回调 |
+| `https://admin.corp.internal` | 仅限内网 VPN / mTLS | 平台控制平面（`dist/control-plane`，基础路径 `/admin/` 或分源 `VITE_CONTROL_PLANE_BASE=/`）+ BFF（[deploy/compose/control-plane.yaml](../deploy/compose/control-plane.yaml)） | `BFF_ENABLE_PLATFORM_API=1`、`BFF_CONTROL_PLANE_DIST_DIR=/app/dist/control-plane`、`BFF_STUDIO_DIST_DIR=""`、`BFF_TENANT_CONSOLE_DIST_DIR=""`、`BFF_PUBLIC_SURFACES_DIST_DIR=""`；独立 OIDC 回调 |
+| `https://app.corp.example` | 企业内网 / 客户侧边缘 | 用户工作区（`dist/studio`）+ 租户管理台（`dist/tenant-console`，`/tenant/*`）+ 公开页面（`dist/public-surfaces`）+ BFF（[deploy/compose/studio.yaml](../deploy/compose/studio.yaml)） | `BFF_ENABLE_PLATFORM_API=0`（边缘硬阻断 `/api/platform/*` 并返回 `403 platform-api-disabled`，同时 `/api/dev/openapi` 收窄为租户视角）、`BFF_CONTROL_PLANE_DIST_DIR=""`（卸载 `/admin`）；亦可将租户台单独拆源（`VITE_TENANT_CONSOLE_BASE=/` 与 `BFF_TENANT_CONSOLE_DIST_DIR`）；独立 OIDC 回调 |
 | `https://preview.corp-sandbox.example` | 独立无 Cookie HTTPS 源站 | 隔离预览服务 `scripts/preview-server.ts`（`/frame`、`/healthz`） | 设置 `STUDIO_ORIGIN=https://app.corp.example`；不共享 Cookie 或鉴权头 |
 
 ### 7.3 跨源契约与多副本运维核查
@@ -363,7 +389,7 @@ flowchart LR
    # 4. Web Studio 单测、严格 TypeScript 类型检查与生产构建
    (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
    ```
-4. **重新准入自定义受治理扩展模块并验证预发环境**：若更新了 `extensions/modules/` 下的自定义模块，请重新计算 `manifest_digest` 并经 `/admin` 或 `/v1/tenants/{tid}/modules/{module_dir}/admit` 重新准入；在预发环境逐项确认 `/health`、`/ready`、`/workspace`、`/admin`、`/ext/<slug>`、HITL 门禁以及各筛选态零水平抖动后再发布生产。
+4. **重新准入自定义受治理扩展模块并验证预发环境**：若更新了 `extensions/modules/` 下的自定义模块，请重新计算 `manifest_digest` 并经 `/tenant/modules` 或 `/v1/tenants/{tid}/modules/{module_dir}/admit` 重新准入；在预发环境逐项确认 `/health`、`/ready`、`/workspace`、`/tenant`、`/tenant/api-docs`、`/admin`、`/admin/api-docs`、`/ext/<slug>`、HITL 门禁以及各筛选态零水平抖动后再发布生产。
 
 ---
 

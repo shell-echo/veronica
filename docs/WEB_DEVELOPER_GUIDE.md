@@ -6,7 +6,7 @@ This guide is the unified engineering handbook for teams customizing Veronica We
 
 > **Honesty & Implementation Boundary**
 >
-> - **Implemented today**: Veronica's web frontend and Backend-for-Frontend (BFF) live under [apps/web/](../apps/web/README.md) as a **zero-Next.js** multi-SPA suite (**Node.js 26 Active LTS**, **Vite 8**, **React 19**, **React Router 8**, **TypeScript 7**, **Tailwind CSS v4**, **Radix UI / shadcn**). `apps/web/` compiles into **three isolated SPAs** (`spa/studio` -> `dist/studio`, `spa/control-plane` -> `dist/control-plane`, `spa/public-surfaces` -> `dist/public-surfaces`) served by a standalone pure-Node 26 Web Fetch BFF ([cli.ts](../apps/web/server/standalone/cli.ts) mounting all 14 route handlers under `apps/web/server/api/**` plus `/healthz`, `/diagram-library`, `/api/config`, and `/api/config/ui-capabilities` with zero third-party runtime dependencies). The repository also ships the pure-TS SDK barrel ([sdk/index.ts](../apps/web/sdk/index.ts)), reusable layout-stability primitives ([stability.tsx](../apps/web/components/ui/stability.tsx)), build-time `ui-capabilities.manifest.json` generation ([generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)), a copyable minimal SPA starter ([templates/minimal-app/](../apps/web/templates/minimal-app/README.md)), and the default-off opt-in `/api/connector/*` BFF security channel foundation ([connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)).
+> - **Implemented today**: Veronica's web frontend and Backend-for-Frontend (BFF) live under [apps/web/](../apps/web/README.md) as a **zero-Next.js** multi-SPA suite (**Node.js 26 Active LTS**, **Vite 8**, **React 19**, **React Router 8**, **TypeScript 7**, **Tailwind CSS v4**, **Radix UI / shadcn**). `apps/web/` compiles into **four isolated SPAs** matching the **User -> Tenant -> Platform** identity model (`spa/studio` -> `dist/studio`, `spa/tenant-console` -> `dist/tenant-console`, `spa/control-plane` -> `dist/control-plane`, `spa/public-surfaces` -> `dist/public-surfaces`) served by a standalone pure-Node 26 Web Fetch BFF ([cli.ts](../apps/web/server/standalone/cli.ts) mounting all route handlers under `apps/web/server/api/**` including authenticated scope-clamped `GET /api/dev/openapi`, plus `/healthz`, `/diagram-library`, `/api/config`, and `/api/config/ui-capabilities` with zero third-party runtime dependencies). The repository also ships the pure-TS SDK barrel ([sdk/index.ts](../apps/web/sdk/index.ts)), reusable layout-stability primitives ([stability.tsx](../apps/web/components/ui/stability.tsx)), build-time `ui-capabilities.manifest.json` generation ([generate-ui-manifest.mjs](../apps/web/scripts/generate-ui-manifest.mjs)), a zero-CDN interactive **Developer & API Reference** panel ([ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)) mounted in both `/tenant/api-docs` and `/admin/api-docs`, deterministic zero-dependency CLI OpenAPI 3.1.0 export (`python3 -B -m veronica.cli export-openapi`), a copyable minimal SPA starter ([templates/minimal-app/](../apps/web/templates/minimal-app/README.md)), and the default-off opt-in `/api/connector/*` BFF security channel foundation ([connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)).
 > - **Planned future packaging**: Optional future extraction into independently published npm workspace packages (`@veronica/bff`, `@veronica/sdk`, `@veronica/ui`, `@veronica/preview-frame`) and Stage-2 backend `declared_ui_manifest` metadata on `ApplicationCapabilityProfile` remain roadmap items and are clearly marked **Planned** below.
 > - **Governance & maturity**: Platform extension capabilities (`CAP-01`–`CAP-14`) operate at the internal application layer (`application_internal_prototype`; formal kernel flags remain `prototype_only=true`, `production_approved=false`). All JavaScript/TypeScript dependencies stay strictly isolated from the zero-dependency Python kernel ([pyproject.toml](../pyproject.toml)), the zero-dependency Go Witness verifier ([tools/witness_go/go.mod](../tools/witness_go/go.mod)), the zero-dependency standalone Node 26 BFF runtime, and the built-in zero-CDN diagnostic workbench (`GET /ui`).
 
@@ -21,7 +21,7 @@ Choose the customization depth that fits your product lifecycle and operational 
 | **Mode A: Extension Overlay on `apps/web/`** | **Available today** | Custom-branded multi-tenant Studio, vertical skills/slash commands, custom artifact/tool renderers, `/ext/<slug>` fullscreen studios, additive HITL policies | `apps/web/extensions/index.ts`, `apps/web/extensions/policy.ts`, `apps/web/extensions/**`, `extensions/modules/**`, external skills (`VERONICA_EXTRA_SKILLS_DIR`) | **Lowest** — clean `git merge upstream/main` |
 | **Mode B: Official Optional Plugin Packs** | **Available today** | Opting into maintained first-party packs (`wechat-article`, `xiaohongshu-note`) without writing custom glue | Build-time `VITE_VERONICA_PLUGIN_PACKS` allowlist (legacy `NEXT_PUBLIC_VERONICA_PLUGIN_PACKS` fallback) + runtime tenant/app entitlements | **Zero merge diff** |
 | **Mode C: Independent Custom App + Trusted BFF** | **Available today** | Bespoke non-Studio UX or existing enterprise portal using Veronica strictly as a governed Agent Runtime & Control Plane | Separate frontend + your own server-side BFF signing `X-Veronica-Sig-Version: 2` (or calling OpenAI / MCP endpoints server-to-server) | **Decoupled** at HTTP/Sig v2 contract |
-| **Mode D: Copyable Minimal Vite SPA Starter + Standalone BFF** | **Available today** | Adopting a lean Vite 8 SPA starter cleanly separated from `/admin` Control Plane and `/share`/`/p` public bundles | Copy [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md) (or consume [apps/web/sdk/index.ts](../apps/web/sdk/index.ts)) behind the standalone Node 26 BFF (`apps/web/server/standalone/cli.ts`) | **Low** — decoupled app & control-plane upgrades |
+| **Mode D: Copyable Minimal Vite SPA Starter + Standalone BFF** | **Available today** | Adopting a lean Vite 8 SPA starter cleanly separated from `/tenant` Tenant Console, `/admin` Platform Control Plane, and `/share`/`/p` public bundles | Copy [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md) (or consume [apps/web/sdk/index.ts](../apps/web/sdk/index.ts)) behind the standalone Node 26 BFF (`apps/web/server/standalone/cli.ts`) | **Low** — decoupled app, tenant-console & control-plane upgrades |
 
 ---
 
@@ -36,7 +36,7 @@ Veronica enforces strict unidirectional architecture (`Blueprint -> Contract -> 
 | `apps/web/plugins/packs/{selection,catalog}.ts` & `apps/web/plugins/<pack>/` | Upstream Optional Packs | Default-off (`VITE_VERONICA_PLUGIN_PACKS=''`), fail-closed on unknown tokens; every pack requires a clean `README.md` | CI builds default + pack variants and verifies pack READMEs |
 | `apps/web/extensions/index.ts` & `apps/web/extensions/policy.ts` | **Downstream Developer** | **CI-checked empty stubs upstream** (`VERONICA_ASSERT_EMPTY_EXTENSION_STUBS=1`); register branding, plugins, `/ext/<slug>` pages, theme tokens, i18n overrides, and additive HITL tool names | `pnpm typecheck` + fail-closed startup validation (`applyStudioExtension`) |
 | `extensions/modules/<module_dir>/` & external skill catalogs | **Downstream Developer** | Loaded via `VERONICA_EXTRA_MODULES_DIR` (SHA-256 admission, anti-shadowing) and `VERONICA_EXTRA_SKILLS_DIR` + pinned `VERONICA_EXTRA_SKILLS_CATALOG_DIGEST` (`ext.<ns>.<name>`) | `GovernedModuleHost` + `CAP-08` (Declarative External Skill Catalog) digest/symlink checks |
-| Runtime Control Plane (`/admin`, `/v1/platform/*`, `/v1/tenants/*`) | Platform / Tenant Admin | Manage tenants, RBAC, Model Providers, dynamic model routing rules, entitlements, grants, governed modules, and preview/sandbox policies without code changes | Persistent SQLite / PostgreSQL 18 + hash-chained audit |
+| Runtime Consoles (`/tenant`, `/admin`, `/v1/tenants/*`, `/v1/platform/*`) | Tenant / Platform Admin | Manage grants, modules, tenant capabilities, sandboxes, preview/storage policies, and tenant API docs (`/tenant`), plus cross-tenant lifecycle, RBAC, Model Providers, dynamic model routing rules, entitlements, budgets, and platform API docs (`/admin`) without code changes | Persistent SQLite / PostgreSQL 18 + hash-chained audit |
 
 ### 2.1 End-to-End Downstream Customization Recipe (Available Today)
 
@@ -112,20 +112,21 @@ Key contract guarantees enforced automatically by [registry.ts](../apps/web/plug
 
 ---
 
-## 3. Control Plane vs. Upper-Layer Application Boundaries
+## 3. Control Plane, Tenant Console & Upper-Layer Application Boundaries
 
-Veronica distinguishes **four functional surfaces** with distinct security postures, upgrade cadences, and user personas:
+Veronica cleanly separates **four isolated browser SPAs** aligned with its **User -> Tenant -> Platform** identity hierarchy (plus anonymous public surfaces), giving each plane its own security posture, bundle boundary, and deployment cadence:
 
 ```mermaid
 flowchart LR
-    subgraph Browser["Browser Surfaces"]
-        APP["Upper-Layer App Workspace (/chat, /projects, /capabilities, /library, /ext/*)"]
-        CP["Control Plane (/admin: Platform Core + Tenant Governance)"]
-        PUB["Public Unauthenticated Surfaces (/share/:token, /p/:token)"]
+    subgraph Browser["Browser Surfaces (4 Isolated Vite 8 SPAs)"]
+        APP["User Workspace SPA (/chat, /projects, /capabilities, /library, /ext/*)"]
+        TC["Tenant Console SPA (/tenant/*, incl. /tenant/api-docs)"]
+        CP["Platform Control Plane SPA (/admin/*, incl. /admin/api-docs)"]
+        PUB["Public Surfaces SPA (/share/:token, /p/:token)"]
     end
 
     subgraph Edge["Trusted Server Edge (BFF + Isolated Preview)"]
-        BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/share, /api/handoff)"]
+        BFF["Node 26 BFF (/api/auth, /api/tenant, /api/platform, /api/stream, /api/dev/openapi, /api/share, /api/handoff)"]
         B2["Cookieless Isolated Preview Frame (scripts/preview-server.ts)"]
     end
 
@@ -136,7 +137,8 @@ flowchart LR
     end
 
     APP -->|"HttpOnly Cookie + CSRF"| BFF
-    CP -->|"HttpOnly Cookie + CSRF"| BFF
+    TC -->|"HttpOnly Cookie + CSRF (Zero /api/platform/*)"| BFF
+    CP -->|"HttpOnly Cookie + CSRF (VPN / Platform RBAC)"| BFF
     PUB -->|"Anonymous / Share Visitor Cookie"| BFF
     APP -.->|"Cross-Site HTTPS postMessage v2"| B2
     APP -.->|"Single-Use connection_ticket"| SBX
@@ -146,28 +148,29 @@ flowchart LR
 
 ### 3.1 Functional Split Across Planes
 
-| Plane / Surface | Current Modules (`apps/web/`) | API Surface | Ownership & Upgrade Profile |
+| Plane / Surface | SPA & Key Modules (`apps/web/`) | Routes & API Surface | Ownership & Isolation Profile |
 | :--- | :--- | :--- | :--- |
-| **Platform Core Control Plane (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`platform-*` tabs), `ModelOfferingsPanel.tsx` (roles, offerings, dynamic model routing rules & analytics), `CapabilityGovernancePanel.tsx` (`PlatformEntitlementsPanel`) | `/api/platform/*` -> `/v1/platform/*` (`platform:*` RBAC) | Upstream platform infrastructure; built as an independent Vite 8 SPA (`dist/control-plane/`, base `/admin/`) |
-| **Tenant Governance Control Plane (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`tenant-*` tabs), `CapabilityGovernancePanel.tsx` (`TenantApplicationsPanel`, `TenantSandboxConnectionsPanel`), `TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`, `PreviewPolicyCard.tsx`, `SandboxInteractionPolicyCard.tsx`, `StorageConnectionsPanel.tsx`, `ExternalMcpServersPanel.tsx` | `/api/tenant/*` -> `/v1/tenants/{tid}/*` (tenant admin RBAC) | Upstream tenant governance UI; zero imports from `WorkspaceClient`, `studio.config.ts`, optional packs, or Monaco |
-| **Capability Hub Split (`/capabilities` vs `/admin/tenant-capabilities`)** | Read-only catalog discovery & launcher (`CapabilityHubClient.tsx`, `CapabilityDetailDialog.tsx`) in `spa/studio/`; authoring & module/sandbox mutations (`TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`) in `spa/control-plane/` | `/api/tenant/capabilities/*`, `/api/tenant/modules/*`, `/api/tenant/sandbox/connections/*` | Read-only discovery stays in Upper-Layer App with a `controlPlaneUrl` deep link to Control Plane authoring |
-| **Upper-Layer Application (`spa/studio`)** | `WorkspaceClient.tsx`, `SandboxPanel.tsx`, `ComputerLiveViewer.tsx`, `VideoReplayPlayer.tsx`, `ArtifactsPanel.tsx`, `ProjectsHubClient.tsx`, `ArtifactsLibraryClient.tsx`, `ExtensionSlugClient.tsx`, `extensions/*`, optional packs | `/api/tenant/agent/*`, `/api/stream/*`, `/api/tenant/projects/*`, `/api/tenant/preview/*`, `/api/tenant/capabilities/catalog` | Primary developer customization surface (`dist/studio/`, zero imports from `components/admin/**`) |
-| **Public Unauthenticated Surfaces (`spa/public-surfaces`)** | `PublicShareViewer.tsx` (`/share/:token`), `PublicHandoffClient.tsx` (`/p/:token`) | `/api/share/*`, `/api/handoff/*` | Ultra-thin anonymous bundle (`dist/public-surfaces/`, base `/_public/`); zero imports from `WorkspaceClient`, `AdminConsoleClient`, `studio.config.ts`, or Monaco |
+| **Platform Control Plane SPA (`spa/control-plane`)** | `AdminConsoleClient.tsx` (`platform-*` tabs), `ModelOfferingsPanel.tsx` (roles, offerings, dynamic model routing rules & analytics), `CapabilityGovernancePanel.tsx` (`PlatformEntitlementsPanel`), `ApiReferencePanel.tsx` (`scope="platform"`) | `/admin`, `/admin/tenants`, `/admin/capabilities`, `/admin/providers`, `/admin/rbac`, `/admin/budget`, `/admin/audit`, `/admin/api-docs` -> `/api/platform/*`, `/api/dev/openapi?scope=platform` (`platform:*` RBAC) | Pure cross-tenant platform operations (`dist/control-plane/`, base `/admin/`, split-origin `VITE_CONTROL_PLANE_BASE=/`, `BFF_CONTROL_PLANE_DIST_DIR`); lockable behind internal VPN (`BFF_ENABLE_PLATFORM_API=1`). Zero tenant console panels, zero imports from `WorkspaceClient`, `TenantConsoleClient`, `studio.config.ts`, optional packs, or Monaco. Legacy `/admin/{grants,modules,tenant-capabilities,sandboxes,preview,applications,snapshots}` URLs redirect automatically to `/tenant/*`. |
+| **Tenant Console SPA (`spa/tenant-console`)** | `TenantConsoleClient.tsx` (7 tenant views + API docs), `TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`, `PreviewPolicyCard.tsx`, `SandboxInteractionPolicyCard.tsx`, `StorageConnectionsPanel.tsx`, `ExternalMcpServersPanel.tsx`, `ApiReferencePanel.tsx` (`scope="tenant"`) | `/tenant`, `/tenant/grants`, `/tenant/modules`, `/tenant/capabilities`, `/tenant/sandboxes`, `/tenant/preview`, `/tenant/applications`, `/tenant/snapshots`, `/tenant/api-docs` -> `/api/tenant/*`, `/api/dev/openapi?scope=tenant` (tenant admin RBAC) | Dedicated customer-facing tenant administration (`dist/tenant-console/`, base `/tenant/`, split-origin `VITE_TENANT_CONSOLE_BASE=/`, `BFF_TENANT_CONSOLE_DIST_DIR`). Zero platform ops code, zero `/api/platform/*` calls, zero imports from `AdminConsoleClient`, `WorkspaceClient`, `studio.config.ts`, optional packs, or Monaco; safe to deploy on customer edges with `BFF_ENABLE_PLATFORM_API=0`. |
+| **Capability Hub Split (`/capabilities` vs `/tenant/capabilities`)** | Read-only catalog discovery & launcher (`CapabilityHubClient.tsx`, `CapabilityDetailDialog.tsx`) in `spa/studio/`; tenant capability authoring & module/sandbox mutations (`TenantCapabilitiesPanel.tsx`, `TenantCapabilityEditorDialog.tsx`) in `spa/tenant-console/` | `/api/tenant/capabilities/*`, `/api/tenant/modules/*`, `/api/tenant/sandbox/connections/*` | Read-only discovery stays in the User Workspace SPA while tenant authoring lives in the Tenant Console SPA (`/tenant/capabilities`), cleanly separated from platform entitlements (`/admin/capabilities`). |
+| **User Workspace SPA (`spa/studio`)** | `WorkspaceClient.tsx`, `SandboxPanel.tsx`, `ComputerLiveViewer.tsx`, `VideoReplayPlayer.tsx`, `ArtifactsPanel.tsx`, `ProjectsHubClient.tsx`, `ArtifactsLibraryClient.tsx`, `ExtensionSlugClient.tsx`, `extensions/*`, optional packs | `/`, `/chat`, `/chat/:sessionId`, `/workspace`, `/projects`, `/projects/:projectId`, `/capabilities`, `/library`, `/ext/:slug` -> `/api/tenant/agent/*`, `/api/stream/*`, `/api/tenant/projects/*`, `/api/tenant/preview/*` | Primary developer customization surface (`dist/studio/`, base `/`; zero imports from `components/admin/**` or `components/tenant/**`). Role-aware navigation links Tenant/Platform Admins to `/tenant` and Platform Admins to `/admin` (only when `platformApiEnabled` is true). |
+| **Public Surfaces SPA (`spa/public-surfaces`)** | `PublicShareViewer.tsx` (`/share/:token`), `PublicHandoffClient.tsx` (`/p/:token`) | `/share/:token`, `/p/:token` -> `/api/share/*`, `/api/handoff/*` | Ultra-thin anonymous bundle (`dist/public-surfaces/`, base `/_public/`); zero imports from `WorkspaceClient`, `TenantConsoleClient`, `AdminConsoleClient`, `studio.config.ts`, or Monaco. |
 
-### 3.2 Implemented Three-SPA & Manifest Decoupling (Plus Planned Packaging Roadmap)
+### 3.2 Implemented Four-SPA & Manifest Decoupling (Plus Planned Packaging Roadmap)
 
-Control Plane, Upper-Layer Workspace, and Public Surfaces are now **independently compiled Vite 8 SPAs** verified by transitive import-graph tests (`apps/web/tests/spa-architecture.test.ts` and `tests/integration/test_platform_foundation_sync.py`):
+User Workspace, Tenant Console, Platform Control Plane, and Public Surfaces are **independently compiled Vite 8 SPAs** verified by transitive import-graph tests (`apps/web/tests/spa-architecture.test.ts` and `tests/integration/test_platform_foundation_sync.py`):
 
-- **Implemented Stage 1 Decoupling (Zero `studioConfig` Import in Control Plane)**:
+- **Implemented Stage 1 Decoupling (Zero `studioConfig` Import in Tenant Console & Control Plane)**:
   - `apps/web/scripts/generate-ui-manifest.mjs` emits a schema-validated pure-JSON `dist/studio/ui-capabilities.manifest.json` (`UiCapabilityManifestV1`, skill IDs, display names, categories, and extension IDs reflecting enabled packs).
   - The standalone Node 26 BFF serves `GET /api/config/ui-capabilities` (reading inline env JSON, an explicit regular-file manifest path with symlink & 256 KiB guards, the auto-discovered `dist/studio/ui-capabilities.manifest.json`, or a safe empty default).
-  - `CapabilityGovernancePanel.tsx` consumes `GET /api/config/ui-capabilities` via [uiCapabilityManifest.ts](../apps/web/lib/capabilities/uiCapabilityManifest.ts) with a manual ID-tag input fallback — zero compile-time import of `studio.config.ts` or `@/plugins/registry`.
+  - Both Tenant Console and Platform Control Plane consume `GET /api/config/ui-capabilities` via [uiCapabilityManifest.ts](../apps/web/lib/capabilities/uiCapabilityManifest.ts) with a manual ID-tag input fallback — zero compile-time import of `studio.config.ts` or `@/plugins/registry`.
 - **Implemented Internal Module Boundaries (`apps/web/`)**:
-  - `apps/web/server/standalone/` + `apps/web/server/api/`: Zero-external-dep Node 26 Web Fetch BFF (`cli.ts`, `router.ts`, `server.ts`, `runtimeConfig.ts`, `securityHeaders.ts`, `connectorChannel.ts`), serving `/api/*`, `/healthz`, `/diagram-library`, and all 3 static SPA bundles.
+  - `apps/web/server/standalone/` + `apps/web/server/api/`: Zero-external-dep Node 26 Web Fetch BFF (`cli.ts`, `router.ts`, `server.ts`, `runtimeConfig.ts`, `securityHeaders.ts`, `connectorChannel.ts`, `bffApiCatalog.ts`), serving `/api/*` (including scope-clamped `GET /api/dev/openapi`), `/healthz`, `/diagram-library`, and all 4 static SPA bundles (`BFF_STUDIO_DIST_DIR`, `BFF_TENANT_CONSOLE_DIST_DIR`, `BFF_CONTROL_PLANE_DIST_DIR`, `BFF_PUBLIC_SURFACES_DIST_DIR`).
+  - `apps/web/components/shared/ApiReferencePanel.tsx`: Zero-CDN monochrome interactive API Reference mounted in both `/tenant/api-docs` (`scope="tenant"`) and `/admin/api-docs` (`scope="platform"`) with zero coupling to `WorkspaceClient`, `studio.config.ts`, vertical packs, or Monaco.
   - `apps/web/sdk/index.ts`: Pure-TS, zero-React/zero-Router developer barrel exporting `CAP-01`–`CAP-06`/`CAP-11`/`CAP-14`, streaming continuation helpers, `uiCapabilityManifest`, `studioApi`, and `runtimeConfigClient`.
   - `apps/web/components/ui/stability.tsx`: Reusable `<ScrollViewport>`, `<PageCanvas>`, `<CardGrid>`, and `<MetricValue>` structural layout-stability primitives.
   - `apps/web/scripts/preview-server.ts`: Existing cookieless HTTPS `/frame` isolated preview server.
-  - `apps/web/spa/{studio,control-plane,public-surfaces}/` and [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md): Three isolated Vite 8 + React 19 + React Router 8 SPAs plus a copyable minimal custom starter.
+  - `apps/web/spa/{studio,tenant-console,control-plane,public-surfaces}/` and [apps/web/templates/minimal-app/](../apps/web/templates/minimal-app/README.md): Four isolated Vite 8 + React 19 + React Router 8 SPAs plus a copyable minimal custom starter.
 - **Planned Future Packaging & Stage-2 Intake (Roadmap — Not Yet Implemented)**:
   - Extracting internal `server/standalone`, `sdk`, `components/ui`, and `preview-server` modules into independently published workspace packages (`@veronica/bff`, `@veronica/sdk`, `@veronica/ui`, `@veronica/preview-frame`).
   - Submitting a domain-neutral [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md) proposal if multi-app deployments need bounded, informational-only `declared_ui_manifest` metadata persisted on `ApplicationCapabilityProfile` via formal contract/OpenAPI updates (never widening tenant entitlements).
@@ -200,6 +203,7 @@ Browser clients **must never** talk directly to `src/veronica/` in production or
 | `POST /api/stream/[...path]` | `api/stream/[...path]/route.ts` | Session + CSRF + Same-Origin + HITL | Allowlists strictly `/agent/sessions/{sid}/turns/stream`, `/openai/v1/chat/completions`, `/openai/v1/responses`; bounded 1 MiB JSON body; validates `X-Veronica-Grant-Id`; proxies zero-buffer `ReadableStream` with client disconnect `AbortController` propagation |
 | `* /api/share/[token]/[[...path]]` | `api/share/[token]/[[...path]]/route.ts` | Anonymous / Passcode cookie | Signs `/v1/public/shares/*` with Sig v2; mints `HttpOnly; SameSite=Strict` visitor SID & unlock cookies; attaches `X-Veronica-Share-Visitor-Sig`; enforces 3-layer LRU rate limiter & `SAFE_INLINE_SHARE_MIMES` |
 | `GET /api/handoff/[token]`, `POST /api/handoff/[token]/prepare`, `GET\|HEAD /api/handoff/media/[cap]/[filename]` | `api/handoff/**/route.ts` | Anonymous capability token (`X-Veronica-Handoff-Access: public`) | Signs `/v1/public/handoff/*` with Sig v2; enforces `defaultHandoffRateLimiter` & `ALLOWED_HANDOFF_MEDIA_MIMES` (verified PNG/JPEG only) |
+| `GET\|HEAD /api/dev/openapi` | `api/dev/openapi/route.ts` & `standalone/bffApiCatalog.ts` | Authenticated Studio session (`401` if unauthenticated) | Fail-closed scope-clamped API discovery (`?scope=tenant\|platform\|all`): forces `effective_scope='tenant'` (stripping `/v1/platform/*` paths, platform tags, and unreferenced platform-only schemas) unless caller holds live platform RBAC via Sig v2 `GET /v1/platform/whoami` AND `BFF_ENABLE_PLATFORM_API=1`; returns `{ effective_scope, platform_api_enabled, connector_channel_enabled, backend_openapi, bff_routes, sse_events, developer_surfaces }` with `Cache-Control: no-store, private` |
 | `/api/connector/*` (Opt-in, default-off) | `standalone/connectorChannel.ts` | Pinned `chrome-extension://<32-char>` origin + HMAC Bearer (zero cookies) | Default-off foundation (`BFF_ENABLE_BROWSER_CONNECTOR=1` + `BFF_ALLOWED_EXTENSION_IDS`); handles `/health`, `/session`, `/revoke-all`, and fail-closed `501` placeholders for `/events` & `/actions` until the experimental capability contract port is ratified |
 
 ### 4.3 HITL Tool Approval Tiers (`apps/web/studio.policy.ts`)
@@ -235,6 +239,29 @@ Browser code uses `apiJson<T>(url, options)` and `consumeSseStream(response, onE
 | `cancelled` / `error` | Cooperative cancel or terminal failure | Stable error codes (e.g., `agent-turn-cancelled`, `agent-budget-exceeded`, `agent-grant-revoked`, `agent-session-deleted`, `agent-session-cas-conflict`) |
 
 For complete CAP-03 (`.../documents`, `.../actions`) and CAP-14 (`.../artifacts/bundle.zip`, `/v1/public/handoff/*`) HTTP schemas and error codes, see [Extension SDK Guide](EXTENSION_SDK_GUIDE.md).
+
+### 4.5 Developer Self-Service API Reference & CLI OpenAPI Export
+
+Veronica exposes three complementary, zero-CDN developer API discovery workflows:
+
+1. **Zero-Dependency CLI OpenAPI 3.1.0 Export** ([cli.py](../src/veronica/cli.py)):
+   ```bash
+   # Pretty OpenAPI 3.1.0 JSON to stdout
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi
+
+   # Atomic symlink-safe export to a file (emits JSON summary with path_count, schema_count, digests)
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json
+
+   # Compact single-line JSON for CI contract diffing or codegen
+   PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.min.json --compact
+   ```
+2. **Authenticated Scope-Clamped BFF Endpoint (`GET /api/dev/openapi`)** ([route.ts](../apps/web/server/api/dev/openapi/route.ts), [bffApiCatalog.ts](../apps/web/server/standalone/bffApiCatalog.ts)):
+   - Requires an authenticated Studio session (`401` otherwise) and accepts `?scope=tenant|platform|all`.
+   - Enforces **fail-closed scope clamping**: non-platform callers, or any node running with `BFF_ENABLE_PLATFORM_API=0`, always receive `effective_scope: "tenant"` with `/v1/platform/*` routes and platform-only schemas stripped, alongside live BFF route availability, verified SSE event definitions, and SDK quick-start metadata.
+   - Live-verified platform admins (via Sig v2 `GET /v1/platform/whoami`) on a node with `BFF_ENABLE_PLATFORM_API=1` receive the full `effective_scope: "platform"` OpenAPI 3.1.0 specification.
+3. **Built-In Interactive Developer & API Reference UI** ([ApiReferencePanel.tsx](../apps/web/components/shared/ApiReferencePanel.tsx)):
+   - Mounted directly in **both** the Tenant Console (`/tenant/api-docs`, tenant scope) and Platform Control Plane (`/admin/api-docs`, full platform scope) with zero external CDNs.
+   - Provides real-time endpoint search, HTTP method and tag filters, cycle-safe recursive `$ref` schema inspection, copyable Sig v2 cURL and BFF `fetch` snippets, live BFF route & SSE protocol tables, SDK quick-start cards, and one-click OpenAPI JSON download (`veronica-openapi-3.1-{effectiveScope}.json`).
 
 ---
 
@@ -305,7 +332,7 @@ Auditing `apps/web/` exposed a recurring class of horizontal jumps and CLS flash
 
 ### 7.1 Topology 1: Co-Hosted Same-Origin (Recommended Default)
 
-A single HTTPS origin serves the Upper-Layer Workspace (`/`), Control Plane (`/admin`), Public Surfaces (`/share/*`, `/p/*`), and BFF (`/api/*`), while the isolated preview service (`scripts/preview-server.ts`) runs on a **separate cross-site HTTPS origin** (never under the Studio cookie domain):
+A single HTTPS origin serves all four SPAs — User Workspace (`/`), Tenant Console (`/tenant`), Platform Control Plane (`/admin`), Public Surfaces (`/share/*`, `/p/*`) — and the BFF (`/api/*`) via [deploy/compose/studio.yaml](../deploy/compose/studio.yaml), while the isolated preview service (`scripts/preview-server.ts`) runs on a **separate cross-site HTTPS origin** (never under the Studio cookie domain):
 
 - **Strengths**: Zero CORS overhead, single OIDC client/callback (`OIDC_REDIRECT_URI`), single `STUDIO_SITE_ORIGIN` for Collabora/ONLYOFFICE Office Studio and Sandbox Live Viewer `[composable.live].allowed_origins`, and seamless local `pnpm bootstrap` / containerized Docker Compose startup.
 - **Security Headers** (enforced on every response by [securityHeaders.ts](../apps/web/server/standalone/securityHeaders.ts) and [csp.ts](../apps/web/lib/security/csp.ts), and preserved across reverse proxies):
@@ -314,12 +341,12 @@ A single HTTPS origin serves the Upper-Layer Workspace (`/`), Control Plane (`/a
 
 ### 7.2 Topology 2: Enterprise Split-Origin / Network Isolation
 
-Enterprise deployments that must isolate `/admin` from public internet traffic — or host multiple customized upper-layer applications against one shared Veronica Control Plane — deploy two distinct origins:
+Because the Tenant Console SPA (`dist/tenant-console`) carries zero platform operations code or `/api/platform/*` calls, enterprise deployments can isolate `/admin` completely behind an internal VPN/mTLS network while keeping customer-facing Tenant self-service (`/tenant/*` including `/tenant/api-docs`) available on the customer edge:
 
-| Origin | Network Exposure | Served Surfaces | BFF Edge Policy |
+| Origin | Network Exposure | Served Surfaces & Compose Overlay | BFF Edge Policy |
 | :--- | :--- | :--- | :--- |
-| `https://admin.corp.internal` | Private VPN / mTLS only | Control Plane (`dist/control-plane`) + BFF | `BFF_ENABLE_PLATFORM_API=1` (platform routes `/api/platform/*` enabled; `platform:*` RBAC still enforced by Veronica); own OIDC redirect URI |
-| `https://app.corp.example` | Corporate / Customer edge | Customized Upper-Layer App (`dist/studio`) + Public Surfaces (`dist/public-surfaces`) + BFF | `BFF_ENABLE_PLATFORM_API=0` (`/api/platform/*` hard-blocked with `403 platform-api-disabled` at BFF edge); explicit `CONTROL_PLANE_URL` link (if shown); own OIDC redirect URI |
+| `https://admin.corp.internal` | Private VPN / mTLS only | Platform Control Plane (`dist/control-plane`, base `/admin/` or `VITE_CONTROL_PLANE_BASE=/`) + BFF ([deploy/compose/control-plane.yaml](../deploy/compose/control-plane.yaml)) | `BFF_ENABLE_PLATFORM_API=1`, `BFF_CONTROL_PLANE_DIST_DIR=/app/dist/control-plane`, `BFF_STUDIO_DIST_DIR=""`, `BFF_TENANT_CONSOLE_DIST_DIR=""`, `BFF_PUBLIC_SURFACES_DIST_DIR=""`; own OIDC redirect URI |
+| `https://app.corp.example` | Corporate / Customer edge | User Workspace (`dist/studio`) + Tenant Console (`dist/tenant-console`, `/tenant/*`) + Public Surfaces (`dist/public-surfaces`) + BFF ([deploy/compose/studio.yaml](../deploy/compose/studio.yaml)) | `BFF_ENABLE_PLATFORM_API=0` (`/api/platform/*` hard-blocked with `403 platform-api-disabled` and `/api/dev/openapi` clamped to tenant scope), `BFF_CONTROL_PLANE_DIST_DIR=""` (`/admin` unmounted); optional separate origin for Tenant Console via `VITE_TENANT_CONSOLE_BASE=/` and `BFF_TENANT_CONSOLE_DIST_DIR`; own OIDC redirect URI |
 | `https://preview.corp-sandbox.example` | Isolated cookieless HTTPS origin | Isolated preview server `scripts/preview-server.ts` (`/frame`, `/healthz`) | `STUDIO_ORIGIN=https://app.corp.example`; zero shared cookies or auth headers |
 
 ### 7.3 Cross-Origin & Operational Checklist
@@ -363,7 +390,7 @@ Follow this repeatable checklist whenever upgrading a downstream fork to a new u
    # 4. Web Studio unit tests, strict TypeScript typecheck & production build
    (cd apps/web && pnpm install --frozen-lockfile && pnpm test && pnpm typecheck && pnpm build)
    ```
-4. **Re-admit updated custom governed extension modules & validate staging**: Recompute `manifest_digest` for any modified module under `extensions/modules/`, re-admit via `/admin` or `/v1/tenants/{tid}/modules/{module_dir}/admit`, and verify `/health`, `/ready`, `/workspace`, `/admin`, `/ext/<slug>`, HITL gating, and zero horizontal layout shift across filter states before promoting to production.
+4. **Re-admit updated custom governed extension modules & validate staging**: Recompute `manifest_digest` for any modified module under `extensions/modules/`, re-admit via `/tenant/modules` or `/v1/tenants/{tid}/modules/{module_dir}/admit`, and verify `/health`, `/ready`, `/workspace`, `/tenant`, `/tenant/api-docs`, `/admin`, `/admin/api-docs`, `/ext/<slug>`, HITL gating, and zero horizontal layout shift across filter states before promoting to production.
 
 ---
 

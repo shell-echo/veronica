@@ -5,11 +5,11 @@ An out-of-the-box, customizable multi-SPA web suite and standalone Backend-for-F
 <table>
   <tr>
     <td width="50%">
-      <strong>Governed Agent Workspace (<code>/chat</code>, <code>/workspace</code>)</strong><br/>
+      <strong>User Workspace (<code>/chat</code>, <code>/workspace</code>)</strong><br/>
       <img src="../../docs/assets/studio-workspace.png" alt="Veronica Web Studio Workspace" />
     </td>
     <td width="50%">
-      <strong>Enterprise Control Plane (<code>/admin</code>)</strong><br/>
+      <strong>Tenant Console (<code>/tenant</code>) &amp; Platform Control Plane (<code>/admin</code>)</strong><br/>
       <img src="../../docs/assets/studio-control-plane.png" alt="Veronica Enterprise Control Plane" />
     </td>
   </tr>
@@ -17,15 +17,16 @@ An out-of-the-box, customizable multi-SPA web suite and standalone Backend-for-F
 
 > **Architectural Boundary**: All JavaScript/TypeScript dependencies live exclusively inside `apps/web/`. The Veronica Python kernel (`pyproject.toml`), Go Witness (`tools/witness_go/go.mod`), and the standalone Node 26 BFF (`server/standalone/**` + `server/api/**`) carry zero third-party runtime dependencies, and the built-in zero-CDN diagnostic workbench remains available at Veronica `GET /ui`.
 
-## Three Independently Built SPAs + Standalone Node 26 BFF
+## Four Independently Built SPAs + Standalone Node 26 BFF
 
-`apps/web/` compiles into **three isolated Vite 8 SPAs** served behind a single pure-Node 26 BFF (`server/standalone/cli.ts`), or deployable independently across separate origins:
+`apps/web/` compiles into **four isolated Vite 8 SPAs** mirroring the **User -> Tenant -> Platform** identity hierarchy (plus anonymous public surfaces), served behind a single pure-Node 26 BFF (`server/standalone/cli.ts`) or deployable independently across separate origins:
 
-| Bundle | Vite Config & Entry | Output | Routes | Isolation Boundary |
+| Bundle | Vite Config & Entry | Output & Base | Routes | Isolation Boundary |
 | :--- | :--- | :--- | :--- | :--- |
-| **Studio App SPA** | `vite.studio.config.ts` (`spa/studio/`) | `dist/studio/` + `ui-capabilities.manifest.json` | `/`, `/chat`, `/chat/:sessionId`, `/workspace`, `/projects`, `/projects/:projectId`, `/capabilities`, `/library`, `/ext/:slug` | Zero imports from `components/admin/**`; `/capabilities` is read-only discovery & launcher linking to Control Plane authoring via `controlPlaneUrl`; `/ext/:slug` enforces fail-closed `/api/auth/session` RBAC verification before lazy-mounting extension code. |
-| **Control Plane SPA** | `vite.control-plane.config.ts` (`spa/control-plane/`) | `dist/control-plane/` (base `/admin/`) | `/admin`, `/admin/tenants`, `/admin/capabilities`, `/admin/providers`, `/admin/rbac`, `/admin/budget`, `/admin/audit`, `/admin/grants`, `/admin/modules`, `/admin/tenant-capabilities`, `/admin/sandboxes`, `/admin/preview`, `/admin/applications`, `/admin/snapshots` | Zero imports from `WorkspaceClient`, `studio.config.ts`, `plugins/wechat/**`, `plugins/xiaohongshu/**`, or `MonacoCodeView`; consumes pure-JSON `GET /api/config/ui-capabilities`; hosts `TenantCapabilityEditorDialog` for tenant skill & extension authoring. |
-| **Public Surfaces SPA** | `vite.public-surfaces.config.ts` (`spa/public-surfaces/`) | `dist/public-surfaces/` (base `/_public/`) | `/share/:token`, `/p/:token` | Ultra-thin read-only bundle with zero imports from `WorkspaceClient`, `AdminConsoleClient`, `studio.config.ts`, or `MonacoCodeView`; `/p/*` enforces strict `Referrer-Policy: no-referrer`, `Cache-Control: no-store, private`, and `X-Robots-Tag: noindex, nofollow`. |
+| **User Workspace SPA** | `vite.studio.config.ts` (`spa/studio/`) | `dist/studio/` + `ui-capabilities.manifest.json` (base `/`) | `/`, `/chat`, `/chat/:sessionId`, `/workspace`, `/projects`, `/projects/:projectId`, `/capabilities`, `/library`, `/ext/:slug` | Zero imports from `components/admin/**` or `components/tenant/**`; `/capabilities` is read-only discovery & launcher; `/ext/:slug` enforces fail-closed `/api/auth/session` RBAC verification before lazy-mounting extension code. |
+| **Tenant Console SPA** | `vite.tenant-console.config.ts` (`spa/tenant-console/`) | `dist/tenant-console/` (base `/tenant/`, split-origin `VITE_TENANT_CONSOLE_BASE=/`, `BFF_TENANT_CONSOLE_DIST_DIR`) | `/tenant`, `/tenant/grants`, `/tenant/modules`, `/tenant/capabilities`, `/tenant/sandboxes`, `/tenant/preview`, `/tenant/applications`, `/tenant/snapshots`, `/tenant/api-docs` | Dedicated customer-facing tenant administration & self-service API Reference (`scope="tenant"`). Zero platform ops code, zero `/api/platform/*` calls, zero imports from `AdminConsoleClient`, `WorkspaceClient`, `studio.config.ts`, vertical plugin packs, or `MonacoCodeView`; safe to deploy on customer edges with `BFF_ENABLE_PLATFORM_API=0`. |
+| **Platform Control Plane SPA** | `vite.control-plane.config.ts` (`spa/control-plane/`) | `dist/control-plane/` (base `/admin/`, split-origin `VITE_CONTROL_PLANE_BASE=/`, `BFF_CONTROL_PLANE_DIST_DIR`) | `/admin`, `/admin/tenants`, `/admin/capabilities`, `/admin/providers`, `/admin/rbac`, `/admin/budget`, `/admin/audit`, `/admin/api-docs` | Pure cross-tenant platform operations & full-scope API Reference (`scope="platform"`), safely lockable behind internal VPN/mTLS (`BFF_ENABLE_PLATFORM_API=1`). Zero tenant console panels and zero imports from `WorkspaceClient`, `TenantConsoleClient`, `studio.config.ts`, vertical packs, or `MonacoCodeView`; legacy `/admin/{grants,modules,tenant-capabilities,sandboxes,preview,applications,snapshots}` URLs automatically redirect to `/tenant/*`. |
+| **Public Surfaces SPA** | `vite.public-surfaces.config.ts` (`spa/public-surfaces/`) | `dist/public-surfaces/` (base `/_public/`) | `/share/:token`, `/p/:token` | Ultra-thin read-only bundle with zero imports from `WorkspaceClient`, `TenantConsoleClient`, `AdminConsoleClient`, `studio.config.ts`, or `MonacoCodeView`; `/p/*` enforces strict `Referrer-Policy: no-referrer`, `Cache-Control: no-store, private`, and `X-Robots-Tag: noindex, nofollow`. |
 
 ## What Is Included
 
@@ -35,7 +36,7 @@ An out-of-the-box, customizable multi-SPA web suite and standalone Backend-for-F
    - Built-in **OIDC Authorization Code + PKCE (S256)** (`/api/auth/oidc/start`, `/api/auth/oidc/callback`) backed by a pure-Node `node:crypto` JWKS ID token verifier (`RS256`, `ES256`, `EdDSA`).
    - Signs upstream Veronica requests strictly server-side with `X-Veronica-Sig-Version: 2` (HMAC-SHA256 and Ed25519).
    - Zero-buffer SSE streaming proxy (`server/veronica/sseProxy.ts`) with abort propagation, cooperative run cancellation, and BFF HITL confirmation gating (`studio.policy.ts`).
-   - Serves runtime non-secret config (`GET /api/config`), schema-validated pure-JSON UI capability manifests (`GET /api/config/ui-capabilities`), liveness probe (`GET /healthz`), static base64 Mermaid asset (`GET /diagram-library`), and optional split-origin `BFF_ENABLE_PLATFORM_API=0` hard-blocking of `/api/platform/*`.
+   - Serves runtime non-secret config (`GET /api/config`), schema-validated pure-JSON UI capability manifests (`GET /api/config/ui-capabilities`), authenticated scope-clamped OpenAPI & BFF catalog discovery (`GET /api/dev/openapi` — fails closed to tenant-only OpenAPI + BFF routes + SSE events + SDK quick-start for non-platform-admins or when `BFF_ENABLE_PLATFORM_API=0`, and exposes full platform OpenAPI only to live-verified platform admins when `BFF_ENABLE_PLATFORM_API=1`), liveness probe (`GET /healthz`), static base64 Mermaid asset (`GET /diagram-library`), and optional split-origin `BFF_ENABLE_PLATFORM_API=0` hard-blocking of `/api/platform/*` while keeping `/tenant/*` accessible.
 
 2. **End-User Workspace (`spa/studio/`)**:
    - Multi-session concurrent streaming, structured Decision Question Cards, drag/paste attachments, customizable model icons, sticky-scroll auto-follow, symmetric scroll gutters aligning the chat stream and floating composer, branch history graph, context diagnostics, and verified cryptographic session erasure.
@@ -43,7 +44,12 @@ An out-of-the-box, customizable multi-SPA web suite and standalone Backend-for-F
    - **Unified 20-Format Preview, Office Studio & Governed Sharing**: Checkerboard stage backdrop, virtualized PDF viewer, streaming large-text and CSV/TSV viewers, Monaco CAS editor, Collabora Online / pure-Python OOXML Office Studio, dynamic watermarks, and read-only share links (`/share/:token`).
    - **Synchronous Theme & Locale Resolution**: Pure-SPA initial render resolves saved `locale` (`en` / `zh-CN`) and `theme` (`system` / `light` / `dark`) synchronously alongside pre-paint splitter CSS variables, preventing cold-load language and theme flashes.
 
-3. **Developer SDK & Layout-Stability Primitives**:
+3. **Tenant Console (`spa/tenant-console/`), Platform Control Plane (`spa/control-plane/`) & Built-In API Reference**:
+   - **Tenant Console (`/tenant/*`)**: Dedicated self-service administration console for grants, governed modules & external MCP servers, tenant capabilities authoring, sandbox policies, preview & external storage policies, applications, audit snapshots, and tenant-scoped API documentation (`/tenant/api-docs`).
+   - **Platform Control Plane (`/admin/*`)**: Pure cross-tenant platform operations for tenant lifecycle, platform capability entitlements, model providers/roles/offerings & dynamic routing, dynamic RBAC, budget freeze/recovery, hash-chained platform audit, and full-scope API documentation (`/admin/api-docs`).
+   - **Zero-CDN Interactive Developer & API Reference ([ApiReferencePanel.tsx](components/shared/ApiReferencePanel.tsx))**: Mounted in both `/tenant/api-docs` (tenant scope) and `/admin/api-docs` (full platform scope), providing instant search, tag/method filters, recursive `$ref` schema exploration, copyable cURL and BFF `fetch` snippets, live BFF route & SSE event catalogs, SDK quick-start cards, and one-click OpenAPI 3.1.0 JSON download (backed by `GET /api/dev/openapi` and matching the offline CLI `python3 -B -m veronica.cli export-openapi [--out openapi.json] [--compact]`).
+
+4. **Developer SDK & Layout-Stability Primitives**:
    - `apps/web/sdk/index.ts`: Pure-TypeScript, zero-React barrel exporting platform extension foundation primitives (host SDK, session documents/actions, scriptless preview, observability, and ZIP/media handoff), streaming continuation helpers (`streamingArtifacts`, `autoContinue`, `skillIntentRouting`), `uiCapabilityManifest`, `studioApi`, and `runtimeConfigClient`.
    - `apps/web/components/ui/stability.tsx`: Reusable `<ScrollViewport>`, `<PageCanvas>`, `<CardGrid>`, and `<MetricValue>` primitives enforcing stable scroll gutters, `minmax(0,1fr)` grids, `min-w-0` containment, and `tabular-nums`.
 
@@ -62,10 +68,11 @@ Common package scripts:
 
 | Command | Purpose |
 | :--- | :--- |
-| `pnpm dev` | Prepare assets + manifest, then run standalone BFF (`:3001`) + Vite dev servers (`studio :3000`, `control-plane :3002`, `public-surfaces :3003`). |
+| `pnpm dev` | Prepare assets + manifest, then run standalone BFF (`:3001`) + Vite SPA dev servers. |
 | `pnpm dev:bff` / `pnpm dev:studio` / `pnpm dev:control-plane` / `pnpm dev:public` | Start an individual BFF or SPA dev server. |
-| `pnpm build` | Build `/diagram-library` asset, all 3 Vite 8 SPAs (`dist/{studio,control-plane,public-surfaces}`), and `dist/studio/ui-capabilities.manifest.json`. |
-| `pnpm start` | Start the production standalone Node 26 BFF serving `/api/*`, `/healthz`, `/diagram-library`, and all 3 built SPAs on `PORT` (default `3000`). |
+| `pnpm build` | Build `/diagram-library` asset, all 4 Vite 8 SPAs (`dist/{studio,tenant-console,control-plane,public-surfaces}`), and `dist/studio/ui-capabilities.manifest.json`. |
+| `pnpm build:studio` / `pnpm build:tenant-console` / `pnpm build:control-plane` / `pnpm build:public` | Build a single isolated SPA bundle (supports split-origin `VITE_TENANT_CONSOLE_BASE=/` or `VITE_CONTROL_PLANE_BASE=/`). |
+| `pnpm start` | Start the production standalone Node 26 BFF serving `/api/*`, `/healthz`, `/diagram-library`, and all mounted SPAs on `PORT` (default `3000`). |
 | `pnpm typecheck` | Run TypeScript strict type checking (`tsc --noEmit`). |
 | `pnpm test` | Run the full Node test suite (`node --test tests/*.test.ts`). |
 
@@ -82,18 +89,33 @@ Common package scripts:
 3. **Runtime Configuration (Zero Image Rebuilds)**:
    - Configure isolated HTML/SVG preview origin at runtime via `VERONICA_ISOLATED_PREVIEW_ORIGIN` (no build-time origin baking required; served to browsers via `GET /api/config`).
    - Deploy `node scripts/preview-server.ts` on a separate cross-site HTTPS origin with `STUDIO_ORIGIN` set to the exact Studio origin and TLS forwarding `/frame` only (never sharing cookies or auth headers).
-   - Point Studio to a split-origin Control Plane via `CONTROL_PLANE_URL`, and disable `/api/platform/*` on end-user Studio BFF nodes via `BFF_ENABLE_PLATFORM_API=0`.
+   - Point Studio to a split-origin Control Plane via `CONTROL_PLANE_URL`. On customer-facing edges serving Studio + Tenant Console + Public Surfaces, disable `/api/platform/*` and unmount `/admin` via `BFF_ENABLE_PLATFORM_API=0` and `BFF_CONTROL_PLANE_DIST_DIR=""` (keeping `/tenant/*` and tenant-scoped `GET /api/dev/openapi` active). On internal VPN Control Plane nodes, mount only `BFF_CONTROL_PLANE_DIST_DIR` with `BFF_ENABLE_PLATFORM_API=1`.
 4. **Authentication (`apps/web/server/auth/resolveAuthProvider.ts`)**:
    - Switch `STUDIO_AUTH_MODE=oidc` and configure `OIDC_ISSUER_URL`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, and `OIDC_REDIRECT_URI`, or provide a custom `AuthProvider`.
 
-## Docker Compose Overlay
+## Docker Compose Overlays
 
-Run alongside the root PostgreSQL stack without modifying root `compose.yaml`:
+Run co-hosted alongside the root PostgreSQL stack without modifying root `compose.yaml`:
 
 ```bash
 VERONICA_INTERSERVICE_SECRET='<at-least-16-char-secret>' \
 STUDIO_SESSION_SECRET='<at-least-16-char-secret>' \
 docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
+```
+
+For enterprise split-origin isolation, run customer-facing Studio + Tenant Console + Public Surfaces with `/api/platform/*` hard-blocked and `/admin` unmounted, paired with the dedicated internal VPN Platform Control Plane overlay ([control-plane.yaml](../../deploy/compose/control-plane.yaml)):
+
+```bash
+# Customer-facing edge (dist/studio + dist/tenant-console + dist/public-surfaces on :3000)
+BFF_ENABLE_PLATFORM_API=0 \
+BFF_CONTROL_PLANE_DIST_DIR="" \
+CONTROL_PLANE_URL='https://admin.corp.internal' \
+STUDIO_SESSION_SECRET='<at-least-16-char-secret>' \
+docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
+
+# Internal VPN Platform Control Plane (dist/control-plane only, BFF_ENABLE_PLATFORM_API=1, loopback :3002)
+STUDIO_SESSION_SECRET='<at-least-16-char-secret>' \
+docker compose -f compose.yaml -f deploy/compose/control-plane.yaml up --build
 ```
 
 ## Related Documentation

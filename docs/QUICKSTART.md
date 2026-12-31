@@ -34,7 +34,14 @@ With Node.js 26+ (Active LTS) and pnpm 12+:
 cd apps/web && pnpm install && pnpm bootstrap
 ```
 
-Open `http://127.0.0.1:3000` to experience the three-tier **User -- Tenant (Business Layer) -- Platform Core Layer** workflow: `/workspace` (end-user live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, server-enforced HITL tool approval gate) and `/admin` (Tenant Business Administration & Platform Core Control Plane: tenant lifecycle, Model Providers & Routing, dynamic RBAC, budget freeze & recovery, grants, modules, and audit snapshots). See [Live Demos & Runnable Examples](EXAMPLES.md) for real screenshots, zero-dependency runnable scripts (`examples/governed_openai_sse_demo.py`, `examples/provider_routing_and_rbac_demo.py`), and [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
+Open `http://127.0.0.1:3000` to experience the **User -> Tenant -> Platform** four-SPA workflow:
+
+- **User Workspace (`/chat`, `/workspace`, `/projects`, `/capabilities`, `/library`)**: end-user live SSE chat, Markdown & code highlighting, CSP-sandboxed Artifacts preview, visual Branch Tree Graph, and server-enforced HITL tool approval gate.
+- **Tenant Console (`/tenant`, incl. `/tenant/grants`, `/tenant/modules`, `/tenant/capabilities`, `/tenant/sandboxes`, `/tenant/preview`, `/tenant/applications`, `/tenant/snapshots`, `/tenant/api-docs`)**: isolated customer-facing tenant administration and tenant-scoped interactive **Developer & API Reference** (zero platform ops code; remains accessible even when `BFF_ENABLE_PLATFORM_API=0`).
+- **Platform Control Plane (`/admin`, incl. `/admin/tenants`, `/admin/capabilities`, `/admin/providers`, `/admin/rbac`, `/admin/budget`, `/admin/audit`, `/admin/api-docs`)**: pure cross-tenant platform operations and full-scope interactive **Developer & API Reference** (safely lockable behind an internal VPN; legacy `/admin/*` tenant URLs automatically redirect to `/tenant/*`).
+- **Public Surfaces (`/share/:token`, `/p/:token`)**: ultra-thin read-only share links and isolated mobile media handoffs.
+
+See [Live Demos & Runnable Examples](EXAMPLES.md) for real screenshots and zero-dependency runnable scripts (`examples/governed_openai_sse_demo.py`, `examples/provider_routing_and_rbac_demo.py`), [Web Developer Guide](WEB_DEVELOPER_GUIDE.md) for split-origin deployment and API discovery, and [apps/web/README.md](../apps/web/README.md) for OIDC PKCE/JWKS SSO and plugin customization.
 
 ## 2. Start the Multi-Tenant HTTP Server
 
@@ -79,9 +86,16 @@ PYTHONPATH=src:spec/contract/source_inputs tools/runtime/.venv/bin/python -B -m 
   --ed25519-pubkeys-file /path/to/pubkeys.json
 ```
 
-## 3. Core HTTP API Overview
+## 3. Core HTTP API Overview & OpenAPI Export
 
-Full machine-readable OpenAPI 3.1 specifications are served dynamically at `GET /openapi.json`.
+Full machine-readable OpenAPI 3.1.0 specifications are served dynamically at `GET /openapi.json`, browsable interactively with zero external CDNs inside the Web Suite at `/tenant/api-docs` (tenant scope) and `/admin/api-docs` (full platform scope, backed by authenticated scope-clamped `GET /api/dev/openapi`), or exported offline with zero third-party dependencies via the CLI:
+
+```bash
+# Export deterministic OpenAPI 3.1.0 JSON to stdout or atomically to a file
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.json
+# Compact single-line JSON for CI or codegen
+PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli export-openapi --out openapi.min.json --compact
+```
 
 | Endpoint | Purpose |
 | :--- | :--- |

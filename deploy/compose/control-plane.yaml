@@ -1,0 +1,65 @@
+# Standalone Docker Compose overlay running ONLY the isolated Platform Control Plane SPA (`dist/control-plane`)
+# behind a dedicated Node 26 BFF (`BFF_ENABLE_PLATFORM_API=1`) for internal VPN / mTLS deployment.
+#
+# Intended to pair with customer-edge `deploy/compose/studio.yaml` running with
+# `BFF_ENABLE_PLATFORM_API=0` and `BFF_CONTROL_PLANE_DIST_DIR=""`:
+#
+#   # Internal VPN / mTLS Platform Control Plane node (loopback :3002 by default):
+#   VERONICA_ED25519_KEY_ID='k1' \
+#   VERONICA_ED25519_PRIVATE_KEY='<64-hex-seed-or-pkcs8-pem>' \
+#   STUDIO_SESSION_SECRET='<>=16-char-secret>' \
+#   docker compose -f compose.yaml -f deploy/compose/control-plane.yaml up --build
+#
+#   # Or run both customer-edge Studio + Tenant Console (:3000) and Platform Control Plane (:3002) locally:
+#   BFF_ENABLE_PLATFORM_API=0 BFF_CONTROL_PLANE_DIST_DIR="" \
+#   STUDIO_SESSION_SECRET='<>=16-char-secret>' \
+#   docker compose -f compose.yaml -f deploy/compose/studio.yaml -f deploy/compose/control-plane.yaml up --build
+
+services:
+  veronica-control-plane:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile
+      args:
+        VITE_VERONICA_PLUGIN_PACKS: ${VITE_VERONICA_PLUGIN_PACKS:-}
+    depends_on:
+      veronica-a3:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      VERONICA_API_BASE_URL: ${VERONICA_API_BASE_URL:-http://veronica-a3:8080}
+      VERONICA_ED25519_KEY_ID: ${VERONICA_ED25519_KEY_ID:-}
+      VERONICA_ED25519_PRIVATE_KEY: ${VERONICA_ED25519_PRIVATE_KEY:-}
+      VERONICA_INTERSERVICE_SECRET: ${VERONICA_INTERSERVICE_SECRET:-}
+      STUDIO_SESSION_SECRET: ${STUDIO_SESSION_SECRET:?STUDIO_SESSION_SECRET must be set}
+      STUDIO_AUTH_MODE: ${STUDIO_AUTH_MODE:-oidc}
+      STUDIO_ENABLE_LOCAL_DEV_AUTH: ${STUDIO_ENABLE_LOCAL_DEV_AUTH:-0}
+      STUDIO_ALLOW_INSECURE_HTTP_COOKIE: ${STUDIO_ALLOW_INSECURE_HTTP_COOKIE:-0}
+      CONTROL_PLANE_URL: ${CONTROL_PLANE_URL:-/admin}
+      BFF_ENABLE_PLATFORM_API: "1"
+      # Mount strictly `dist/control-plane` on this node; leave Studio, Tenant Console, and Public Surfaces unmounted.
+      BFF_STUDIO_DIST_DIR: ""
+      BFF_TENANT_CONSOLE_DIST_DIR: ""
+      BFF_PUBLIC_SURFACES_DIST_DIR: ""
+      BFF_CONTROL_PLANE_DIST_DIR: ${BFF_CONTROL_PLANE_DIST_DIR:-/app/dist/control-plane}
+      VERONICA_UI_CAPABILITIES_MANIFEST_PATH: ${VERONICA_UI_CAPABILITIES_MANIFEST_PATH:-}
+      OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      OIDC_REDIRECT_URI: ${CONTROL_PLANE_OIDC_REDIRECT_URI:-${OIDC_REDIRECT_URI:-}}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    ports:
+      - "127.0.0.1:${CONTROL_PLANE_PORT:-3002}:3000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

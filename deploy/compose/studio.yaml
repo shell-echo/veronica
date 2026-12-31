@@ -1,9 +1,18 @@
-# Standalone Docker Compose overlay adding Veronica Web Studio (Vite 8 Multi-SPA + Standalone Node 26 BFF)
+# Standalone Docker Compose overlay adding Veronica Web Studio (Vite 8 4-SPA Suite + Standalone Node 26 BFF)
 # alongside the existing root `compose.yaml` Option A3 stack without altering root compose contracts.
 #
-# Supports Ed25519 (default for root `compose.yaml` `veronica-a3`) or HMAC-SHA256 upstream signing:
+# Co-hosted 4-SPA default (serves `/`, `/tenant`, `/admin`, `/share/*`, `/p/*` on one origin):
 #   VERONICA_ED25519_KEY_ID='k1' \
 #   VERONICA_ED25519_PRIVATE_KEY='<64-hex-seed-or-pkcs8-pem>' \
+#   STUDIO_SESSION_SECRET='<>=16-char-secret>' \
+#   docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
+#
+# Customer-edge split-origin mode (serves ONLY `dist/studio` + `dist/tenant-console` + `dist/public-surfaces`,
+# hard-blocking `/api/platform/*` with 403 and unmounting `/admin`; pair with `deploy/compose/control-plane.yaml`
+# behind an internal VPN/mTLS network):
+#   BFF_ENABLE_PLATFORM_API=0 \
+#   BFF_CONTROL_PLANE_DIST_DIR="" \
+#   CONTROL_PLANE_URL='https://admin.corp.internal' \
 #   STUDIO_SESSION_SECRET='<>=16-char-secret>' \
 #   docker compose -f compose.yaml -f deploy/compose/studio.yaml up --build
 
@@ -30,6 +39,12 @@ services:
       VERONICA_ISOLATED_PREVIEW_ORIGIN: ${VERONICA_ISOLATED_PREVIEW_ORIGIN:-}
       CONTROL_PLANE_URL: ${CONTROL_PLANE_URL:-/admin}
       BFF_ENABLE_PLATFORM_API: ${BFF_ENABLE_PLATFORM_API:-1}
+      # Single-hyphen defaults preserve explicit empty overrides (e.g. `BFF_CONTROL_PLANE_DIST_DIR=""`
+      # unmounts the Platform Control Plane SPA on customer-facing edges while keeping `/tenant/*` active).
+      BFF_STUDIO_DIST_DIR: ${BFF_STUDIO_DIST_DIR-/app/dist/studio}
+      BFF_TENANT_CONSOLE_DIST_DIR: ${BFF_TENANT_CONSOLE_DIST_DIR-/app/dist/tenant-console}
+      BFF_CONTROL_PLANE_DIST_DIR: ${BFF_CONTROL_PLANE_DIST_DIR-/app/dist/control-plane}
+      BFF_PUBLIC_SURFACES_DIST_DIR: ${BFF_PUBLIC_SURFACES_DIST_DIR-/app/dist/public-surfaces}
       OIDC_ISSUER_URL: ${OIDC_ISSUER_URL:-}
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}

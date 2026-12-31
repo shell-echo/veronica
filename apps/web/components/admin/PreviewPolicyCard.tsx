@@ -27,6 +27,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
+  EDITABLE_TEXT_FORMATS,
   OFFICE_ENGINE_PROVIDERS,
   OFFICE_FALLBACK_POLICIES,
   PREVIEW_FORMATS,
@@ -36,6 +37,7 @@ import {
   type OfficeEngineProvider,
   type OfficeFallbackPolicy,
   type PreviewFormat,
+  type ReadonlyPreviewFormat,
   type TenantPreviewPolicyData,
   type WatermarkPolicyConfigData,
 } from '@/lib/preview/contract';
@@ -43,21 +45,9 @@ import { probeOfficeEngine, type PreviewPolicyResponse } from '@/lib/preview/api
 import { DynamicWatermarkOverlay } from '@/components/preview/DynamicWatermarkOverlay';
 import { FileTypeIcon } from '@/components/preview/FileTypeIcon';
 
-const EDITABLE_FORMATS = new Set<PreviewFormat>([
-  'code',
-  'text',
-  'markdown',
-  'html',
-  'svg',
-  'json',
-  'yaml',
-  'csv',
-  'tsv',
-]);
+const EDITABLE_TEXT_FORMAT_SET = new Set<PreviewFormat>(EDITABLE_TEXT_FORMATS);
 
 const WRITABLE_OFFICE_FORMAT_SET = new Set<PreviewFormat>(WRITABLE_OFFICE_FORMATS);
-
-type ReadonlyPreviewFormat = 'image' | 'pdf' | 'video' | 'audio' | 'binary';
 
 const READONLY_FORMAT_REASONS: Record<ReadonlyPreviewFormat, { zh: string; en: string }> = {
   image: {
@@ -977,7 +967,7 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                     {PREVIEW_FORMATS.map((fmt) => {
                       const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
                       const isWritableOfficeFmt = WRITABLE_OFFICE_FORMAT_SET.has(fmt);
-                      const supportsEdit = EDITABLE_FORMATS.has(fmt) || isWritableOfficeFmt;
+                      const supportsEdit = EDITABLE_TEXT_FORMAT_SET.has(fmt) || isWritableOfficeFmt;
                       const readonlyReasonEntry =
                         fmt in READONLY_FORMAT_REASONS
                           ? READONLY_FORMAT_REASONS[fmt as ReadonlyPreviewFormat]

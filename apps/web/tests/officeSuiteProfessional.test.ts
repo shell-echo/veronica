@@ -3,8 +3,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  CURRENT_PREVIEW_SCHEMA_VERSION,
+  DEFAULT_EDIT_MODE_BY_FORMAT,
+  DIGEST_KINDS,
+  EDITABLE_TEXT_FORMATS,
+  EDIT_MODES,
+  ISOLATION_TIERS,
+  OFFICE_ENGINE_PROVIDERS,
+  OFFICE_FALLBACK_POLICIES,
   OFFICE_FORMATS,
+  OFFICE_SESSION_MODES,
   PREVIEW_FORMATS,
+  PREVIEW_JOB_STATES,
+  PREVIEW_REFRESH_STATES,
+  PREVIEW_SOURCE_KINDS,
+  READONLY_PREVIEW_FORMATS,
+  RENDER_MODES,
+  SAVE_MODES,
+  STORAGE_ALLOWED_OPERATIONS,
+  STORAGE_BACKEND_KINDS,
+  STORAGE_BACKINGS,
+  STORAGE_CONNECTION_STATES,
+  TRANSPORT_KINDS,
   WRITABLE_OFFICE_FORMATS,
 } from '../lib/preview/contract.ts';
 import {
@@ -429,31 +449,27 @@ test('WRITABLE_OFFICE_FORMATS includes all 6 Office formats (OOXML + ODF) and of
   }
 });
 
-test('PreviewPolicyCard renders CircleHelp Radix Tooltip with bilingual reasons for all 5 read-only formats and zero internal jargon', () => {
+test('PreviewPolicyCard consumes canonical contract format partitions and renders CircleHelp Radix Tooltip with bilingual reasons for all 5 read-only formats', () => {
   const cardSrc = fs.readFileSync(
     path.resolve(process.cwd(), 'components/admin/PreviewPolicyCard.tsx'),
     'utf8',
   );
 
-  // Verify exact partition: 15 editable formats + 5 read-only formats = 20 total PREVIEW_FORMATS
-  const editableTextFormats = new Set([
-    'code',
-    'text',
-    'markdown',
-    'html',
-    'svg',
-    'json',
-    'yaml',
-    'csv',
-    'tsv',
-  ]);
+  // Single source of truth: PreviewPolicyCard consumes EDITABLE_TEXT_FORMATS & ReadonlyPreviewFormat from contract.ts
+  assert.match(cardSrc, /\bEDITABLE_TEXT_FORMATS\b[\s\S]{0,400}from\s+['"]@\/lib\/preview\/contract['"]/);
+  assert.match(cardSrc, /\bReadonlyPreviewFormat\b[\s\S]{0,200}from\s+['"]@\/lib\/preview\/contract['"]/);
+  assert.doesNotMatch(cardSrc, /\bconst\s+EDITABLE_FORMATS\s*=/);
+  assert.doesNotMatch(cardSrc, /\btype\s+ReadonlyPreviewFormat\s*=/);
+
+  // Verify exact partition: 9 editable text + 6 writable Office + 5 read-only = 20 total PREVIEW_FORMATS
+  const editableTextSet = new Set<string>(EDITABLE_TEXT_FORMATS);
   const writableOfficeSet = new Set<string>(WRITABLE_OFFICE_FORMATS);
   const readonlyFormats = PREVIEW_FORMATS.filter(
-    (fmt) => !editableTextFormats.has(fmt) && !writableOfficeSet.has(fmt),
+    (fmt) => !editableTextSet.has(fmt) && !writableOfficeSet.has(fmt),
   );
-  const expectedReadonlyFormats = ['image', 'pdf', 'video', 'audio', 'binary'] as const;
-  assert.deepEqual(readonlyFormats, [...expectedReadonlyFormats]);
+  assert.deepEqual(readonlyFormats, [...READONLY_PREVIEW_FORMATS]);
   assert.equal(PREVIEW_FORMATS.length - readonlyFormats.length, 15);
+  const expectedReadonlyFormats = READONLY_PREVIEW_FORMATS;
 
   // Radix Tooltip + CircleHelp wiring (Portal-rendered, single TooltipProvider around format table)
   assert.match(cardSrc, /import[\s\S]{0,160}\bCircleHelp\b[\s\S]{0,160}from\s+['"]lucide-react['"]/);
@@ -521,4 +537,79 @@ test('PreviewPolicyCard renders CircleHelp Radix Tooltip with bilingual reasons 
     /\b(?:BP0[1-9](?:R\d+)?|B0[78]|Boundary-4|CT\d{2,3}|CAP-\d{2})\b/i,
     'PreviewPolicyCard user-visible copy must contain zero internal jargon',
   );
+});
+
+test('Python <-> TypeScript preview contract parity: all shared enum tuples, schema version, DEFAULT_EDIT_MODE_BY_FORMAT, and disjoint format partition stay locked in sync', () => {
+  const repoRoot = path.resolve(import.meta.dirname, '..', '..', '..');
+  const pySrc = fs.readFileSync(path.join(repoRoot, 'src/veronica/preview_contract.py'), 'utf8');
+
+  const parsePythonTuple = (name: string): string[] => {
+    const re = new RegExp(`^${name}:\\s*Tuple\\[str,\\s*\\.\\.\\.\\]\\s*=\\s*\\(([\\s\\S]*?)\\)`, 'm');
+    const match = re.exec(pySrc);
+    assert.ok(match, `Expected Python tuple ${name} in src/veronica/preview_contract.py`);
+    return Array.from(match[1].matchAll(/'([^']+)'/g), (m) => m[1]);
+  };
+
+  const parsePythonStringMapping = (name: string): Record<string, string> => {
+    const re = new RegExp(`^${name}:\\s*Mapping\\[str,\\s*str\\]\\s*=\\s*\\{([\\s\\S]*?)\\}`, 'm');
+    const match = re.exec(pySrc);
+    assert.ok(match, `Expected Python mapping ${name} in src/veronica/preview_contract.py`);
+    return Object.fromEntries(
+      Array.from(match[1].matchAll(/'([^']+)'\s*:\s*'([^']+)'/g), (m) => [m[1], m[2]] as const),
+    );
+  };
+
+  // Schema version lock
+  const schemaVersionMatch = /^CURRENT_PREVIEW_SCHEMA_VERSION\s*=\s*(\d+)/m.exec(pySrc);
+  assert.ok(schemaVersionMatch, 'Expected CURRENT_PREVIEW_SCHEMA_VERSION in src/veronica/preview_contract.py');
+  assert.equal(CURRENT_PREVIEW_SCHEMA_VERSION, Number(schemaVersionMatch[1]));
+
+  // All 19 shared enum tuples between src/veronica/preview_contract.py and apps/web/lib/preview/contract.ts
+  const sharedTuples: ReadonlyArray<readonly [string, readonly string[]]> = [
+    ['PREVIEW_SOURCE_KINDS', PREVIEW_SOURCE_KINDS],
+    ['PREVIEW_FORMATS', PREVIEW_FORMATS],
+    ['TRANSPORT_KINDS', TRANSPORT_KINDS],
+    ['ISOLATION_TIERS', ISOLATION_TIERS],
+    ['EDIT_MODES', EDIT_MODES],
+    ['OFFICE_FORMATS', OFFICE_FORMATS],
+    ['WRITABLE_OFFICE_FORMATS', WRITABLE_OFFICE_FORMATS],
+    ['OFFICE_ENGINE_PROVIDERS', OFFICE_ENGINE_PROVIDERS],
+    ['OFFICE_FALLBACK_POLICIES', OFFICE_FALLBACK_POLICIES],
+    ['OFFICE_SESSION_MODES', OFFICE_SESSION_MODES],
+    ['SAVE_MODES', SAVE_MODES],
+    ['PREVIEW_JOB_STATES', PREVIEW_JOB_STATES],
+    ['PREVIEW_REFRESH_STATES', PREVIEW_REFRESH_STATES],
+    ['STORAGE_BACKEND_KINDS', STORAGE_BACKEND_KINDS],
+    ['STORAGE_CONNECTION_STATES', STORAGE_CONNECTION_STATES],
+    ['STORAGE_ALLOWED_OPERATIONS', STORAGE_ALLOWED_OPERATIONS],
+    ['STORAGE_BACKINGS', STORAGE_BACKINGS],
+    ['RENDER_MODES', RENDER_MODES],
+    ['DIGEST_KINDS', DIGEST_KINDS],
+  ];
+  for (const [name, tsTuple] of sharedTuples) {
+    assert.deepEqual([...tsTuple], parsePythonTuple(name), `Python <-> TS enum drift detected for ${name}`);
+  }
+
+  // Exact DEFAULT_EDIT_MODE_BY_FORMAT parity
+  const pyDefaultEditModes = parsePythonStringMapping('DEFAULT_EDIT_MODE_BY_FORMAT');
+  assert.deepEqual({ ...DEFAULT_EDIT_MODE_BY_FORMAT }, pyDefaultEditModes);
+
+  // Canonical disjoint partition invariant: EDITABLE_TEXT_FORMATS ⊔ WRITABLE_OFFICE_FORMATS ⊔ READONLY_PREVIEW_FORMATS === PREVIEW_FORMATS
+  const editableTextSet = new Set<string>(EDITABLE_TEXT_FORMATS);
+  const writableOfficeSet = new Set<string>(WRITABLE_OFFICE_FORMATS);
+  const readonlySet = new Set<string>(READONLY_PREVIEW_FORMATS);
+  for (const fmt of editableTextSet) {
+    assert.equal(writableOfficeSet.has(fmt), false, `${fmt} overlaps EDITABLE_TEXT_FORMATS and WRITABLE_OFFICE_FORMATS`);
+    assert.equal(readonlySet.has(fmt), false, `${fmt} overlaps EDITABLE_TEXT_FORMATS and READONLY_PREVIEW_FORMATS`);
+  }
+  for (const fmt of writableOfficeSet) {
+    assert.equal(readonlySet.has(fmt), false, `${fmt} overlaps WRITABLE_OFFICE_FORMATS and READONLY_PREVIEW_FORMATS`);
+  }
+  const combined = [...EDITABLE_TEXT_FORMATS, ...WRITABLE_OFFICE_FORMATS, ...READONLY_PREVIEW_FORMATS];
+  assert.equal(combined.length, PREVIEW_FORMATS.length);
+  assert.deepEqual(new Set(combined), new Set<string>(PREVIEW_FORMATS));
+
+  // EDITABLE_TEXT_FORMATS aligns 1:1 with non-'none' entries in Python DEFAULT_EDIT_MODE_BY_FORMAT
+  const pyEditableTextFormats = PREVIEW_FORMATS.filter((fmt) => pyDefaultEditModes[fmt] !== 'none');
+  assert.deepEqual([...EDITABLE_TEXT_FORMATS], pyEditableTextFormats);
 });

@@ -38,12 +38,35 @@ function sanitizeClientControlPlaneUrl(raw: unknown, fallback = '/admin'): strin
 
 let cachedConfig: ClientRuntimeConfig | null = null;
 let inflightPromise: Promise<ClientRuntimeConfig> | null = null;
+let cacheEpoch = 0;
 
 export function getCachedRuntimeConfig(): ClientRuntimeConfig {
   return cachedConfig ?? DEFAULT_CLIENT_RUNTIME_CONFIG;
 }
 
+export function hasCachedRuntimeConfig(): boolean {
+  return cachedConfig !== null;
+}
+
+/**
+ * Override or reset the cached `isolatedPreviewOrigin` in the unified runtime config cache.
+ * Passing `null` clears the cached runtime config so the next `fetchRuntimeConfig()` reloads `/api/config`.
+ */
+export function setCachedRuntimeIsolatedPreviewOrigin(origin: string | null): void {
+  cacheEpoch += 1;
+  inflightPromise = null;
+  if (origin === null) {
+    cachedConfig = null;
+    return;
+  }
+  cachedConfig = {
+    ...(cachedConfig ?? DEFAULT_CLIENT_RUNTIME_CONFIG),
+    isolatedPreviewOrigin: origin.trim(),
+  };
+}
+
 export function resetRuntimeConfigCacheForTests(): void {
+  cacheEpoch += 1;
   cachedConfig = null;
   inflightPromise = null;
 }
@@ -61,9 +84,10 @@ export async function fetchRuntimeConfig(options?: {
   }
   const fetchFn = options?.fetchImpl ?? globalThis.fetch;
   if (typeof fetchFn !== 'function') {
-    return DEFAULT_CLIENT_RUNTIME_CONFIG;
+    return cachedConfig ?? DEFAULT_CLIENT_RUNTIME_CONFIG;
   }
 
+  const reqEpoch = cacheEpoch;
   const pending = (async (): Promise<ClientRuntimeConfig> => {
     try {
       const res = await fetchFn('/api/config', {
@@ -86,8 +110,10 @@ export async function fetchRuntimeConfig(options?: {
         controlPlaneUrl: sanitizeClientControlPlaneUrl(raw.controlPlaneUrl, '/admin'),
         platformApiEnabled: raw.platformApiEnabled !== false,
       };
-      cachedConfig = next;
-      return next;
+      if (reqEpoch === cacheEpoch) {
+        cachedConfig = next;
+      }
+      return reqEpoch === cacheEpoch ? next : (cachedConfig ?? DEFAULT_CLIENT_RUNTIME_CONFIG);
     } catch {
       return cachedConfig ?? DEFAULT_CLIENT_RUNTIME_CONFIG;
     }

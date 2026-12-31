@@ -1,11 +1,169 @@
 /**
- * Shared HTML compilation, UTF-8 byte accounting, dual-MIME clipboard copy,
- * and HTML-escaped standalone download helpers for creative Studio plugins.
+ * Shared HTML compilation, Unicode/grapheme safety, UTF-8 byte accounting, dual-MIME clipboard copy,
+ * and HTML-escaped standalone download helpers for creative Studio plugins (CAP-05).
  *
  * Security invariants:
  * - Always HTML-escapes document titles, language attributes, and text nodes.
+ * - Never splits UTF-16 surrogate pairs, ZWJ emoji sequences, skin-tone modifiers,
+ *   regional indicator flags, or combining diacritics.
  * - Zero third-party dependencies; runs identically in Node (`node --test`) and browsers.
  */
+
+const GRAPHEME_SEGMENTER: Intl.Segmenter | null =
+  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
+    ? new Intl.Segmenter('und', { granularity: 'grapheme' })
+    : null;
+
+/**
+ * Check whether a JS string contains zero unpaired UTF-16 surrogates.
+ * Valid surrogate pairs (such as Emoji or CJK Extension B ideographs) return `true`.
+ */
+export function isWellFormedUnicode(text: string): boolean {
+  const s = text as string & { isWellFormed?: () => boolean };
+  if (typeof s.isWellFormed === 'function') {
+    return s.isWellFormed();
+  }
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        i += 1;
+      } else {
+        return false;
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * Strip NUL bytes and repair any lone UTF-16 surrogates into U+FFFD without harming
+ * valid surrogate pairs. Always yields `isWellFormedUnicode(out) === true`.
+ */
+export function toWellFormedUnicode(text: string): string {
+  const noNul = text.replace(/\u0000/g, '');
+  const s = noNul as string & { toWellFormed?: () => string };
+  if (typeof s.toWellFormed === 'function') {
+    return s.toWellFormed();
+  }
+  let out = '';
+  for (let i = 0; i < noNul.length; i += 1) {
+    const code = noNul.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = i + 1 < noNul.length ? noNul.charCodeAt(i + 1) : 0;
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += noNul[i] + noNul[i + 1];
+        i += 1;
+      } else {
+        out += '\uFFFD';
+      }
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      out += '\uFFFD';
+    } else {
+      out += noNul[i];
+    }
+  }
+  return out;
+}
+
+function isCombiningOrModifierCodePoint(cp: number): boolean {
+  return (
+    cp === 0x200d || // ZWJ
+    cp === 0xfe0e || // text presentation selector
+    cp === 0xfe0f || // emoji presentation selector
+    cp === 0x20e3 || // combining enclosing keycap
+    cp === 0x3099 || // combining katakana-hiragana voiced sound mark
+    cp === 0x309a || // combining katakana-hiragana semi-voiced sound mark
+    (cp >= 0x0300 && cp <= 0x036f) || // combining diacritics
+    (cp >= 0x1ab0 && cp <= 0x1aff) ||
+    (cp >= 0x1dc0 && cp <= 0x1dff) ||
+    (cp >= 0x1f3fb && cp <= 0x1f3ff) || // Fitzpatrick skin tone modifiers
+    (cp >= 0xe0100 && cp <= 0xe01ef) // Variation Selectors Supplement
+  );
+}
+
+function isRegionalIndicator(cp: number): boolean {
+  return cp >= 0x1f1e6 && cp <= 0x1f1ff;
+}
+
+/**
+ * Split text into user-perceived grapheme clusters without splitting ZWJ emoji,
+ * flags, skin-tone modifiers, variation selectors, or combining diacritics.
+ */
+export function splitGraphemes(text: string): string[] {
+  const safe = toWellFormedUnicode(text);
+  if (!safe) return [];
+  if (GRAPHEME_SEGMENTER) {
+    const out: string[] = [];
+    for (const seg of GRAPHEME_SEGMENTER.segment(safe)) {
+      out.push(seg.segment);
+    }
+    return out;
+  }
+  // Fallback grapheme grouper when Intl.Segmenter is unavailable
+  const cps = Array.from(safe);
+  const clusters: string[] = [];
+  let i = 0;
+  while (i < cps.length) {
+    let cluster = cps[i];
+    const firstCp = cps[i].codePointAt(0) ?? 0;
+    i += 1;
+    if (isRegionalIndicator(firstCp) && i < cps.length) {
+      const nextCp = cps[i].codePointAt(0) ?? 0;
+      if (isRegionalIndicator(nextCp)) {
+        cluster += cps[i];
+        i += 1;
+      }
+    }
+    while (i < cps.length) {
+      const nextCp = cps[i].codePointAt(0) ?? 0;
+      if (nextCp === 0x200d && i + 1 < cps.length) {
+        cluster += cps[i] + cps[i + 1];
+        i += 2;
+        continue;
+      }
+      if (isCombiningOrModifierCodePoint(nextCp)) {
+        cluster += cps[i];
+        i += 1;
+        continue;
+      }
+      break;
+    }
+    clusters.push(cluster);
+  }
+  return clusters;
+}
+
+/**
+ * Truncate text safely at grapheme cluster boundaries so `result.length <= maxCodeUnits`
+ * and `isWellFormedUnicode(result) === true` always hold.
+ */
+export function safeTruncateGraphemes(
+  text: string,
+  maxCodeUnits: number,
+  options: { ellipsis?: boolean } = {},
+): string {
+  const safe = toWellFormedUnicode(text);
+  const cap = Math.max(0, Math.floor(maxCodeUnits));
+  if (cap === 0 || !safe) return '';
+  if (safe.length <= cap) return safe;
+
+  const useEllipsis = options.ellipsis === true && cap >= 2;
+  const budget = useEllipsis ? cap - 1 : cap;
+  const graphemes = splitGraphemes(safe);
+  let out = '';
+  for (const g of graphemes) {
+    if (out.length + g.length > budget) break;
+    out += g;
+  }
+  return useEllipsis ? `${out}…` : out;
+}
+
+/** Alias preserving signature compatibility with `safeTruncateGraphemes`. */
+export const safeTruncateText = safeTruncateGraphemes;
 
 export function escHtml(text: string): string {
   return String(text)

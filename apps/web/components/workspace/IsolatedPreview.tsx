@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  fetchRuntimeConfig,
+  getCachedRuntimeConfig,
+  setCachedRuntimeIsolatedPreviewOrigin,
+} from '@/lib/runtimeConfigClient';
 import { buildSandboxedPreviewDoc } from '@/lib/workspace/filePreview';
 import { resolveWatermarkMediaContainment } from '@/lib/preview/watermarkContainment';
 import { areCrossSiteHosts } from '@/scripts/siteNormalization';
 
 const HANDSHAKE_TIMEOUT_MS = 3000;
-
-let runtimePreviewOriginCache: string | null = null;
-let runtimePreviewOriginPromise: Promise<string> | null = null;
 
 function contentFingerprint(text: string): string {
   // Deterministic 64-bit split FNV-1a fingerprint so equal-length edits ALWAYS produce a fresh mount key
@@ -50,11 +52,10 @@ export function validateDedicatedPreviewOrigin(rawOrigin: string | undefined | n
 }
 
 /**
- * Set or reset the cached runtime isolated preview origin obtained from `GET /api/config`.
+ * Set or reset the cached runtime isolated preview origin in the unified `runtimeConfigClient` cache.
  */
 export function setRuntimeIsolatedPreviewOrigin(origin: string | null): void {
-  runtimePreviewOriginCache = origin === null ? null : origin.trim();
-  runtimePreviewOriginPromise = null;
+  setCachedRuntimeIsolatedPreviewOrigin(origin);
 }
 
 /**
@@ -62,8 +63,9 @@ export function setRuntimeIsolatedPreviewOrigin(origin: string | null): void {
  *
  * Precedence:
  * 1. Explicit `overrideOrigin` argument
- * 2. Runtime `GET /api/config` `isolatedPreviewOrigin` cache (when non-empty)
- * 3. Build-time `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN` (with backward-compatible fallback to `NEXT_PUBLIC_PREVIEW_ORIGIN`)
+ * 2. Unified runtime `GET /api/config` `isolatedPreviewOrigin` cache (`runtimeConfigClient`)
+ * 3. Build-time `VITE_ISOLATED_PREVIEW_ORIGIN` / `NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN`
+ *    (with backward-compatible fallback to `NEXT_PUBLIC_PREVIEW_ORIGIN`)
  */
 export function getDedicatedPreviewOrigin(overrideOrigin?: string): string {
   if (typeof window === 'undefined') return '';
@@ -74,7 +76,7 @@ export function getDedicatedPreviewOrigin(overrideOrigin?: string): string {
   const procEnv = typeof process !== 'undefined' && process.env ? process.env : undefined;
   const candidates = [
     overrideOrigin,
-    runtimePreviewOriginCache ?? '',
+    getCachedRuntimeConfig().isolatedPreviewOrigin,
     metaEnv?.VITE_ISOLATED_PREVIEW_ORIGIN || '',
     procEnv?.NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN || '',
     procEnv?.NEXT_PUBLIC_PREVIEW_ORIGIN || '',
@@ -87,8 +89,9 @@ export function getDedicatedPreviewOrigin(overrideOrigin?: string): string {
 }
 
 /**
- * Load runtime `isolatedPreviewOrigin` from `GET /api/config` (single-flight cached) so
- * container images do not require build-time origin baking.
+ * Load runtime `isolatedPreviewOrigin` via the unified `/api/config` client
+ * (`runtimeConfigClient.ts`, single-flight cached) so container images do not
+ * require build-time origin baking and `ShellConfigProvider` shares the exact same cache.
  */
 export async function loadRuntimeIsolatedPreviewOrigin(options?: {
   force?: boolean;
@@ -96,48 +99,8 @@ export async function loadRuntimeIsolatedPreviewOrigin(options?: {
   signal?: AbortSignal;
 }): Promise<string> {
   if (typeof window === 'undefined') return '';
-  if (!options?.force && runtimePreviewOriginCache !== null) {
-    return getDedicatedPreviewOrigin();
-  }
-  if (!options?.force && runtimePreviewOriginPromise) {
-    return runtimePreviewOriginPromise;
-  }
-  const fetchFn = options?.fetchImpl ?? globalThis.fetch;
-  if (typeof fetchFn !== 'function') {
-    return getDedicatedPreviewOrigin();
-  }
-
-  const pending = (async () => {
-    try {
-      const res = await fetchFn('/api/config', {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        credentials: 'same-origin',
-        signal: options?.signal,
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { isolatedPreviewOrigin?: unknown } | null;
-        if (data && typeof data.isolatedPreviewOrigin === 'string') {
-          runtimePreviewOriginCache = data.isolatedPreviewOrigin.trim();
-        } else {
-          runtimePreviewOriginCache = '';
-        }
-      }
-    } catch {
-      // Keep build-time fallback when runtime /api/config is unreachable
-    }
-    return getDedicatedPreviewOrigin();
-  })();
-
-  if (!options?.force) {
-    runtimePreviewOriginPromise = pending;
-    void pending.finally(() => {
-      if (runtimePreviewOriginPromise === pending) {
-        runtimePreviewOriginPromise = null;
-      }
-    });
-  }
-  return pending;
+  const cfg = await fetchRuntimeConfig(options);
+  return getDedicatedPreviewOrigin(cfg.isolatedPreviewOrigin);
 }
 
 export function supportsCredentiallessIframe(): boolean {

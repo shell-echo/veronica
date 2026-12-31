@@ -157,10 +157,15 @@ export function XiaohongshuNoteStudio({
   const [handoffStatus, setHandoffStatus] = useState<HandoffLifecycleState>('ready');
 
   const touchStartXRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const scopeRef = useRef(noteScopeKey);
   scopeRef.current = noteScopeKey;
 
   useEffect(() => {
+    if (copiedTimerRef.current !== null) {
+      window.clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
     setThemeOverride(null);
     setActiveSlideIndex(0);
     setUserPinnedSlide(false);
@@ -171,6 +176,15 @@ export function XiaohongshuNoteStudio({
     setHandoffOpen(false);
     setHandoffStatus('ready');
   }, [noteScopeKey]);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const effectiveAst: XiaohongshuNoteAst | null = useMemo(() => {
     if (!baseAst) return null;
@@ -272,8 +286,14 @@ export function XiaohongshuNoteStudio({
     const ok = await copyPlainTextToClipboard(text);
     if (scopeRef.current !== startScope) return;
     if (ok) {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
       setCopiedCopy(true);
-      window.setTimeout(() => setCopiedCopy(false), 2000);
+      copiedTimerRef.current = window.setTimeout(() => {
+        setCopiedCopy(false);
+        copiedTimerRef.current = null;
+      }, 2000);
       toast.success(zh ? '已复制小红书标题、正文与话题标签' : 'Copied Xiaohongshu title, caption & hashtags');
     } else {
       toast.error(zh ? '无法访问剪贴板，请改用导出按钮' : 'Clipboard unavailable');

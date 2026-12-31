@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { Route, Routes, useParams } from 'react-router';
 import { I18nProvider } from '@/lib/i18n/I18nProvider';
+import { ShellConfigProvider } from '@/lib/shellConfig';
 import { ThemeProvider } from '@/lib/theme/ThemeProvider';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Toaster } from '@/components/ui/toaster';
@@ -45,12 +46,14 @@ export function PublicSurfacesApp() {
     <ThemeProvider>
       <TooltipProvider delayDuration={250}>
         <I18nProvider>
-          <Routes>
-            <Route path="/share/:token" element={<PublicShareRoute />} />
-            <Route path="/p/:token" element={<PublicHandoffRoute />} />
-            <Route path="*" element={<PublicSurfaceUnavailable />} />
-          </Routes>
-          <Toaster />
+          <ShellConfigProvider>
+            <Routes>
+              <Route path="/share/:token" element={<PublicShareRoute />} />
+              <Route path="/p/:token" element={<PublicHandoffRoute />} />
+              <Route path="*" element={<PublicSurfaceUnavailable />} />
+            </Routes>
+            <Toaster />
+          </ShellConfigProvider>
         </I18nProvider>
       </TooltipProvider>
     </ThemeProvider>

@@ -369,12 +369,15 @@ export function PreviewHost({
   const fmt = rep.format;
   const monacoLang = useMemo(() => detectMonacoLanguage(descriptor.filename), [descriptor.filename]);
 
+  const { runtimeConfig } = useShellConfig();
   const browserCaps = useMemo(
     () => ({
-      hasDedicatedCrossSiteOrigin: Boolean(getDedicatedPreviewOrigin()),
+      hasDedicatedCrossSiteOrigin: Boolean(
+        getDedicatedPreviewOrigin(runtimeConfig.isolatedPreviewOrigin),
+      ),
       supportsCredentiallessIframe: supportsCredentiallessIframe(),
     }),
-    [],
+    [runtimeConfig.isolatedPreviewOrigin],
   );
 
   const selection = useMemo(
@@ -416,7 +419,6 @@ export function PreviewHost({
   const effectiveSessionId =
     ('session_id' in descriptor.source && descriptor.source.session_id) || sessionId || '';
 
-  const { runtimeConfig } = useShellConfig();
   const CodeEditor = usePreviewCodeEditor() ?? ReadOnlyCodeView;
   const metaEnv =
     typeof import.meta !== 'undefined'

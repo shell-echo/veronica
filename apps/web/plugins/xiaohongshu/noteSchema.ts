@@ -5,6 +5,22 @@
  * renderer/SVG exporter, compliance validator, and live preview studio.
  */
 
+import {
+  isWellFormedUnicode,
+  safeTruncateGraphemes,
+  safeTruncateText,
+  splitGraphemes,
+  toWellFormedUnicode,
+} from '../../lib/workspace/htmlCompileUtils.ts';
+
+export {
+  isWellFormedUnicode,
+  safeTruncateGraphemes,
+  safeTruncateText,
+  splitGraphemes,
+  toWellFormedUnicode,
+};
+
 export const XIAOHONGSHU_NOTE_LANGUAGE = 'xiaohongshu-note' as const;
 
 export const XIAOHONGSHU_SPEC_RULEPACK = {
@@ -294,95 +310,9 @@ export interface XiaohongshuNoteAst {
 
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/;
 
-const GRAPHEME_SEGMENTER: Intl.Segmenter | null =
-  typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function'
-    ? new Intl.Segmenter('zh', { granularity: 'grapheme' })
-    : null;
-
-export function isWellFormedUnicode(text: string): boolean {
-  const s = text as string & { isWellFormed?: () => boolean };
-  if (typeof s.isWellFormed === 'function') {
-    return s.isWellFormed();
-  }
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < text.length ? text.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        i += 1;
-      } else {
-        return false;
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      return false;
-    }
-  }
-  return true;
-}
-
-export function toWellFormedUnicode(text: string): string {
-  const noNul = text.replace(/\u0000/g, '');
-  const s = noNul as string & { toWellFormed?: () => string };
-  if (typeof s.toWellFormed === 'function') {
-    return s.toWellFormed();
-  }
-  let out = '';
-  for (let i = 0; i < noNul.length; i += 1) {
-    const code = noNul.charCodeAt(i);
-    if (code >= 0xd800 && code <= 0xdbff) {
-      const next = i + 1 < noNul.length ? noNul.charCodeAt(i + 1) : 0;
-      if (next >= 0xdc00 && next <= 0xdfff) {
-        out += noNul[i] + noNul[i + 1];
-        i += 1;
-      } else {
-        out += '\uFFFD';
-      }
-    } else if (code >= 0xdc00 && code <= 0xdfff) {
-      out += '\uFFFD';
-    } else {
-      out += noNul[i];
-    }
-  }
-  return out;
-}
-
-export function splitGraphemes(text: string): string[] {
-  const safe = toWellFormedUnicode(text);
-  if (!safe) return [];
-  if (GRAPHEME_SEGMENTER) {
-    const out: string[] = [];
-    for (const seg of GRAPHEME_SEGMENTER.segment(safe)) {
-      out.push(seg.segment);
-    }
-    return out;
-  }
-  return Array.from(safe);
-}
-
 /** Count user-perceived characters (CJK, ASCII, emoji grapheme clusters) for Xiaohongshu limits. */
 export function countDisplayChars(text: string): number {
   return splitGraphemes(text).length;
-}
-
-export function safeTruncateText(
-  text: string,
-  maxCodeUnits: number,
-  options: { ellipsis?: boolean } = {},
-): string {
-  const safe = toWellFormedUnicode(text);
-  const cap = Math.max(0, Math.floor(maxCodeUnits));
-  if (cap === 0 || !safe) return '';
-  if (safe.length <= cap) return safe;
-
-  const useEllipsis = options.ellipsis === true && cap >= 2;
-  const budget = useEllipsis ? cap - 1 : cap;
-  const graphemes = splitGraphemes(safe);
-  let out = '';
-  for (const g of graphemes) {
-    if (out.length + g.length > budget) break;
-    out += g;
-  }
-  return useEllipsis ? `${out}…` : out;
 }
 
 export function cleanNoteText(raw: unknown, maxLen = 500): string {

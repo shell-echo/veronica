@@ -62,9 +62,54 @@ export const EDIT_MODES = [
 ] as const;
 export type EditMode = (typeof EDIT_MODES)[number];
 
+export const EDITABLE_TEXT_FORMATS = [
+  'code',
+  'text',
+  'markdown',
+  'html',
+  'svg',
+  'json',
+  'yaml',
+  'csv',
+  'tsv',
+] as const;
+export type EditableTextFormat = (typeof EDITABLE_TEXT_FORMATS)[number];
+
 export const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'] as const;
 export const WRITABLE_OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'] as const;
 export type OfficeFormat = (typeof OFFICE_FORMATS)[number];
+
+export const READONLY_PREVIEW_FORMATS = [
+  'image',
+  'pdf',
+  'video',
+  'audio',
+  'binary',
+] as const;
+export type ReadonlyPreviewFormat = (typeof READONLY_PREVIEW_FORMATS)[number];
+
+export const DEFAULT_EDIT_MODE_BY_FORMAT: Readonly<Record<PreviewFormat, EditMode>> = {
+  code: 'direct_text',
+  text: 'direct_text',
+  markdown: 'direct_text',
+  json: 'structured_or_source',
+  yaml: 'structured_or_source',
+  csv: 'structured_or_source',
+  tsv: 'structured_or_source',
+  html: 'source_only',
+  svg: 'source_only',
+  image: 'none',
+  pdf: 'none',
+  video: 'none',
+  audio: 'none',
+  docx: 'none',
+  pptx: 'none',
+  xlsx: 'none',
+  odt: 'none',
+  odp: 'none',
+  ods: 'none',
+  binary: 'none',
+};
 
 export const OFFICE_ENGINE_PROVIDERS = [
   'minimal_local',

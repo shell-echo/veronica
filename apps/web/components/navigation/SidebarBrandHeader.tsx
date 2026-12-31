@@ -5,6 +5,7 @@ import {
   canAccessTenantConsole,
   useShellConfig,
 } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -151,7 +152,14 @@ export function SidebarBrandHeader({
               );
             }
             return (
-              <a key={id} href={href} title={fullLabel} className={pillClass}>
+              <a
+                key={id}
+                href={href}
+                title={fullLabel}
+                className={pillClass}
+                onPointerEnter={() => void prefetchSpaPlane(href)}
+                onFocus={() => void prefetchSpaPlane(href)}
+              >
                 {!compact && <Icon className="size-3.5 shrink-0" />}
                 <span className="truncate">{label}</span>
               </a>

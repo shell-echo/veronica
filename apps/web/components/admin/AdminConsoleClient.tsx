@@ -668,7 +668,7 @@ export function AdminConsoleClient({
         className={cn(
           'peer fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:h-full lg:min-h-0 lg:w-[var(--resized-width,var(--ws-left-w,264px))] lg:translate-x-0 lg:border-r-0 lg:shadow-none',
           mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
-          !sidebarOpen && 'lg:hidden',
+          sidebarOpen ? 'veronica-vt-sidebar' : 'lg:hidden',
         )}
       >
         <SidebarHeader className="px-1">

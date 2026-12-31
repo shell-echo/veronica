@@ -112,6 +112,10 @@
     overflow-x: clip;
   }
 
+  html {
+    background-color: var(--sidebar);
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -284,4 +288,37 @@
 @keyframes toast-in {
   from { opacity: 0; transform: translateY(-8px) scale(0.97); }
   to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Native cross-document View Transitions for zero-flash SPA plane switching (/chat <-> /tenant <-> /admin). */
+@view-transition {
+  navigation: auto;
+}
+
+@media (width >= 64rem) {
+  .veronica-vt-sidebar:not([data-open="false"]) {
+    view-transition-name: veronica-shell-sidebar;
+  }
+}
+
+::view-transition-group(root),
+::view-transition-group(veronica-shell-sidebar) {
+  animation-duration: 120ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(veronica-shell-sidebar),
+::view-transition-new(veronica-shell-sidebar) {
+  animation-duration: 120ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0.01ms !important;
+  }
 }

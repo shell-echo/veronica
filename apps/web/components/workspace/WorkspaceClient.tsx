@@ -6771,7 +6771,7 @@ export function WorkspaceClient({
         data-open={leftVisible}
         inert={!leftVisible}
         style={{ '--resized-width': `${effectivePaneWidths.left}px` } as React.CSSProperties}
-        className="workspace-rail peer fixed inset-y-0 top-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl lg:static lg:z-auto lg:h-full lg:min-h-0 lg:overflow-hidden lg:border-r-0 lg:shadow-none"
+        className="veronica-vt-sidebar workspace-rail peer fixed inset-y-0 top-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl lg:static lg:z-auto lg:h-full lg:min-h-0 lg:overflow-hidden lg:border-r-0 lg:shadow-none"
       >
           <SidebarHeader className="gap-2.5 px-1 pb-1">
             <SidebarBrandHeader

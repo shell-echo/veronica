@@ -602,6 +602,21 @@ test('Live HTTP standalone BFF serves built dist/{studio,tenant-console,control-
       assert.equal(handoffRes.headers.get('x-frame-options'), 'DENY');
       const handoffHtml = await handoffRes.text();
       assert.ok(handoffHtml.includes('<title>Veronica Public Surface</title>'));
+
+      // 9. Built CSS for all 3 authenticated SPAs retains native @view-transition for smooth cross-SPA switching
+      for (const [label, dir] of [
+        ['studio', studioDir],
+        ['tenant-console', tenantConsoleDir],
+        ['control-plane', controlPlaneDir],
+      ] as const) {
+        const cssFiles = readdirSync(resolve(dir, 'assets')).filter((f) => f.endsWith('.css'));
+        assert.ok(cssFiles.length >= 1, `dist/${label}/assets must emit CSS`);
+        const combinedCss = cssFiles.map((f) => readFileSync(resolve(dir, 'assets', f), 'utf8')).join('\n');
+        assert.ok(
+          combinedCss.includes('@view-transition'),
+          `dist/${label}/assets/*.css must preserve @view-transition`,
+        );
+      }
     }
   } finally {
     await handle.close();

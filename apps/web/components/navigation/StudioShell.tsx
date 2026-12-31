@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { Building2, ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Blocks, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
 import {
@@ -8,6 +8,12 @@ import {
   useShellConfig,
   type ShellNavEntry,
 } from '@/lib/shellConfig';
+import { prefetchSpaPlane } from '@/lib/prefetchSpaPlane';
+import {
+  clearShellSessionSnapshot,
+  readShellSessionSnapshot,
+  writeShellSessionSnapshot,
+} from '@/lib/shellNavSnapshot';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { resolveCatalogLocalizedText } from '@/lib/i18n/catalogLabels';
@@ -52,13 +58,21 @@ export function StudioShell({
   } = useShellConfig();
   const { locale, toggleLocale, t } = useI18n();
   const { theme, cycleTheme } = useTheme();
-  const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [initialSnapshot] = useState<SessionInfoResponse | null>(() => readShellSessionSnapshot());
+  const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(initialSnapshot);
+  const [loading, setLoading] = useState<boolean>(initialSnapshot === null);
+  const sessionReqSeqRef = useRef(0);
 
   const loadSession = useCallback(async () => {
+    const reqSeq = ++sessionReqSeqRef.current;
     const res = await apiJson<SessionInfoResponse>('/api/auth/session');
-    if (res.ok) {
+    if (reqSeq !== sessionReqSeqRef.current) return;
+    if (res.ok && res.data.authenticated) {
+      writeShellSessionSnapshot(res.data);
       setSessionInfo(res.data);
+    } else {
+      clearShellSessionSnapshot();
+      setSessionInfo(res.ok ? res.data : null);
     }
     setLoading(false);
   }, []);
@@ -68,10 +82,22 @@ export function StudioShell({
   }, [loadSession]);
 
   const handleLogout = async () => {
-    if (!sessionInfo?.csrfToken) return;
+    sessionReqSeqRef.current += 1;
+    clearShellSessionSnapshot();
+    let csrfToken = sessionInfo?.csrfToken;
+    if (!csrfToken) {
+      const live = await apiJson<SessionInfoResponse>('/api/auth/session');
+      if (live.ok && live.data.authenticated && live.data.csrfToken) {
+        csrfToken = live.data.csrfToken;
+      } else {
+        setSessionInfo(live.ok ? live.data : null);
+        setLoading(false);
+        return;
+      }
+    }
     await apiJson('/api/auth/logout', {
       method: 'POST',
-      csrfToken: sessionInfo.csrfToken,
+      csrfToken,
     });
     await loadSession();
   };
@@ -91,7 +117,7 @@ export function StudioShell({
         >
           <span className="sr-only">{t('common.loading')}</span>
           <div className="flex min-h-0 flex-1 overflow-hidden">
-            <aside className="hidden shrink-0 flex-col gap-3 bg-sidebar p-2 lg:flex lg:w-[var(--ws-left-w,264px)]">
+            <aside className="veronica-vt-sidebar hidden shrink-0 flex-col gap-3 bg-sidebar p-2 lg:flex lg:w-[var(--ws-left-w,264px)]">
               <div className="flex h-9 items-center gap-2.5 px-2">
                 <div className="size-7 animate-pulse rounded-lg bg-sidebar-accent/70" />
                 <div className="h-3.5 w-24 animate-pulse rounded bg-sidebar-accent/70" />
@@ -315,7 +341,13 @@ export function StudioShell({
                     );
                     if (item.external || isCrossSpaHref(resolvedHref, currentApp)) {
                       return (
-                        <a key={item.id} href={resolvedHref} className={linkClass}>
+                        <a
+                          key={item.id}
+                          href={resolvedHref}
+                          className={linkClass}
+                          onPointerEnter={!active ? () => void prefetchSpaPlane(resolvedHref) : undefined}
+                          onFocus={!active ? () => void prefetchSpaPlane(resolvedHref) : undefined}
+                        >
                           <Icon className="size-3.5" />
                           <span>{navLabel(item)}</span>
                         </a>

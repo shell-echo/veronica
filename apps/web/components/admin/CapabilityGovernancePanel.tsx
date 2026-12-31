@@ -475,19 +475,19 @@ export function PlatformEntitlementsPanel({
                           profileId={prof.alias || prof.canonical_ref}
                           className="size-3.5 shrink-0"
                         />
-                        <span className="truncate font-medium">{disp.label}</span>
-                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                        <div className="min-w-0 flex-1 leading-tight">
+                          <div className="truncate font-medium text-foreground">{disp.label}</div>
                           {disp.secondaryId && (
-                            <span className="font-mono text-[10px] text-muted-foreground">
+                            <div className="truncate font-mono text-[10px] text-muted-foreground">
                               {disp.secondaryId}
-                            </span>
+                            </div>
                           )}
-                          {!prof.default_enabled && (
-                            <Badge variant="outline" className="text-[9px]">
-                              exp
-                            </Badge>
-                          )}
-                        </span>
+                        </div>
+                        {!prof.default_enabled && (
+                          <Badge variant="outline" className="ml-auto shrink-0 text-[9px]">
+                            exp
+                          </Badge>
+                        )}
                       </label>
                     );
                   })}
@@ -605,12 +605,14 @@ export function PlatformEntitlementsPanel({
                             checked={allowedModules.includes(mid)}
                             onChange={() => setAllowedModules((prev) => toggleInList(prev, mid))}
                           />
-                          <span className="truncate font-medium">{disp.label}</span>
-                          {disp.secondaryId && (
-                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
-                              {disp.secondaryId}
-                            </span>
-                          )}
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="truncate font-medium text-foreground">{disp.label}</div>
+                            {disp.secondaryId && (
+                              <div className="truncate font-mono text-[10px] text-muted-foreground">
+                                {disp.secondaryId}
+                              </div>
+                            )}
+                          </div>
                         </label>
                       );
                     })}
@@ -652,12 +654,14 @@ export function PlatformEntitlementsPanel({
                             checked={allowedSkillPackages.includes(pkg)}
                             onChange={() => setAllowedSkillPackages((prev) => toggleInList(prev, pkg))}
                           />
-                          <span className="truncate font-medium">{disp.label}</span>
-                          {disp.secondaryId && (
-                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
-                              {disp.secondaryId}
-                            </span>
-                          )}
+                          <div className="min-w-0 flex-1 leading-tight">
+                            <div className="truncate font-medium text-foreground">{disp.label}</div>
+                            {disp.secondaryId && (
+                              <div className="truncate font-mono text-[10px] text-muted-foreground">
+                                {disp.secondaryId}
+                              </div>
+                            )}
+                          </div>
                         </label>
                       );
                     })}

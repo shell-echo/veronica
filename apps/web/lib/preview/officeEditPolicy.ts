@@ -1,4 +1,8 @@
-import type { PreviewDescriptor } from './contract';
+import {
+  OFFICE_FORMATS,
+  WRITABLE_OFFICE_FORMATS,
+  type PreviewDescriptor,
+} from './contract.ts';
 
 export type UnifiedOfficeEditBackend = 'office_engine' | 'native_ooxml' | 'none';
 
@@ -12,8 +16,8 @@ export type DocxParagraphVariant = 'title' | 'h1' | 'h2' | 'h3' | 'list' | 'quot
 
 export type SpreadsheetNavDirection = 'up' | 'down' | 'left' | 'right' | 'tab' | 'shift-tab' | 'enter';
 
-const OFFICE_FORMATS = new Set(['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods']);
-const WRITABLE_OFFICE_FORMATS = new Set(['docx', 'pptx', 'xlsx']);
+const OFFICE_FORMAT_SET = new Set<string>(OFFICE_FORMATS);
+const WRITABLE_OFFICE_FORMAT_SET = new Set<string>(WRITABLE_OFFICE_FORMATS);
 
 /**
  * Resolves the single unified editing backend for an Office suite document.
@@ -36,7 +40,7 @@ export function resolveUnifiedOfficeEditBackend(
     return 'none';
   }
   const fmt = descriptor.representation.format;
-  if (!OFFICE_FORMATS.has(fmt)) {
+  if (!OFFICE_FORMAT_SET.has(fmt)) {
     return 'none';
   }
 
@@ -89,7 +93,7 @@ export function resolveProfessionalOfficeEditAction(
     return 'readonly';
   }
   const fmt = descriptor.representation.format;
-  if (!OFFICE_FORMATS.has(fmt) || !WRITABLE_OFFICE_FORMATS.has(fmt)) {
+  if (!OFFICE_FORMAT_SET.has(fmt) || !WRITABLE_OFFICE_FORMAT_SET.has(fmt)) {
     return 'readonly';
   }
 
@@ -130,7 +134,7 @@ export function shouldAutoOpenOfficeEngine(
   descriptor: Pick<PreviewDescriptor, 'source' | 'representation' | 'office_session_url'>,
 ): boolean {
   if (descriptor.source.kind === 'share_snapshot') return false;
-  if (!OFFICE_FORMATS.has(descriptor.representation.format)) return false;
+  if (!OFFICE_FORMAT_SET.has(descriptor.representation.format)) return false;
   return Boolean(descriptor.office_session_url);
 }
 

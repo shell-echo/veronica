@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  CircleHelp,
   PlugZap,
   RefreshCw,
   RotateCcw,
@@ -19,6 +20,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   OFFICE_ENGINE_PROVIDERS,
   OFFICE_FALLBACK_POLICIES,
@@ -49,6 +56,31 @@ const EDITABLE_FORMATS = new Set<PreviewFormat>([
 ]);
 
 const WRITABLE_OFFICE_FORMAT_SET = new Set<PreviewFormat>(WRITABLE_OFFICE_FORMATS);
+
+type ReadonlyPreviewFormat = 'image' | 'pdf' | 'video' | 'audio' | 'binary';
+
+const READONLY_FORMAT_REASONS: Record<ReadonlyPreviewFormat, { zh: string; en: string }> = {
+  image: {
+    zh: '位图图片暂未内置像素级编辑器；支持高清缩放预览、加密批注与受控下载。',
+    en: 'Raster images have no built-in pixel editor; supports zoom preview, encrypted annotations, and governed download.',
+  },
+  pdf: {
+    zh: 'PDF 为固定版式文档，暂不支持直接改写原 PDF 文件流；支持隔离分页预览、加密批注与受控下载。',
+    en: 'PDF is a fixed-layout format and cannot be rewritten in place; supports isolated page preview, encrypted annotations, and governed download.',
+  },
+  video: {
+    zh: '视频文件暂未内置在线剪辑器；支持分段流式播放与受控下载。',
+    en: 'Video files have no built-in online editor; supports range streaming playback and governed download.',
+  },
+  audio: {
+    zh: '音频文件暂未内置在线剪辑器；支持分段流式播放与受控下载。',
+    en: 'Audio files have no built-in online editor; supports range streaming playback and governed download.',
+  },
+  binary: {
+    zh: '通用二进制文件结构不透明，无法安全进行在线文本或文档编辑；支持受控下载。',
+    en: 'Opaque binary files have no editable text or document structure; governed download only.',
+  },
+};
 
 const DEFAULT_OFFICE_ENGINE: OfficeEngineConfigData = {
   provider: 'minimal_local',
@@ -902,8 +934,8 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
                     </div>
                     <div className="text-[10px] text-muted-foreground">
                       {zh
-                        ? '用于 Collabora / ONLYOFFICE 会话编辑（受 WOPI Lock + CAS 保护）；内置原生 DOCX/PPTX/XLSX 编辑由下方格式表独立控制'
-                        : 'Enables Collabora / ONLYOFFICE edit sessions (WOPI Lock + CAS); native DOCX/PPTX/XLSX editing is controlled per format below'}
+                        ? '用于 Collabora / ONLYOFFICE 对 DOCX/PPTX/XLSX/ODT/ODP/ODS 的在线会话编辑（受 WOPI Lock + CAS 保护）；内置原生本地结构化编辑适用于 DOCX/PPTX/XLSX，并由下方格式表独立控制'
+                        : 'Enables Collabora / ONLYOFFICE online edit sessions for DOCX/PPTX/XLSX/ODT/ODP/ODS (WOPI Lock + CAS); native local structured editing applies to DOCX/PPTX/XLSX and is controlled per format below'}
                     </div>
                   </div>
                   <Switch
@@ -930,60 +962,98 @@ export function PreviewPolicyCard({ csrf, canManage }: { csrf: string; canManage
             </div>
 
             {/* Per-Format Matrix */}
-            <div className="overflow-x-auto rounded-xl border">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b bg-muted/40 text-[11px] text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 font-medium">{zh ? '格式' : 'Format'}</th>
-                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许预览' : 'Preview'}</th>
-                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许在线编辑' : 'Online Edit'}</th>
-                    <th className="px-3 py-2 text-center font-medium">{zh ? '允许下载' : 'Download'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {PREVIEW_FORMATS.map((fmt) => {
-                    const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
-                    const isWritableOfficeFmt = WRITABLE_OFFICE_FORMAT_SET.has(fmt);
-                    const supportsEdit = EDITABLE_FORMATS.has(fmt) || isWritableOfficeFmt;
-                    return (
-                      <tr key={fmt} className="hover:bg-muted/25">
-                        <td className="px-3 py-1.5 font-mono text-[11px] font-medium uppercase">
-                          <div className="flex items-center gap-2">
-                            <FileTypeIcon format={fmt} className="size-4 shrink-0" />
-                            <span>{fmt}</span>
-                          </div>
-                        </td>
-                        <td className="px-3 py-1.5 text-center">
-                          <Switch
-                            disabled={!effectiveCanManage}
-                            checked={rule.allow_preview}
-                            onCheckedChange={(v) => updateFormatRule(fmt, 'allow_preview', Boolean(v))}
-                          />
-                        </td>
-                        <td className="px-3 py-1.5 text-center">
-                          {supportsEdit ? (
+            <TooltipProvider delayDuration={150}>
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b bg-muted/40 text-[11px] text-muted-foreground">
+                    <tr>
+                      <th className="px-3 py-2 font-medium">{zh ? '格式' : 'Format'}</th>
+                      <th className="px-3 py-2 text-center font-medium">{zh ? '允许预览' : 'Preview'}</th>
+                      <th className="px-3 py-2 text-center font-medium">{zh ? '允许在线编辑' : 'Online Edit'}</th>
+                      <th className="px-3 py-2 text-center font-medium">{zh ? '允许下载' : 'Download'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {PREVIEW_FORMATS.map((fmt) => {
+                      const rule = draft.formats[fmt] ?? { allow_preview: true, allow_edit: false, allow_download: true };
+                      const isWritableOfficeFmt = WRITABLE_OFFICE_FORMAT_SET.has(fmt);
+                      const supportsEdit = EDITABLE_FORMATS.has(fmt) || isWritableOfficeFmt;
+                      const readonlyReasonEntry =
+                        fmt in READONLY_FORMAT_REASONS
+                          ? READONLY_FORMAT_REASONS[fmt as ReadonlyPreviewFormat]
+                          : null;
+                      const readonlyReason = readonlyReasonEntry
+                        ? zh
+                          ? readonlyReasonEntry.zh
+                          : readonlyReasonEntry.en
+                        : zh
+                          ? '该格式暂不支持在线编辑。'
+                          : 'Online editing is not supported for this format.';
+                      return (
+                        <tr key={fmt} className="hover:bg-muted/25">
+                          <td className="px-3 py-1.5 font-mono text-[11px] font-medium uppercase">
+                            <div className="flex items-center gap-2">
+                              <FileTypeIcon format={fmt} className="size-4 shrink-0" />
+                              <span>{fmt}</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-1.5 text-center">
                             <Switch
                               disabled={!effectiveCanManage}
-                              checked={rule.allow_edit}
-                              onCheckedChange={(v) => updateFormatRule(fmt, 'allow_edit', Boolean(v))}
+                              checked={rule.allow_preview}
+                              onCheckedChange={(v) => updateFormatRule(fmt, 'allow_preview', Boolean(v))}
                             />
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">{zh ? '只读' : 'Read-only'}</span>
-                          )}
-                        </td>
-                        <td className="px-3 py-1.5 text-center">
-                          <Switch
-                            disabled={!effectiveCanManage}
-                            checked={rule.allow_download}
-                            onCheckedChange={(v) => updateFormatRule(fmt, 'allow_download', Boolean(v))}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </td>
+                          <td className="px-3 py-1.5 text-center">
+                            {supportsEdit ? (
+                              <Switch
+                                disabled={!effectiveCanManage}
+                                checked={rule.allow_edit}
+                                onCheckedChange={(v) => updateFormatRule(fmt, 'allow_edit', Boolean(v))}
+                              />
+                            ) : (
+                              <span className="inline-flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
+                                <span>{zh ? '只读' : 'Read-only'}</span>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <button
+                                      type="button"
+                                      data-testid={`readonly-reason-${fmt}`}
+                                      aria-label={
+                                        zh
+                                          ? `${fmt.toUpperCase()} 只读原因说明：${readonlyReason}`
+                                          : `${fmt.toUpperCase()} read-only explanation: ${readonlyReason}`
+                                      }
+                                      className="inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                                    >
+                                      <CircleHelp className="size-3.5" aria-hidden="true" />
+                                    </button>
+                                  </TooltipTrigger>
+                                  <TooltipContent
+                                    side="top"
+                                    sideOffset={6}
+                                    className="max-w-xs text-left leading-relaxed"
+                                  >
+                                    {readonlyReason}
+                                  </TooltipContent>
+                                </Tooltip>
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-3 py-1.5 text-center">
+                            <Switch
+                              disabled={!effectiveCanManage}
+                              checked={rule.allow_download}
+                              onCheckedChange={(v) => updateFormatRule(fmt, 'allow_download', Boolean(v))}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </TooltipProvider>
 
             {effectiveCanManage && (
               <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">

@@ -63,7 +63,7 @@ export const EDIT_MODES = [
 export type EditMode = (typeof EDIT_MODES)[number];
 
 export const OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'] as const;
-export const WRITABLE_OFFICE_FORMATS = ['docx', 'pptx', 'xlsx'] as const;
+export const WRITABLE_OFFICE_FORMATS = ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'] as const;
 export type OfficeFormat = (typeof OFFICE_FORMATS)[number];
 
 export const OFFICE_ENGINE_PROVIDERS = [

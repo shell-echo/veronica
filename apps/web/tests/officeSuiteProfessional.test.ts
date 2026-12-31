@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  OFFICE_FORMATS,
+  PREVIEW_FORMATS,
+  WRITABLE_OFFICE_FORMATS,
+} from '../lib/preview/contract.ts';
+import {
   resolveProfessionalOfficeEditAction,
+  resolveUnifiedOfficeEditBackend,
   shouldAutoOpenOfficeEngine,
 } from '../lib/preview/officeEditPolicy.ts';
 import {
@@ -330,5 +336,189 @@ test('officeSessionState gates all edit exits and stale working-copy completions
       currentSessionId: 'sess_2',
     }),
     false,
+  );
+});
+
+test('WRITABLE_OFFICE_FORMATS includes all 6 Office formats (OOXML + ODF) and officeEditPolicy enables ODF office_session editing', () => {
+  assert.deepEqual([...WRITABLE_OFFICE_FORMATS], ['docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods']);
+  assert.deepEqual([...WRITABLE_OFFICE_FORMATS], [...OFFICE_FORMATS]);
+
+  // Single source of truth: officeEditPolicy imports WRITABLE_OFFICE_FORMATS from contract.ts
+  const policySrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'lib/preview/officeEditPolicy.ts'),
+    'utf8',
+  );
+  assert.match(policySrc, /WRITABLE_OFFICE_FORMATS[\s\S]{0,80}from\s+['"]\.\/contract\.ts['"]/);
+  assert.doesNotMatch(policySrc, /new Set\(\['docx',\s*'pptx',\s*'xlsx'\]\)/);
+
+  for (const odf of ['odt', 'odp', 'ods'] as const) {
+    // 1. Mutable sandbox ODF + configured Collabora/ONLYOFFICE -> direct office_engine editing
+    const mutableOdf = makeOfficeDesc({
+      source: { kind: 'sandbox_file', session_id: 's1', path: `/mnt/user-data/workspace/demo.${odf}` },
+      representation: { format: odf },
+      office_patch: null,
+    });
+    assert.equal(
+      resolveProfessionalOfficeEditAction(mutableOdf, { hasSessionId: true }),
+      'office_engine',
+      `${odf} mutable sandbox file with office_session must resolve to office_engine`,
+    );
+    assert.equal(
+      resolveUnifiedOfficeEditBackend(mutableOdf),
+      'office_engine',
+      `${odf} unified edit backend must resolve to office_engine when office_session is permitted`,
+    );
+    assert.equal(shouldAutoOpenOfficeEngine(mutableOdf), true);
+
+    // 2. Immutable delivery_revision ODF + Office engine + active session -> copy to workspace & edit
+    const deliveryOdf = makeOfficeDesc({
+      source: { kind: 'delivery_revision', session_id: 's1', revision_id: 'rev_1' },
+      representation: { format: odf },
+      allowed_actions: {
+        render: true,
+        download: true,
+        edit_in_place: false,
+        save_as_new_revision: true,
+        save_as_copy: false,
+        present: odf === 'odp',
+        convert: false,
+      },
+      edit_capability: {
+        edit_mode: 'none',
+        save_modes: ['save_as_new_revision'],
+        max_edit_bytes: 50_000_000,
+      },
+      office_patch: null,
+    });
+    assert.equal(
+      resolveProfessionalOfficeEditAction(deliveryOdf, { hasSessionId: true }),
+      'copy_to_workspace_and_edit',
+    );
+    assert.equal(
+      resolveProfessionalOfficeEditAction(deliveryOdf, { hasSessionId: false }),
+      'readonly',
+    );
+
+    // 3. ODF with write intent but no Office engine running -> engine_unavailable (and native_ooxml stays disabled)
+    const noEngineOdf = makeOfficeDesc({
+      source: { kind: 'sandbox_file', session_id: 's1', path: `/mnt/user-data/workspace/demo.${odf}` },
+      representation: { format: odf },
+      office_session_url: null,
+      office_engine_provider: 'minimal_local',
+      edit_capability: { edit_mode: 'none', save_modes: [], max_edit_bytes: 0 },
+    });
+    assert.equal(
+      resolveProfessionalOfficeEditAction(noEngineOdf, { hasSessionId: true }),
+      'engine_unavailable',
+    );
+    assert.equal(
+      resolveUnifiedOfficeEditBackend(noEngineOdf),
+      'none',
+      `${odf} must NOT fall back to native_ooxml structured patch`,
+    );
+
+    // 4. Shared snapshot ODF -> strictly readonly
+    const sharedOdf = makeOfficeDesc({
+      source: { kind: 'share_snapshot', share_id: 'shr_1', item_id: 'it_1' },
+      representation: { format: odf },
+      office_patch: null,
+    });
+    assert.equal(resolveProfessionalOfficeEditAction(sharedOdf, { hasSessionId: true }), 'readonly');
+    assert.equal(resolveUnifiedOfficeEditBackend(sharedOdf), 'none');
+    assert.equal(shouldAutoOpenOfficeEngine(sharedOdf), false);
+  }
+});
+
+test('PreviewPolicyCard renders CircleHelp Radix Tooltip with bilingual reasons for all 5 read-only formats and zero internal jargon', () => {
+  const cardSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'components/admin/PreviewPolicyCard.tsx'),
+    'utf8',
+  );
+
+  // Verify exact partition: 15 editable formats + 5 read-only formats = 20 total PREVIEW_FORMATS
+  const editableTextFormats = new Set([
+    'code',
+    'text',
+    'markdown',
+    'html',
+    'svg',
+    'json',
+    'yaml',
+    'csv',
+    'tsv',
+  ]);
+  const writableOfficeSet = new Set<string>(WRITABLE_OFFICE_FORMATS);
+  const readonlyFormats = PREVIEW_FORMATS.filter(
+    (fmt) => !editableTextFormats.has(fmt) && !writableOfficeSet.has(fmt),
+  );
+  const expectedReadonlyFormats = ['image', 'pdf', 'video', 'audio', 'binary'] as const;
+  assert.deepEqual(readonlyFormats, [...expectedReadonlyFormats]);
+  assert.equal(PREVIEW_FORMATS.length - readonlyFormats.length, 15);
+
+  // Radix Tooltip + CircleHelp wiring (Portal-rendered, single TooltipProvider around format table)
+  assert.match(cardSrc, /import[\s\S]{0,160}\bCircleHelp\b[\s\S]{0,160}from\s+['"]lucide-react['"]/);
+  assert.match(
+    cardSrc,
+    /import[\s\S]{0,160}\bTooltip\b[\s\S]{0,160}\bTooltipContent\b[\s\S]{0,160}\bTooltipProvider\b[\s\S]{0,160}\bTooltipTrigger\b[\s\S]{0,160}from\s+['"]@\/components\/ui\/tooltip['"]/,
+  );
+  assert.match(cardSrc, /<TooltipProvider\s+delayDuration=\{150\}>/);
+  assert.match(cardSrc, /data-testid=\{`readonly-reason-\$\{fmt\}`\}/);
+  assert.match(cardSrc, /aria-label=\{/);
+  assert.match(cardSrc, /<CircleHelp\s+className="size-3\.5"/);
+  assert.match(cardSrc, /<TooltipContent[^>]*max-w-xs text-left leading-relaxed/);
+  const tooltipSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'components/ui/tooltip.tsx'),
+    'utf8',
+  );
+  assert.match(tooltipSrc, /TooltipPrimitive\.Portal/);
+
+  // Hint copy reflects 6 Office formats for Collabora/ONLYOFFICE and OOXML for native local editing
+  assert.match(cardSrc, /DOCX\/PPTX\/XLSX\/ODT\/ODP\/ODS/);
+  assert.match(cardSrc, /DOCX\/PPTX\/XLSX/);
+
+  // Dedicated bilingual explanations for all 5 genuinely non-editable formats
+  const expectedSnippets: Record<(typeof expectedReadonlyFormats)[number], { zh: string; en: string }> = {
+    image: {
+      zh: '位图图片暂未内置像素级编辑器；支持高清缩放预览、加密批注与受控下载。',
+      en: 'Raster images have no built-in pixel editor; supports zoom preview, encrypted annotations, and governed download.',
+    },
+    pdf: {
+      zh: 'PDF 为固定版式文档，暂不支持直接改写原 PDF 文件流；支持隔离分页预览、加密批注与受控下载。',
+      en: 'PDF is a fixed-layout format and cannot be rewritten in place; supports isolated page preview, encrypted annotations, and governed download.',
+    },
+    video: {
+      zh: '视频文件暂未内置在线剪辑器；支持分段流式播放与受控下载。',
+      en: 'Video files have no built-in online editor; supports range streaming playback and governed download.',
+    },
+    audio: {
+      zh: '音频文件暂未内置在线剪辑器；支持分段流式播放与受控下载。',
+      en: 'Audio files have no built-in online editor; supports range streaming playback and governed download.',
+    },
+    binary: {
+      zh: '通用二进制文件结构不透明，无法安全进行在线文本或文档编辑；支持受控下载。',
+      en: 'Opaque binary files have no editable text or document structure; governed download only.',
+    },
+  };
+  for (const fmt of expectedReadonlyFormats) {
+    assert.ok(
+      cardSrc.includes(expectedSnippets[fmt].zh),
+      `PreviewPolicyCard must include zh read-only explanation for ${fmt}`,
+    );
+    assert.ok(
+      cardSrc.includes(expectedSnippets[fmt].en),
+      `PreviewPolicyCard must include en read-only explanation for ${fmt}`,
+    );
+  }
+
+  // Zero broad transition-all and zero internal blueprint/boundary jargon in PreviewPolicyCard
+  assert.equal(cardSrc.includes('transition-all'), false, 'PreviewPolicyCard must not use transition-all');
+  const strippedCard = cardSrc
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+  assert.doesNotMatch(
+    strippedCard,
+    /\b(?:BP0[1-9](?:R\d+)?|B0[78]|Boundary-4|CT\d{2,3}|CAP-\d{2})\b/i,
+    'PreviewPolicyCard user-visible copy must contain zero internal jargon',
   );
 });

@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
 import type { TenantSkillInvocationPayload } from '@/lib/capabilities/runtimeCatalog';

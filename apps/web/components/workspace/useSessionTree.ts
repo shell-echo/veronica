@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useState } from 'react';
 import { apiJson } from '@/lib/studioApi';
 import { toast } from '@/lib/toast';

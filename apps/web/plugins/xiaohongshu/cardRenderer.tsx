@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Deterministic 3:4 Xiaohongshu slide card renderer:
  *  - React live preview component (`XiaohongshuCardLiveView`) covering all 7 card types

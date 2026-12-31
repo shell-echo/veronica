@@ -1,5 +1,3 @@
-'use client';
-
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Expand, Eye, Image as ImageIcon, Maximize2, Minimize2, PanelRight, X } from 'lucide-react';

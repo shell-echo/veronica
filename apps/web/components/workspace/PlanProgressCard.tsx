@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { TraceCollapsible, TraceCollapsibleTrigger, TraceCollapsibleContent } from '@/components/ui/trace';
 import {

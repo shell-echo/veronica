@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiJson } from '@/lib/studioApi';
 import { HITL_APPROVED_HEADER } from '@/studio.policy';

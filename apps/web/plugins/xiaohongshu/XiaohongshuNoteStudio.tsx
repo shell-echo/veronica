@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Authentic Xiaohongshu Interactive Note Live Studio (`XiaohongshuNoteStudio`).
  *

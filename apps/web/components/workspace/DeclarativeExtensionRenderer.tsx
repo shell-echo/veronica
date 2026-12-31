@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Info, ListChecks } from 'lucide-react';
 import { resolveLocalizedText, type StudioLocale } from '@/plugins/registry';

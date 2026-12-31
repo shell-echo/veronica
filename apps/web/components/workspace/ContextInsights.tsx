@@ -1,5 +1,3 @@
-'use client';
-
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { formatTokenCount, usageDisplay, type Insight, type LiveUsage, type Usage } from '@/lib/workspace/contextInsights';

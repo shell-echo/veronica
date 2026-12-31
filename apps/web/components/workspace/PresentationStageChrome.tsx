@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Reusable domain-neutral presentation stage chrome (CAP-05).
  *

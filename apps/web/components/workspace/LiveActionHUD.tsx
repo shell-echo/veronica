@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { AlertTriangle, CheckCircle2, Globe, Loader2, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';

@@ -1,5 +1,3 @@
-'use client';
-
 import { Diagram, InlineImage, MathText } from './RichContent';
 import type { Delivery } from '@/lib/workspace/artifacts';
 import type { Source } from '@/lib/workspace/sources';

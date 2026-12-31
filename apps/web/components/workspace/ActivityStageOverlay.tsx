@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowDown,

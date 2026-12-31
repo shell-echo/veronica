@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useMemo } from 'react';
 import { CompilerOnlyScriptlessFrame } from '@/components/workspace/CompilerOnlyScriptlessFrame';
 import { createCompiledScriptlessFragment } from '@/lib/workspace/compilerOutputGuard';

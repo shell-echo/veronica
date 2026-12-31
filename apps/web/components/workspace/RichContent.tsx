@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useState } from 'react';
 import { safeAbort } from '@/lib/studioApi';
 import katex from 'katex';

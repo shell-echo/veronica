@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronDown, Link2, RotateCcw } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/I18nProvider';

@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { AlertCircle, AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import {

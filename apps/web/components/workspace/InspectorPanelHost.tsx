@@ -1,5 +1,3 @@
-'use client';
-
 import React from 'react';
 import { Wrench } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';

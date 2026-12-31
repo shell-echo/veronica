@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * Domain-neutral Local QR & Mobile Handoff Modal (CAP-05 / CAP-14).
  *

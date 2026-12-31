@@ -1,5 +1,3 @@
-'use client';
-
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Clock, Copy, Download, Image as ImageIcon, Loader2, ShieldAlert } from 'lucide-react';
 

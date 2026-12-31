@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useMemo } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import {

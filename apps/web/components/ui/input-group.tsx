@@ -1,6 +1,4 @@
 // Adapted from shadcn/ui (MIT). See shadcn-license.txt.
-"use client"
-
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"

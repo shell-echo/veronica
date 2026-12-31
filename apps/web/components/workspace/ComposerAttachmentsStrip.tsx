@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useState } from 'react';
 import { AlertCircle, CheckCircle2, Loader2, X } from 'lucide-react';
 import { FileTypeIcon } from '@/components/preview/FileTypeIcon';

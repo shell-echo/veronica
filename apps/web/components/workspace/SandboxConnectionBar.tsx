@@ -1,5 +1,3 @@
-'use client';
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Cpu, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
 import { apiJson, safeAbort } from '@/lib/studioApi';

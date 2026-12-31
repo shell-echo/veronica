@@ -5,11 +5,15 @@ from __future__ import annotations
 from dataclasses import fields as dataclass_fields
 from html.parser import HTMLParser
 import importlib.util
+import io
 import json
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import unittest
+import zipfile
 
 from veronica.adapters.rbac_boundary import ALL_PLATFORM_PERMISSIONS, ALL_RBAC_PERMISSIONS
 from veronica.artifact_bundle import (
@@ -745,6 +749,14 @@ def _validate_ts_exports(ts_sources_by_rel: dict[str, str]) -> list[str]:
     """Verify real (comment-stripped) TypeScript export declarations for documented SDK symbols."""
     checks: tuple[tuple[str, str], ...] = (
         ('apps/web/lib/workspace/structuredDocumentReducer.ts', r'(?m)^\s*export\s+function\s+reduceStructuredDocumentSnapshots\b'),
+        ('apps/web/lib/workspace/structuredDocumentReducer.ts', r'(?m)^\s*export\s+function\s+computeStructuredDocumentScopeKey\b'),
+        ('apps/web/lib/workspace/followups.ts', r'(?m)^\s*export\s+function\s+extractFollowUpsFromContent\b'),
+        ('apps/web/lib/workspace/followups.ts', r'(?m)^\s*export\s+function\s+stripFollowUpFences\b'),
+        ('apps/web/lib/workspace/svgTextLayout.ts', r'(?m)^\s*export\s+function\s+layoutSvgText\b'),
+        ('apps/web/lib/workspace/liveJsonlView.ts', r'(?m)^\s*export\s+function\s+projectActiveJsonlSource\b'),
+        ('apps/web/lib/workspace/staticSvgPolicy.ts', r'(?m)^\s*export\s+function\s+prepareSafeSvgForRasterization\b'),
+        ('apps/web/lib/workspace/storeZip.ts', r'(?m)^\s*export\s+function\s+buildStoreZipBytes\b'),
+        ('apps/web/lib/workspace/asyncExportGuard.ts', r'(?m)^\s*export\s+class\s+AsyncExportGenerationController\b'),
         ('apps/web/lib/workspace/compilerOutputGuard.ts', r'(?m)^\s*export\s+function\s+verifyCompiledFragmentInBrowserDom\b'),
         ('apps/web/lib/workspace/compilerOutputGuard.ts', r'(?m)^\s*export\s+const\s+CONSERVATIVE_SCRIPTLESS_POLICY\b'),
         ('apps/web/lib/workspace/studioPluginHost.ts', r'(?m)^\s*export\s+interface\s+StudioPluginHost\b'),
@@ -759,6 +771,8 @@ def _validate_ts_exports(ts_sources_by_rel: dict[str, str]) -> list[str]:
         ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+encodeQrMatrix\b'),
         ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+renderQrSvgString\b'),
         ('apps/web/lib/workspace/qrSvg.ts', r'(?m)^\s*export\s+function\s+isPrivateOrLocalHandoffHost\b'),
+        ('apps/web/components/workspace/LiveCodeStreamPane.tsx', r'(?m)^\s*export\s+function\s+LiveCodeStreamPane\b'),
+        ('apps/web/components/workspace/LiveStudioSplitPane.tsx', r'(?m)^\s*export\s+function\s+LiveStudioSplitPane\b'),
         ('apps/web/components/workspace/PresentationStageChrome.tsx', r'(?m)^\s*export\s+function\s+PresentationStageChrome\b'),
         ('apps/web/components/workspace/LocalQrHandoffModal.tsx', r'(?m)^\s*export\s+function\s+LocalQrHandoffModal\b'),
         ('apps/web/components/ui/stability.tsx', r'(?m)^\s*export\s+const\s+ScrollViewport\b'),
@@ -1056,9 +1070,17 @@ class TestPlatformFoundationSync(unittest.TestCase):
         # 4. Comment-stripped real TypeScript export verification
         ts_rels = (
             'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/followups.ts',
+            'apps/web/lib/workspace/svgTextLayout.ts',
+            'apps/web/lib/workspace/liveJsonlView.ts',
+            'apps/web/lib/workspace/staticSvgPolicy.ts',
+            'apps/web/lib/workspace/storeZip.ts',
+            'apps/web/lib/workspace/asyncExportGuard.ts',
             'apps/web/lib/workspace/compilerOutputGuard.ts',
             'apps/web/lib/workspace/studioPluginHost.ts',
             'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/LiveCodeStreamPane.tsx',
+            'apps/web/components/workspace/LiveStudioSplitPane.tsx',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
             'apps/web/components/ui/stability.tsx',
@@ -1182,9 +1204,17 @@ class TestPlatformFoundationSync(unittest.TestCase):
         # Commented-out TS export must fail
         ts_rels = (
             'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/followups.ts',
+            'apps/web/lib/workspace/svgTextLayout.ts',
+            'apps/web/lib/workspace/liveJsonlView.ts',
+            'apps/web/lib/workspace/staticSvgPolicy.ts',
+            'apps/web/lib/workspace/storeZip.ts',
+            'apps/web/lib/workspace/asyncExportGuard.ts',
             'apps/web/lib/workspace/compilerOutputGuard.ts',
             'apps/web/lib/workspace/studioPluginHost.ts',
             'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/LiveCodeStreamPane.tsx',
+            'apps/web/components/workspace/LiveStudioSplitPane.tsx',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
             'apps/web/components/ui/stability.tsx',
@@ -1250,8 +1280,19 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx',
             'apps/web/lib/workspace/structuredStream.ts',
             'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/followups.ts',
+            'apps/web/lib/workspace/svgTextLayout.ts',
+            'apps/web/lib/workspace/liveJsonlView.ts',
+            'apps/web/lib/workspace/staticSvgPolicy.ts',
+            'apps/web/lib/workspace/storeZip.ts',
+            'apps/web/lib/workspace/asyncExportGuard.ts',
+            'apps/web/lib/workspace/svgRasterize.browser.ts',
             'apps/web/lib/workspace/studioPluginHost.ts',
             'apps/web/lib/workspace/qrSvg.ts',
+            'apps/web/components/workspace/LiveCanvasShell.tsx',
+            'apps/web/components/workspace/LiveCodeStreamPane.tsx',
+            'apps/web/components/workspace/LiveStudioSplitPane.tsx',
+            'apps/web/components/workspace/useStudioTransientState.ts',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
             'apps/web/sdk/index.ts',
@@ -1282,6 +1323,14 @@ class TestPlatformFoundationSync(unittest.TestCase):
         required_sdk_symbols = (
             'skill.template.deck',
             'reduceStructuredDocumentSnapshots',
+            'computeStructuredDocumentScopeKey',
+            'extractFollowUpsFromContent',
+            'stripFollowUpFences',
+            'layoutSvgText',
+            'prepareSafeSvgForRasterization',
+            'buildStoreZipBytes',
+            'LiveCodeStreamPane',
+            'LiveStudioSplitPane',
             'prefillComposer',
             'openInspectorTab',
             'selectArtifact',
@@ -1679,6 +1728,85 @@ class TestPlatformFoundationSync(unittest.TestCase):
             self.assertNotIn('NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN', compose_text, msg=f'Stale build-time Next env in {compose_rel}')
             self.assertIn('VERONICA_ISOLATED_PREVIEW_ORIGIN', compose_text, msg=f'Missing runtime preview origin env in {compose_rel}')
             self.assertIn('/healthz', compose_text, msg=f'Missing standalone BFF /healthz healthcheck in {compose_rel}')
+
+    def test_store_zip_cross_language_python_zipfile_roundtrip(self) -> None:
+        """Verify pure-TS Store ZIP archives (CAP-05) unpack cleanly with Python stdlib zipfile."""
+
+        def _parse_node_version(raw: str) -> tuple[int, int] | None:
+            m = re.search(r'v?(\d+)\.(\d+)', raw)
+            if not m:
+                return None
+            return (int(m.group(1)), int(m.group(2)))
+
+        def _resolve_ts_capable_node_cmd() -> list[str] | None:
+            node_bin = shutil.which('node')
+            if node_bin:
+                try:
+                    probe = subprocess.run([node_bin, '--version'], capture_output=True, timeout=10)
+                    if probe.returncode == 0:
+                        ver = _parse_node_version(probe.stdout.decode('utf-8', errors='replace'))
+                        if ver is not None and ver >= (22, 6):
+                            return [node_bin]
+                except OSError:
+                    pass
+            mise_bin = shutil.which('mise')
+            if mise_bin:
+                try:
+                    ls_proc = subprocess.run([mise_bin, 'ls', '--installed', 'node'], capture_output=True, timeout=10)
+                    if ls_proc.returncode == 0:
+                        candidates: list[tuple[tuple[int, int], str]] = []
+                        for line in ls_proc.stdout.decode('utf-8', errors='replace').splitlines():
+                            parts = line.split()
+                            if len(parts) >= 2 and parts[0] == 'node':
+                                ver = _parse_node_version(parts[1])
+                                if ver is not None and ver >= (22, 6):
+                                    candidates.append((ver, parts[1]))
+                        if candidates:
+                            candidates.sort(key=lambda item: item[0])
+                            return [mise_bin, 'exec', f'node@{candidates[-1][1]}', '--', 'node']
+                except OSError:
+                    pass
+            return None
+
+        node_cmd = _resolve_ts_capable_node_cmd()
+        if not node_cmd:
+            self.skipTest('Node >= 22.6 runtime not available in this Python-only test environment')
+
+        script = (
+            "import { buildStoreZipBytes } from './lib/workspace/storeZip.ts';\n"
+            "const png = new Uint8Array([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3,4]);\n"
+            "const sub = png.subarray(2, 10);\n"
+            "const zip = buildStoreZipBytes([\n"
+            "  { filename: '01-cover.png', data: png },\n"
+            "  { filename: '01-COVER.png', data: sub },\n"
+            "  { filename: 'CON .txt', data: 'reserved-space' },\n"
+            "  { filename: 'LPT\\u00b9.tar.png', data: 'reserved-superscript' },\n"
+            "  { filename: '中文-caption.txt', data: '小红书标题\\n\\n正文内容 #干货' },\n"
+            "]);\n"
+            "process.stdout.write(Buffer.from(zip.bytes));\n"
+        )
+        proc = subprocess.run(
+            [*node_cmd, '--input-type=module', '--experimental-strip-types', '-e', script],
+            cwd=str(REPO_ROOT / 'apps' / 'web'),
+            capture_output=True,
+            timeout=30,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            msg=f'Node storeZip generator failed ({proc.returncode}): {proc.stderr.decode("utf-8", errors="replace")}',
+        )
+        zf = zipfile.ZipFile(io.BytesIO(proc.stdout), 'r')
+        self.assertIsNone(zf.testzip(), msg='Python zipfile CRC32/structural integrity check failed')
+        self.assertEqual(
+            zf.namelist(),
+            ['01-cover.png', '01-COVER-2.png', '_CON.txt', '_LPT¹.tar.png', '中文-caption.txt'],
+        )
+        self.assertEqual(zf.read('01-cover.png'), bytes([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3, 4]))
+        self.assertEqual(zf.read('01-COVER-2.png'), bytes([0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2]))
+        self.assertEqual(zf.read('_CON.txt').decode('utf-8'), 'reserved-space')
+        self.assertEqual(zf.read('_LPT¹.tar.png').decode('utf-8'), 'reserved-superscript')
+        self.assertEqual(zf.read('中文-caption.txt').decode('utf-8'), '小红书标题\n\n正文内容 #干货')
 
 
 if __name__ == '__main__':

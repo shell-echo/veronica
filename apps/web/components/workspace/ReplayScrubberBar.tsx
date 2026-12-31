@@ -257,7 +257,7 @@ export function ReplayScrubberBar({
               style={{ left: `${leftPct}%` }}
               title={notch.label}
               className={cn(
-                'pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-150',
+                'pointer-events-none absolute top-1/2 z-10 -translate-x-1/2 -translate-y-1/2 rounded-full transition-[height,width,background-color,opacity] duration-150',
                 active
                   ? 'h-3 w-[2.5px] bg-sky-300 ring-1 ring-zinc-950'
                   : 'h-2.5 w-[2px] bg-zinc-300/80 ring-1 ring-zinc-950/90',

@@ -1,6 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
   Check,
   ChevronDown,
   ChevronUp,
@@ -12,6 +11,7 @@ import {
   Loader2,
   Monitor,
   PencilLine,
+  RefreshCw,
   Smartphone,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,11 @@ import {
   LiveCanvasEmptyState,
   LiveCanvasShell,
 } from '@/components/workspace/LiveCanvasShell';
+import { LiveStudioSplitPane } from '@/components/workspace/LiveStudioSplitPane';
+import {
+  useScopedResetState,
+  useScopedTransientFeedback,
+} from '@/components/workspace/useStudioTransientState';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
@@ -28,7 +33,6 @@ import {
   triggerTextFileDownload,
 } from '@/lib/workspace/htmlCompileUtils';
 import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
-import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 import type { StudioLocale } from '@/plugins/registry';
 import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import {
@@ -59,6 +63,7 @@ import {
   type WeChatViewportMode,
 } from './previewChromeModel';
 import {
+  buildWeChatReconcileCommitPromptResult,
   computeWeChatArticleScopeKey,
   reduceWeChatSnapshots,
 } from './reducer';
@@ -66,7 +71,6 @@ export { computeWeChatArticleScopeKey };
 import { validateWeChatCompilation, validateWeChatExportPayload } from './validator';
 import {
   WeChatBlockEnterMotion,
-  WeChatLiveBudgetStrip,
   WeChatLiveCodePane,
   WeChatMobileArticleFrame,
   WeChatPcArticleFrame,
@@ -78,12 +82,21 @@ type PreviewTabMode = WeChatPreviewTabMode;
 function FlipCardReactView({
   block,
   palette,
+  resetTrigger = '',
 }: {
   block: FlipCardBlock;
   palette: WeChatThemePalette;
+  resetTrigger?: string;
 }) {
   // Matches WeChat SMIL one-way reveal semantics; explicit sibling reset lets authors re-inspect cover
   const [revealed, setRevealed] = useState(false);
+  const prevResetRef = useRef(resetTrigger);
+  useEffect(() => {
+    if (resetTrigger && prevResetRef.current && prevResetRef.current !== resetTrigger) {
+      setRevealed(false);
+    }
+    prevResetRef.current = resetTrigger;
+  }, [resetTrigger]);
   return (
     <div className="my-4">
       {!revealed ? (
@@ -144,12 +157,21 @@ function FlipCardReactView({
 function ExpandDrawerReactView({
   block,
   palette,
+  resetTrigger = '',
 }: {
   block: ExpandDrawerBlock;
   palette: WeChatThemePalette;
+  resetTrigger?: string;
 }) {
   // Matches WeChat SMIL one-way curtain reveal; explicit reset link lets authors re-test folded cover
   const [revealed, setRevealed] = useState(false);
+  const prevResetRef = useRef(resetTrigger);
+  useEffect(() => {
+    if (resetTrigger && prevResetRef.current && prevResetRef.current !== resetTrigger) {
+      setRevealed(false);
+    }
+    prevResetRef.current = resetTrigger;
+  }, [resetTrigger]);
   return (
     <div
       style={{
@@ -208,12 +230,21 @@ function ExpandDrawerReactView({
 function QuizCardReactView({
   block,
   palette,
+  resetTrigger = '',
 }: {
   block: QuizCardBlock;
   palette: WeChatThemePalette;
+  resetTrigger?: string;
 }) {
   // Matches WeChat SMIL independent per-option reveal semantics + immediate explicit explanation
   const [revealedSet, setRevealedSet] = useState<ReadonlySet<number>>(() => new Set());
+  const prevResetRef = useRef(resetTrigger);
+  useEffect(() => {
+    if (resetTrigger && prevResetRef.current && prevResetRef.current !== resetTrigger) {
+      setRevealedSet(new Set());
+    }
+    prevResetRef.current = resetTrigger;
+  }, [resetTrigger]);
   const revealOption = (idx: number) => {
     setRevealedSet((prev) => {
       if (prev.has(idx)) return prev;
@@ -353,21 +384,18 @@ function SvgChartReactView({
   );
 }
 
-function WeChatReactBlock({
+const WeChatReactBlock = React.memo(function WeChatReactBlock({
   block,
   palette,
-  isHighlighted,
   forceStatic,
+  resetTrigger = '',
 }: {
   block: WeChatBlock;
   palette: WeChatThemePalette;
-  isHighlighted: boolean;
   forceStatic: boolean;
+  resetTrigger?: string;
 }) {
-  const wrapClass = cn(
-    'transition-shadow duration-300',
-    isHighlighted && 'rounded-2xl ring-2 ring-emerald-500/45 ring-offset-2 ring-offset-transparent',
-  );
+  const wrapClass = '';
 
   switch (block.type) {
     case 'hero':
@@ -383,7 +411,7 @@ function WeChatReactBlock({
             />
             <span className="flex items-center gap-1.5">
               <span style={{ backgroundColor: palette.heroMuted }} className="size-1.5 rounded-full opacity-50" />
-              <span style={{ backgroundColor: palette.heroAccent }} className="size-2.5 animate-pulse rounded-full" />
+              <span style={{ backgroundColor: palette.heroAccent }} className="size-2.5 rounded-full" />
             </span>
           </div>
           <div className="space-y-2.5 px-5 pt-2 pb-5">
@@ -560,7 +588,7 @@ function WeChatReactBlock({
       }
       return (
         <div className={wrapClass}>
-          <FlipCardReactView block={block} palette={palette} />
+          <FlipCardReactView block={block} palette={palette} resetTrigger={resetTrigger} />
         </div>
       );
 
@@ -596,7 +624,7 @@ function WeChatReactBlock({
       }
       return (
         <div className={wrapClass}>
-          <ExpandDrawerReactView block={block} palette={palette} />
+          <ExpandDrawerReactView block={block} palette={palette} resetTrigger={resetTrigger} />
         </div>
       );
 
@@ -638,7 +666,7 @@ function WeChatReactBlock({
       }
       return (
         <div className={wrapClass}>
-          <QuizCardReactView block={block} palette={palette} />
+          <QuizCardReactView block={block} palette={palette} resetTrigger={resetTrigger} />
         </div>
       );
 
@@ -754,7 +782,65 @@ function WeChatReactBlock({
         </div>
       );
   }
-}
+});
+
+const WeChatArticleBlockItem = React.memo(function WeChatArticleBlockItem({
+  block,
+  palette,
+  animateOnMount,
+  showEditControls,
+  isDegraded,
+  forceStatic,
+  resetTrigger,
+  zh,
+  onPrefillBlockEdit,
+}: {
+  block: WeChatBlock;
+  palette: WeChatThemePalette;
+  animateOnMount: boolean;
+  showEditControls: boolean;
+  isDegraded: boolean;
+  forceStatic: boolean;
+  resetTrigger: string;
+  zh: boolean;
+  onPrefillBlockEdit: (block: WeChatBlock) => void;
+}) {
+  return (
+    <WeChatBlockEnterMotion animateOnMount={animateOnMount}>
+      <div className="group/block">
+        {showEditControls && (
+          <div className="mb-1 flex items-center justify-end gap-1.5 opacity-65 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
+            {isDegraded && (
+              <span style={{ color: palette.inkMuted }} className="text-[10px]">
+                {zh ? '超长已自动无损展开' : 'Auto-expanded (overflow)'}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => onPrefillBlockEdit(block)}
+              title={
+                zh
+                  ? `将块 ${block.id} 的定点改稿提示填入输入框（会替换当前未发送草稿）`
+                  : `Prefill targeted edit prompt for ${block.id} (replaces current composer draft)`
+              }
+              style={{ color: palette.inkMuted, borderColor: palette.border }}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+            >
+              <PencilLine className="size-2.5" />
+              <span>{zh ? `填入改稿提示 · ${block.id}` : `Edit ${block.id}`}</span>
+            </button>
+          </div>
+        )}
+        <WeChatReactBlock
+          block={block}
+          palette={palette}
+          forceStatic={forceStatic}
+          resetTrigger={resetTrigger}
+        />
+      </div>
+    </WeChatBlockEnterMotion>
+  );
+});
 
 /**
  * Derive an honest, capability-accurate copy confirmation message from the compiled output's
@@ -818,69 +904,6 @@ function buildBlockInteractionSignature(block: WeChatBlock): string {
   }
 }
 
-function SplitArticlePreviewPane({
-  itemCount,
-  zh,
-  children,
-}: {
-  itemCount: number;
-  zh: boolean;
-  children: React.ReactNode;
-}) {
-  const splitScroll = useStickyScroll<HTMLDivElement, HTMLDivElement>({
-    enabled: true,
-    initialPinned: true,
-    bottomThresholdPx: 32,
-  });
-  const prevCountRef = useRef(itemCount);
-  const [unseenCount, setUnseenCount] = useState(0);
-
-  useEffect(() => {
-    if (itemCount > prevCountRef.current) {
-      if (splitScroll.pinned) {
-        setUnseenCount(0);
-      } else {
-        setUnseenCount((n) => n + (itemCount - prevCountRef.current));
-      }
-    } else if (itemCount === 0) {
-      setUnseenCount(0);
-    }
-    prevCountRef.current = itemCount;
-  }, [itemCount, splitScroll.pinned]);
-
-  useEffect(() => {
-    if (splitScroll.pinned && unseenCount > 0) {
-      setUnseenCount(0);
-    }
-  }, [splitScroll.pinned, unseenCount]);
-
-  return (
-    <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/25">
-      <div
-        ref={splitScroll.scrollRef}
-        className="min-h-0 flex-1 overflow-y-auto p-2.5 [scrollbar-gutter:stable]"
-      >
-        <div ref={splitScroll.contentRef} className="flex min-w-0 flex-col items-center">
-          {children}
-        </div>
-      </div>
-      {!splitScroll.pinned && unseenCount > 0 && (
-        <button
-          type="button"
-          onClick={() => {
-            splitScroll.pin(true);
-            setUnseenCount(0);
-          }}
-          className="absolute right-3 bottom-3 inline-flex cursor-pointer items-center gap-1 rounded-full border border-emerald-500/40 bg-background/95 px-2.5 py-1 text-[10.5px] font-medium text-emerald-600 tabular-nums shadow-md backdrop-blur dark:text-emerald-400"
-        >
-          <ArrowDown className="size-3" />
-          <span>{zh ? `下方新增 ${unseenCount} 个模块` : `${unseenCount} new block(s)`}</span>
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function WeChatArticleStudio({
   snapshots,
   locale,
@@ -896,55 +919,27 @@ export function WeChatArticleStudio({
   const [mode, setMode] = useState<PreviewTabMode>('live_react');
   const [viewportMode, setViewportMode] = useState<WeChatViewportMode>('mobile');
   const [darkMode, setDarkMode] = useState(false);
-  const [themeOverride, setThemeOverride] = useState<WeChatThemeId | null>(null);
-  const [copiedMode, setCopiedMode] = useState<'interactive_rich' | 'static' | 'html' | null>(null);
   const [fullSourceKind, setFullSourceKind] = useState<WeChatSourceViewKind>('html');
   const [splitSourceKind, setSplitSourceKind] = useState<WeChatSourceViewKind>('jsonl');
 
   const viewportWidth = WECHAT_VIEWPORT_WIDTHS[viewportMode];
   const isStreaming = state.status === 'streaming' || state.status === 'commit_received';
-  // Strict export eligibility: never export unverified streaming/interrupted/invalid/conflicting drafts
-  const canExportCommitted =
-    state.status === 'committed' && !state.hasConflict && state.committed !== null;
+  // Strict committed-only export eligibility: never export unverified drafts
+  const canExportCommitted = state.canExportCommitted;
 
   const articleScopeKey = useMemo(
     () => computeWeChatArticleScopeKey(host?.view, state.activeAst?.articleId, snapshots),
     [host?.view, state.activeAst?.articleId, snapshots],
   );
 
-  const articleScopeRef = useRef(articleScopeKey);
-  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (articleScopeRef.current !== articleScopeKey) {
-      articleScopeRef.current = articleScopeKey;
-      setThemeOverride(null);
-      setCopiedMode(null);
-      if (copiedTimerRef.current !== null) {
-        clearTimeout(copiedTimerRef.current);
-        copiedTimerRef.current = null;
-      }
-    }
-  }, [articleScopeKey]);
-
-  useEffect(() => {
-    return () => {
-      if (copiedTimerRef.current !== null) {
-        clearTimeout(copiedTimerRef.current);
-      }
-    };
-  }, []);
-
-  const flashCopiedMode = (next: 'interactive_rich' | 'static' | 'html', durationMs: number) => {
-    if (copiedTimerRef.current !== null) {
-      clearTimeout(copiedTimerRef.current);
-    }
-    setCopiedMode(next);
-    copiedTimerRef.current = setTimeout(() => {
-      setCopiedMode(null);
-      copiedTimerRef.current = null;
-    }, durationMs);
-  };
+  const [themeOverride, setThemeOverride] = useScopedResetState<WeChatThemeId | null>(
+    articleScopeKey,
+    null,
+  );
+  const copiedFeedback = useScopedTransientFeedback<'interactive_rich' | 'static' | 'html'>(
+    articleScopeKey,
+  );
+  const copiedMode = copiedFeedback.active;
 
   // Switch back to smooth React AST view automatically while a new stream is running
   useEffect(() => {
@@ -959,37 +954,102 @@ export function WeChatArticleStudio({
     return { ...state.activeAst, theme: themeOverride };
   }, [state.activeAst, themeOverride]);
 
+  // Gate heavy HTML/SVG compilation and validation during live preview streaming to avoid
+  // per-token main-thread jank and flickering diagnostic banners; compile immediately once
+  // streaming settles or whenever the user inspects Source / Split / SVG Check views.
+  const needsCompiledNow =
+    !isStreaming || mode === 'smil_iframe' || mode === 'source' || mode === 'split_live';
+
   const compiled = useMemo(
-    () => (effectiveAst ? compileWeChatArticle(effectiveAst) : null),
-    [effectiveAst],
+    () => (effectiveAst && needsCompiledNow ? compileWeChatArticle(effectiveAst) : null),
+    [effectiveAst, needsCompiledNow],
   );
   const report = useMemo(
-    () => (effectiveAst && compiled ? validateWeChatCompilation(effectiveAst, compiled) : null),
-    [effectiveAst, compiled],
+    () => (effectiveAst && compiled && !isStreaming ? validateWeChatCompilation(effectiveAst, compiled) : null),
+    [effectiveAst, compiled, isStreaming],
   );
 
   const interactiveRichExportCheck = useMemo(
     () =>
-      compiled && effectiveAst
+      canExportCommitted && compiled && effectiveAst
         ? validateWeChatExportPayload('interactive_rich_copy', compiled, effectiveAst.meta.title)
         : null,
-    [compiled, effectiveAst],
+    [canExportCommitted, compiled, effectiveAst],
   );
   const staticExportCheck = useMemo(
-    () => (compiled && effectiveAst ? validateWeChatExportPayload('static_copy', compiled, effectiveAst.meta.title) : null),
-    [compiled, effectiveAst],
+    () =>
+      canExportCommitted && compiled && effectiveAst
+        ? validateWeChatExportPayload('static_copy', compiled, effectiveAst.meta.title)
+        : null,
+    [canExportCommitted, compiled, effectiveAst],
   );
   const interactiveExportCheck = useMemo(
-    () => (compiled && effectiveAst ? validateWeChatExportPayload('interactive_copy', compiled, effectiveAst.meta.title) : null),
-    [compiled, effectiveAst],
+    () =>
+      canExportCommitted && compiled && effectiveAst
+        ? validateWeChatExportPayload('interactive_copy', compiled, effectiveAst.meta.title)
+        : null,
+    [canExportCommitted, compiled, effectiveAst],
   );
   const downloadExportCheck = useMemo(
-    () => (compiled && effectiveAst ? validateWeChatExportPayload('download_html', compiled, effectiveAst.meta.title) : null),
-    [compiled, effectiveAst],
+    () =>
+      canExportCommitted && compiled && effectiveAst
+        ? validateWeChatExportPayload('download_html', compiled, effectiveAst.meta.title)
+        : null,
+    [canExportCommitted, compiled, effectiveAst],
   );
   const jsonlSource = useMemo(
     () => extractActiveWeChatJsonlSource(snapshots, state.partialLinePreview),
     [snapshots, state.partialLinePreview],
+  );
+
+  const basePalette = useMemo(() => {
+    if (!effectiveAst) return WECHAT_THEMES['editorial-indigo'];
+    return Object.prototype.hasOwnProperty.call(WECHAT_THEMES, effectiveAst.theme)
+      ? WECHAT_THEMES[effectiveAst.theme]
+      : WECHAT_THEMES['editorial-indigo'];
+  }, [effectiveAst?.theme]);
+
+  const palette = useMemo(
+    () => resolveWeChatArticleDisplayPalette(basePalette, darkMode),
+    [basePalette, darkMode],
+  );
+
+  const degradedBlockIdSet = useMemo(
+    () => new Set(compiled?.degradedInteractiveBlockIds ?? []),
+    [compiled?.degradedInteractiveBlockIds],
+  );
+
+  const interactiveBlockCount = useMemo(() => {
+    if (report) return report.metrics.interactiveBlockCount;
+    if (!effectiveAst) return 0;
+    let count = 0;
+    for (const b of effectiveAst.blocks) {
+      if (
+        b.type === 'flip_card' ||
+        b.type === 'expand_drawer' ||
+        b.type === 'quiz_card' ||
+        b.type === 'swipe_deck'
+      ) {
+        count += 1;
+      }
+    }
+    return count;
+  }, [report, effectiveAst]);
+
+  const handlePrefillBlockEdit = useCallback(
+    (block: WeChatBlock) => {
+      if (!host || !canExportCommitted || !effectiveAst) return;
+      const prompt = zh
+        ? `请基于 articleId="${effectiveAst.articleId}"（当前 baseRevision=${effectiveAst.revision}），仅使用 replace 局部修改块 "${block.id}"（${block.type}），保持其余模块不变并输出完整替换字段与 commit：\n修改要求：`
+        : `Update only block "${block.id}" (${block.type}) of articleId="${effectiveAst.articleId}" (baseRevision=${effectiveAst.revision}) via replace with full block fields and commit:\nRequested change: `;
+      host.actions.prefillComposer(prompt);
+      toast.info(
+        zh
+          ? `已将块 ${block.id} 的定点改稿提示填入输入框（已替换原草稿），补充修改要求即可发送`
+          : `Prefilled targeted edit prompt for ${block.id} (replaced composer draft)`,
+      );
+    },
+    [host, canExportCommitted, effectiveAst, zh],
   );
 
   const handleCopyInteractiveRichText = async () => {
@@ -1018,11 +1078,11 @@ export function WeChatArticleStudio({
       );
       return;
     }
-    const startScope = articleScopeRef.current;
+    const startScope = articleScopeKey;
     const ok = await copyDualMimeHtmlToClipboard(compiled.html, compiled.plainText);
-    if (articleScopeRef.current !== startScope) return;
+    if (!copiedFeedback.isScopeCurrent(startScope)) return;
     if (ok) {
-      flashCopiedMode('interactive_rich', 2200);
+      copiedFeedback.flash('interactive_rich', 2200);
       toast.success(buildInteractiveRichCopyToast(compiled, zh));
     } else {
       toast.error(zh ? '无法访问剪贴板，请改用下载 HTML' : 'Clipboard unavailable; download HTML instead');
@@ -1055,11 +1115,11 @@ export function WeChatArticleStudio({
       );
       return;
     }
-    const startScope = articleScopeRef.current;
+    const startScope = articleScopeKey;
     const ok = await copyDualMimeHtmlToClipboard(compiled.staticHtml, compiled.plainText);
-    if (articleScopeRef.current !== startScope) return;
+    if (!copiedFeedback.isScopeCurrent(startScope)) return;
     if (ok) {
-      flashCopiedMode('static', 2200);
+      copiedFeedback.flash('static', 2200);
       toast.success(
         zh
           ? '已复制静态富文本（可直接粘贴公众号后台；不含点击动画，如需保留点击交互请使用「复制互动富文本」）'
@@ -1088,11 +1148,11 @@ export function WeChatArticleStudio({
       );
       return;
     }
-    const startScope = articleScopeRef.current;
+    const startScope = articleScopeKey;
     const ok = await copyPlainTextToClipboard(compiled.html);
-    if (articleScopeRef.current !== startScope) return;
+    if (!copiedFeedback.isScopeCurrent(startScope)) return;
     if (ok) {
-      flashCopiedMode('html', 3200);
+      copiedFeedback.flash('html', 3200);
       toast.success(
         zh
           ? '已复制互动 HTML 源码（适用于草稿箱 API、排版助手或 F12 Edit as HTML）'
@@ -1128,20 +1188,30 @@ export function WeChatArticleStudio({
     triggerTextFileDownload(`${slug}-interactive.html`, gate.documentHtml);
   };
 
-  const handlePrefillBlockEdit = (block: WeChatBlock) => {
-    if (!host || !canExportCommitted || !effectiveAst) return;
-    const prompt = zh
-      ? `请基于 articleId="${effectiveAst.articleId}"（当前 baseRevision=${effectiveAst.revision}），仅使用 replace 局部修改块 "${block.id}"（${block.type}），保持其余模块不变并输出完整替换字段与 commit：\n修改要求：`
-      : `Update only block "${block.id}" (${block.type}) of articleId="${effectiveAst.articleId}" (baseRevision=${effectiveAst.revision}) via replace with full block fields and commit:\nRequested change: `;
-    host.actions.prefillComposer(prompt);
+  const handlePrefillReconcileCommit = () => {
+    if (!host) return;
+    const result = buildWeChatReconcileCommitPromptResult(state, locale);
+    if (!result.ok) {
+      toast.error(
+        result.reason === 'exceeds_limit'
+          ? zh
+            ? '待校准草稿体积超出单次提示承载上限，请切换到「实时源码」核对并分步修改。'
+            : 'Pending draft exceeds single-prompt replay capacity; inspect Source view to edit incrementally.'
+          : zh
+            ? '当前没有可重放的待校准草稿，请先切换到「实时源码」核对状态或重新生成。'
+            : 'No replayable pending draft is currently available; inspect Source view or regenerate.',
+      );
+      return;
+    }
+    host.actions.prefillComposer(result.prompt);
     toast.info(
       zh
-        ? `已将块 ${block.id} 的定点改稿提示填入输入框（已替换原草稿），补充修改要求即可发送`
-        : `Prefilled targeted edit prompt for ${block.id} (replaced composer draft)`,
+        ? '已将完整校准重放请求填入输入框，确认发送后即可完成规范提交'
+        : 'Prefilled full-replay reconciliation prompt in composer',
     );
   };
 
-  if (!effectiveAst || !compiled || !report) {
+  if (!effectiveAst) {
     return (
       <LiveCanvasEmptyState
         title={zh ? '公众号实时创作画布已就绪' : 'WeChat Live Studio Ready'}
@@ -1154,112 +1224,89 @@ export function WeChatArticleStudio({
     );
   }
 
-  const basePalette = Object.prototype.hasOwnProperty.call(WECHAT_THEMES, effectiveAst.theme)
-    ? WECHAT_THEMES[effectiveAst.theme]
-    : WECHAT_THEMES['editorial-indigo'];
-  const degradedBlockIdSet = new Set(compiled.degradedInteractiveBlockIds);
-  const palette = resolveWeChatArticleDisplayPalette(basePalette, darkMode);
-  const budgetMeter = buildWeChatBudgetMeter(report.metrics.charCount, report.metrics.maxChars);
+  const budgetMeter = report
+    ? buildWeChatBudgetMeter(report.metrics.charCount, report.metrics.maxChars)
+    : buildWeChatBudgetMeter(compiled?.charCount ?? 0);
+
+  // Suppress transient non-conflict diagnostics/mismatch banners mid-stream to prevent layout-shift flicker
   const alertMessage = state.hasConflict
     ? state.conflictDetail
-    : state.diagnostics.length > 0
-      ? zh
-        ? `流式解析记录到 ${state.diagnostics.length} 条诊断，已安全保留所有合法模块。`
-        : `${state.diagnostics.length} stream diagnostic(s); valid blocks preserved.`
-      : null;
+    : isStreaming
+      ? null
+      : state.hasPendingReconcileDraft && state.pendingReconcileDraft
+        ? zh
+          ? `待校准草稿声明了 ${state.commitExpectedCount} 个模块，实际解析出 ${state.pendingReconcileDraft.blocks.length} 个合法模块；为确保交付完整暂未提交，请发送校准请求重新提交。`
+          : `Pending draft declared ${state.commitExpectedCount} blocks but parsed ${state.pendingReconcileDraft.blocks.length} valid blocks; export stays locked until reconciled.`
+        : state.diagnostics.length > 0
+          ? zh
+            ? `流式解析记录到 ${state.diagnostics.length} 条诊断，已安全保留所有合法模块。`
+            : `${state.diagnostics.length} stream diagnostic(s); valid blocks preserved.`
+          : null;
+  const alertAction =
+    !isStreaming && state.hasPendingReconcileDraft && state.pendingReconcileDraft && host ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="xs"
+        className="h-6 gap-1 border-amber-500/40 bg-background/90 px-2 text-[10.5px] text-foreground hover:bg-background"
+        onClick={handlePrefillReconcileCommit}
+      >
+        <RefreshCw className="size-3" />
+        <span>{zh ? '生成校准请求' : 'Draft reconcile prompt'}</span>
+      </Button>
+    ) : null;
 
-  const isScrollableVisualMode = mode === 'live_react' || mode === 'static_copy';
   const isInteractiveVisualMode = mode === 'live_react' || mode === 'split_live';
+  const showBlockEditControls = Boolean(host && canExportCommitted && isInteractiveVisualMode);
 
-  const renderAuthenticArticlePreview = (showInlineBudgetBanner: boolean) => {
+  const stageFooterNote =
+    !isStreaming && isInteractiveVisualMode && (interactiveBlockCount > 0 || degradedBlockIdSet.size > 0) ? (
+      <p
+        data-testid="wechat-stage-interactive-note"
+        className="max-w-[560px] text-center text-[10.5px] leading-snug text-muted-foreground"
+      >
+        {zh
+          ? degradedBlockIdSet.size > 0
+            ? `预览与交付一致（${degradedBlockIdSet.size} 个超长互动块已无损静态展开）；原生动效以「SVG互动核验」为准`
+            : '互动模块支持点击预览与重置；最终原生动效以「SVG互动核验」为准'
+          : 'Interactive blocks support click preview & reset; verify native SVG animation in SVG Check.'}
+      </p>
+    ) : undefined;
+
+  const renderAuthenticArticlePreview = (fillViewport: boolean) => {
     const bodyContent = (
       <>
-        {showInlineBudgetBanner && isStreaming && (
-          <div className="mb-3">
-            <WeChatLiveBudgetStrip
-              budget={budgetMeter}
-              blockCount={effectiveAst.blocks.length}
-              maxDomDepth={report.metrics.maxDomDepth}
-              isStreaming={isStreaming}
-              locale={locale}
-              compact
-            />
-          </div>
-        )}
-        {isInteractiveVisualMode &&
-          (report.metrics.interactiveBlockCount > 0 || degradedBlockIdSet.size > 0) && (
-            <div
-              style={{ borderColor: palette.border, color: palette.inkMuted }}
-              className="mb-3.5 rounded-lg border border-dashed px-2.5 py-1.5 text-[11px] leading-snug"
-            >
-              {zh
-                ? degradedBlockIdSet.size > 0
-                  ? `创作预览与编译交付保持一致（${degradedBlockIdSet.size} 个超长互动块已自动无损静态展开）；最终 SMIL 效果以「SMIL终检」为准。`
-                  : '创作预览与微信原生 SMIL 单向揭晓语义一致（可点重置再试）；最终效果以「SMIL终检」为准。'
-                : 'Preview matches WeChat SMIL one-way reveal semantics (with reset); verify exact output in the SMIL tab.'}
-            </div>
-          )}
         {effectiveAst.blocks.map((block) => (
-          <WeChatBlockEnterMotion
-            key={`${articleScopeKey}::${block.id}::${buildBlockInteractionSignature(block)}`}
+          <WeChatArticleBlockItem
+            key={block.id}
+            block={block}
+            palette={palette}
             animateOnMount={isStreaming}
-          >
-            <div className="group/block">
-              {host && canExportCommitted && isInteractiveVisualMode && (
-                <div className="mb-1 flex items-center justify-end gap-1.5 opacity-65 transition-opacity group-hover/block:opacity-100 focus-within:opacity-100">
-                  {degradedBlockIdSet.has(block.id) && (
-                    <span style={{ color: palette.inkMuted }} className="text-[10px]">
-                      {zh ? '超长已自动无损展开' : 'Auto-expanded (overflow)'}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => handlePrefillBlockEdit(block)}
-                    title={
-                      zh
-                        ? `将块 ${block.id} 的定点改稿提示填入输入框（会替换当前未发送草稿）`
-                        : `Prefill targeted edit prompt for ${block.id} (replaces current composer draft)`
-                    }
-                    style={{ color: palette.inkMuted, borderColor: palette.border }}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-                  >
-                    <PencilLine className="size-2.5" />
-                    <span>{zh ? `填入改稿提示 · ${block.id}` : `Edit ${block.id}`}</span>
-                  </button>
-                </div>
-              )}
-              <WeChatReactBlock
-                block={block}
-                palette={palette}
-                isHighlighted={isStreaming && block.id === state.lastUpdatedBlockId}
-                forceStatic={mode === 'static_copy' || degradedBlockIdSet.has(block.id)}
-              />
-            </div>
-          </WeChatBlockEnterMotion>
+            showEditControls={showBlockEditControls}
+            isDegraded={degradedBlockIdSet.has(block.id)}
+            forceStatic={mode === 'static_copy' || degradedBlockIdSet.has(block.id)}
+            resetTrigger={isStreaming ? '' : `${articleScopeKey}::${buildBlockInteractionSignature(block)}`}
+            zh={zh}
+            onPrefillBlockEdit={handlePrefillBlockEdit}
+          />
         ))}
 
-        {/* Live Shimmer Placeholder for Currently Streaming Next Block */}
+        {/* Calm, non-flashing streaming indicator while composing next block */}
         {isStreaming && (
           <div
-            style={{ borderColor: palette.border, backgroundColor: palette.surfaceBg }}
-            className="mt-3 animate-pulse rounded-xl border border-dashed p-3.5"
+            style={{ color: palette.inkMuted }}
+            className="mt-3 flex items-center gap-2 py-2 text-[11.5px] font-medium tabular-nums"
           >
-            <div className="flex items-center gap-2 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-              <Loader2 className="size-3 animate-spin" />
-              <span>
-                {effectiveAst.blocks.length === 0
-                  ? zh
-                    ? '正在编排首个公众号模块…'
-                    : 'Composing first WeChat block…'
-                  : zh
-                    ? '正在编排下一个模块…'
-                    : 'Composing next block…'}
-              </span>
-            </div>
-            <div className="mt-2 space-y-1.5">
-              <div className="h-2.5 w-2/3 rounded bg-muted-foreground/20" />
-              <div className="h-2.5 w-1/2 rounded bg-muted-foreground/15" />
-            </div>
+            <Loader2 className="size-3 shrink-0 animate-spin text-emerald-600 dark:text-emerald-400" />
+            <span>
+              {effectiveAst.blocks.length === 0
+                ? zh
+                  ? '正在编排首个公众号模块…'
+                  : 'Composing first WeChat block…'
+                : zh
+                  ? `正在继续编排第 ${effectiveAst.blocks.length + 1} 个模块…`
+                  : `Composing block ${effectiveAst.blocks.length + 1}…`}
+            </span>
           </div>
         )}
       </>
@@ -1273,6 +1320,9 @@ export function WeChatArticleStudio({
           title={effectiveAst.meta.title}
           author={effectiveAst.meta.author}
           issueLabel={effectiveAst.meta.issueLabel}
+          fillViewport={fillViewport}
+          stickyScrollEnabled={fillViewport && isStreaming}
+          bottomSlot={stageFooterNote}
         >
           {bodyContent}
         </WeChatPcArticleFrame>
@@ -1286,6 +1336,9 @@ export function WeChatArticleStudio({
         title={effectiveAst.meta.title}
         author={effectiveAst.meta.author}
         issueLabel={effectiveAst.meta.issueLabel}
+        fillViewport={fillViewport}
+        stickyScrollEnabled={fillViewport && isStreaming}
+        bottomSlot={stageFooterNote}
       >
         {bodyContent}
       </WeChatMobileArticleFrame>
@@ -1296,10 +1349,18 @@ export function WeChatArticleStudio({
     <LiveCanvasShell<PreviewTabMode>
       locale={locale}
       status={state.status}
-      revisionLabel={zh ? `已提交 v${effectiveAst.revision}` : `v${effectiveAst.revision}`}
+      revisionLabel={
+        zh
+          ? effectiveAst.revision > 1
+            ? `已同步 · 第 ${effectiveAst.revision} 稿`
+            : '已同步'
+          : effectiveAst.revision > 1
+            ? `Synced · Draft ${effectiveAst.revision}`
+            : 'Synced'
+      }
       itemCount={effectiveAst.blocks.length}
-      stickyScrollEnabled={isScrollableVisualMode}
-      useStageScrollWrapper={isScrollableVisualMode}
+      stickyScrollEnabled={false}
+      useStageScrollWrapper={false}
       toolbarLeftExtra={
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <select
@@ -1356,7 +1417,7 @@ export function WeChatArticleStudio({
       }
       modes={[
         { id: 'live_react', label: zh ? '实时互动' : 'Live' },
-        { id: 'smil_iframe', label: zh ? 'SMIL终检' : 'SMIL', disabled: isStreaming },
+        { id: 'smil_iframe', label: zh ? 'SVG互动核验' : 'SVG Check', disabled: isStreaming },
         { id: 'static_copy', label: zh ? '静态粘贴版' : 'Static' },
         { id: 'source', label: zh ? '实时源码' : 'Source' },
         { id: 'split_live', label: zh ? '分屏施工' : 'Split' },
@@ -1376,28 +1437,49 @@ export function WeChatArticleStudio({
             : 'Simulate WeChat Dark Mode'
       }
       alertMessage={alertMessage}
-      compliance={{
-        status: report.tier1Status,
-        statusLabel: zh
-          ? report.tier1Status === 'failed'
-            ? 'Tier-1 合规阻断'
-            : report.tier1Status === 'warnings'
-              ? 'Tier-1 合规提示'
-              : 'Tier-1 规范通过'
-          : `Tier-1 ${report.tier1Status}`,
-        budgetLabel: budgetMeter.label,
-        budgetRatio: budgetMeter.ratioPercent,
-        extraBadges: [zh ? `嵌套 ${report.metrics.maxDomDepth}/10` : `Depth ${report.metrics.maxDomDepth}/10`],
-        metaLabel: zh ? `规则集 ${report.rulepack.version} · Tier-2 待接入` : `Spec ${report.rulepack.version}`,
-        emptyPassMessage: zh
-          ? '全部 Tier-1 微信排版、暗黑模式与 SMIL 安全规则通过。'
-          : 'All Tier-1 WeChat rules passed.',
-        issues: report.issues.map((issue) => ({
-          ruleId: issue.ruleId,
-          severity: issue.severity,
-          message: zh ? issue.messageZh : issue.message,
-        })),
-      }}
+      alertAction={alertAction}
+      compliance={
+        isStreaming || !report
+          ? {
+              status: 'passed',
+              statusLabel: zh
+                ? `实时渲染中 · ${effectiveAst.blocks.length} 模块`
+                : `Rendering live · ${effectiveAst.blocks.length} blocks`,
+              budgetLabel: zh
+                ? `${interactiveBlockCount} 互动`
+                : `${interactiveBlockCount} interactive`,
+              metaLabel: zh ? '流式完成后自动核验' : 'Checks run on completion',
+              issues: [],
+            }
+          : {
+              status: report.tier1Status,
+              statusLabel: zh
+                ? report.tier1Status === 'failed'
+                  ? '微信规范阻断'
+                  : report.tier1Status === 'warnings'
+                    ? '微信规范提示'
+                    : '微信规范通过'
+                : report.tier1Status === 'failed'
+                  ? 'Checks failed'
+                  : report.tier1Status === 'warnings'
+                    ? 'Checks warnings'
+                    : 'Checks passed',
+              budgetLabel: budgetMeter.label,
+              budgetRatio: budgetMeter.ratioPercent,
+              extraBadges: [
+                zh ? `嵌套 ${report.metrics.maxDomDepth}/10` : `Depth ${report.metrics.maxDomDepth}/10`,
+              ],
+              metaLabel: zh ? '微信排版核查' : 'WeChat checks',
+              emptyPassMessage: zh
+                ? '全部微信排版、暗黑模式与安全规则已通过。'
+                : 'All WeChat layout, dark mode, and safety checks passed.',
+              issues: report.issues.map((issue) => ({
+                ruleId: issue.ruleId,
+                severity: issue.severity,
+                message: zh ? issue.messageZh : issue.message,
+              })),
+            }
+      }
       footerActions={
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
@@ -1448,21 +1530,21 @@ export function WeChatArticleStudio({
             {mode === 'live_react' || mode === 'split_live' ? <Eye className="size-3" /> : <Code2 className="size-3" />}
             <span>
               {zh
-                ? `${report.metrics.totalBlocks} 模块 · ${report.metrics.interactiveBlockCount} 互动`
-                : `${report.metrics.totalBlocks} blocks · ${report.metrics.interactiveBlockCount} interactive`}
+                ? `${effectiveAst.blocks.length} 模块 · ${interactiveBlockCount} 互动`
+                : `${effectiveAst.blocks.length} blocks · ${interactiveBlockCount} interactive`}
             </span>
           </span>
         </div>
       }
     >
       {mode === 'source' ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-2.5">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col p-2.5 [scrollbar-gutter:stable]">
           <WeChatLiveCodePane
             jsonlSource={jsonlSource}
-            compiledHtml={compiled.html}
+            compiledHtml={compiled?.html ?? ''}
             budget={budgetMeter}
             blockCount={effectiveAst.blocks.length}
-            maxDomDepth={report.metrics.maxDomDepth}
+            maxDomDepth={compiled?.maxDomDepth ?? 0}
             isStreaming={isStreaming}
             locale={locale}
             sourceKind={fullSourceKind}
@@ -1470,33 +1552,35 @@ export function WeChatArticleStudio({
           />
         </div>
       ) : mode === 'split_live' ? (
-        <div
-          data-testid="wechat-split-live-stage"
-          className="@container grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(180px,0.42fr)_minmax(0,0.58fr)] gap-2.5 p-2.5 @[720px]:grid-cols-[minmax(280px,0.44fr)_minmax(0,0.56fr)] @[720px]:grid-rows-1"
-        >
-          <WeChatLiveCodePane
-            jsonlSource={jsonlSource}
-            compiledHtml={compiled.html}
-            budget={budgetMeter}
-            blockCount={effectiveAst.blocks.length}
-            maxDomDepth={report.metrics.maxDomDepth}
-            isStreaming={isStreaming}
-            locale={locale}
-            sourceKind={splitSourceKind}
-            onSourceKindChange={setSplitSourceKind}
-          />
-          <SplitArticlePreviewPane itemCount={effectiveAst.blocks.length} zh={zh}>
-            {renderAuthenticArticlePreview(false)}
-          </SplitArticlePreviewPane>
-        </div>
-      ) : mode === 'smil_iframe' ? (
-        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+        <LiveStudioSplitPane
+          dataTestId="wechat-split-live-stage"
+          locale={locale}
+          stickyRightScroll={isStreaming}
+          itemCount={effectiveAst.blocks.length}
+          left={
+            <WeChatLiveCodePane
+              jsonlSource={jsonlSource}
+              compiledHtml={compiled?.html ?? ''}
+              budget={budgetMeter}
+              blockCount={effectiveAst.blocks.length}
+              maxDomDepth={compiled?.maxDomDepth ?? 0}
+              isStreaming={isStreaming}
+              locale={locale}
+              sourceKind={splitSourceKind}
+              onSourceKindChange={setSplitSourceKind}
+            />
+          }
+          right={renderAuthenticArticlePreview(false)}
+        />
+      ) : mode === 'smil_iframe' && compiled ? (
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden p-2">
           <WeChatSmilPreview
             compiledHtml={compiled.html}
             darkMode={darkMode}
             viewportWidth={viewportWidth}
             title={effectiveAst.meta.title || effectiveAst.articleId}
             zh={zh}
+            fillViewport
           />
         </div>
       ) : (

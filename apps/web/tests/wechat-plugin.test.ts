@@ -336,17 +336,22 @@ describe('WeChat Plugin UI Security, Zero-External-URL & Platform Primitive Reus
 
     const chromeSrc = fs.readFileSync(path.join(WECHAT_DIR, 'WeChatArticleChrome.tsx'), 'utf-8');
     assert.ok(chromeSrc.includes("from '@/lib/workspace/qrSvg'"));
-    assert.ok(chromeSrc.includes("from '@/lib/workspace/useStickyScroll'"));
+    assert.ok(chromeSrc.includes("from '@/components/workspace/LiveCodeStreamPane'"));
+    assert.ok(chromeSrc.includes('AutoFitDeviceViewport'));
     assert.ok(chromeSrc.includes('wechat-mobile-frame'));
+    assert.ok(chromeSrc.includes('wechat-mobile-autofit'));
     assert.ok(chromeSrc.includes('wechat-pc-frame'));
+    assert.ok(chromeSrc.includes('wechat-pc-autofit'));
     assert.ok(chromeSrc.includes('wechat-pc-qr-widget'));
     assert.ok(chromeSrc.includes('@[880px]:flex'));
     assert.ok(!chromeSrc.includes('@[845px]:flex'));
     assert.ok(chromeSrc.includes('mp.weixin.qq.com'));
+    assert.equal(chromeSrc.includes('min(74vh, 700px)'), false, 'WeChatMobileArticleFrame must use AutoFitDeviceViewport instead of clipping 74vh height');
+    assert.equal(chromeSrc.includes('SMIL终检'), false, 'Zero stale SMIL终检 copy allowed in WeChatArticleChrome');
 
     const studioSrc = fs.readFileSync(path.join(WECHAT_DIR, 'WeChatArticleStudio.tsx'), 'utf-8');
     // Rules of Hooks regression guard: no React hook call may appear after the empty-state early return in WeChatArticleStudio
-    const emptyReturnIdx = studioSrc.indexOf('if (!effectiveAst || !compiled || !report)');
+    const emptyReturnIdx = studioSrc.indexOf('if (!effectiveAst) {\n    return (\n      <LiveCanvasEmptyState');
     assert.ok(emptyReturnIdx > 0, 'Expected empty-state early return in WeChatArticleStudio');
     const afterEarlyReturn = studioSrc.slice(emptyReturnIdx);
     assert.ok(
@@ -356,14 +361,38 @@ describe('WeChat Plugin UI Security, Zero-External-URL & Platform Primitive Reus
       'React hook called after conditional early return in WeChatArticleStudio.tsx',
     );
     assert.ok(studioSrc.includes('LiveCanvasShell'));
+    assert.ok(studioSrc.includes('LiveStudioSplitPane'));
     assert.ok(studioSrc.includes('copyDualMimeHtmlToClipboard'));
     for (const tabId of ['live_react', 'smil_iframe', 'static_copy', 'source', 'split_live']) {
       assert.ok(studioSrc.includes(`'${tabId}'`), `Missing studio mode ${tabId}`);
     }
 
+    // Issue #2 & #4 regression guards: zero stale SMIL终检 inside phone body, React.memo + stable keys,
+    // zero animate-pulse, gated mid-stream compile/validation, and bounded stage viewport
+    assert.equal(studioSrc.includes('SMIL终检'), false, 'Zero stale SMIL终检 copy allowed in WeChatArticleStudio');
+    assert.ok(studioSrc.includes('SVG互动核验'), 'Interactive note must reference accurate SVG互动核验 tab');
+    assert.ok(studioSrc.includes('bottomSlot={stageFooterNote}'), 'Interactive note must live outside the phone article body');
+    assert.ok(studioSrc.includes('React.memo(function WeChatReactBlock'));
+    assert.ok(studioSrc.includes('React.memo(function WeChatArticleBlockItem'));
+    assert.ok(studioSrc.includes('key={block.id}'), 'Streamed WeChat blocks must use stable key={block.id}');
+    assert.equal(studioSrc.includes('animate-pulse'), false, 'WeChatArticleStudio must not flash animate-pulse containers while streaming');
+    assert.ok(studioSrc.includes('useStageScrollWrapper={false}'), 'Bounded stage height must flow directly to AutoFitDeviceViewport');
+    assert.ok(studioSrc.includes('needsCompiledNow'), 'Heavy compilation must be gated during live streaming preview');
+    assert.ok(studioSrc.includes('实时渲染中'), 'Streaming compliance bar must render calm steady progress copy');
+
     const smilSrc = fs.readFileSync(path.join(WECHAT_DIR, 'WeChatSmilPreview.tsx'), 'utf-8');
     assert.ok(smilSrc.includes('CompilerOnlyScriptlessFrame'));
+    assert.ok(smilSrc.includes('AutoFitDeviceViewport'));
     assert.ok(smilSrc.includes('WECHAT_TRACK2_POLICY'));
+    assert.equal(smilSrc.includes('SMIL终检'), false, 'Zero stale SMIL终检 copy allowed in WeChatSmilPreview');
+    assert.equal(smilSrc.includes('min(74vh, 700px)'), false, 'WeChatSmilPreview must use AutoFitDeviceViewport instead of clipping 74vh height');
+
+    // P2-07 regression guard: READMEs must also reflect accurate SVG互动核验 / SVG Check copy
+    for (const readmeName of ['README.md', 'README.zh-CN.md']) {
+      const readmeSrc = fs.readFileSync(path.join(WECHAT_DIR, readmeName), 'utf-8');
+      assert.equal(readmeSrc.includes('SMIL终检'), false, `Stale SMIL终检 copy found in ${readmeName}`);
+      assert.ok(readmeSrc.includes('SVG互动核验'), `Missing SVG互动核验 in ${readmeName}`);
+    }
 
     // Forward-compatibility guardrails: zero `next/*` imports across all wechat plugin files,
     // zero React/DOM imports in pure TS helpers, zero `transition-all`, and `tabular-nums` + `scrollbar-gutter:stable`.
@@ -382,8 +411,231 @@ describe('WeChat Plugin UI Security, Zero-External-URL & Platform Primitive Reus
       assert.ok(!/from\s+['"]react['"]/.test(src), `Pure helper ${pureHelper} must not import react`);
     }
     assert.ok(chromeSrc.includes('tabular-nums'));
-    assert.ok(chromeSrc.includes('[scrollbar-gutter:stable]'));
     assert.ok(studioSrc.includes('tabular-nums'));
     assert.ok(studioSrc.includes('[scrollbar-gutter:stable]'));
+
+    // Verify delegated CAP-05 shared code & split panes preserve sticky scroll and gutter stability
+    const liveCodePaneSrc = fs.readFileSync(
+      path.resolve(WECHAT_DIR, '../../components/workspace/LiveCodeStreamPane.tsx'),
+      'utf-8',
+    );
+    const liveSplitPaneSrc = fs.readFileSync(
+      path.resolve(WECHAT_DIR, '../../components/workspace/LiveStudioSplitPane.tsx'),
+      'utf-8',
+    );
+    assert.ok(liveCodePaneSrc.includes('useStickyScroll'));
+    assert.ok(liveCodePaneSrc.includes('[scrollbar-gutter:stable]'));
+    assert.ok(liveSplitPaneSrc.includes('useStickyScroll'));
+    assert.ok(liveSplitPaneSrc.includes('[scrollbar-gutter:stable]'));
+  });
+
+  it('keeps WeChatBlockEnterMotion visible (opacity-100) even when streaming ends before initial rAF fires (P2-05)', async () => {
+    const [{ createServer }, reactPluginMod, React, ReactDOMClient] = await Promise.all([
+      import('vite'),
+      import('@vitejs/plugin-react'),
+      import('react'),
+      import('react-dom/client'),
+    ]);
+    const webRoot = path.resolve(WECHAT_DIR, '../..');
+    const server = await createServer({
+      root: webRoot,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [reactPluginMod.default()],
+      resolve: { alias: { '@': webRoot } },
+      server: { middlewareMode: true, hmr: false },
+      appType: 'custom',
+    });
+
+    class MiniEl {
+      nodeType: number;
+      nodeName: string;
+      tagName: string;
+      ownerDocument: MiniDoc;
+      parentNode: MiniEl | null = null;
+      childNodes: MiniEl[] = [];
+      children: MiniEl[] = [];
+      style: Record<string, string> = {};
+      attributes = new Map<string, string>();
+      textContent = '';
+      className = '';
+      constructor(nodeType: number, name: string, doc: MiniDoc) {
+        this.nodeType = nodeType;
+        this.nodeName = name;
+        this.tagName = name;
+        this.ownerDocument = doc;
+      }
+      get nodeValue() {
+        return this.textContent;
+      }
+      set nodeValue(val: string) {
+        this.textContent = String(val ?? '');
+      }
+      get firstChild() {
+        return this.childNodes[0] ?? null;
+      }
+      appendChild(child: MiniEl) {
+        child.parentNode = this;
+        this.childNodes.push(child);
+        if (child.nodeType === 1) this.children.push(child);
+        return child;
+      }
+      removeChild(child: MiniEl) {
+        const i = this.childNodes.indexOf(child);
+        if (i >= 0) this.childNodes.splice(i, 1);
+        const j = this.children.indexOf(child);
+        if (j >= 0) this.children.splice(j, 1);
+        child.parentNode = null;
+        return child;
+      }
+      insertBefore(child: MiniEl, ref: MiniEl | null) {
+        if (!ref) return this.appendChild(child);
+        child.parentNode = this;
+        const i = this.childNodes.indexOf(ref);
+        if (i >= 0) this.childNodes.splice(i, 0, child);
+        else this.childNodes.push(child);
+        if (child.nodeType === 1) {
+          const j = this.children.indexOf(ref);
+          if (j >= 0) this.children.splice(j, 0, child);
+          else this.children.push(child);
+        }
+        return child;
+      }
+      setAttribute(name: string, val: string) {
+        this.attributes.set(name, String(val));
+        if (name === 'class') this.className = String(val);
+      }
+      removeAttribute(name: string) {
+        this.attributes.delete(name);
+      }
+      addEventListener() {}
+      removeEventListener() {}
+    }
+    class MiniIFrame extends MiniEl {}
+    class MiniDoc {
+      nodeType = 9;
+      documentElement: MiniEl;
+      body: MiniEl;
+      defaultView: unknown = null;
+      constructor() {
+        this.documentElement = new MiniEl(1, 'HTML', this);
+        this.body = new MiniEl(1, 'BODY', this);
+        this.documentElement.appendChild(this.body);
+      }
+      createElement(tag: string) {
+        return new MiniEl(1, tag.toUpperCase(), this);
+      }
+      createElementNS(_ns: string, tag: string) {
+        return new MiniEl(1, tag.toUpperCase(), this);
+      }
+      createTextNode(text: string) {
+        const n = new MiniEl(3, '#text', this);
+        n.textContent = text;
+        return n;
+      }
+      createComment(text: string) {
+        const n = new MiniEl(8, '#comment', this);
+        n.textContent = text;
+        return n;
+      }
+      addEventListener() {}
+      removeEventListener() {}
+    }
+
+    const g = globalThis as Record<string, unknown>;
+    const origWindow = g.window;
+    const origDocument = g.document;
+    const origHTMLElement = g.HTMLElement;
+    const origRaf = g.requestAnimationFrame;
+    const origCancelRaf = g.cancelAnimationFrame;
+    const origActEnv = g.IS_REACT_ACT_ENVIRONMENT;
+
+    const pendingRafs = new Map<number, () => void>();
+    let nextRafId = 1;
+    const doc = new MiniDoc();
+    const fakeWindow = {
+      document: doc,
+      navigator: globalThis.navigator,
+      Node: MiniEl,
+      Element: MiniEl,
+      HTMLElement: MiniEl,
+      HTMLIFrameElement: MiniIFrame,
+      requestAnimationFrame(cb: () => void) {
+        const id = nextRafId++;
+        pendingRafs.set(id, cb);
+        return id;
+      },
+      cancelAnimationFrame(id: number) {
+        pendingRafs.delete(id);
+      },
+      addEventListener() {},
+      removeEventListener() {},
+      event: undefined,
+    };
+    doc.defaultView = fakeWindow;
+    g.document = doc;
+    g.window = fakeWindow;
+    g.HTMLElement = MiniEl;
+    g.requestAnimationFrame = fakeWindow.requestAnimationFrame;
+    g.cancelAnimationFrame = fakeWindow.cancelAnimationFrame;
+    g.IS_REACT_ACT_ENVIRONMENT = true;
+
+    try {
+      const chromeMod = (await server.ssrLoadModule('/plugins/wechat/WeChatArticleChrome.tsx')) as {
+        WeChatBlockEnterMotion: React.ComponentType<{
+          animateOnMount: boolean;
+          children?: React.ReactNode;
+        }>;
+      };
+
+      let setAnimating!: (next: boolean) => void;
+      function Harness() {
+        const [animating, _setAnimating] = React.useState(true);
+        setAnimating = _setAnimating;
+        return React.createElement(
+          chromeMod.WeChatBlockEnterMotion,
+          { animateOnMount: animating },
+          React.createElement('p', null, 'Final streamed paragraph'),
+        );
+      }
+
+      const mountEl = doc.createElement('div');
+      doc.body.appendChild(mountEl);
+      const root = ReactDOMClient.createRoot(mountEl as unknown as Element);
+
+      await React.act(async () => {
+        root.render(React.createElement(Harness));
+      });
+      const motionDiv = mountEl.children[0];
+      assert.ok(motionDiv);
+      assert.ok(motionDiv.className.includes('opacity-0'), 'Freshly mounted streaming block starts at opacity-0 before rAF');
+      assert.equal(pendingRafs.size, 1, 'rAF should still be pending');
+
+      // Streaming finishes BEFORE the pending rAF fires -> must immediately flip to opacity-100 (never stuck invisible!)
+      await React.act(async () => {
+        setAnimating(false);
+      });
+      assert.equal(pendingRafs.size, 0, 'Pending rAF should have been cancelled cleanly');
+      assert.ok(motionDiv.className.includes('opacity-100'), 'Settled block must never remain stuck at opacity-0');
+      assert.equal(motionDiv.className.includes('opacity-0'), false);
+
+      // Subsequent streaming turn on the same block must also remain visible (entered=true persisted)
+      await React.act(async () => {
+        setAnimating(true);
+      });
+      assert.ok(motionDiv.className.includes('opacity-100'));
+
+      await React.act(async () => {
+        root.unmount();
+      });
+    } finally {
+      await server.close();
+      g.window = origWindow;
+      g.document = origDocument;
+      g.HTMLElement = origHTMLElement;
+      g.requestAnimationFrame = origRaf;
+      g.cancelAnimationFrame = origCancelRaf;
+      g.IS_REACT_ACT_ENVIRONMENT = origActEnv;
+    }
   });
 });

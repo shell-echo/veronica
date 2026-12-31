@@ -298,7 +298,7 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     assert.equal(wfRenderer?.id, 'template.workflow-spec-renderer');
   });
 
-  it('extracts veronica-followup blocks safely, caps options at 6, and handles malformed JSON fail-safe', () => {
+  it('extracts veronica-followup blocks safely, caps options at 6, and strips malformed control fences without leaking raw JSON', () => {
     const raw = [
       'Here is your draft.',
       '```veronica-followup',
@@ -313,6 +313,7 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
     ].join('\n');
 
     const parsed = extractFollowUpsFromContent(raw);
+    assert.equal(parsed.hadFollowUpFence, true);
     assert.equal(parsed.followUps.length, 1);
     assert.equal(parsed.followUps[0].question, '接下来你想先优化哪一块？');
     assert.equal(parsed.followUps[0].options.length, 6);
@@ -321,8 +322,9 @@ describe('StudioPlugin Registry, Intent Detection & Follow-Up Parser', () => {
 
     const malformed = 'Intro\n```veronica-followup\n{broken\n```';
     const parsedBad = extractFollowUpsFromContent(malformed);
+    assert.equal(parsedBad.hadFollowUpFence, true);
     assert.equal(parsedBad.followUps.length, 0);
-    assert.equal(parsedBad.cleanedContent, malformed);
+    assert.equal(parsedBad.cleanedContent, 'Intro');
   });
 
   it('enforces tiered HITL by default and strict sandbox gating when configured', async () => {

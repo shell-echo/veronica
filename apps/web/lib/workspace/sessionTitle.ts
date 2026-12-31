@@ -7,6 +7,7 @@
  */
 
 import { apiJson } from '../studioApi.ts';
+import { extractDisplayUserPrompt } from './skillPromptDisplay.ts';
 
 export type SessionTitleSource = 'manual' | 'ai' | 'heuristic';
 
@@ -90,6 +91,7 @@ export function extractCoreUserPrompt(rawPrompt: string): string {
     }
   }
 
+  text = extractDisplayUserPrompt(text);
   text = text.replace(SKILL_PREFIX_RE, '').trim();
   return text;
 }

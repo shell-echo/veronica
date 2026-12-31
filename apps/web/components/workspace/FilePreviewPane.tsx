@@ -642,7 +642,6 @@ export function FilePreviewPane({
           }}
         >
           <div className={cn('m-auto flex items-center justify-center', imageZoom === 'fit' && 'h-full w-full')}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={blobUrl}
               alt={filename}

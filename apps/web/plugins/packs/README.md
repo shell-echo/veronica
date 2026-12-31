@@ -19,7 +19,7 @@ This directory registers **opt-in first-party vertical plugin packs** outside `c
 | Pack ID | Directory & Docs | Description |
 | :--- | :--- | :--- |
 | `wechat-article` | [apps/web/plugins/wechat/README.md](../wechat/README.md) ([简体中文](../wechat/README.zh-CN.md)) | Governed WeChat Official Account SVG/HTML layout & live CoW preview studio built on `CAP-01` (Plugin Packs & Authorization), `CAP-02` (Workspace Host SDK), `CAP-04` (Structured Streaming & CoW Reducer), and `CAP-05` (Scriptless Preview & Shared Canvas Kit) |
-| `xiaohongshu-note` | [apps/web/plugins/xiaohongshu/README.md](../xiaohongshu/README.md) ([简体中文](../xiaohongshu/README.zh-CN.md)) | Xiaohongshu 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, zero-script SVG export, and local QR/ZIP handoff built on `CAP-01` (Plugin Packs & Authorization), `CAP-02` (Workspace Host SDK), `CAP-04` (Structured Streaming & CoW Reducer), `CAP-05` (Scriptless Preview & Shared Canvas Kit), and `CAP-14` (Governed ZIP & Media Handoff) |
+| `xiaohongshu-note` | [apps/web/plugins/xiaohongshu/README.md](../xiaohongshu/README.md) ([简体中文](../xiaohongshu/README.zh-CN.md)) | Xiaohongshu 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, scriptless `1080×1440` PNG / SVG / ZIP export, and local QR handoff built on `CAP-01`, `CAP-02`, `CAP-04`, `CAP-05`, and `CAP-14` |
 
 Example build-time opt-in:
 

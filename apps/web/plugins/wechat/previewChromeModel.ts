@@ -8,13 +8,17 @@
 
 import { utf8ByteLength } from '../../lib/workspace/htmlCompileUtils.ts';
 import type { LiveArtifactSnapshot } from '../../lib/workspace/liveArtifacts.ts';
+import {
+  projectActiveJsonlSource,
+  type LiveJsonlLineEntry,
+} from '../../lib/workspace/liveJsonlView.ts';
 import type { StudioLocale } from '../registry.ts';
 import {
   WECHAT_ARTICLE_LANGUAGE,
   WECHAT_LIMITS,
   type WeChatThemePalette,
 } from './articleSchema.ts';
-import { splitGraphemes, toWellFormedUnicode } from './svgTextLayout.ts';
+import { splitGraphemes, toWellFormedUnicode } from '../../lib/workspace/svgTextLayout.ts';
 
 export type WeChatViewportMode = 'mobile' | 'pc';
 
@@ -247,13 +251,9 @@ export function buildWeChatBudgetMeter(
   };
 }
 
-export interface WeChatJsonlLineEntry {
-  lineNumber: number;
-  text: string;
-  op: string | null;
+export interface WeChatJsonlLineEntry extends LiveJsonlLineEntry {
   blockType: string | null;
   blockId: string | null;
-  isPartial: boolean;
 }
 
 export interface WeChatLiveJsonlSource {
@@ -262,84 +262,24 @@ export interface WeChatLiveJsonlSource {
   totalLines: number;
 }
 
-function inspectJsonlLineMeta(line: string): {
-  op: string | null;
-  blockType: string | null;
-  blockId: string | null;
-} {
-  const trimmed = line.trim();
-  if (!trimmed.startsWith('{')) {
-    return { op: null, blockType: null, blockId: null };
-  }
-  try {
-    const parsed = JSON.parse(trimmed) as Record<string, unknown>;
-    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { op: null, blockType: null, blockId: null };
-    }
-    return {
-      op: typeof parsed.op === 'string' ? parsed.op : null,
-      blockType: typeof parsed.type === 'string' ? parsed.type : null,
-      blockId: typeof parsed.id === 'string' ? parsed.id : null,
-    };
-  } catch {
-    const opMatch = /"op"\s*:\s*"([a-zA-Z0-9_-]+)"/.exec(trimmed);
-    const typeMatch = /"type"\s*:\s*"([a-zA-Z0-9_-]+)"/.exec(trimmed);
-    const idMatch = /"id"\s*:\s*"([a-zA-Z0-9._-]+)"/.exec(trimmed);
-    return {
-      op: opMatch ? opMatch[1] : null,
-      blockType: typeMatch ? typeMatch[1] : null,
-      blockId: idMatch ? idMatch[1] : null,
-    };
-  }
-}
-
 /**
  * Projects the latest active `wechat-article` structured snapshot into numbered JSONL lines
- * (including any in-flight partial trailing line while streaming) for live code inspection.
+ * by delegating to Veronica's domain-neutral `projectActiveJsonlSource` (CAP-05) while
+ * preserving WeChat `blockType`/`blockId` aliases for existing callers and tests.
  */
 export function extractActiveWeChatJsonlSource(
   snapshots: readonly LiveArtifactSnapshot[],
   partialLinePreview: string,
 ): WeChatLiveJsonlSource {
-  const matching = snapshots.filter((s) => s.language === WECHAT_ARTICLE_LANGUAGE);
-  const latest = matching.length > 0 ? matching[matching.length - 1] : null;
-  const baseRaw = latest ? latest.rawContent.replace(/\r\n/g, '\n').replace(/\r/g, '\n') : '';
-  const rawLines = baseRaw.split('\n').filter((ln) => ln.length > 0);
-  const cleanPartial = partialLinePreview.trim();
-
-  const entries: WeChatJsonlLineEntry[] = rawLines.map((text, idx) => {
-    const meta = inspectJsonlLineMeta(text);
-    const isLastRaw = idx === rawLines.length - 1;
-    const isPartial = Boolean(cleanPartial && isLastRaw && text.trim() === cleanPartial);
-    return {
-      lineNumber: idx + 1,
-      text,
-      op: meta.op,
-      blockType: meta.blockType,
-      blockId: meta.blockId,
-      isPartial,
-    };
-  });
-
-  if (
-    cleanPartial &&
-    (entries.length === 0 || entries[entries.length - 1].text.trim() !== cleanPartial)
-  ) {
-    const meta = inspectJsonlLineMeta(cleanPartial);
-    entries.push({
-      lineNumber: entries.length + 1,
-      text: cleanPartial,
-      op: meta.op,
-      blockType: meta.blockType,
-      blockId: meta.blockId,
-      isPartial: true,
-    });
-  }
-
+  const projected = projectActiveJsonlSource(snapshots, WECHAT_ARTICLE_LANGUAGE, partialLinePreview);
   return {
-    rawText: entries.map((e) => e.text).join('\n'),
-    lines: entries,
-    totalLines: entries.length,
+    rawText: projected.rawText,
+    totalLines: projected.totalLines,
+    lines: projected.lines.map((entry) => ({
+      ...entry,
+      blockType: entry.entityType,
+      blockId: entry.entityId,
+    })),
   };
 }
 

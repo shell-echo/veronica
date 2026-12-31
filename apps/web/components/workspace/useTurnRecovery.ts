@@ -1,6 +1,21 @@
 import { useCallback, useRef, useState } from 'react';
 import { toast } from '@/lib/toast';
 import type { TenantSkillInvocationPayload } from '@/lib/capabilities/runtimeCatalog';
+import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
+
+export interface HitlContinuationOptions {
+  baseAccumulatedText?: string;
+  initialAutoContinueAttempts?: number;
+  hideOptimisticUserMessage?: boolean;
+  originalUserPrompt?: string;
+  continuingLeafEntryId?: string | null;
+  overrideBranchLeafId?: string | null;
+  overridePriorSnapshots?: readonly LiveArtifactSnapshot[];
+  isRepairPass?: boolean;
+  repairPassAttempt?: number;
+  initialAutoRepairAttempts?: number;
+  lastRepairDiagnosticFingerprint?: string | null;
+}
 
 export interface PendingHitlRequest {
   sessionId: string;
@@ -14,6 +29,7 @@ export interface PendingHitlRequest {
   skillInvocation?: TenantSkillInvocationPayload;
   forceAutonomous?: boolean;
   attachmentIds?: string[];
+  continuationOpts?: HitlContinuationOptions;
 }
 
 export interface UseTurnRecoveryOptions {
@@ -31,6 +47,7 @@ export interface UseTurnRecoveryOptions {
     continuing?: boolean,
     skillInvocation?: TenantSkillInvocationPayload,
     forceAutonomous?: boolean,
+    continuationOpts?: HitlContinuationOptions,
   ) => Promise<void>;
   onRecordToolCard: (entry: {
     toolName: string;
@@ -103,6 +120,7 @@ export function useTurnRecovery({
         req.continuing,
         req.skillInvocation,
         req.forceAutonomous,
+        req.continuationOpts,
       );
     } finally {
       approvingRef.current = false;

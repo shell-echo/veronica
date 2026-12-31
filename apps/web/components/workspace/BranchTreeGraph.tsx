@@ -3,6 +3,7 @@ import { GitFork } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { parseSkillTurnPromptForDisplay } from '@/lib/workspace/skillPromptDisplay';
 import { formatToolResultHuman, getToolDisplayName } from '@/lib/workspace/toolPresentation';
 import { cn } from '@/lib/utils';
 
@@ -103,7 +104,20 @@ export function BranchTreeGraph({
                   : t('workspace.role.tool')
                 : entry.role;
         let previewText = (entry.content ?? '').trim();
-        if (entry.role === 'tool' && previewText) {
+        if (entry.role === 'user' && previewText) {
+          const parsedUser = parseSkillTurnPromptForDisplay(previewText, { locale });
+          if (parsedUser.isInternalAutoRepair) {
+            const attemptTag =
+              parsedUser.autoRepairMeta?.attempt && parsedUser.autoRepairMeta?.maxAttempts
+                ? ` (${parsedUser.autoRepairMeta.attempt}/${parsedUser.autoRepairMeta.maxAttempts})`
+                : '';
+            previewText = `${parsedUser.autoRepairLabel || (locale === 'zh-CN' ? '自动校准交付' : 'Auto-repair delivery')}${attemptTag}`;
+          } else {
+            const cleanBody = parsedUser.userText || previewText;
+            const prefix = parsedUser.slashCommand ? `${parsedUser.slashCommand} · ` : '';
+            previewText = `${prefix}${cleanBody}`.trim();
+          }
+        } else if (entry.role === 'tool' && previewText) {
           let parsed: unknown = previewText;
           try {
             parsed = JSON.parse(previewText);

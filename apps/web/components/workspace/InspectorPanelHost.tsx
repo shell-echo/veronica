@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Wrench } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -62,12 +62,31 @@ export interface InspectorPanelHostProps {
   };
 }
 
+function stabilizePanelArtifacts(
+  cache: Map<string, readonly LiveArtifactSnapshot[] | undefined>,
+  panelId: string,
+  next: readonly LiveArtifactSnapshot[] | undefined,
+): readonly LiveArtifactSnapshot[] | undefined {
+  const prev = cache.get(panelId);
+  if (prev === next) return prev;
+  if (
+    prev &&
+    next &&
+    prev.length === next.length &&
+    prev.every((item, idx) => item === next[idx])
+  ) {
+    return prev;
+  }
+  cache.set(panelId, next);
+  return next;
+}
+
 /**
  * Cohesive Inspector sub-panel host for Tools, Branch Tree, and Authorized Plugin Panels
  * (extracted from WorkspaceClient — P2-01; preserves Wave 4A `PluginPanelErrorBoundary`
  * and live `bindingRev`/`authGen` keep-alive scope fencing).
  */
-export function InspectorPanelHost({
+export const InspectorPanelHost = React.memo(function InspectorPanelHost({
   effectiveInspectorTab,
   displayToolCards,
   authorizedRendererConfig,
@@ -90,6 +109,9 @@ export function InspectorPanelHost({
   locale,
   labels,
 }: InspectorPanelHostProps) {
+  const stablePanelArtifactsRef = useRef<Map<string, readonly LiveArtifactSnapshot[] | undefined>>(
+    new Map(),
+  );
   return (
     <>
       {effectiveInspectorTab === 'tools' && (
@@ -181,7 +203,7 @@ export function InspectorPanelHost({
 
       {authorizedPluginPanels.map((panel) => {
         const isActive = effectiveInspectorTab === `panel:${panel.id}`;
-        const renderInput = buildPluginPanelRenderInput({
+        const rawRenderInput = buildPluginPanelRenderInput({
           panel,
           sessionId: selectedSessionId,
           activeSkill,
@@ -189,6 +211,14 @@ export function InspectorPanelHost({
           liveArtifacts,
           host: pluginHost,
         });
+        const renderInput = {
+          ...rawRenderInput,
+          liveArtifacts: stabilizePanelArtifacts(
+            stablePanelArtifactsRef.current,
+            panel.id,
+            rawRenderInput.liveArtifacts,
+          ),
+        };
         if (panel.keepAlive) {
           const keepAliveEntry = mountedKeepAlivePanels.find((m) => m.panelId === panel.id);
           // Synchronously verify exact scope key (including live bindingRev) before rendering
@@ -230,8 +260,8 @@ export function InspectorPanelHost({
             <div
               key={keepAliveEntry.keepAliveKey}
               className={cn(
-                'app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3',
-                !isActive && 'hidden',
+                'app-scroll-viewport min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-3',
+                isActive ? 'flex' : 'hidden',
               )}
             >
               <PluginPanelErrorBoundary
@@ -246,7 +276,7 @@ export function InspectorPanelHost({
         }
         const ephemKey = `${appId || '__tenant__'}:${selectedSessionId}:${currentBindingRev}:${authGen}:${panel.id}`;
         return isActive && !currentSessionErased ? (
-          <div key={ephemKey} className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
+          <div key={ephemKey} className="app-scroll-viewport flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden p-3">
             <PluginPanelErrorBoundary
               panelId={panel.id}
               resetKey={ephemKey}
@@ -259,4 +289,4 @@ export function InspectorPanelHost({
       })}
     </>
   );
-}
+});

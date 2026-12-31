@@ -54,6 +54,11 @@ export interface LiveArtifactSnapshot {
   fenceClosed: boolean;
   truncated: boolean;
   updatedAt: number;
+  /**
+   * True once `rebindSettlingLiveArtifactBranch` has bound this settling snapshot onto the
+   * committed branch leaf returned by `loadSelectedSession`; false while still pre-rebind.
+   */
+  reboundToCommittedLeaf?: boolean;
 }
 
 export type LiveRunPhase = 'running' | 'settling' | 'terminated';
@@ -71,6 +76,147 @@ export interface ScopedLiveArtifactBucket {
 export type LiveArtifactStore = Readonly<Record<string, ScopedLiveArtifactBucket>>;
 
 const MAX_SCOPED_BUCKETS = 32;
+const EMPTY_LIVE_ARTIFACTS: readonly LiveArtifactSnapshot[] = [];
+
+export const DEFAULT_LIVE_ARTIFACT_PARTIAL_THROTTLE_MS = 180;
+
+export interface LiveArtifactFlushGateInput {
+  force: boolean;
+  recordCount: number;
+  prevRecordCount: number;
+  stateSignature: string;
+  prevStateSignature: string;
+  partialLineSignature: string;
+  prevPartialLineSignature: string;
+  nowMs: number;
+  lastFlushAtMs: number;
+  partialThrottleMs?: number;
+}
+
+/**
+ * Pure coalescing gate for live structured artifact emission during SSE streaming:
+ * - Always flushes immediately on `force` (fence close, segment boundary, settle, interrupt)
+ *   or when complete record/diagnostic count or lifecycle state changes.
+ * - Never flushes when nothing in the structured artifact changed (e.g. post-fence prose streaming).
+ * - Throttles pure trailing `partialLine` character growth to a calm cadence (~180ms) so the
+ *   right preview pane updates smoothly without 50Hz token flicker.
+ */
+export function shouldEmitLiveArtifactFlush(input: LiveArtifactFlushGateInput): boolean {
+  if (input.force) return true;
+  if (
+    input.recordCount !== input.prevRecordCount ||
+    input.stateSignature !== input.prevStateSignature
+  ) {
+    return true;
+  }
+  if (input.partialLineSignature === input.prevPartialLineSignature) {
+    return false;
+  }
+  const throttleMs = Math.max(0, input.partialThrottleMs ?? DEFAULT_LIVE_ARTIFACT_PARTIAL_THROTTLE_MS);
+  return input.nowMs - input.lastFlushAtMs >= throttleMs;
+}
+
+function areLiveSnapshotsEquivalent(
+  prev: readonly LiveArtifactSnapshot[],
+  next: readonly LiveArtifactSnapshot[],
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.id !== b.id ||
+      a.language !== b.language ||
+      a.state !== b.state ||
+      a.source !== b.source ||
+      a.runId !== b.runId ||
+      a.branchLeafId !== b.branchLeafId ||
+      a.rawContent !== b.rawContent ||
+      a.records.length !== b.records.length ||
+      a.partialLine !== b.partialLine ||
+      a.diagnostics.length !== b.diagnostics.length ||
+      a.hasCommit !== b.hasCommit ||
+      a.fenceClosed !== b.fenceClosed ||
+      a.truncated !== b.truncated
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function normalizeLiveArtifactRawContent(raw: string): string {
+  return (raw || '').replace(/\r\n/g, '\n').trim();
+}
+
+/**
+ * Merge persisted history structured artifacts with scoped in-flight/settling live snapshots
+ * without empty-frame gaps, duplicate replay, or fail-closed masking.
+ *
+ * Fail-closed invariants (CAP-04):
+ * - Active (`live_stream`), interrupted (`interrupted`), unclosed (`!fenceClosed`), non-closed
+ *   (`state !== 'closed'`), or pre-rebind (`reboundToCommittedLeaf === false`) live snapshots are
+ *   NEVER elided against prior history — even if an earlier committed turn had identical rawContent.
+ * - Cleanly closed settling snapshots that have been rebound onto the committed branch leaf are
+ *   elided ONLY when they match a contiguous trailing suffix of `historyArtifacts` by
+ *   `(language, normalizedRawContent, fenceClosed, state)`.
+ */
+export function mergeScopedLiveAndHistoryArtifacts(
+  historyArtifacts: readonly LiveArtifactSnapshot[],
+  liveRunSnapshots: readonly LiveArtifactSnapshot[],
+): readonly LiveArtifactSnapshot[] {
+  if (liveRunSnapshots.length === 0) return historyArtifacts;
+  if (historyArtifacts.length === 0) return liveRunSnapshots;
+
+  const isEligibleSettledTail = (a: LiveArtifactSnapshot): boolean =>
+    a.source === 'settling' &&
+    a.fenceClosed === true &&
+    a.state === 'closed' &&
+    a.reboundToCommittedLeaf === true;
+
+  const snapshotsMatchPersisted = (
+    hist: LiveArtifactSnapshot,
+    live: LiveArtifactSnapshot,
+  ): boolean =>
+    hist.language === live.language &&
+    hist.fenceClosed === live.fenceClosed &&
+    hist.state === live.state &&
+    normalizeLiveArtifactRawContent(hist.rawContent) ===
+      normalizeLiveArtifactRawContent(live.rawContent);
+
+  // Match the longest prefix of eligible settled live snapshots against a trailing suffix of history
+  let maxEligiblePrefix = 0;
+  while (
+    maxEligiblePrefix < liveRunSnapshots.length &&
+    isEligibleSettledTail(liveRunSnapshots[maxEligiblePrefix])
+  ) {
+    maxEligiblePrefix += 1;
+  }
+
+  let matchedCount = 0;
+  const maxCheck = Math.min(maxEligiblePrefix, historyArtifacts.length);
+  for (let k = maxCheck; k >= 1; k -= 1) {
+    let allMatch = true;
+    for (let i = 0; i < k; i += 1) {
+      const histSnap = historyArtifacts[historyArtifacts.length - k + i];
+      const liveSnap = liveRunSnapshots[i];
+      if (!snapshotsMatchPersisted(histSnap, liveSnap)) {
+        allMatch = false;
+        break;
+      }
+    }
+    if (allMatch) {
+      matchedCount = k;
+      break;
+    }
+  }
+
+  if (matchedCount === liveRunSnapshots.length) {
+    return historyArtifacts;
+  }
+  const remainingLive = matchedCount > 0 ? liveRunSnapshots.slice(matchedCount) : liveRunSnapshots;
+  return [...historyArtifacts, ...remainingLive];
+}
 
 export function normalizeLiveArtifactScope(scope: LiveArtifactScopeIdentity): NormalizedLiveArtifactScope {
   return {
@@ -178,15 +324,19 @@ export function upsertLiveArtifactRunSnapshots(
   if (!existing || existing.activeRunId !== runId || existing.phase !== 'running') {
     return store;
   }
-  const snapshots = artifacts.map((art) =>
-    toLiveArtifactSnapshot(art, {
+  const snapshots = artifacts.map((art) => ({
+    ...toLiveArtifactSnapshot(art, {
       source,
       runId,
       branchLeafId: norm.branchLeafId,
     }),
-  );
+    ...(source === 'settling' ? { reboundToCommittedLeaf: false } : {}),
+  }));
   const nextPhase: LiveRunPhase =
     source === 'settling' ? 'settling' : source === 'interrupted' ? 'terminated' : 'running';
+  if (existing.phase === nextPhase && areLiveSnapshotsEquivalent(existing.artifacts, snapshots)) {
+    return store;
+  }
   const next: Record<string, ScopedLiveArtifactBucket> = {
     ...store,
     [scopeKey]: {
@@ -229,6 +379,7 @@ export function markLiveArtifactRunSettling(
       artifacts: existing.artifacts.map((a) => ({
         ...a,
         source: a.source === 'live_stream' ? nextSource : a.source,
+        ...(outcome === 'completed' ? { reboundToCommittedLeaf: false } : {}),
       })),
     },
   };
@@ -269,7 +420,11 @@ export function rebindSettlingLiveArtifactBranch(
     branchLeafId: nextLeaf,
     activeRunId: bucket.activeRunId,
     phase: 'terminated',
-    artifacts: bucket.artifacts.map((a) => ({ ...a, branchLeafId: nextLeaf })),
+    artifacts: bucket.artifacts.map((a) => ({
+      ...a,
+      branchLeafId: nextLeaf,
+      reboundToCommittedLeaf: true,
+    })),
   };
   return pruneBoundedStore(next);
 }
@@ -351,9 +506,18 @@ export function selectScopedLiveArtifacts(
 ): readonly LiveArtifactSnapshot[] {
   const scopeKey = buildLiveArtifactScopeKey(scope);
   const bucket = store[scopeKey];
-  if (!bucket || bucket.artifacts.length === 0) return [];
+  if (!bucket || bucket.artifacts.length === 0) return EMPTY_LIVE_ARTIFACTS;
   if (!allowedLanguages) return bucket.artifacts;
-  return bucket.artifacts.filter((a) => allowedLanguages.has(a.language));
+  let allMatch = true;
+  for (let i = 0; i < bucket.artifacts.length; i += 1) {
+    if (!allowedLanguages.has(bucket.artifacts[i].language)) {
+      allMatch = false;
+      break;
+    }
+  }
+  if (allMatch) return bucket.artifacts;
+  const filtered = bucket.artifacts.filter((a) => allowedLanguages.has(a.language));
+  return filtered.length === 0 ? EMPTY_LIVE_ARTIFACTS : filtered;
 }
 
 /**

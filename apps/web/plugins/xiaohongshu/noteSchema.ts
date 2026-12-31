@@ -39,6 +39,8 @@ export const XIAOHONGSHU_LIMITS = {
   maxHashtagChars: 24,
   maxAuthorChars: 24,
   maxLocationChars: 24,
+  maxCoverSubtitleChars: 160,
+  maxQuoteChars: 280,
   slideAspectRatio: 3 / 4,
   slideWidthPx: 900,
   slideHeightPx: 1200,
@@ -401,7 +403,7 @@ export function parseXiaohongshuCard(
         type: 'cover_poster',
         kicker: cleanNoteText(rec.kicker, 40) || undefined,
         headline,
-        subtitle: cleanNoteText(rec.subtitle, 160) || undefined,
+        subtitle: cleanNoteText(rec.subtitle, XIAOHONGSHU_LIMITS.maxCoverSubtitleChars) || undefined,
         badge: cleanNoteText(rec.badge, 32) || undefined,
         highlights: highlights.length > 0 ? highlights : undefined,
         footerNote: cleanNoteText(rec.footerNote, 60) || undefined,
@@ -468,7 +470,7 @@ export function parseXiaohongshuCard(
 
     case 'quote_card':
     case 'quote': {
-      const quote = cleanNoteText(rec.quote ?? rec.text ?? rec.body, 280);
+      const quote = cleanNoteText(rec.quote ?? rec.text ?? rec.body, XIAOHONGSHU_LIMITS.maxQuoteChars);
       if (!quote) return null;
       return {
         id,

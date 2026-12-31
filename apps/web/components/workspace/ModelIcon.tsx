@@ -681,7 +681,6 @@ export function ModelIcon({
 
   if (resolved.kind === 'url' && failedUrl !== resolved.url) {
     return (
-      /* eslint-disable-next-line @next/next/no-img-element */
       <img
         src={resolved.url}
         alt=""

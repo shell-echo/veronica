@@ -24,8 +24,8 @@ This plugin is designed as a **thin vertical domain shell** strictly outside `co
 | :--- | :--- |
 | `CAP-01` | Opt-in official plugin pack registry ([catalog.ts](../packs/catalog.ts)) and centralized fail-closed UI authorization ([pluginAuthorization.ts](../../lib/workspace/pluginAuthorization.ts)) |
 | `CAP-02` | Read-only `StudioPluginHost` (`host.view` session/branch scope + `host.actions.prefillComposer`) for block-level revision prompts |
-| `CAP-04` | Incremental structured stream parsing ([structuredStream.ts](../../lib/workspace/structuredStream.ts)), generic CoW op-log reducer ([structuredDocumentReducer.ts](../../lib/workspace/structuredDocumentReducer.ts)), and scoped live artifact isolation ([liveArtifacts.ts](../../lib/workspace/liveArtifacts.ts)) |
-| `CAP-05` | Compiler-scoped scriptless HTML/SVG preview frame ([CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)), `CompilerOutputPolicy.validateElement` hook, `LiveCanvasShell`, `useStickyScroll`, offline `encodeQrMatrix` ([qrSvg.ts](../../lib/workspace/qrSvg.ts)), and dual-MIME clipboard / safe HTML download utilities |
+| `CAP-04` | Incremental structured stream parsing ([structuredStream.ts](../../lib/workspace/structuredStream.ts)), generic CoW op-log reducer & single-pass `computeStructuredDocumentScopeKey` ([structuredDocumentReducer.ts](../../lib/workspace/structuredDocumentReducer.ts)), bounded `veronica-followup` stripping ([followups.ts](../../lib/workspace/followups.ts)), and scoped live artifact isolation ([liveArtifacts.ts](../../lib/workspace/liveArtifacts.ts)) |
+| `CAP-05` | Compiler-scoped scriptless HTML/SVG preview frame ([CompilerOnlyScriptlessFrame.tsx](../../components/workspace/CompilerOnlyScriptlessFrame.tsx)), `CompilerOutputPolicy.validateElement` hook, `LiveCanvasShell`, `LiveCodeStreamPane`, `LiveStudioSplitPane`, `useStudioTransientState`, shared Unicode/CJK SVG typography ([svgTextLayout.ts](../../lib/workspace/svgTextLayout.ts)), live JSONL projector ([liveJsonlView.ts](../../lib/workspace/liveJsonlView.ts)), offline `encodeQrMatrix` ([qrSvg.ts](../../lib/workspace/qrSvg.ts)), and dual-MIME clipboard / safe HTML download utilities |
 
 ## Authentic WeChat Layouts & Live Streaming Modes
 
@@ -33,9 +33,9 @@ The studio canvas supports instant switching across viewports, Light/Dark WeChat
 
 - **Mobile Layout (`手机`, 375px)**: authentic iOS/Android WeChat in-app browser chrome with top status bar, `<` / `···` article header bar, `22px` bold title (`line-height: 1.4`), `原创` pill, `#576b95` (dark `#7d90a9`) official account link, publish date & IP region, `16px`/`17px` body typography (`#191919` light / `#d6d6d6` dark on `#191919` canvas), and bottom `阅读 10万+` + preview interaction bar (`赞 / 分享 / 收藏 / 在看`).
 - **PC Layout (`PC`, 677px `mp.weixin.qq.com`)**: authentic `#f5f5f5` (light) / `#111111` (dark) outer page canvas, centered `677px` white (`#ffffff` / `#191919`) article sheet (`32px 40px` padding, hairline border), authentic `mp.weixin.qq.com` meta header and bottom read/like bar, plus a responsive right-side floating "微信扫一扫关注该公众号" preview widget rendered locally with `CAP-05` `encodeQrMatrix` (zero external URLs or images).
-- **Five Studio Modes (`实时互动 / SMIL终检 / 静态粘贴版 / 实时源码 / 分屏施工`)**:
+- **Five Studio Modes (`实时互动 / SVG互动核验 / 静态粘贴版 / 实时源码 / 分屏施工`)**:
   - `实时互动` (`Live`): authentic Mobile/PC React preview with SMIL-aligned one-way reveal semantics, smooth block entrance motion during streaming, live `0 / 20,000` character budget bar, and per-block composer edit prefill.
-  - `SMIL终检` (`SMIL`): Compiler-scoped scriptless sandboxed iframe verifying compiled SVG SMIL under `WECHAT_TRACK2_POLICY`.
+  - `SVG互动核验` (`SVG Check`): Compiler-scoped scriptless sandboxed iframe verifying compiled SVG SMIL under `WECHAT_TRACK2_POLICY`.
   - `静态粘贴版` (`Static`): lossless static degradation preview matching `staticHtml`.
   - `实时源码` (`Source`): live sticky-scrolling code inspector with `JSONL 实时流` / `编译 HTML` switcher and live `0 / 20,000` budget meter.
   - `分屏施工` (`Split`): side-by-side (or stacked on narrow panes) live JSONL/compiled HTML stream paired with the real-time growing authentic Mobile/PC WeChat article.
@@ -57,13 +57,13 @@ Official optional plugin packs are **disabled by default** in upstream Veronica 
 | [plugin.tsx](plugin.tsx) | `StudioPlugin` definition wiring `/wechat` skill, `wechat.live-studio` panel, `wechat.article-renderer`, and chat summary card |
 | [skillConfig.ts](skillConfig.ts) | Upgraded `WECHAT_OUTPUT_HINT` (zero `<script>`/`on*`/CDN, 6–10 high-craft blocks targeting 8,000–15,000 compiled chars, partial-turn continuation rules) and `WECHAT_SKILL_ROUTING_HINT` (`preferAutoRoute: false`) |
 | [articleSchema.ts](articleSchema.ts) | Closed AST schema (`WECHAT_LIMITS`), 4 visual themes, strict numeric/quiz parsing, and shared chart bar metrics |
-| [reducer.ts](reducer.ts) | Thin adapter over `reduceStructuredDocumentSnapshots` plus authoritative reducer-backed `computeWeChatArticleScopeKey` lineage isolation |
-| [svgTextLayout.ts](svgTextLayout.ts) | Mobile-calibrated SVG typography engine: Unicode grapheme-safe truncation, CJK kinsoku line-breaking, and dynamic badge sizing |
+| [reducer.ts](reducer.ts) | Thin adapter over `reduceStructuredDocumentSnapshots` (`CAP-04`), single-pass `computeWeChatArticleScopeKey`, and full-replay `buildWeChatReconcileCommitPrompt` for count mismatches |
+| [svgTextLayout.ts](svgTextLayout.ts) | Compatibility re-export of Veronica's shared `CAP-05` Unicode/CJK SVG typography engine ([svgTextLayout.ts](../../lib/workspace/svgTextLayout.ts)) |
 | [compiler.ts](compiler.ts) | Deterministic HTML + SVG/SMIL compiler, WCAG AA dark/light chart styling, lossless static degradation for oversized interactive blocks, and clipboard `text/plain` Markdown neutralization |
-| [validator.ts](validator.ts) | Domain Tier-1 validator (WeChat `#1.3 line-height`, SMIL safety, lone-surrogate checks, gradient-text tag-stack checks) and compiler-scoped scriptless export gates (`interactive_rich_copy`, `static_copy`, `interactive_copy`, `download_html`) |
-| [previewChromeModel.ts](previewChromeModel.ts) | Pure-TypeScript Mobile/PC authentic chrome color tokens, publish/IP metadata formatter, live `0 / 20,000` budget meter, offline QR payload helper, and live JSONL source projector |
-| [WeChatArticleChrome.tsx](WeChatArticleChrome.tsx) | Pixel-faithful Mobile (375px) & PC (677px) WeChat article frames, local SVG QR preview widget, live budget strip, block entrance motion, and sticky-scroll live JSONL/HTML code pane |
-| [WeChatArticleStudio.tsx](WeChatArticleStudio.tsx) | Live studio canvas integrating authentic Mobile/PC layouts, Light/Dark simulator, 5 preview/split/source modes, primary dual-MIME interactive copy, and per-block composer prefill |
+| [validator.ts](validator.ts) | Domain static compliance validator (WeChat `#1.3 line-height`, SMIL safety, lone-surrogate checks, gradient-text tag-stack checks) and compiler-scoped scriptless export gates (`interactive_rich_copy`, `static_copy`, `interactive_copy`, `download_html`) |
+| [previewChromeModel.ts](previewChromeModel.ts) | Pure-TypeScript Mobile/PC authentic chrome color tokens, publish/IP metadata formatter, live `0 / 20,000` budget meter, offline QR payload helper, and `projectActiveJsonlSource` adapter |
+| [WeChatArticleChrome.tsx](WeChatArticleChrome.tsx) | Pixel-faithful Mobile (375px) & PC (677px) WeChat article frames, local SVG QR preview widget, live budget strip, block entrance motion, and thin `LiveCodeStreamPane` wrapper |
+| [WeChatArticleStudio.tsx](WeChatArticleStudio.tsx) | Live studio canvas integrating authentic Mobile/PC layouts, Light/Dark simulator, 5 preview/split/source modes (`LiveStudioSplitPane`), primary dual-MIME interactive copy, full-replay calibration prompt, and per-block composer prefill |
 | [WeChatSmilPreview.tsx](WeChatSmilPreview.tsx) | Sandboxed compiler-scoped scriptless SMIL preview wrapping `CompilerOnlyScriptlessFrame` with `WECHAT_TRACK2_POLICY` |
 | [wechat-live-studio.test.ts](../../tests/wechat-live-studio.test.ts) | Core regression suite covering layout, Unicode, chart/quiz integrity, AA contrast, export gates, and scope-key lineage isolation |
 | [wechat-plugin.test.ts](../../tests/wechat-plugin.test.ts) | Unit tests covering authentic Mobile/PC chrome models, live JSONL/budget projection, prompt/routing rules, continuation flow, and scriptless hygiene |

@@ -62,6 +62,8 @@ export interface LiveCanvasShellProps<TMode extends string = string> {
   darkModeToggleTitle?: string;
   /** Optional warning/conflict banner above the main stage. */
   alertMessage?: string | null;
+  /** Optional inline action button rendered on the right edge of the alert banner. */
+  alertAction?: React.ReactNode;
   /** Optional collapsible compliance & budget summary section at the bottom. */
   compliance?: LiveCanvasComplianceSummary | null;
   /** Optional footer actions row (e.g. copy/export/publish CTAs). */
@@ -76,7 +78,7 @@ export interface LiveCanvasShellProps<TMode extends string = string> {
  *
  * Encapsulates status/revision pills, mode switching, viewport & dark-mode toggles,
  * sticky bottom auto-follow ("N new items below" without fighting manual user scroll),
- * diagnostics banners, and collapsible Tier-1/Tier-2 compliance & budget drawers.
+ * diagnostics banners, and collapsible compliance & budget drawers.
  */
 export function LiveCanvasShell<TMode extends string = string>({
   locale,
@@ -96,6 +98,7 @@ export function LiveCanvasShell<TMode extends string = string>({
   onToggleDarkMode,
   darkModeToggleTitle,
   alertMessage,
+  alertAction,
   compliance,
   footerActions,
   useStageScrollWrapper = true,
@@ -145,12 +148,12 @@ export function LiveCanvasShell<TMode extends string = string>({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card/85 px-2.5 py-2">
         <div className="flex min-w-0 items-center gap-1.5">
           {isStreaming ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               <Loader2 className="size-3 animate-spin" />
               {zh ? '实时生成中' : 'Streaming'}
             </span>
           ) : status === 'conflict' || status === 'interrupted' || status === 'invalid' ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold text-amber-600 dark:text-amber-400">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-amber-600 dark:text-amber-400">
               <AlertTriangle className="size-3" />
               {status === 'conflict'
                 ? zh
@@ -165,7 +168,7 @@ export function LiveCanvasShell<TMode extends string = string>({
                     : 'Diagnostics'}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
+            <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
               <CheckCircle2 className="size-3" />
               {revisionLabel || (zh ? '已就绪' : 'Ready')}
             </span>
@@ -231,15 +234,16 @@ export function LiveCanvasShell<TMode extends string = string>({
 
       {/* Conflict / Diagnostics Banner */}
       {alertMessage && (
-        <div className="shrink-0 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
-          {alertMessage}
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+          <span className="min-w-0 flex-1">{alertMessage}</span>
+          {alertAction && <div className="shrink-0">{alertAction}</div>}
         </div>
       )}
 
       {/* Main Stage */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/80 bg-muted/30">
         {useStageScrollWrapper ? (
-          <div ref={stageScroll.scrollRef} className="min-h-0 flex-1 overflow-y-auto p-3">
+          <div ref={stageScroll.scrollRef} className="min-h-0 flex-1 overflow-y-auto p-3 [scrollbar-gutter:stable]">
             <div ref={stageScroll.contentRef} className="flex flex-col items-center">
               {children}
             </div>
@@ -284,23 +288,23 @@ export function LiveCanvasShell<TMode extends string = string>({
                           : 'text-emerald-500',
                     )}
                   />
-                  <span>{compliance.statusLabel}</span>
+                  <span className="tabular-nums">{compliance.statusLabel}</span>
                   {compliance.budgetLabel && (
-                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
                       {compliance.budgetLabel}
                     </span>
                   )}
                   {(compliance.extraBadges ?? []).map((badge, idx) => (
                     <span
                       key={`${badge}-${idx}`}
-                      className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                      className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] tabular-nums text-muted-foreground"
                     >
                       {badge}
                     </span>
                   ))}
                 </button>
                 {compliance.metaLabel && (
-                  <span className="font-mono text-[10px] text-muted-foreground">{compliance.metaLabel}</span>
+                  <span className="font-mono text-[10px] tabular-nums text-muted-foreground">{compliance.metaLabel}</span>
                 )}
               </div>
 
@@ -309,7 +313,7 @@ export function LiveCanvasShell<TMode extends string = string>({
                   <div
                     style={{ width: `${budgetRatio}%` }}
                     className={cn(
-                      'h-full rounded-full transition-all',
+                      'h-full rounded-full transition-[width] duration-200',
                       budgetRatio >= 95 ? 'bg-destructive' : budgetRatio >= 80 ? 'bg-amber-500' : 'bg-emerald-500',
                     )}
                   />
@@ -321,7 +325,7 @@ export function LiveCanvasShell<TMode extends string = string>({
                   {compliance.issues.length === 0 ? (
                     <div className="text-emerald-600 dark:text-emerald-400">
                       {compliance.emptyPassMessage ||
-                        (zh ? '全部实时规范检查通过。' : 'All Tier-1 compliance checks passed.')}
+                        (zh ? '全部实时规范检查通过。' : 'All live compliance checks passed.')}
                     </div>
                   ) : (
                     compliance.issues.map((issue, idx) => (
@@ -363,7 +367,7 @@ export function LiveCanvasEmptyState({
   return (
     <div className="flex h-full min-h-[280px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border/80 bg-muted/20 p-6 text-center">
       <div className="flex size-10 items-center justify-center rounded-xl border bg-background shadow-2xs">
-        <Sparkles className="size-5 text-primary" />
+        <Sparkles className="size-5 text-foreground/80" />
       </div>
       <div className="space-y-1">
         <div className="text-xs font-semibold text-foreground">{title}</div>

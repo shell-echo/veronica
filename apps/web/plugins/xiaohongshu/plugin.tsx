@@ -8,9 +8,12 @@ import type {
 import { toLiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import { parseStructuredStreamText } from '@/lib/workspace/structuredStream';
 import { XIAOHONGSHU_NOTE_LANGUAGE } from './noteSchema';
+import { evaluateXiaohongshuDelivery } from './reducer';
 import { XiaohongshuNoteStudio } from './XiaohongshuNoteStudio';
 
 const XIAOHONGSHU_STREAM_LANG_SET = new Set<string>([XIAOHONGSHU_NOTE_LANGUAGE]);
+
+export { evaluateXiaohongshuDelivery };
 
 export const XIAOHONGSHU_OUTPUT_HINT = [
   '创作小红书互动图文笔记时，先用 1-2 句简短中文说明选题与视觉节奏，然后输出一个 ```xiaohongshu-note 围栏的 JSONL 增量操作流（每行一个合法 JSON 对象，严禁输出任何裸 HTML/CSS/SVG/<script> 或内联事件），最后用 1 句引导后续微调。',
@@ -26,19 +29,30 @@ export const XIAOHONGSHU_OUTPUT_HINT = [
   '   - steps_card: {"op":"insert","id":"card_5","type":"steps_card","badge":"实操步骤","title":"3步落地法","steps":[{"step":"STEP 1","title":"第一步","detail":"操作说明"},{"step":"STEP 2","title":"第二步","detail":"操作说明"}]}',
   '   - stat_card: {"op":"insert","id":"card_6","type":"stat_card","badge":"关键数据","title":"效果复盘","stats":[{"value":"3.2x","label":"收藏率提升","note":"实测数据","highlight":true},{"value":"15min","label":"平均成稿","note":"端到端耗时"}],"takeaway":"核心结论"}',
   '   - checklist_card: {"op":"insert","id":"card_7","type":"checklist_card","badge":"发布前自查","title":"收藏核对清单","items":[{"text":"标题控制在20字内","checked":true,"note":"直击痛点"},{"text":"封面留白充足","checked":true}],"tip":"建议先收藏再按步骤打卡"}',
-  '4) 末行：{"op":"commit","expectedBlocks":卡片总数}。严禁在 JSON 字符串中写入 HTML 标签、脚本或 \\uXXXX 转义。可附带 ```veronica-followup JSON 块提供精修建议。',
+  '4) 末行：直接输出 {"op":"commit"} 并正确闭合 ``` 围栏（默认省略 expectedBlocks 以免手工计数偏差导致提交失败；仅在 100% 确认实际卡片总数无误时才可选附带 expectedBlocks）。严禁在 JSON 字符串中写入 HTML 标签、脚本或 \\uXXXX 转义。可附带 ```veronica-followup 严格合法 JSON 块提供精修建议（字符串内避免未转义双引号）。',
+  '5) 断点续写与多轮局部修改：若处于同一未闭合围栏的无缝续写（不新开 ```xiaohongshu-note 围栏、不重发 begin），不要重复已输出卡片，直接继续 insert 剩余卡片并以 {"op":"commit"} 及闭合 ``` 结束；若针对未提交草稿新开 ```xiaohongshu-note 围栏（含 baseRevision:0），必须完整重放 meta 与此前已生成的所有合法卡片再补齐剩余卡片，严禁遗漏前序卡片；若在已提交版本上局部修改，保持原 noteId 与当前 revision 作为 baseRevision，仅对目标卡片使用 replace/insert/remove/move。',
 ].join('\n');
 
 const xiaohongshuSkill: WorkspaceSkill = {
   id: 'skill.xiaohongshu.note',
   name: { en: 'Xiaohongshu Interactive Note', 'zh-CN': '小红书互动图文笔记' },
   description: {
-    en: 'Compose Xiaohongshu-compliant 3:4 carousel slide cards, punchy captions, and hashtags with real-time Mobile App & PC Web preview and local QR handoff.',
-    'zh-CN': '按小红书规范实时创作 3:4 竖版轮播卡片、吸睛标题（<=20字）、正文与话题标签，支持手机/PC双端真实预览、独立 SVG 导出与手机扫码交接。',
+    en: 'Compose Xiaohongshu-compliant 3:4 carousel slide cards, punchy captions, and hashtags with real-time Mobile App & PC Web preview, 1080×1440 PNG/ZIP export, and local QR handoff.',
+    'zh-CN': '按小红书规范实时创作 3:4 竖版轮播卡片、吸睛标题（<=20字）、正文与话题标签，支持手机/PC双端真实预览、1080×1440 高清 PNG 与 ZIP 一键导出及手机扫码交接。',
   },
   category: 'document',
   slashCommand: '/xhs',
-  intentKeywords: ['小红书', 'xhs', '红书', '图文笔记', '种草笔记', '小红书推文'],
+  intentKeywords: [
+    '小红书',
+    '小红书笔记',
+    '小红书图文',
+    '小红书推文',
+    '红书',
+    '种草笔记',
+    '图文笔记',
+    'xhs',
+    'xiaohongshu',
+  ],
   routingHint: { preferAutoRoute: false },
   starterPrompts: [
     {
@@ -132,10 +146,11 @@ export const xiaohongshuNotePlugin: StudioPlugin = {
   id: 'plugin.xiaohongshu-note',
   name: { en: 'Xiaohongshu Interactive Note Studio', 'zh-CN': '小红书互动图文工作台' },
   description: {
-    en: 'Xiaohongshu-compliant 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, zero-script SVG export, and local QR handoff.',
-    'zh-CN': '面向小红书规范的 3:4 竖版轮播图文创作工作台，支持手机端与 PC 端真实预览、合规核查、无脚本 SVG 导出与局域网扫码交接。',
+    en: 'Xiaohongshu-compliant 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, scriptless 1080×1440 PNG/SVG/ZIP export, and local QR handoff.',
+    'zh-CN': '面向小红书规范的 3:4 竖版轮播图文创作工作台，支持手机端与 PC 端真实预览、合规核查、1080×1440 高清 PNG / SVG / ZIP 导出与局域网扫码交接。',
   },
   structuredStreamLanguages: [XIAOHONGSHU_NOTE_LANGUAGE],
+  evaluateDelivery: evaluateXiaohongshuDelivery,
   summarizeStructuredArtifact(artifact, locale) {
     if (artifact.language !== XIAOHONGSHU_NOTE_LANGUAGE) return null;
     const zh = locale === 'zh-CN';

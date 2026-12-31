@@ -4,6 +4,11 @@ import {
   type CatalogLocalizedText,
 } from '../lib/i18n/catalogLabels.ts';
 import type { LiveArtifactSnapshot } from '../lib/workspace/liveArtifacts.ts';
+import type { StructuredDeliveryEvaluator } from '../lib/workspace/deliveryAutoRepair.ts';
+import {
+  formatSkillTurnEnvelope,
+  type SkillPromptIntakeTag,
+} from '../lib/workspace/skillPromptDisplay.ts';
 import type { StructuredStreamArtifact } from '../lib/workspace/structuredStream.ts';
 import type {
   ExtensionPageSearchParams,
@@ -244,6 +249,8 @@ export interface StudioPlugin {
     locale: StudioLocale;
     onOpen?: () => void;
   }) => ReactNode;
+  /** Optional post-generation structured delivery quality gate driving bounded auto-repair (CAP-04). */
+  evaluateDelivery?: StructuredDeliveryEvaluator;
   themeTokens?: Record<string, string>;
 }
 
@@ -626,34 +633,41 @@ export function detectIntentSkills(config: StudioConfig, rawInput: string, limit
   return scored.slice(0, Math.max(1, limit)).map((x) => x.skill);
 }
 
+export interface BuildSkillTurnPromptOptions {
+  /** Optional per-skill custom user preference note kept cleanly inside the skill envelope. */
+  customNote?: string;
+}
+
 export function buildSkillTurnPrompt(
   skill: WorkspaceSkill,
   userInput: string,
   intakeAnswers: Record<string, string[]>,
   locale: StudioLocale,
+  options?: BuildSkillTurnPromptOptions,
 ): string {
   const cleanInput = userInput.trim();
   if (skill.buildPrompt) {
     return skill.buildPrompt(cleanInput, intakeAnswers, locale);
   }
-  const lines: string[] = [];
   const skillLabel = resolveLocalizedText(skill.name, locale);
-  lines.push(`[Skill: ${skillLabel} (${skill.slashCommand})]`);
-  const answerLines: string[] = [];
+  const intakeParameters: SkillPromptIntakeTag[] = [];
   for (const q of skill.intakeQuestions ?? []) {
     const picked = intakeAnswers[q.id];
     if (picked && picked.length > 0) {
       const qLabel = resolveLocalizedText(q.label, locale);
-      answerLines.push(`- ${qLabel}: ${picked.join(', ')}`);
+      intakeParameters.push({
+        label: qLabel,
+        value: picked.join(', '),
+      });
     }
   }
-  if (answerLines.length > 0) {
-    lines.push(locale === 'zh-CN' ? '已确认需求参数：' : 'Confirmed parameters:');
-    lines.push(...answerLines);
-  }
-  if (skill.outputHint) {
-    lines.push(skill.outputHint);
-  }
-  lines.push(cleanInput);
-  return lines.join('\n\n');
+  return formatSkillTurnEnvelope({
+    skillName: skillLabel,
+    slashCommand: skill.slashCommand,
+    userInput: cleanInput,
+    locale,
+    intakeParameters,
+    outputHint: skill.outputHint,
+    customNote: options?.customNote,
+  });
 }

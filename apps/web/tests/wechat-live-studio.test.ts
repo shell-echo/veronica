@@ -358,7 +358,7 @@ describe('WeChat Multi-Turn Reducer, Compiler, Static Degradation & Tier-1 Valid
     assert.equal(isWellFormedUnicode(cleanText('坏\uD800高代理\uDC00低代理', 40)), true);
     // CJK Ext B (𠮷) MUST stay grapheme-intact and not split
     assert.equal(splitGraphemes('𠮷A')[0], '𠮷');
-    // Incremental appendText across Emoji boundary MUST remain well-formed
+    // Incremental appendText across Emoji boundary MUST remain well-formed AND refuse silent truncation on commit
     const longBase = '字'.repeat(2999);
     const appendTurn = [
       '```wechat-article',
@@ -373,12 +373,30 @@ describe('WeChat Multi-Turn Reducer, Compiler, Static Degradation & Tier-1 Valid
     const uniState = reduceWeChatSnapshots([
       toLiveArtifactSnapshot(uniParsed, { source: 'history', runId: null, branchLeafId: 'leaf-u' }),
     ]);
-    assert.ok(uniState.committed);
-    const p1 = uniState.committed.blocks[0];
+    assert.equal(uniState.status, 'invalid');
+    assert.equal(uniState.committed, null);
+    assert.ok(uniState.diagnostics.some((d) => d.code === 'append_text_truncated'));
+    assert.ok(uniState.working);
+    const p1 = uniState.working.blocks[0];
     assert.equal(p1.type, 'paragraph');
     if (p1.type === 'paragraph') {
       assert.equal(isWellFormedUnicode(p1.text), true);
       assert.ok(p1.text.length <= 3000);
+    }
+
+    // In-bounds Emoji appendText MUST commit cleanly with well-formed Unicode intact
+    const inBoundsAppendTurn = appendTurn.replace(longBase, '字'.repeat(2995));
+    const inBoundsParsed = parseStructuredStreamText(inBoundsAppendTurn, LANGS, { isStreaming: false })[0];
+    const inBoundsState = reduceWeChatSnapshots([
+      toLiveArtifactSnapshot(inBoundsParsed, { source: 'history', runId: null, branchLeafId: 'leaf-u2' }),
+    ]);
+    assert.ok(inBoundsState.committed);
+    const p1Ok = inBoundsState.committed.blocks[0];
+    assert.equal(p1Ok.type, 'paragraph');
+    if (p1Ok.type === 'paragraph') {
+      assert.equal(isWellFormedUnicode(p1Ok.text), true);
+      assert.ok(p1Ok.text.endsWith('😀额外'));
+      assert.ok(p1Ok.text.length <= 3000);
     }
 
     // 2. CJK kinsoku (no leading comma/period), word protection, URL breaking, and guaranteed termination

@@ -48,7 +48,12 @@ import {
   Minimize,
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
-import { BUILTIN_PLANNER_TOOL_NAMES, BUILTIN_SANDBOX_TOOL_NAMES, HITL_APPROVED_HEADER } from '@/studio.policy';
+import {
+  BUILTIN_MEMORY_TOOL_NAMES,
+  BUILTIN_PLANNER_TOOL_NAMES,
+  BUILTIN_SANDBOX_TOOL_NAMES,
+  HITL_APPROVED_HEADER,
+} from '@/studio.policy';
 import { transferUpload } from '@/lib/workspace/uploads';
 import {
   MAX_STAGED_ATTACHMENTS,
@@ -92,6 +97,7 @@ import {
   buildSeamlessContinuationPrompt,
   coalesceContinuedMessages,
   detectUnclosedFenceContext,
+  excludeContinuedLeafFromMessages,
   hasTrailingUnclosedFence,
   isSeamlessContinuationPrompt,
   shouldAutoContinue,
@@ -99,6 +105,25 @@ import {
   type TruncatedTurnDescriptor,
   type UnclosedFenceContext,
 } from '@/lib/workspace/autoContinue';
+import {
+  DEFAULT_MAX_AUTO_REPAIRS,
+  createAutoRepairRunState,
+  evaluateStructuredDeliveries,
+  finishAutoRepairRun,
+  formatAutoRepairTurnPrompt,
+  isAutoRepairTurnPrompt,
+  parseAutoRepairTurnPrompt,
+  recordAutoRepairAttempt,
+  shouldAutoRepairDelivery,
+  type AutoRepairDecision,
+  type EvaluatedStructuredDelivery,
+} from '@/lib/workspace/deliveryAutoRepair';
+import {
+  extractDisplayUserPrompt,
+  parseSkillTurnPromptForDisplay,
+  type SkillPromptAttachmentSummary,
+  type SkillPromptIntakeTag,
+} from '@/lib/workspace/skillPromptDisplay';
 import {
   evaluateSkillIntentMatches,
   loadSmartAutoBindPref,
@@ -109,9 +134,9 @@ import {
   type SkillIntentMatch,
 } from '@/lib/workspace/skillIntentRouting';
 import { InspectorPanelHost } from './InspectorPanelHost';
-import { useSessionTree } from './useSessionTree';
+import { useSessionTree, type SessionTreeReloadResult } from './useSessionTree';
 import { useTurnStream } from './useTurnStream';
-import { useTurnRecovery, type PendingHitlRequest } from './useTurnRecovery';
+import { useTurnRecovery, type HitlContinuationOptions, type PendingHitlRequest } from './useTurnRecovery';
 import { useAuthGeneration, useWorkspaceCapabilities } from './useWorkspaceCapabilities';
 import {
   canClaimViewAfterAsyncCreate,
@@ -129,6 +154,7 @@ import {
 import {
   buildContextualPostDeliverySuggestions,
   extractFollowUpsFromContent,
+  stripFollowUpFences,
 } from '@/lib/workspace/followups';
 import {
   extractMarkdownDecisionBlock,
@@ -146,13 +172,16 @@ import {
   type StructuredStreamArtifact,
 } from '@/lib/workspace/structuredStream';
 import {
+  DEFAULT_LIVE_ARTIFACT_PARTIAL_THROTTLE_MS,
   beginLiveArtifactRun,
   collectScopedLiveArtifactLanguages,
   evictLiveArtifactsBySession,
   evictLiveArtifactsOutsideIdentity,
   markLiveArtifactRunSettling,
+  mergeScopedLiveAndHistoryArtifacts,
   rebindSettlingLiveArtifactBranch,
   selectScopedLiveArtifacts,
+  shouldEmitLiveArtifactFlush,
   toLiveArtifactSnapshot,
   upsertLiveArtifactRunSnapshots,
   type LiveArtifactScopeIdentity,
@@ -519,6 +548,104 @@ type WorkspaceSessionRun = PerSessionRunRecord<
   StructuredStreamArtifact
 >;
 const EMPTY_LIVE_STEPS: ExecutionStepItem[] = [];
+const EMPTY_DELIVERIES: Delivery[] = [];
+const EMPTY_SESSION_MESSAGES: SessionMessage[] = [];
+const STANDALONE_CONTINUATION_RE =
+  /^(?:请?\s*(?:继续|续写|接着写|继续输出|继续生成)|please\s+continue|continue)(?:[\s。！!.,，~～…]*)$/i;
+
+function extractStructuredHistorySnapshots(
+  msgs: readonly SessionMessage[],
+  branchLeafId: string | null,
+  languages: ReadonlySet<string>,
+): LiveArtifactSnapshot[] {
+  if (languages.size === 0 || msgs.length === 0) return [];
+  const branchKey = branchLeafId || '__root__';
+  const out: LiveArtifactSnapshot[] = [];
+  // Parse consecutive assistant messages per turn through ONE cross-segment parser so
+  // structured fences split across tool calls reconstruct identically to live streaming.
+  let turnTexts: string[] = [];
+  let turnAnchorId = '';
+  const flushTurn = () => {
+    if (turnTexts.length === 0) return;
+    const projected = projectTurnStructuredMessages(turnTexts, languages, {
+      idPrefix: `hist-${turnAnchorId}`,
+    });
+    for (const art of projected.artifacts) {
+      out.push(
+        toLiveArtifactSnapshot(art, {
+          source: 'history',
+          runId: null,
+          branchLeafId: branchKey,
+        }),
+      );
+    }
+    turnTexts = [];
+    turnAnchorId = '';
+  };
+  msgs.forEach((m, idx) => {
+    if (m.role === 'user') {
+      flushTurn();
+      return;
+    }
+    if (m.role === 'assistant' && typeof m.content === 'string') {
+      if (!turnAnchorId) turnAnchorId = m.entry_id || String(idx);
+      turnTexts.push(m.content);
+    }
+  });
+  flushTurn();
+  return out;
+}
+
+function reconstructSkillIntakeAnswers(
+  skill: WorkspaceSkill | null,
+  intakeTags: readonly SkillPromptIntakeTag[],
+  locale: 'en' | 'zh-CN',
+): Record<string, string[]> {
+  if (!skill || !skill.intakeQuestions?.length || intakeTags.length === 0) return {};
+  const result: Record<string, string[]> = {};
+  for (const tag of intakeTags) {
+    const normLabel = tag.label.trim().toLowerCase();
+    const field = skill.intakeQuestions.find((f) => {
+      if (f.id.trim().toLowerCase() === normLabel) return true;
+      const labels = [
+        resolveLocalizedText(f.label, locale),
+        resolveLocalizedText(f.label, 'en'),
+        resolveLocalizedText(f.label, 'zh-CN'),
+      ];
+      return labels.some((l) => l.trim().toLowerCase() === normLabel);
+    });
+    if (!field) continue;
+    const rawValues = tag.value
+      .split(/[、,，]/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (rawValues.length === 0) continue;
+    const mapped = rawValues.map((val) => {
+      const opt = field.options?.find((o) => {
+        if (o.value.trim().toLowerCase() === val.toLowerCase()) return true;
+        const optLabels = [
+          resolveLocalizedText(o.label, locale),
+          resolveLocalizedText(o.label, 'en'),
+          resolveLocalizedText(o.label, 'zh-CN'),
+        ];
+        return optLabels.some((l) => l.trim().toLowerCase() === val.toLowerCase());
+      });
+      return opt ? opt.value : val;
+    });
+    result[field.id] = field.multiSelect ? mapped : [mapped[0]];
+  }
+  return result;
+}
+
+function formatPreservedAttachmentsBlock(
+  attachments: readonly SkillPromptAttachmentSummary[],
+  locale: 'en' | 'zh-CN',
+): string | undefined {
+  const lines = attachments.map((a) => a.rawLine.trim()).filter(Boolean);
+  if (lines.length === 0) return undefined;
+  const header = locale === 'zh-CN' ? '[已上传文件]' : '[Uploaded Files]';
+  return `${header}\n${lines.join('\n')}`;
+}
 
 export function WorkspaceClient({
   sessionInfo,
@@ -797,7 +924,9 @@ export function WorkspaceClient({
   const [uploadingAttachments, setUploadingAttachments] = useState(false);
   const [compactingContext, setCompactingContext] = useState(false);
   const visibleSession = useRef(selectedSessionId);
-  const reloadSelectedSessionRef = useRef<(sid: string) => Promise<unknown>>(async () => {});
+  const reloadSelectedSessionRef = useRef<
+    (sid: string) => Promise<SessionTreeReloadResult | null | void>
+  >(async () => null);
   const clearBeforeBranchSwitchRef = useRef<() => void>(() => {});
   const setBannerErrorRef = useRef<(msg: string | null) => void>(() => {});
   const {
@@ -820,6 +949,16 @@ export function WorkspaceClient({
     onError: (msg) => setBannerErrorRef.current(msg),
     formatSwitchedInfo: (target) => t('workspace.infoSwitchedBranch', { target }),
   });
+  const activeLeafIdRef = useRef<string | null>(activeLeafId);
+  activeLeafIdRef.current = activeLeafId;
+  const latestLoadedHistoryRef = useRef<{
+    sessionId: string;
+    branchLeafId: string;
+    authoritative: boolean;
+    detailVersion: number | null;
+    treeVersion: number | null;
+    messages: SessionMessage[];
+  } | null>(null);
   const [messageFeedback, setMessageFeedback] = useState<Record<string, 'up' | 'down'>>({});
 
   const [searchQuery, setSearchQuery] = useState('');
@@ -859,6 +998,7 @@ export function WorkspaceClient({
       continuing?: boolean,
       skillInvocation?: TenantSkillInvocationPayload,
       forceAutonomous?: boolean,
+      continuationOpts?: HitlContinuationOptions,
     ) => Promise<void>
   >(async () => {});
   const recordHitlToolCardRef = useRef<
@@ -949,10 +1089,12 @@ export function WorkspaceClient({
     [capabilityPolicyStatus, capabilityUiPolicy, sessionInfo.rbacEnabled, perms, platformPerms],
   );
   const authorizedStructuredStreamLanguages = baseAuthorizedCapabilities.structuredStreamLanguageSet;
+  const authorizedStructuredStreamLanguagesRef = useRef(authorizedStructuredStreamLanguages);
+  authorizedStructuredStreamLanguagesRef.current = authorizedStructuredStreamLanguages;
   const activeTenantSkillRevRef = useRef<string | null>(null);
   const [intakeAnswers, setIntakeAnswers] = useState<Record<string, string[]>>({});
   const [dismissedIntentForPrompt, setDismissedIntentForPrompt] = useState('');
-  const [smartAutoBindSkill, setSmartAutoBindSkill] = useState(false);
+  const [smartAutoBindSkill, setSmartAutoBindSkill] = useState(true);
   const [pendingSkillNudge, setPendingSkillNudge] = useState<{
     prompt: string;
     match: SkillIntentMatch;
@@ -961,6 +1103,10 @@ export function WorkspaceClient({
   const [autoContinueStatusBySession, setAutoContinueStatusBySession] = useState<
     Record<string, { attempt: number; maxAttempts: number }>
   >({});
+  const [autoRepairStatusBySession, setAutoRepairStatusBySession] = useState<
+    Record<string, { attempt: number; maxAttempts: number; summary?: string; reasonCode?: string }>
+  >({});
+  const activeBackendRunIdRef = useRef<Record<string, string>>({});
   const [truncatedTurnBySession, setTruncatedTurnBySession] = useState<
     Record<string, TruncatedTurnDescriptor>
   >({});
@@ -971,9 +1117,16 @@ export function WorkspaceClient({
   useEffect(() => {
     userExplicitlySelectedModelRef.current = false;
     setSmartAutoBindSkill(loadSmartAutoBindPref(storageIdentity));
+    setDismissedIntentForPrompt('');
     setPendingSkillNudge(null);
     setNudgeBypassedForPrompt('');
   }, [storageIdentity]);
+
+  useEffect(() => {
+    setDismissedIntentForPrompt('');
+    setPendingSkillNudge(null);
+    setNudgeBypassedForPrompt('');
+  }, [selectedSessionId]);
 
   // Right Workspace Canvas / Inspector state (persisted per tenant/app/session across refreshes)
   const [inspectorTab, setInspectorTab] = useState<string>('artifacts');
@@ -1075,7 +1228,7 @@ export function WorkspaceClient({
     authoritative: boolean;
     files: Delivery[];
   } | null>(null);
-  const deliveries = catalog?.session === selectedSessionId ? catalog.files : [];
+  const deliveries = catalog?.session === selectedSessionId ? catalog.files : EMPTY_DELIVERIES;
   const continuationsRef = useRef<Record<string, string>>({});
   const viewNavEpochRef = useRef(0);
   const loadSequence = useRef(0);
@@ -1102,6 +1255,8 @@ export function WorkspaceClient({
       setUnreadDoneSessions({});
       setSsePendingClarifications({});
       setAutoContinueStatusBySession({});
+      setAutoRepairStatusBySession({});
+      activeBackendRunIdRef.current = {};
       setTruncatedTurnBySession({});
       setContinuingLeafBySession({});
       setSettlingTurn(null);
@@ -1297,7 +1452,10 @@ export function WorkspaceClient({
     Boolean(selectedSessionId) &&
     sessionDetail?.session_id !== selectedSessionId &&
     sessionLoadErrorId !== selectedSessionId;
-  const rawBaseMessages = sessionDetail?.session_id === selectedSessionId ? (sessionDetail.messages ?? []) : [];
+  const rawBaseMessages =
+    sessionDetail?.session_id === selectedSessionId
+      ? (sessionDetail.messages ?? EMPTY_SESSION_MESSAGES)
+      : EMPTY_SESSION_MESSAGES;
   const baseMessages = useMemo(
     () =>
       coalesceContinuedMessages(rawBaseMessages, {
@@ -1527,6 +1685,8 @@ export function WorkspaceClient({
       toolResultRenderers: filteredToolRenderers,
     };
   }, [baseAuthorizedCapabilities, activeTenantExtensions, locale]);
+  const authorizedRendererConfigRef = useRef(authorizedRendererConfig);
+  authorizedRendererConfigRef.current = authorizedRendererConfig;
 
   const historyStructuredArtifacts = useMemo<readonly LiveArtifactSnapshot[]>(() => {
     if (
@@ -1537,42 +1697,14 @@ export function WorkspaceClient({
     ) {
       return [];
     }
-    const branchKey = activeLeafId || '__root__';
-    const out: LiveArtifactSnapshot[] = [];
-    // Parse consecutive assistant messages per turn through ONE cross-segment parser so
-    // structured fences split across tool calls reconstruct identically to live streaming.
-    let turnTexts: string[] = [];
-    let turnAnchorId = '';
-    const flushTurn = () => {
-      if (turnTexts.length === 0) return;
-      const projected = projectTurnStructuredMessages(turnTexts, authorizedStructuredStreamLanguages, {
-        idPrefix: `hist-${turnAnchorId}`,
-      });
-      for (const art of projected.artifacts) {
-        out.push(
-          toLiveArtifactSnapshot(art, {
-            source: 'history',
-            runId: null,
-            branchLeafId: branchKey,
-          }),
-        );
-      }
-      turnTexts = [];
-      turnAnchorId = '';
-    };
-    baseMessages.forEach((m, idx) => {
-      if (m.role === 'user') {
-        flushTurn();
-        return;
-      }
-      if (m.role === 'assistant' && typeof m.content === 'string') {
-        if (!turnAnchorId) turnAnchorId = m.entry_id || String(idx);
-        turnTexts.push(m.content);
-      }
-    });
-    flushTurn();
-    return out;
+    return extractStructuredHistorySnapshots(
+      baseMessages,
+      activeLeafId,
+      authorizedStructuredStreamLanguages,
+    );
   }, [selectedSessionId, sessionDetail?.session_id, baseMessages, activeLeafId, authorizedStructuredStreamLanguages]);
+  const historyStructuredArtifactsRef = useRef<readonly LiveArtifactSnapshot[]>(historyStructuredArtifacts);
+  historyStructuredArtifactsRef.current = historyStructuredArtifacts;
 
   const inspectorMatchContext = useMemo(() => {
     const skillObj = activeSkillId ? entitledSkills.find((s) => s.id === activeSkillId) ?? null : null;
@@ -1836,13 +1968,7 @@ export function WorkspaceClient({
       currentLiveArtifactScope,
       authorizedStructuredStreamLanguages,
     );
-    if (liveRunSnapshots.length === 0) return historyStructuredArtifacts;
-    // Deduplicate against history if settling snapshot has already been persisted into messages
-    const historyRaw = new Set(historyStructuredArtifacts.map((a) => `${a.language}::${a.rawContent}`));
-    const pendingLive = liveRunSnapshots.filter(
-      (a) => a.source === 'live_stream' || !historyRaw.has(`${a.language}::${a.rawContent}`),
-    );
-    return [...historyStructuredArtifacts, ...pendingLive];
+    return mergeScopedLiveAndHistoryArtifacts(historyStructuredArtifacts, liveRunSnapshots);
   }, [
     currentSessionErased,
     authorizedStructuredStreamLanguages,
@@ -1979,6 +2105,9 @@ export function WorkspaceClient({
     liveCodeArtifacts,
     pinnedArtifacts,
   ]);
+
+  const allArtifactsRef = useRef<WorkspaceArtifact[]>(allArtifacts);
+  allArtifactsRef.current = allArtifacts;
 
   const selectedSessionIdRef = useRef<string>(selectedSessionId);
   selectedSessionIdRef.current = selectedSessionId;
@@ -2259,8 +2388,10 @@ export function WorkspaceClient({
     let loadedLeaf: string | null = null;
     if (detRes.ok) {
       setSessionLoadErrorId(null);
-      setPinnedArtifacts([]);
-      setSelectedArtifactId(null);
+      if (isSessionSwitch) {
+        setPinnedArtifacts([]);
+        setSelectedArtifactId(null);
+      }
       loadedMessages = Array.isArray(detRes.data.messages)
         ? (detRes.data.messages as SessionMessage[]).map(m => presentMessage(m, t('workspace.callNotExecuted')))
         : [];
@@ -2305,12 +2436,43 @@ export function WorkspaceClient({
         : [];
       setTreeEntries(loadedTreeEntries);
       loadedLeaf = typeof treeRes.data.active_leaf_id === 'string' ? treeRes.data.active_leaf_id : null;
+      activeLeafIdRef.current = loadedLeaf;
       setActiveLeafId(loadedLeaf);
       setTurnUsage(prev => reconcileTurn(prev, loadedLeaf));
       setTreeVersion(typeof treeRes.data.version === 'number' ? treeRes.data.version : 1);
     } else {
       setTreeEntries([]);
+      activeLeafIdRef.current = null;
       setActiveLeafId(null);
+    }
+    const detailAndTreeConsistent = Boolean(
+      detRes.ok &&
+        treeRes.ok &&
+        Number.isInteger(detRes.data.version) &&
+        Number.isInteger(treeRes.data.version) &&
+        detRes.data.version === treeRes.data.version &&
+        Array.isArray(detRes.data.messages),
+    );
+    if (detailAndTreeConsistent) {
+      latestLoadedHistoryRef.current = {
+        sessionId: sid,
+        branchLeafId: loadedLeaf || '__root__',
+        authoritative: true,
+        detailVersion: Number(detRes.data.version),
+        treeVersion: Number(treeRes.data.version),
+        messages: loadedMessages.slice(),
+      };
+    } else {
+      latestLoadedHistoryRef.current = {
+        sessionId: sid,
+        branchLeafId: loadedLeaf || '__root__',
+        authoritative: false,
+        detailVersion:
+          detRes.ok && Number.isInteger(detRes.data.version) ? Number(detRes.data.version) : null,
+        treeVersion:
+          treeRes.ok && Number.isInteger(treeRes.data.version) ? Number(treeRes.data.version) : null,
+        messages: [],
+      };
     }
     if (detRes.ok) {
       setSettlingTurn((cur) => (cur?.sessionId === sid ? null : cur));
@@ -2364,7 +2526,9 @@ export function WorkspaceClient({
       setContextBudget(null);
       setContextCheckpoint(null);
     }
-    return detRes.ok ? { activeLeafId: loadedLeaf, messages: loadedMessages } : null;
+    return detRes.ok
+      ? { activeLeafId: loadedLeaf, messages: loadedMessages, consistent: detailAndTreeConsistent }
+      : null;
   }, [selectedModel, locale, t]);
 
   useEffect(() => {
@@ -3516,27 +3680,50 @@ export function WorkspaceClient({
     [inspectorTab, inspectorLayout.defaultTab],
   );
 
-  const handleOpenArtifact = (artifact: WorkspaceArtifact) => {
-    if (selectedSessionId) {
-      userDismissedRightPaneSessionsRef.current.delete(selectedSessionId);
-    }
-    const liveMatch = allArtifacts.find(
-      (a) =>
-        a.id === artifact.id ||
-        (artifact.isStreaming && a.isStreaming && a.language === artifact.language) ||
-        (artifact.content && a.content === artifact.content),
-    );
-    if (liveMatch?.isStreaming) {
-      setSelectedArtifactId(liveMatch.id);
-      setInspectorTab('artifacts');
-      setRightCanvasOpen(true);
-      setMobileActivePane('sandbox');
-      return;
-    }
-    setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
-    const resolvedId = liveMatch?.id ?? artifact.id;
-    openCloseableDocTab(resolvedId, artifact.title || artifact.language || 'Document');
-  };
+  const handleOpenArtifact = useCallback(
+    (artifact: WorkspaceArtifact) => {
+      if (selectedSessionId) {
+        userDismissedRightPaneSessionsRef.current.delete(selectedSessionId);
+      }
+      const liveMatch = allArtifactsRef.current.find(
+        (a) =>
+          a.id === artifact.id ||
+          (artifact.isStreaming && a.isStreaming && a.language === artifact.language) ||
+          (artifact.content && a.content === artifact.content),
+      );
+      if (liveMatch?.isStreaming) {
+        setSelectedArtifactId(liveMatch.id);
+        setInspectorTab('artifacts');
+        setRightCanvasOpen(true);
+        setMobileActivePane('sandbox');
+        return;
+      }
+      setPinnedArtifacts((prev) => [artifact, ...prev.filter((x) => x.content !== artifact.content)].slice(0, 12));
+      const resolvedId = liveMatch?.id ?? artifact.id;
+      openCloseableDocTab(resolvedId, artifact.title || artifact.language || 'Document');
+    },
+    [selectedSessionId, openCloseableDocTab],
+  );
+
+  const handleInspectorSwitchBranch = useCallback(
+    (id: string | null) => {
+      void handleSwitchBranch(id);
+    },
+    [handleSwitchBranch],
+  );
+
+  const inspectorHostLabels = useMemo(
+    () => ({
+      noTools: t('workspace.noTools'),
+      statusCalling: t('workspace.toolTrace.statusCalling'),
+      statusError: t('workspace.toolTrace.statusError'),
+      statusSuccess: t('workspace.toolTrace.statusSuccess'),
+      viewOutput: t('workspace.toolTrace.viewOutput'),
+      treeMeta: t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length }),
+      resetRoot: t('workspace.resetRoot'),
+    }),
+    [t, treeVersion, treeEntries.length],
+  );
 
   const handleOpenStructuredArtifact = useCallback(
     (artifact: StructuredStreamArtifact) => {
@@ -4187,7 +4374,16 @@ export function WorkspaceClient({
         setNewSessionId('');
         setSessionDetail({ session_id: sid, status: 'active', grant_id: grantId, version: 1, messages: [] });
         setTreeEntries([]);
+        activeLeafIdRef.current = null;
         setActiveLeafId(null);
+        latestLoadedHistoryRef.current = {
+          sessionId: sid,
+          branchLeafId: '__root__',
+          authoritative: true,
+          detailVersion: 1,
+          treeVersion: 1,
+          messages: [],
+        };
         setTreeVersion(1);
         setSessionPlan(null);
         setToolCards([]);
@@ -4241,6 +4437,9 @@ export function WorkspaceClient({
     setPendingHitl(null);
     setActiveSkillId(null);
     setIntakeAnswers({});
+    setDismissedIntentForPrompt('');
+    setPendingSkillNudge(null);
+    setNudgeBypassedForPrompt('');
     setSessionDetail(null);
     setTreeEntries([]);
     setActiveLeafId(null);
@@ -4381,7 +4580,14 @@ export function WorkspaceClient({
       delete next[sid];
       return next;
     });
-    const runIdToCancel = sessionRunsRef.current[sid]?.runId ?? activeRunId;
+    setAutoRepairStatusBySession((prev) => {
+      if (!(sid in prev)) return prev;
+      const next = { ...prev };
+      delete next[sid];
+      return next;
+    });
+    const runIdToCancel =
+      activeBackendRunIdRef.current[sid] ?? sessionRunsRef.current[sid]?.runId ?? activeRunId;
     const controller = abortSessionStream(sid);
     if (runIdToCancel) {
       const result = await apiJson(`/api/tenant/agent/runs/${encodeURIComponent(runIdToCancel)}/cancel`, {
@@ -4413,6 +4619,12 @@ export function WorkspaceClient({
         hideOptimisticUserMessage?: boolean;
         originalUserPrompt?: string;
         continuingLeafEntryId?: string | null;
+        overrideBranchLeafId?: string | null;
+        overridePriorSnapshots?: readonly LiveArtifactSnapshot[];
+        isRepairPass?: boolean;
+        repairPassAttempt?: number;
+        initialAutoRepairAttempts?: number;
+        lastRepairDiagnosticFingerprint?: string | null;
       },
     ): Promise<boolean> => {
       if (!targetSessionId || Boolean(sessionRunsRef.current[targetSessionId]) || compactingContext) return false;
@@ -4436,6 +4648,12 @@ export function WorkspaceClient({
         delete next[targetSessionId];
         return next;
       });
+      setAutoRepairStatusBySession((prev) => {
+        if (!(targetSessionId in prev)) return prev;
+        const next = { ...prev };
+        delete next[targetSessionId];
+        return next;
+      });
       if (continuationOpts?.continuingLeafEntryId) {
         const contLeaf = continuationOpts.continuingLeafEntryId;
         setContinuingLeafBySession((prev) => ({ ...prev, [targetSessionId]: contLeaf }));
@@ -4450,11 +4668,68 @@ export function WorkspaceClient({
       );
       const ac = beginOwnedStream(targetSessionId);
 
-      let usage = startUsage(targetSessionId, isViewingTarget() ? activeLeafId : null);
+      const preFetchStartBranchLeafId =
+        (continuationOpts?.overrideBranchLeafId !== undefined
+          ? continuationOpts.overrideBranchLeafId
+          : isViewingTarget()
+            ? activeLeafIdRef.current
+            : null) || '__root__';
+      let usage = startUsage(
+        targetSessionId,
+        preFetchStartBranchLeafId === '__root__' ? null : preFetchStartBranchLeafId,
+      );
       let steps: ExecutionStepItem[] = [];
       let stitchedBaseText = continuationOpts?.baseAccumulatedText ?? '';
       let rawText = stitchedBaseText;
       let autoContinueAttempts = continuationOpts?.initialAutoContinueAttempts ?? 0;
+      let isRepairPass = Boolean(continuationOpts?.isRepairPass);
+      let repairPassAttempt = continuationOpts?.repairPassAttempt ?? (isRepairPass ? 1 : 0);
+      const initialRepairAttempts =
+        typeof continuationOpts?.initialAutoRepairAttempts === 'number' &&
+        Number.isFinite(continuationOpts.initialAutoRepairAttempts)
+          ? Math.max(0, Math.floor(continuationOpts.initialAutoRepairAttempts))
+          : isRepairPass
+            ? Math.max(1, repairPassAttempt)
+            : 0;
+      let autoRepairState = {
+        ...createAutoRepairRunState(targetSessionId, runId, DEFAULT_MAX_AUTO_REPAIRS),
+        attemptsUsed: initialRepairAttempts,
+        lastDiagnosticFingerprint: continuationOpts?.lastRepairDiagnosticFingerprint ?? null,
+      };
+      let completedPassArtifacts: StructuredStreamArtifact[] = [];
+      let anyPassCommitted = false;
+      let repairFailed = false;
+      let lastCommittedPassText = '';
+      let lastCommittedPassSegments: string[] = [];
+      // Capture authoritative prior branch history synchronously BEFORE async fetch so switching
+      // sessions mid-handshake never degrades Turn 2+ history to `[]` and mis-fires baseRevision=0 repair.
+      let priorBranchSnapshots: LiveArtifactSnapshot[] = [];
+      let hasAuthoritativePriorHistory = false;
+      if (continuationOpts?.overridePriorSnapshots !== undefined) {
+        priorBranchSnapshots = [...continuationOpts.overridePriorSnapshots];
+        hasAuthoritativePriorHistory = true;
+      } else if (
+        capabilityPolicyStatus === 'ready' &&
+        latestLoadedHistoryRef.current?.authoritative === true &&
+        latestLoadedHistoryRef.current.sessionId === targetSessionId &&
+        latestLoadedHistoryRef.current.branchLeafId === preFetchStartBranchLeafId
+      ) {
+        const coalescedPrior = coalesceContinuedMessages(latestLoadedHistoryRef.current.messages, {
+          structuredLanguages: authorizedStructuredStreamLanguages,
+        });
+        const effectivePriorMessages =
+          stitchedBaseText && continuationOpts?.continuingLeafEntryId
+            ? excludeContinuedLeafFromMessages(coalescedPrior, continuationOpts.continuingLeafEntryId)
+            : coalescedPrior;
+        priorBranchSnapshots = extractStructuredHistorySnapshots(
+          effectivePriorMessages,
+          preFetchStartBranchLeafId === '__root__' ? null : preFetchStartBranchLeafId,
+          authorizedStructuredStreamLanguages,
+        );
+        hasAuthoritativePriorHistory = true;
+      }
+      let currentWorkOrderId = order;
+      let currentParserPrefix = isRepairPass ? `live-${runId}-r${repairPassAttempt}` : `live-${runId}`;
       let currentTurnPrompt = userPrompt;
       let currentUnclosedFence: UnclosedFenceContext | null = stitchedBaseText
         ? detectUnclosedFenceContext(stitchedBaseText, authorizedStructuredStreamLanguages)
@@ -4465,6 +4740,7 @@ export function WorkspaceClient({
       let finalToolCount = 0;
       let structuredParser: StructuredStreamParser | null = null;
       let flushLiveArtifacts: (force: boolean, source?: 'live_stream' | 'settling' | 'interrupted') => void = () => {};
+      let cleanupLiveTimers: () => void = () => {};
       const hideOptimisticUserMsg = Boolean(continuationOpts?.hideOptimisticUserMessage);
       const pendingMessage: SessionMessage = { role: 'user', content: userPrompt, optimistic: true };
       const initialRun: WorkspaceSessionRun = {
@@ -4561,9 +4837,6 @@ export function WorkspaceClient({
       let committedLeafFromEvent: string | null = null;
       let accepted = false;
       const turnRawSegments: string[] = [];
-      // Capture exact starting branch & identity synchronously BEFORE async fetch so switching
-      // sessions mid-handshake never degrades the run's origin branch to `__root__`.
-      const preFetchStartBranchLeafId = (isViewingTarget() ? activeLeafId : null) || '__root__';
       const preFetchRunLiveScope: LiveArtifactScopeIdentity = {
         tenantId: sessionInfo.session?.tenantId ?? '',
         principalId: currentPrincipalId || '',
@@ -4596,28 +4869,87 @@ export function WorkspaceClient({
       const stoppedNotice = (reason: string) => reason.includes('no-effective-progress')
         ? t('workspace.errNoProgress') : t('workspace.errLoopStopped');
       try {
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json; charset=utf-8',
-          'X-Studio-Csrf-Token': csrf,
-        };
-        if (hitlApproved) {
-          headers['X-Studio-Hitl-Approved'] = '1';
-        }
         let passIndex = 0;
         let runLiveScopeInitialized = false;
         let runLiveScope: LiveArtifactScopeIdentity = preFetchRunLiveScope;
         let runDeliveryScope: LiveDeliveryScopeIdentity = preFetchRunDeliveryScope;
         let lastLiveRecordCount = 0;
         let lastLiveStateSig = '';
+        let lastLivePartialSig = '';
         let lastLiveFlushAt = 0;
         let lastStitchedSyncAt = 0;
+        let liveArtifactTrailingTimer: number | null = null;
+        let pendingDeltaUiPayload: {
+          displayText: string;
+          preParsedArtifacts?: readonly StructuredStreamArtifact[];
+        } | null = null;
+        let deltaUiRafId: number | null = null;
+        let deltaUiTimeoutId: number | null = null;
+
+        const clearLiveArtifactTrailingTimer = () => {
+          if (liveArtifactTrailingTimer !== null && typeof window !== 'undefined') {
+            window.clearTimeout(liveArtifactTrailingTimer);
+            liveArtifactTrailingTimer = null;
+          }
+        };
+
+        const cancelPendingDeltaUi = () => {
+          if (deltaUiRafId !== null && typeof window !== 'undefined') {
+            window.cancelAnimationFrame(deltaUiRafId);
+            deltaUiRafId = null;
+          }
+          if (deltaUiTimeoutId !== null && typeof window !== 'undefined') {
+            window.clearTimeout(deltaUiTimeoutId);
+            deltaUiTimeoutId = null;
+          }
+        };
+        cleanupLiveTimers = () => {
+          clearLiveArtifactTrailingTimer();
+          cancelPendingDeltaUi();
+          pendingDeltaUiPayload = null;
+        };
+
+        const flushPendingDeltaUi = () => {
+          cancelPendingDeltaUi();
+          const pending = pendingDeltaUiPayload;
+          if (!pending) return;
+          pendingDeltaUiPayload = null;
+          patchRun((cur) => ({
+            ...cur,
+            usage,
+            stage: 'streaming',
+            streamingText: pending.displayText,
+            streamingStructuredArtifacts: pending.preParsedArtifacts,
+          }));
+        };
+
+        const scheduleDeltaUiFlush = (
+          displayText: string,
+          preParsedArtifacts?: readonly StructuredStreamArtifact[],
+        ) => {
+          pendingDeltaUiPayload = { displayText, preParsedArtifacts };
+          if (deltaUiRafId !== null || deltaUiTimeoutId !== null) return;
+          if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            deltaUiRafId = window.requestAnimationFrame(() => {
+              deltaUiRafId = null;
+              flushPendingDeltaUi();
+            });
+          } else if (typeof window !== 'undefined') {
+            deltaUiTimeoutId = window.setTimeout(() => {
+              deltaUiTimeoutId = null;
+              flushPendingDeltaUi();
+            }, 32);
+          } else {
+            flushPendingDeltaUi();
+          }
+        };
 
         const syncStructuredParserFromStitched = (force: boolean) => {
           if (authorizedStructuredStreamLanguages.size === 0) return;
           const now = Date.now();
           if (!force && now - lastStitchedSyncAt < 65) return;
           lastStitchedSyncAt = now;
-          const rebuilt = new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: `live-${runId}` });
+          const rebuilt = new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: currentParserPrefix });
           for (const seg of turnRawSegments) {
             rebuilt.push(seg);
             rebuilt.markSegmentBoundary();
@@ -4627,21 +4959,40 @@ export function WorkspaceClient({
         };
 
         while (true) {
-          const isContinuationPass = passIndex > 0;
-          const attemptRunId = isContinuationPass ? `${runId}_c${passIndex}` : runId;
+          const isContinuationPass = !isRepairPass && passIndex > 0;
+          const isRepairContinuationPass = isRepairPass && autoContinueAttempts > 0;
+          const attemptRunId = isRepairPass
+            ? isRepairContinuationPass
+              ? `${runId}_r${repairPassAttempt}_c${autoContinueAttempts}`
+              : `${runId}_r${repairPassAttempt}`
+            : isContinuationPass
+              ? `${runId}_c${passIndex}`
+              : runId;
+          activeBackendRunIdRef.current[targetSessionId] = attemptRunId;
+          // Per-pass headers & payload: auto-repair passes NEVER inherit HITL approval,
+          // tools, autonomous mode, or skill_invocation (strictly pure text/JSONL generation).
+          const passHeaders: Record<string, string> = {
+            'Content-Type': 'application/json; charset=utf-8',
+            'X-Studio-Csrf-Token': csrf,
+          };
+          if (hitlApproved && !isRepairPass) {
+            passHeaders[HITL_APPROVED_HEADER] = '1';
+          }
           const res = await fetch(
             `/api/stream/agent/sessions/${encodeURIComponent(targetSessionId)}/turns/stream`,
             {
               method: 'POST',
               credentials: 'same-origin',
-              headers,
+              headers: passHeaders,
               body: JSON.stringify({
                 ...(model === AUTO_ROUTE_MODEL
                   ? { auto_route: true, ...(taskTag ? { task_tag: taskTag } : {}) }
                   : { model }),
                 message: currentTurnPrompt,
-                ...(!isContinuationPass && skillInvocation ? { skill_invocation: skillInvocation } : {}),
-                work_order_id: order,
+                ...(!isContinuationPass && !isRepairPass && skillInvocation
+                  ? { skill_invocation: skillInvocation }
+                  : {}),
+                work_order_id: currentWorkOrderId,
                 max_tokens: effectiveMaxTokens,
                 run_id: attemptRunId,
                 client_timezone: (() => {
@@ -4651,32 +5002,36 @@ export function WorkspaceClient({
                     return undefined;
                   }
                 })(),
-                ...((autonomousMode || forceAutonomous) && approvalPolicy !== 'readonly'
+                ...(isRepairPass
                   ? {
-                      enable_sandbox_tools: inspectorLayout.sandboxAllowed,
-                      enable_planner: true,
-                      enable_memory: true,
-                      enable_external_mcp: toolDefs.length === 0,
-                      max_steps: 48,
+                      allowed_tools: [],
                     }
-                  : {}),
-                ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
-                  ? {
-                      tools: toolDefs,
-                      allowed_tools: autonomousMode || forceAutonomous
-                        ? Array.from(
-                            new Set([
-                              ...toolsList,
-                              ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
-                              ...BUILTIN_PLANNER_TOOL_NAMES,
-                              'memory_search',
-                              'memory_save',
-                              'memory_delete',
-                            ]),
-                          )
-                        : toolsList,
-                    }
-                  : {}),
+                  : {
+                      ...((autonomousMode || forceAutonomous) && approvalPolicy !== 'readonly'
+                        ? {
+                            enable_sandbox_tools: inspectorLayout.sandboxAllowed,
+                            enable_planner: true,
+                            enable_memory: true,
+                            enable_external_mcp: toolDefs.length === 0,
+                            max_steps: 48,
+                          }
+                        : {}),
+                      ...(toolDefs.length > 0 && approvalPolicy !== 'readonly'
+                        ? {
+                            tools: toolDefs,
+                            allowed_tools: autonomousMode || forceAutonomous
+                              ? Array.from(
+                                  new Set([
+                                    ...toolsList,
+                                    ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                                    ...BUILTIN_PLANNER_TOOL_NAMES,
+                                    ...BUILTIN_MEMORY_TOOL_NAMES,
+                                  ]),
+                                )
+                              : toolsList,
+                          }
+                        : {}),
+                    }),
               }),
               signal: ac.signal,
             },
@@ -4688,11 +5043,25 @@ export function WorkspaceClient({
           }
 
           if (!res.ok) {
-            if (isContinuationPass && accepted) {
-              // Preserve already-received partial output cleanly and let the persistent inline bar offer manual retry
+            if ((isContinuationPass || isRepairContinuationPass) && accepted) {
+              // Preserve already-received partial output (including partial repair passes) and let the inline bar offer manual retry
               lastStatusWasPartial = true;
-              continuationsRef.current[targetSessionId] = order;
+              continuationsRef.current[targetSessionId] = currentWorkOrderId;
               lockTerminalOutcome('completed');
+              break;
+            }
+            if (isRepairPass && accepted) {
+              // Restore the last committed pass content cleanly and mark repair failure honestly (never clean `completed`)
+              rawText = lastCommittedPassText;
+              turnRawSegments.splice(0, turnRawSegments.length, ...lastCommittedPassSegments);
+              repairFailed = true;
+              executionWarning = true;
+              finalStage = 'warning';
+              notice =
+                locale === 'zh-CN'
+                  ? `自动校验修复请求失败（状态 ${res.status}），已保留上一轮草稿。`
+                  : `Auto-repair request failed (${res.status}); previous draft preserved.`;
+              lockTerminalOutcome('error');
               break;
             }
             const errBody = await res.json().catch(() => ({ error: `http-${res.status}` }));
@@ -4755,24 +5124,62 @@ export function WorkspaceClient({
             setLiveStreamModeBySession((prev) => ({ ...prev, [targetSessionId]: 'unknown' }));
             structuredParser =
               authorizedStructuredStreamLanguages.size > 0
-                ? new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: `live-${runId}` })
+                ? new StructuredStreamParser(authorizedStructuredStreamLanguages, { idPrefix: currentParserPrefix })
                 : null;
             if (structuredParser && stitchedBaseText) {
               structuredParser.push(stitchedBaseText);
             }
             flushLiveArtifacts = (force: boolean, source: 'live_stream' | 'settling' | 'interrupted' = 'live_stream') => {
-              if (!structuredParser) return;
+              if (!structuredParser && completedPassArtifacts.length === 0) return;
               if (terminalOutcome !== null && source === 'live_stream') return;
-              const arts = structuredParser.getArtifacts();
+              const currentPassArts = structuredParser ? structuredParser.getArtifacts() : [];
+              const arts =
+                completedPassArtifacts.length > 0
+                  ? [...completedPassArtifacts, ...currentPassArts]
+                  : currentPassArts;
               if (arts.length === 0) return;
               const recCount = arts.reduce((sum, a) => sum + a.records.length + a.diagnostics.length, 0);
               const stateSig = arts.map((a) => `${a.id}:${a.state}:${a.fenceClosed ? 1 : 0}`).join('|');
+              const partialSig = arts
+                .map((a) => `${a.id}:${a.partialLine.length}:${a.partialLine.slice(-16)}`)
+                .join('|');
               const now = Date.now();
-              if (!force && recCount === lastLiveRecordCount && stateSig === lastLiveStateSig && now - lastLiveFlushAt < 65) {
+              if (
+                !shouldEmitLiveArtifactFlush({
+                  force,
+                  recordCount: recCount,
+                  prevRecordCount: lastLiveRecordCount,
+                  stateSignature: stateSig,
+                  prevStateSignature: lastLiveStateSig,
+                  partialLineSignature: partialSig,
+                  prevPartialLineSignature: lastLivePartialSig,
+                  nowMs: now,
+                  lastFlushAtMs: lastLiveFlushAt,
+                  partialThrottleMs: DEFAULT_LIVE_ARTIFACT_PARTIAL_THROTTLE_MS,
+                })
+              ) {
+                if (
+                  partialSig !== lastLivePartialSig &&
+                  liveArtifactTrailingTimer === null &&
+                  typeof window !== 'undefined'
+                ) {
+                  const waitMs = Math.max(
+                    24,
+                    DEFAULT_LIVE_ARTIFACT_PARTIAL_THROTTLE_MS - (now - lastLiveFlushAt),
+                  );
+                  liveArtifactTrailingTimer = window.setTimeout(() => {
+                    liveArtifactTrailingTimer = null;
+                    if (terminalOutcome === null && isMountedRef.current && !ac.signal.aborted) {
+                      flushLiveArtifacts(false, 'live_stream');
+                    }
+                  }, waitMs);
+                }
                 return;
               }
+              clearLiveArtifactTrailingTimer();
               lastLiveRecordCount = recCount;
               lastLiveStateSig = stateSig;
+              lastLivePartialSig = partialSig;
               lastLiveFlushAt = now;
               setLiveArtifactStore((prev) =>
                 upsertLiveArtifactRunSnapshots(prev, runLiveScope, runId, arts, source),
@@ -4782,6 +5189,9 @@ export function WorkspaceClient({
               if (terminalOutcome !== null) return false;
               terminalOutcome = outcome;
               completedCleanly = outcome === 'completed';
+              clearLiveArtifactTrailingTimer();
+              cancelPendingDeltaUi();
+              pendingDeltaUiPayload = null;
               if (structuredParser) {
                 if (stitchedBaseText) {
                   syncStructuredParserFromStitched(true);
@@ -4840,6 +5250,12 @@ export function WorkspaceClient({
           let attemptStatusPartial = false;
           let attemptErrored = false;
           let attemptCancelled = false;
+          const pendingRepairPassRef: {
+            current: {
+              decision: AutoRepairDecision;
+              evaluated: EvaluatedStructuredDelivery;
+            } | null;
+          } = { current: null };
 
           await consumeSseStream(
             res,
@@ -4847,8 +5263,15 @@ export function WorkspaceClient({
               if (!ev.json || ac.signal.aborted || !isMountedRef.current || terminalOutcome !== null) return;
           const payload = (ev.json.payload as Record<string, unknown> | undefined) ?? {};
           const event = String(ev.json.event_type ?? ev.json.type ?? ev.event);
-          usage = advanceUsage(usage, event, payload);
-          patchRun((cur) => ({ ...cur, usage }));
+          const nextUsage = advanceUsage(usage, event, payload);
+          const usageChanged = nextUsage !== usage;
+          usage = nextUsage;
+          if (event !== 'text_delta') {
+            flushPendingDeltaUi();
+            if (usageChanged) {
+              patchRun((cur) => ({ ...cur, usage }));
+            }
+          }
           if (event === 'turn_start' || event === 'turn_end') {
             if (event === 'turn_start' && isViewingTarget() && payload.context_budget) {
               setContextBudget(payload.context_budget as ContextBudgetInfo);
@@ -4896,18 +5319,16 @@ export function WorkspaceClient({
                 turnRawSegments,
                 visible.text,
                 authorizedStructuredStreamLanguages,
-                { idPrefix: `live-${runId}`, isStreaming: true },
+                { idPrefix: currentParserPrefix, isStreaming: true },
               );
-              patchRun((cur) => ({
-                ...cur,
-                stage: 'streaming',
-                streamingText: liveTail.displayText,
-                streamingStructuredArtifacts: liveTail.hasCrossSegmentFence
-                  ? liveTail.preParsedArtifacts
-                  : undefined,
-              }));
+              scheduleDeltaUiFlush(
+                liveTail.displayText,
+                liveTail.hasCrossSegmentFence ? liveTail.preParsedArtifacts : undefined,
+              );
             } else {
-              patchRun((cur) => (cur.stage === 'streaming' ? cur : { ...cur, stage: 'streaming' }));
+              patchRun((cur) =>
+                cur.stage === 'streaming' && !usageChanged ? cur : { ...cur, usage, stage: 'streaming' },
+              );
             }
           } else if (event === 'tool_call_start') {
             finalStage = 'tools';
@@ -5173,7 +5594,7 @@ export function WorkspaceClient({
           } else if (event === 'agent_end') {
             committedLeafFromEvent = extractCommittedLeafFromAgentEnd(payload);
             if (payload.status === 'partial') {
-              continuationsRef.current[targetSessionId] = order;
+              continuationsRef.current[targetSessionId] = currentWorkOrderId;
               const autoDecision = shouldAutoContinue({
                 status: 'partial',
                 attemptsUsed: autoContinueAttempts,
@@ -5193,13 +5614,17 @@ export function WorkspaceClient({
               patchRun((cur) => ({ ...cur, stage: 'idle' }));
               return;
             }
-            if (!lockTerminalOutcome('completed')) return;
-            toast.dismiss(HUMAN_CONTROL_TOAST_ID);
             const taskOutcome = typeof payload.task_outcome === 'string' ? payload.task_outcome : '';
             const isNormalPause =
               taskOutcome === 'needs_clarification' ||
               taskOutcome === 'cancelled' ||
               payload.status === 'waiting_for_clarification';
+            const gatePassedExplicit =
+              Boolean(
+                payload.completion_gate &&
+                  typeof payload.completion_gate === 'object' &&
+                  (payload.completion_gate as { passed?: unknown }).passed === true,
+              );
             const gateFailed =
               payload.completion_gate &&
               typeof payload.completion_gate === 'object' &&
@@ -5211,6 +5636,79 @@ export function WorkspaceClient({
                 taskOutcome === 'blocked' ||
                 taskOutcome === 'failed' ||
                 taskOutcome === 'budget_exhausted');
+            const turnTrulyClean =
+              taskOutcome === 'completed' &&
+              gatePassedExplicit &&
+              !executionWarning &&
+              !isNormalPause &&
+              !incompleteOutcome &&
+              !attemptErrored &&
+              !attemptCancelled &&
+              !ac.signal.aborted;
+            if (hasAuthoritativePriorHistory && structuredParser && turnTrulyClean) {
+              if (stitchedBaseText) {
+                syncStructuredParserFromStitched(true);
+              }
+              structuredParser.finalize('closed');
+              const passArtifacts = structuredParser.getArtifacts();
+              const passLanguages = Array.from(
+                new Set(passArtifacts.map((a) => a.language).filter(Boolean)),
+              );
+              if (passLanguages.length > 0) {
+                const candidateBranchSnapshots: LiveArtifactSnapshot[] = [
+                  ...priorBranchSnapshots,
+                  ...completedPassArtifacts.map((art) =>
+                    toLiveArtifactSnapshot(art, {
+                      source: 'history',
+                      runId,
+                      branchLeafId: runLiveScope.branchLeafId,
+                    }),
+                  ),
+                  ...passArtifacts.map((art) =>
+                    toLiveArtifactSnapshot(art, {
+                      source: 'history',
+                      runId,
+                      branchLeafId: runLiveScope.branchLeafId,
+                    }),
+                  ),
+                ];
+                const evaluated = evaluateStructuredDeliveries({
+                  plugins: authorizedRendererConfigRef.current.plugins,
+                  snapshots: candidateBranchSnapshots,
+                  locale,
+                  authorizedLanguages: authorizedStructuredStreamLanguages,
+                  languages: passLanguages,
+                });
+                const repairDecision = shouldAutoRepairDelivery({
+                  enabled: true,
+                  turnCompletedCleanly: turnTrulyClean,
+                  needsContinuation: false,
+                  cancelled: ac.signal.aborted,
+                  errored: attemptErrored,
+                  evaluation: evaluated?.evaluation,
+                  attemptsUsed: autoRepairState.attemptsUsed,
+                  maxAttempts: DEFAULT_MAX_AUTO_REPAIRS,
+                  previousDiagnosticFingerprint: autoRepairState.lastDiagnosticFingerprint,
+                });
+                if (repairDecision.shouldRepair && evaluated && repairDecision.repairPrompt) {
+                  pendingRepairPassRef.current = { decision: repairDecision, evaluated };
+                  completedPassArtifacts = [...completedPassArtifacts, ...passArtifacts];
+                  currentParserPrefix = `live-${runId}-r${repairDecision.nextAttempt}`;
+                  structuredParser = new StructuredStreamParser(
+                    authorizedStructuredStreamLanguages,
+                    { idPrefix: currentParserPrefix },
+                  );
+                  flushLiveArtifacts(true, 'live_stream');
+                  return;
+                }
+                if (evaluated && evaluated.evaluation.status !== 'ready') {
+                  repairFailed = true;
+                  executionWarning = true;
+                }
+              }
+            }
+            if (!lockTerminalOutcome('completed')) return;
+            toast.dismiss(HUMAN_CONTROL_TOAST_ID);
             finalStage =
               executionWarning || incompleteOutcome || assistantOutput(rawText).invalid ? 'warning' : 'done';
             patchRun((cur) => ({ ...cur, stage: finalStage }));
@@ -5406,18 +5904,80 @@ export function WorkspaceClient({
             }));
             continue;
           }
+          if (
+            pendingRepairPassRef.current &&
+            !attemptErrored &&
+            !attemptCancelled &&
+            !ac.signal.aborted &&
+            terminalOutcome === null
+          ) {
+            const { decision, evaluated } = pendingRepairPassRef.current;
+            anyPassCommitted = true;
+            lastCommittedPassText = rawText;
+            lastCommittedPassSegments = turnRawSegments.slice();
+            autoRepairState = recordAutoRepairAttempt(autoRepairState, decision, evaluated.evaluation);
+            repairPassAttempt = decision.nextAttempt;
+            isRepairPass = true;
+            passIndex += 1;
+            autoContinueAttempts = 0;
+            stitchedBaseText = '';
+            rawText = '';
+            turnRawSegments.length = 0;
+            currentUnclosedFence = null;
+            currentWorkOrderId = `${order}-r${decision.nextAttempt}`;
+            currentTurnPrompt = formatAutoRepairTurnPrompt({
+              repairPrompt: decision.repairPrompt!,
+              locale,
+              attempt: decision.nextAttempt,
+              maxAttempts: decision.maxAttempts,
+              reasonCode: evaluated.evaluation.reasonCode,
+              language: evaluated.language,
+              label: evaluated.evaluation.summary,
+            });
+            setAutoContinueStatusBySession((prev) => {
+              if (!(targetSessionId in prev)) return prev;
+              const next = { ...prev };
+              delete next[targetSessionId];
+              return next;
+            });
+            setAutoRepairStatusBySession((prev) => ({
+              ...prev,
+              [targetSessionId]: {
+                attempt: decision.nextAttempt,
+                maxAttempts: decision.maxAttempts,
+                summary: evaluated.evaluation.summary,
+                reasonCode: evaluated.evaluation.reasonCode,
+              },
+            }));
+            patchRun((cur) => ({
+              ...cur,
+              stage: 'routing',
+              streamingText: '',
+              streamingStructuredArtifacts: undefined,
+            }));
+            continue;
+          }
           break;
         }
       } catch (err) {
         if ((err as Error).name === 'AbortError' || ac.signal.aborted) notice = t('workspace.infoCancelled');
         else if (!accepted && isViewingTarget()) setBannerError(t('workspace.errStreamGeneric'));
       } finally {
+        cleanupLiveTimers();
+        autoRepairState = finishAutoRepairRun(autoRepairState);
+        delete activeBackendRunIdRef.current[targetSessionId];
         const ownsController = releaseOwnedStream(targetSessionId, ac);
         if (hudFadeTimersRef.current[targetSessionId] !== undefined) {
           window.clearTimeout(hudFadeTimersRef.current[targetSessionId]);
           delete hudFadeTimersRef.current[targetSessionId];
         }
         setAutoContinueStatusBySession((prev) => {
+          if (!(targetSessionId in prev)) return prev;
+          const next = { ...prev };
+          delete next[targetSessionId];
+          return next;
+        });
+        setAutoRepairStatusBySession((prev) => {
           if (!(targetSessionId in prev)) return prev;
           const next = { ...prev };
           delete next[targetSessionId];
@@ -5439,7 +5999,7 @@ export function WorkspaceClient({
           accepted &&
           (lastStatusWasPartial || (!completedCleanly && Boolean(stitchedBaseText.trim())));
         if (stillTruncatedAfterRun) {
-          continuationsRef.current[targetSessionId] = order;
+          continuationsRef.current[targetSessionId] = currentWorkOrderId;
           const preservedContent = rawText || stitchedBaseText;
           const preservedLeafId = committedLeafFromEvent ?? continuationOpts?.continuingLeafEntryId ?? null;
           setTruncatedTurnBySession((prev) => ({
@@ -5448,7 +6008,7 @@ export function WorkspaceClient({
               sessionId: targetSessionId,
               messageKey: preservedLeafId || `partial-${runId}`,
               leafEntryId: preservedLeafId,
-              workOrderId: order,
+              workOrderId: currentWorkOrderId,
               attemptsUsed: autoContinueAttempts,
               maxAttempts: DEFAULT_MAX_AUTO_CONTINUES,
               unclosedFence: detectUnclosedFenceContext(
@@ -5457,6 +6017,10 @@ export function WorkspaceClient({
               ),
               originalUserPrompt: continuationOpts?.originalUserPrompt || userPrompt,
               accumulatedContent: preservedContent,
+              isRepairPass,
+              repairPassAttempt,
+              repairAttemptsUsed: autoRepairState.attemptsUsed,
+              lastRepairDiagnosticFingerprint: autoRepairState.lastDiagnosticFingerprint,
             },
           }));
         } else if (completedCleanly) {
@@ -5473,14 +6037,22 @@ export function WorkspaceClient({
           assistantOutput(rawText, true).text,
           authorizedStructuredStreamLanguages,
           {
-            idPrefix: `live-${runId}`,
+            idPrefix: currentParserPrefix,
             isStreaming: false,
             finalizeMode: completedCleanly ? 'closed' : 'interrupted',
           },
         );
         const stillViewing = isViewingTarget();
+        // If a prior pass in this chain already committed on the server (e.g. Pass 1 succeeded and
+        // only a follow-up auto-repair pass was cancelled/failed), never synthesize a duplicate
+        // interrupted turn for Pass 1's already-committed userPrompt.
         const pendingInterruption: InterruptedTurn | null =
-          !completedCleanly && accepted && !restoreForControl && !stillTruncatedAfterRun && !hideOptimisticUserMsg
+          !completedCleanly &&
+          accepted &&
+          !anyPassCommitted &&
+          !restoreForControl &&
+          !stillTruncatedAfterRun &&
+          !hideOptimisticUserMsg
             ? {
                 kind: 'interrupted',
                 id: runId,
@@ -5498,11 +6070,19 @@ export function WorkspaceClient({
             : null;
         if (!completedCleanly) {
           if (stillViewing) {
-            setExecutionStage('idle');
+            setExecutionStage(repairFailed ? 'warning' : 'idle');
             setLiveHudAction(prev => prev?.phase === 'running' ? null : prev);
-            setSessionDetail(prev => prev && prev.session_id === targetSessionId ? ({
-              ...prev, messages: prev.messages?.filter(message => message !== pendingMessage),
-            }) : prev);
+            if (!anyPassCommitted) {
+              setSessionDetail(prev => prev && prev.session_id === targetSessionId ? ({
+                ...prev, messages: prev.messages?.filter(message => message !== pendingMessage),
+              }) : prev);
+            } else if (notice) {
+              if (repairFailed) {
+                toast.warning(notice);
+              } else {
+                toast.info(notice);
+              }
+            }
             setTurnUsage(null);
           }
           if (!accepted && !hadPriorSubmitInSession) {
@@ -5680,16 +6260,33 @@ export function WorkspaceClient({
             setInterruptions((prev) => [...prev, pendingInterruption]);
           }
           if (accepted) {
-            const unreadKind: SessionUnreadStatus = completedCleanly ? 'done' : 'interrupted';
+            const backgroundSucceeded =
+              completedCleanly &&
+              !repairFailed &&
+              !stillTruncatedAfterRun &&
+              finalStage !== 'warning';
+            const unreadKind: SessionUnreadStatus = backgroundSucceeded ? 'done' : 'interrupted';
             setUnreadDoneSessions((prev) => markSessionUnread(prev, targetSessionId, unreadKind));
             const title =
               sessionPrefs[targetSessionId]?.title?.trim() ||
               sessionTitles[targetSessionId]?.trim() ||
               distillSemanticSessionTitle(userPrompt) ||
               targetSessionId;
-            const label = completedCleanly
-              ? (locale === 'zh-CN' ? `后台任务已完成：${title}` : `Background task completed: ${title}`)
-              : (locale === 'zh-CN' ? `后台任务已停止：${title}` : `Background task stopped: ${title}`);
+            const label = repairFailed
+              ? (locale === 'zh-CN'
+                  ? `后台自动校验修复未就绪（已保留草稿）：${title}`
+                  : `Background auto-repair incomplete (draft preserved): ${title}`)
+              : stillTruncatedAfterRun
+                ? (locale === 'zh-CN'
+                    ? `后台任务输出已截断（草稿已保留）：${title}`
+                    : `Background task truncated (draft preserved): ${title}`)
+                : finalStage === 'warning'
+                  ? (locale === 'zh-CN'
+                      ? `后台任务含告警未闭环：${title}`
+                      : `Background task finished with warnings: ${title}`)
+                  : backgroundSucceeded
+                    ? (locale === 'zh-CN' ? `后台任务已完成：${title}` : `Background task completed: ${title}`)
+                    : (locale === 'zh-CN' ? `后台任务已停止：${title}` : `Background task stopped: ${title}`);
             toast.info(label, {
               action: {
                 label: locale === 'zh-CN' ? '查看' : 'Open',
@@ -5713,7 +6310,7 @@ export function WorkspaceClient({
       }
       return accepted;
     },
-    [activeAppId, activeLeafId, approvalPolicy, authGen, authorizedStructuredStreamLanguages, autonomousMode, beginOwnedStream, catalogOfferings, clearDraftKeys, compactingContext, csrf, currentBindingRev, currentGrant?.max_tokens_per_call, currentPrincipalId, inspectorLayout.sandboxAllowed, isMountedRef, isOwnedController, loadSelectedSession, loadSidebar, locale, openCloseableDocTab, persistDraftForKey, releaseOwnedStream, rememberSessionTitle, sessionInfo.session?.tenantId, sessionPrefs, sessionTitles, storageIdentity, submittedTurnSessionId, t],
+    [activeAppId, activeLeafId, approvalPolicy, authGen, authorizedStructuredStreamLanguages, autonomousMode, beginOwnedStream, capabilityPolicyStatus, catalogOfferings, clearDraftKeys, compactingContext, csrf, currentBindingRev, currentGrant?.max_tokens_per_call, currentPrincipalId, inspectorLayout.sandboxAllowed, isMountedRef, isOwnedController, loadSelectedSession, loadSidebar, locale, openCloseableDocTab, persistDraftForKey, releaseOwnedStream, rememberSessionTitle, sessionInfo.session?.tenantId, sessionPrefs, sessionTitles, storageIdentity, submittedTurnSessionId, t],
   );
 
   const formatLocalizedUploadError = useCallback(
@@ -6064,11 +6661,167 @@ export function WorkspaceClient({
     });
   }, []);
 
+  const executeTruncatedContinuation = useCallback(
+    async (params: {
+      sessionId: string;
+      accumulatedContent: string;
+      leafEntryId: string | null;
+      originalUserPrompt: string;
+      workOrderId?: string | null;
+      isRepairPass?: boolean;
+      repairPassAttempt?: number;
+      repairAttemptsUsed?: number;
+      lastRepairDiagnosticFingerprint?: string | null;
+      clearComposerOnStart?: boolean;
+    }): Promise<boolean> => {
+      if (streaming || uploadingAttachments || !canExecute || !params.sessionId) return false;
+      const isRepairContinuation = Boolean(params.isRepairPass);
+      const currentLeaf = activeLeafIdRef.current ?? null;
+      if (
+        isRepairContinuation &&
+        (!params.leafEntryId || currentLeaf !== params.leafEntryId)
+      ) {
+        toast.warning(
+          locale === 'zh-CN'
+            ? '当前分支与被截断的自动修复节点不一致，已阻止续写以避免权限降级。'
+            : 'Active branch leaf does not match the truncated auto-repair node; continuation aborted.',
+        );
+        return false;
+      }
+      if (params.workOrderId && !continuationsRef.current[params.sessionId]) {
+        continuationsRef.current[params.sessionId] = params.workOrderId;
+      }
+      const continuationPrompt = buildSeamlessContinuationPrompt({
+        accumulatedText: params.accumulatedContent,
+        locale,
+        structuredLanguages: authorizedStructuredStreamLanguages,
+      });
+      const modelResolution = resolveEffectiveTurnModel({
+        selectedModel,
+        autoRouteSentinel: AUTO_ROUTE_MODEL,
+        userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
+        skillRoutingHint: activeSkill?.routingHint,
+        allowedModels: currentGrant?.allowed_models,
+        offerings: catalogOfferings,
+        routePreview,
+        fallbackModel: 'gpt-4o-mini',
+      });
+      const effectiveTools =
+        isRepairContinuation || approvalPolicy === 'readonly' ? [] : enabledTools;
+      const effectiveAutonomous =
+        !isRepairContinuation && approvalPolicy !== 'readonly' && autonomousMode;
+      const candidateTools = isRepairContinuation
+        ? []
+        : Array.from(
+            new Set([
+              ...effectiveTools,
+              ...(effectiveAutonomous
+                ? [
+                    ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                    ...BUILTIN_PLANNER_TOOL_NAMES,
+                    ...BUILTIN_MEMORY_TOOL_NAMES,
+                  ]
+                : []),
+            ]),
+          );
+      const gatedTools =
+        isRepairContinuation || approvalPolicy === 'auto'
+          ? []
+          : approvalPolicy === 'always'
+            ? candidateTools
+            : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
+      const repairAttemptNum = isRepairContinuation ? (params.repairPassAttempt ?? 1) : 0;
+      const continuationOpts: HitlContinuationOptions = {
+        baseAccumulatedText: params.accumulatedContent,
+        initialAutoContinueAttempts: 0,
+        hideOptimisticUserMessage: true,
+        originalUserPrompt: params.originalUserPrompt,
+        continuingLeafEntryId: params.leafEntryId,
+        isRepairPass: isRepairContinuation,
+        repairPassAttempt: repairAttemptNum,
+        initialAutoRepairAttempts: isRepairContinuation
+          ? (params.repairAttemptsUsed ?? Math.max(1, repairAttemptNum))
+          : 0,
+        lastRepairDiagnosticFingerprint: isRepairContinuation
+          ? (params.lastRepairDiagnosticFingerprint ?? null)
+          : null,
+      };
+      if (gatedTools.length > 0) {
+        if (params.clearComposerOnStart) {
+          setPrompt('');
+          clearDraftKeys([params.sessionId, '__new__']);
+        }
+        setPendingHitl({
+          sessionId: params.sessionId,
+          prompt: continuationPrompt,
+          continuing: true,
+          model: modelResolution.model,
+          taskTag: selectedTaskTag,
+          tools: [...effectiveTools],
+          gatedTools,
+          grantId: currentGrant?.grant_id ?? activeGrants[0]?.grant_id ?? '--',
+          forceAutonomous: false,
+          continuationOpts,
+        });
+        return true;
+      }
+      const autoApproved =
+        !isRepairContinuation && approvalPolicy === 'auto' && candidateTools.length > 0;
+      if (params.clearComposerOnStart) {
+        setPrompt('');
+        clearDraftKeys([params.sessionId, '__new__']);
+      }
+      return await executeStreamingTurn(
+        params.sessionId,
+        continuationPrompt,
+        modelResolution.model,
+        effectiveTools,
+        autoApproved,
+        selectedTaskTag,
+        true,
+        undefined,
+        false,
+        continuationOpts,
+      );
+    },
+    [
+      streaming,
+      uploadingAttachments,
+      canExecute,
+      locale,
+      authorizedStructuredStreamLanguages,
+      selectedModel,
+      activeSkill?.routingHint,
+      currentGrant?.allowed_models,
+      currentGrant?.grant_id,
+      activeGrants,
+      catalogOfferings,
+      routePreview,
+      approvalPolicy,
+      autonomousMode,
+      inspectorLayout.sandboxAllowed,
+      hitlToolSet,
+      enabledTools,
+      selectedTaskTag,
+      clearDraftKeys,
+      executeStreamingTurn,
+      setPendingHitl,
+    ],
+  );
+
   const dispatchTurn = useCallback(
     async (
       rawText: string,
       overrideSkill?: WorkspaceSkill | null,
-      opts?: { includeStagedAttachments?: boolean; bypassSkillIntentNudge?: boolean },
+      opts?: {
+        includeStagedAttachments?: boolean;
+        bypassSkillIntentNudge?: boolean;
+        skipSlashCommandMatch?: boolean;
+        overrideIntakeAnswers?: Record<string, string[]>;
+        overrideAttachmentsBlock?: string;
+        overrideBranchLeafId?: string | null;
+        overridePriorSnapshots?: readonly LiveArtifactSnapshot[];
+      },
     ): Promise<boolean> => {
       const activeAttachments = opts?.includeStagedAttachments ? stagedAttachmentsRef.current : [];
       const hasAttachments = activeAttachments.length > 0;
@@ -6078,9 +6831,12 @@ export function WorkspaceClient({
       try {
         // Resolve slash command inline across both system and runtime tenant skills
         let resolvedSkill = overrideSkill !== undefined ? overrideSkill : activeSkill;
-        let effectiveIntake = intakeAnswers;
+        let effectiveIntake =
+          opts?.overrideIntakeAnswers !== undefined ? opts.overrideIntakeAnswers : intakeAnswers;
         let userBody = trimmed;
-        const slashMatch = matchSkillBySlashCommand({ ...studioConfig, skills: entitledSkills }, trimmed);
+        const slashMatch = opts?.skipSlashCommandMatch
+          ? null
+          : matchSkillBySlashCommand({ ...studioConfig, skills: entitledSkills }, trimmed);
         if (slashMatch) {
           if (slashMatch.skill.id !== activeSkill?.id) {
             effectiveIntake = {};
@@ -6089,9 +6845,9 @@ export function WorkspaceClient({
           activateSkill(slashMatch.skill);
           userBody =
             slashMatch.remainder || resolveLocalizedText(slashMatch.skill.starterPrompts?.[0], locale) || trimmed;
-        } else if (!resolvedSkill && !opts?.bypassSkillIntentNudge) {
+        } else if (overrideSkill === undefined && !opts?.bypassSkillIntentNudge) {
           const intentResolution = resolveSubmitSkillIntent({
-            activeSkill: null,
+            activeSkill: resolvedSkill ?? null,
             skills: entitledSkills,
             rawInput: trimmed,
             autoBindEnabled: smartAutoBindSkill,
@@ -6113,8 +6869,165 @@ export function WorkspaceClient({
           }
         }
         setPendingSkillNudge(null);
+        setDismissedIntentForPrompt('');
+        setNudgeBypassedForPrompt('');
 
-        const continuing = /^(继续|续写|continue\b)/i.test(userBody.trim());
+        const isStandaloneContinuation = STANDALONE_CONTINUATION_RE.test(userBody.trim());
+        const activeSid = selectedSessionId && !sessionDetail?.tombstone_digest ? selectedSessionId : '';
+        const activeTruncated = activeSid ? truncatedTurnBySession[activeSid] ?? null : null;
+        if (isStandaloneContinuation && activeSid) {
+          const currentLeaf = activeLeafIdRef.current ?? null;
+          const tipMsg = baseMessages.at(-1);
+          const prevUserBeforeTip =
+            baseMessages.length >= 2
+              ? baseMessages
+                  .slice(0, -1)
+                  .findLast((m) => m.role === 'user')
+              : undefined;
+          const parsedPersistedRepair =
+            prevUserBeforeTip ? parseAutoRepairTurnPrompt(prevUserBeforeTip.content) : null;
+          // R6-P1-01: Detect persisted truncated repair tips solely from `baseMessages` BEFORE
+          // comparing `activeLeafId` so a failed tree load (`currentLeaf === null`) never falls
+          // through to privileged normal execution.
+          const persistedRepairTip = Boolean(
+            tipMsg &&
+              tipMsg.role === 'assistant' &&
+              hasTrailingUnclosedFence(tipMsg.content) &&
+              parsedPersistedRepair,
+          );
+          const tipIsPersistedPartial = Boolean(
+            tipMsg &&
+              tipMsg.role === 'assistant' &&
+              tipMsg.entry_id &&
+              tipMsg.entry_id === currentLeaf &&
+              hasTrailingUnclosedFence(tipMsg.content),
+          );
+
+          // R3-P1-02: Repair lineage & isolation checks MUST run BEFORE hasAttachments and WITHOUT
+          // requiring continuationsRef so a truncated repair never downgrades to a normal turn.
+          if (activeTruncated?.isRepairPass) {
+            if (hasAttachments) {
+              toast.warning(
+                locale === 'zh-CN'
+                  ? '自动修复续写不支持附带文件，请先移除附件后再继续。'
+                  : 'Auto-repair continuation cannot include attachments; remove staged files before continuing.',
+              );
+              return false;
+            }
+            if (!currentLeaf || !activeTruncated.leafEntryId || currentLeaf !== activeTruncated.leafEntryId) {
+              toast.warning(
+                locale === 'zh-CN'
+                  ? '无法校验被截断自动修复节点的分支状态，已阻止续写以避免权限降级。'
+                  : 'Cannot verify branch lineage for truncated auto-repair pass; continuation aborted.',
+              );
+              return false;
+            }
+            submittingRef.current = false;
+            return await executeTruncatedContinuation({
+              sessionId: activeSid,
+              accumulatedContent:
+                (tipMsg?.role === 'assistant' && tipMsg.entry_id === currentLeaf
+                  ? tipMsg.content
+                  : '') || activeTruncated.accumulatedContent,
+              leafEntryId: activeTruncated.leafEntryId,
+              originalUserPrompt: activeTruncated.originalUserPrompt,
+              workOrderId: activeTruncated.workOrderId,
+              isRepairPass: true,
+              repairPassAttempt: activeTruncated.repairPassAttempt,
+              repairAttemptsUsed: activeTruncated.repairAttemptsUsed,
+              lastRepairDiagnosticFingerprint: activeTruncated.lastRepairDiagnosticFingerprint,
+              clearComposerOnStart: true,
+            });
+          }
+
+          if (persistedRepairTip && tipMsg && parsedPersistedRepair) {
+            if (hasAttachments) {
+              toast.warning(
+                locale === 'zh-CN'
+                  ? '自动修复续写不支持附带文件，请先移除附件后再继续。'
+                  : 'Auto-repair continuation cannot include attachments; remove staged files before continuing.',
+              );
+              return false;
+            }
+            if (!currentLeaf || !tipMsg.entry_id || tipMsg.entry_id !== currentLeaf) {
+              toast.warning(
+                locale === 'zh-CN'
+                  ? '无法校验已持久化自动修复节点的分支状态，已阻止续写以避免权限降级。'
+                  : 'Cannot verify branch lineage for persisted auto-repair turn; continuation aborted.',
+              );
+              return false;
+            }
+            const realUserBeforeTip = baseMessages
+              .slice(0, -1)
+              .findLast((m) => m.role === 'user' && !isAutoRepairTurnPrompt(m.content));
+            const persistedAttempt = parsedPersistedRepair.attempt ?? DEFAULT_MAX_AUTO_REPAIRS;
+            const persistedCap = Math.max(
+              DEFAULT_MAX_AUTO_REPAIRS,
+              parsedPersistedRepair.maxAttempts ?? DEFAULT_MAX_AUTO_REPAIRS,
+            );
+            submittingRef.current = false;
+            return await executeTruncatedContinuation({
+              sessionId: activeSid,
+              accumulatedContent: tipMsg.content,
+              leafEntryId: tipMsg.entry_id,
+              originalUserPrompt: realUserBeforeTip?.content || userBody,
+              workOrderId: continuationsRef.current[activeSid] ?? null,
+              isRepairPass: true,
+              repairPassAttempt: persistedAttempt,
+              repairAttemptsUsed: persistedCap,
+              lastRepairDiagnosticFingerprint: null,
+              clearComposerOnStart: true,
+            });
+          }
+
+          if (!hasAttachments) {
+            const matchesRecordedLeaf = Boolean(
+              activeTruncated &&
+                activeTruncated.leafEntryId &&
+                currentLeaf === activeTruncated.leafEntryId,
+            );
+            if (matchesRecordedLeaf && activeTruncated) {
+              submittingRef.current = false;
+              return await executeTruncatedContinuation({
+                sessionId: activeSid,
+                accumulatedContent:
+                  (tipMsg?.role === 'assistant' && tipMsg.entry_id === currentLeaf
+                    ? tipMsg.content
+                    : '') || activeTruncated.accumulatedContent,
+                leafEntryId: activeTruncated.leafEntryId,
+                originalUserPrompt: activeTruncated.originalUserPrompt,
+                workOrderId: activeTruncated.workOrderId,
+                isRepairPass: false,
+                clearComposerOnStart: true,
+              });
+            }
+            if (tipIsPersistedPartial && tipMsg) {
+              const realUserBeforeTip = baseMessages
+                .slice(0, -1)
+                .findLast((m) => m.role === 'user' && !isAutoRepairTurnPrompt(m.content));
+              submittingRef.current = false;
+              return await executeTruncatedContinuation({
+                sessionId: activeSid,
+                accumulatedContent: tipMsg.content,
+                leafEntryId: tipMsg.entry_id ?? null,
+                originalUserPrompt: realUserBeforeTip?.content || userBody,
+                workOrderId: continuationsRef.current[activeSid] ?? null,
+                isRepairPass: false,
+                clearComposerOnStart: true,
+              });
+            }
+          }
+        }
+        // R5-P2-01 & R6-P2-01: Non-standalone input (e.g. "继续，但请改成英文") runs as a fresh normal turn
+        // with full user instructions preserved — never reuse a prior repair work order (`...-rN`).
+        if (
+          activeSid &&
+          continuationsRef.current[activeSid] &&
+          (activeTruncated?.isRepairPass || /-r\d+$/.test(continuationsRef.current[activeSid]))
+        ) {
+          delete continuationsRef.current[activeSid];
+        }
+        const continuing = isStandaloneContinuation;
         const customSkillNote = resolvedSkill
           ? loadSkillCustomNote(sessionInfo.session?.tenantId ?? '', currentPrincipalId, resolvedSkill.id)
           : '';
@@ -6134,10 +7047,9 @@ export function WorkspaceClient({
           };
         } else {
           finalPrompt = resolvedSkill
-            ? [
-                buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale),
-                customSkillNote ? `\n\n[User Custom Preferences for ${resolvedSkill.slashCommand}]\n${customSkillNote}` : '',
-              ].join('')
+            ? buildSkillTurnPrompt(resolvedSkill, userBody, effectiveIntake, locale, {
+                customNote: customSkillNote,
+              })
             : userBody;
         }
 
@@ -6172,19 +7084,26 @@ export function WorkspaceClient({
           }
         }
 
-        const forceAutonomous = hasAttachments && inspectorLayout.sandboxAllowed && approvalPolicy !== 'readonly';
+        const forceAutonomous =
+          hasAttachments &&
+          inspectorLayout.sandboxAllowed &&
+          approvalPolicy !== 'readonly';
 
         const effectiveTools = approvalPolicy === 'readonly' ? [] : enabledTools;
-        const effectiveAutonomous = approvalPolicy !== 'readonly' && (autonomousMode || forceAutonomous);
-        const candidateTools = Array.from(new Set([
-          ...effectiveTools,
-          ...(effectiveAutonomous
-            ? [
-                ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
-                ...BUILTIN_PLANNER_TOOL_NAMES,
-              ]
-            : []),
-        ]));
+        const effectiveAutonomous =
+          approvalPolicy !== 'readonly' && (autonomousMode || forceAutonomous);
+        const candidateTools = Array.from(
+          new Set([
+            ...effectiveTools,
+            ...(effectiveAutonomous
+              ? [
+                  ...(inspectorLayout.sandboxAllowed ? BUILTIN_SANDBOX_TOOL_NAMES : []),
+                  ...BUILTIN_PLANNER_TOOL_NAMES,
+                  ...BUILTIN_MEMORY_TOOL_NAMES,
+                ]
+              : []),
+          ]),
+        );
         const gatedTools =
           approvalPolicy === 'auto'
             ? []
@@ -6192,12 +7111,15 @@ export function WorkspaceClient({
               ? candidateTools
               : candidateTools.filter((toolName) => hitlToolSet.has(toolName));
 
-        const activeSid = selectedSessionId && !sessionDetail?.tombstone_digest ? selectedSessionId : '';
+        const promptWithPreservedAttachments =
+          !hasAttachments && opts?.overrideAttachmentsBlock
+            ? `${finalPrompt}\n\n${opts.overrideAttachmentsBlock}`
+            : finalPrompt;
 
         if (gatedTools.length > 0) {
           setPendingHitl({
             sessionId: activeSid,
-            prompt: finalPrompt,
+            prompt: promptWithPreservedAttachments,
             continuing,
             model,
             taskTag,
@@ -6228,7 +7150,7 @@ export function WorkspaceClient({
           return false;
         }
 
-        let turnPrompt = finalPrompt;
+        let turnPrompt = promptWithPreservedAttachments;
         if (hasAttachments) {
           const uploaded = await uploadStagedAttachmentsForSession(
             targetSessionId,
@@ -6245,6 +7167,17 @@ export function WorkspaceClient({
         }
 
         const autoApproved = approvalPolicy === 'auto' && candidateTools.length > 0;
+        const scopeOverrides =
+          opts?.overrideBranchLeafId !== undefined || opts?.overridePriorSnapshots !== undefined
+            ? {
+                ...(opts?.overrideBranchLeafId !== undefined
+                  ? { overrideBranchLeafId: opts.overrideBranchLeafId }
+                  : {}),
+                ...(opts?.overridePriorSnapshots !== undefined
+                  ? { overridePriorSnapshots: opts.overridePriorSnapshots }
+                  : {}),
+              }
+            : undefined;
         // Release synchronous submission guard before awaiting the long-running stream so users can
         // immediately switch to another session or start a second task concurrently.
         submittingRef.current = false;
@@ -6258,6 +7191,7 @@ export function WorkspaceClient({
           continuing,
           skillInvocation,
           forceAutonomous,
+          scopeOverrides,
         );
       } finally {
         submittingRef.current = false;
@@ -6294,8 +7228,11 @@ export function WorkspaceClient({
       capabilityPolicyStatus,
       inspectorLayout.sandboxAllowed,
       executeStreamingTurn,
+      executeTruncatedContinuation,
+      baseMessages,
       uploadStagedAttachmentsForSession,
       consumeUploadedAttachments,
+      truncatedTurnBySession,
       t,
     ],
   );
@@ -6390,60 +7327,75 @@ export function WorkspaceClient({
     let precedingUser: SessionMessage | null = null;
     for (let i = gIdx - 1; i >= 0; i -= 1) {
       const prev = groupedConversation[i];
-      if (prev && prev.kind === 'user') {
+      if (prev && prev.kind === 'user' && !isAutoRepairTurnPrompt(prev.message.content)) {
         precedingUser = prev.message;
         break;
       }
     }
     if (!precedingUser || !precedingUser.content.trim()) return;
+    const parsedPrev = parseSkillTurnPromptForDisplay(precedingUser.content, {
+      knownOutputHints: entitledSkills,
+      locale,
+    });
+    const cleanReplayText = (parsedPrev.userText || precedingUser.content).trim();
+    if (!cleanReplayText) return;
+    const matchedSkill = parsedPrev.slashCommand
+      ? entitledSkills.find(
+          (s) => s.slashCommand.toLowerCase() === parsedPrev.slashCommand?.toLowerCase(),
+        ) ?? null
+      : null;
+    const replayIntake = reconstructSkillIntakeAnswers(matchedSkill, parsedPrev.intakeTags, locale);
+    const replayAttachmentsBlock = formatPreservedAttachmentsBlock(parsedPrev.attachments, locale);
     if (precedingUser.entry_id) {
       const switched = await handleSwitchBranch(precedingUser.parent_entry_id ?? null, { silentInfo: true });
       if (!switched) return;
     }
-    await dispatchTurn(precedingUser.content, undefined, { bypassSkillIntentNudge: true });
+    const postSwitchLeafId = activeLeafIdRef.current;
+    const postSwitchHistory =
+      capabilityPolicyStatus === 'ready' &&
+      latestLoadedHistoryRef.current?.authoritative === true &&
+      latestLoadedHistoryRef.current.sessionId === selectedSessionId &&
+      latestLoadedHistoryRef.current.branchLeafId === (postSwitchLeafId || '__root__')
+        ? extractStructuredHistorySnapshots(
+            coalesceContinuedMessages(latestLoadedHistoryRef.current.messages, {
+              structuredLanguages: authorizedStructuredStreamLanguages,
+            }),
+            postSwitchLeafId,
+            authorizedStructuredStreamLanguages,
+          )
+        : undefined;
+    await dispatchTurn(cleanReplayText, matchedSkill, {
+      bypassSkillIntentNudge: true,
+      skipSlashCommandMatch: true,
+      overrideIntakeAnswers: replayIntake,
+      overrideAttachmentsBlock: replayAttachmentsBlock,
+      overrideBranchLeafId: postSwitchLeafId,
+      overridePriorSnapshots: postSwitchHistory,
+    });
   };
 
   const handleContinueTruncatedTurn = async (params: {
     accumulatedContent: string;
     leafEntryId: string | null;
     originalUserPrompt: string;
+    workOrderId?: string | null;
+    isRepairPass?: boolean;
+    repairPassAttempt?: number;
+    repairAttemptsUsed?: number;
+    lastRepairDiagnosticFingerprint?: string | null;
   }) => {
-    if (streaming || uploadingAttachments || !canExecute || !selectedSessionId) return;
-    const continuationPrompt = buildSeamlessContinuationPrompt({
-      accumulatedText: params.accumulatedContent,
-      locale,
-      structuredLanguages: authorizedStructuredStreamLanguages,
+    if (!selectedSessionId) return;
+    await executeTruncatedContinuation({
+      sessionId: selectedSessionId,
+      accumulatedContent: params.accumulatedContent,
+      leafEntryId: params.leafEntryId,
+      originalUserPrompt: params.originalUserPrompt,
+      workOrderId: params.workOrderId,
+      isRepairPass: params.isRepairPass,
+      repairPassAttempt: params.repairPassAttempt,
+      repairAttemptsUsed: params.repairAttemptsUsed,
+      lastRepairDiagnosticFingerprint: params.lastRepairDiagnosticFingerprint,
     });
-    const modelResolution = resolveEffectiveTurnModel({
-      selectedModel,
-      autoRouteSentinel: AUTO_ROUTE_MODEL,
-      userExplicitlySelectedModel: userExplicitlySelectedModelRef.current,
-      skillRoutingHint: activeSkill?.routingHint,
-      allowedModels: currentGrant?.allowed_models,
-      offerings: catalogOfferings,
-      routePreview,
-      fallbackModel: 'gpt-4o-mini',
-    });
-    const effectiveTools = approvalPolicy === 'readonly' ? [] : enabledTools;
-    const autoApproved = approvalPolicy === 'auto' && effectiveTools.length > 0;
-    await executeStreamingTurn(
-      selectedSessionId,
-      continuationPrompt,
-      modelResolution.model,
-      effectiveTools,
-      autoApproved,
-      selectedTaskTag,
-      true,
-      undefined,
-      false,
-      {
-        baseAccumulatedText: params.accumulatedContent,
-        initialAutoContinueAttempts: 0,
-        hideOptimisticUserMessage: true,
-        originalUserPrompt: params.originalUserPrompt,
-        continuingLeafEntryId: params.leafEntryId,
-      },
-    );
   };
 
   const handleConciseRegenerateTurn = async (
@@ -6454,22 +7406,56 @@ export function WorkspaceClient({
     let precedingUser: SessionMessage | null = null;
     for (let i = gIdx - 1; i >= 0; i -= 1) {
       const prev = groupedConversation[i];
-      if (prev && prev.kind === 'user') {
+      if (prev && prev.kind === 'user' && !isAutoRepairTurnPrompt(prev.message.content)) {
         precedingUser = prev.message;
         break;
       }
     }
     if (!precedingUser || !precedingUser.content.trim()) return;
+    const parsedPrev = parseSkillTurnPromptForDisplay(precedingUser.content, {
+      knownOutputHints: entitledSkills,
+      locale,
+    });
+    const cleanReplayText = (parsedPrev.userText || precedingUser.content).trim();
+    if (!cleanReplayText) return;
+    const matchedSkill = parsedPrev.slashCommand
+      ? entitledSkills.find(
+          (s) => s.slashCommand.toLowerCase() === parsedPrev.slashCommand?.toLowerCase(),
+        ) ?? null
+      : null;
+    const replayIntake = reconstructSkillIntakeAnswers(matchedSkill, parsedPrev.intakeTags, locale);
+    const replayAttachmentsBlock = formatPreservedAttachmentsBlock(parsedPrev.attachments, locale);
     if (precedingUser.entry_id) {
       const switched = await handleSwitchBranch(precedingUser.parent_entry_id ?? null, { silentInfo: true });
       if (!switched) return;
     }
+    const postSwitchLeafId = activeLeafIdRef.current;
+    const postSwitchHistory =
+      capabilityPolicyStatus === 'ready' &&
+      latestLoadedHistoryRef.current?.authoritative === true &&
+      latestLoadedHistoryRef.current.sessionId === selectedSessionId &&
+      latestLoadedHistoryRef.current.branchLeafId === (postSwitchLeafId || '__root__')
+        ? extractStructuredHistorySnapshots(
+            coalesceContinuedMessages(latestLoadedHistoryRef.current.messages, {
+              structuredLanguages: authorizedStructuredStreamLanguages,
+            }),
+            postSwitchLeafId,
+            authorizedStructuredStreamLanguages,
+          )
+        : undefined;
     const concisePrompt = buildConciseRegeneratePrompt({
-      originalUserPrompt: precedingUser.content,
+      originalUserPrompt: cleanReplayText,
       locale,
       unclosedFence,
     });
-    await dispatchTurn(concisePrompt, undefined, { bypassSkillIntentNudge: true });
+    await dispatchTurn(concisePrompt, matchedSkill, {
+      bypassSkillIntentNudge: true,
+      skipSlashCommandMatch: true,
+      overrideIntakeAnswers: replayIntake,
+      overrideAttachmentsBlock: replayAttachmentsBlock,
+      overrideBranchLeafId: postSwitchLeafId,
+      overridePriorSnapshots: postSwitchHistory,
+    });
   };
 
   const handleComposerKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -6733,7 +7719,10 @@ export function WorkspaceClient({
   }, [groupedConversation]);
   const lastUserTurnIdx = useMemo(() => {
     for (let i = groupedConversation.length - 1; i >= 0; i -= 1) {
-      if (groupedConversation[i].kind !== 'assistant_turn') return i;
+      const item = groupedConversation[i];
+      if (item.kind === 'assistant_turn') continue;
+      if (item.kind === 'user' && isAutoRepairTurnPrompt(item.message.content)) continue;
+      return i;
     }
     return -1;
   }, [groupedConversation]);
@@ -7633,36 +8622,73 @@ export function WorkspaceClient({
               const activeAutoContinue = selectedSessionId
                 ? autoContinueStatusBySession[selectedSessionId] ?? null
                 : null;
+              const activeAutoRepair = selectedSessionId
+                ? autoRepairStatusBySession[selectedSessionId] ?? null
+                : null;
               const liveAssistantBubble = showLiveAssistantBubble ? (
                 <Message>
                   <MessageContent className="gap-3 text-[15px] leading-7 text-foreground">
                     {streaming && (
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="size-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
-                          <span className={cn('truncate', activeAutoContinue && 'tabular-nums text-emerald-700 dark:text-emerald-300')}>
-                            {activeAutoContinue
-                              ? t('workspace.autoContinue.running', {
-                                  attempt: activeAutoContinue.attempt,
-                                  max: activeAutoContinue.maxAttempts,
-                                })
-                              : t('workspace.streamingLabel')}
-                          </span>
-                        </div>
-                        {activeAutoContinue && (
+                      activeAutoRepair ? (
+                        <div
+                          data-testid="auto-repair-status-bar"
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/75 bg-muted/45 px-3 py-1.5 text-[11px] font-medium text-foreground/85"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <Loader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                            <span className="truncate tabular-nums">
+                              {activeAutoRepair.summary
+                                ? t('workspace.autoRepair.runningWithReason', {
+                                    attempt: activeAutoRepair.attempt,
+                                    max: activeAutoRepair.maxAttempts,
+                                    summary: activeAutoRepair.summary,
+                                  })
+                                : t('workspace.autoRepair.running', {
+                                    attempt: activeAutoRepair.attempt,
+                                    max: activeAutoRepair.maxAttempts,
+                                  })}
+                            </span>
+                          </div>
                           <Button
                             type="button"
                             variant="outline"
                             size="xs"
-                            data-testid="auto-continue-stop-btn"
+                            data-testid="auto-repair-stop-btn"
                             className="h-6 shrink-0 gap-1 px-2 text-[10.5px]"
                             onClick={() => void handleStopStream()}
                           >
                             <XCircle className="size-3" />
-                            <span>{t('workspace.autoContinue.stop')}</span>
+                            <span>{t('workspace.autoRepair.stop')}</span>
                           </Button>
-                        )}
-                      </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-medium text-muted-foreground">
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="size-2 shrink-0 animate-pulse rounded-full bg-emerald-500" />
+                            <span className={cn('truncate', activeAutoContinue && 'tabular-nums text-emerald-700 dark:text-emerald-300')}>
+                              {activeAutoContinue
+                                ? t('workspace.autoContinue.running', {
+                                    attempt: activeAutoContinue.attempt,
+                                    max: activeAutoContinue.maxAttempts,
+                                  })
+                                : t('workspace.streamingLabel')}
+                            </span>
+                          </div>
+                          {activeAutoContinue && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="xs"
+                              data-testid="auto-continue-stop-btn"
+                              className="h-6 shrink-0 gap-1 px-2 text-[10.5px]"
+                              onClick={() => void handleStopStream()}
+                            >
+                              <XCircle className="size-3" />
+                              <span>{t('workspace.autoContinue.stop')}</span>
+                            </Button>
+                          )}
+                        </div>
+                      )
                     )}
                     {liveBubbleSteps.length > 0 && (
                       <ToolExecutionTrace
@@ -7714,37 +8740,137 @@ export function WorkspaceClient({
                 if (item.kind === 'user' || item.kind === 'interrupted') {
                   const interrupted = item.kind === 'interrupted';
                   const content = interrupted ? item.prompt : item.message.content;
+                  const parsedUser = parseSkillTurnPromptForDisplay(content, {
+                    knownOutputHints: entitledSkills,
+                    locale,
+                  });
+                  const cleanUserText = parsedUser.userText || content;
+                  const matchedRetrySkill = parsedUser.slashCommand
+                    ? entitledSkills.find(
+                        (s) => s.slashCommand.toLowerCase() === parsedUser.slashCommand?.toLowerCase(),
+                      ) ?? null
+                    : null;
+                  const retryIntake = reconstructSkillIntakeAnswers(
+                    matchedRetrySkill,
+                    parsedUser.intakeTags,
+                    locale,
+                  );
+                  const retryAttachmentsBlock = formatPreservedAttachmentsBlock(
+                    parsedUser.attachments,
+                    locale,
+                  );
+                  // Internal bounded auto-repair turns render as a calm monochrome status pill
+                  // rather than a raw JSONL user bubble.
+                  if (!interrupted && parsedUser.isInternalAutoRepair) {
+                    const attempt = parsedUser.autoRepairMeta?.attempt;
+                    const maxAttempts = parsedUser.autoRepairMeta?.maxAttempts;
+                    const basePillLabel =
+                      attempt && maxAttempts
+                        ? t('workspace.autoRepair.completedPill', { attempt, max: maxAttempts })
+                        : t('workspace.autoRepair.completedPillSimple');
+                    const detailLabel =
+                      parsedUser.autoRepairLabel &&
+                      parsedUser.autoRepairLabel !== '自动校准交付' &&
+                      parsedUser.autoRepairLabel !== 'Auto-repair delivery'
+                        ? parsedUser.autoRepairLabel
+                        : null;
+                    return (
+                      <div
+                        key={`u-${item.idx}`}
+                        data-testid="auto-repair-turn-pill"
+                        className="flex items-center justify-center py-0.5"
+                      >
+                        <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/70 bg-muted/40 px-3 py-1 text-[11px] font-medium text-muted-foreground">
+                          <RefreshCw className="size-3 shrink-0" />
+                          <span className="shrink-0 tabular-nums">{basePillLabel}</span>
+                          {detailLabel && (
+                            <span className="truncate opacity-80">· {detailLabel}</span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
                   // An interrupted request has no entry of its own. Its starting leaf
                   // is the same branch point as the parent of a committed message.
                   const parentId = interrupted ? item.usage.origin : item.message.parent_entry_id ?? null;
                   const canFork = canExecute && selectedSessionId && (interrupted || item.message.entry_id);
+                  const hasUserEnvelopeChips = Boolean(
+                    parsedUser.skillName ||
+                      parsedUser.slashCommand ||
+                      parsedUser.intakeTags.length > 0 ||
+                      parsedUser.attachments.length > 0,
+                  );
                   const userMessage = (
                     <Message key={interrupted ? item.id : `u-${item.idx}`} align="end" className="group/msg">
                       <MessageContent className="items-end gap-1">
                         <Bubble variant="muted">
-                          <BubbleContent className="px-4 py-2.5 text-[15px] leading-7 whitespace-pre-wrap">{content}</BubbleContent>
+                          <BubbleContent className="px-4 py-2.5 text-[15px] leading-7 whitespace-pre-wrap">
+                            {hasUserEnvelopeChips && (
+                              <div
+                                data-testid="user-bubble-skill-chips"
+                                className="mb-1.5 flex flex-wrap items-center gap-1.5"
+                              >
+                                {(parsedUser.skillName || parsedUser.slashCommand) && (
+                                  <span
+                                    data-testid="user-bubble-skill-badge"
+                                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-border/75 bg-background/75 px-1.5 py-0.5 text-[11px] font-medium leading-tight text-foreground/85"
+                                  >
+                                    <Sparkles className="size-3 shrink-0 text-muted-foreground" />
+                                    {parsedUser.skillName && (
+                                      <span className="truncate">{parsedUser.skillName}</span>
+                                    )}
+                                    {parsedUser.slashCommand && (
+                                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                                        {parsedUser.slashCommand}
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                                {parsedUser.intakeTags.map((tag, tIdx) => (
+                                  <span
+                                    key={`intake-${tIdx}`}
+                                    className="inline-flex max-w-[220px] items-center gap-1 truncate rounded-md border border-border/65 bg-background/55 px-1.5 py-0.5 text-[10.5px] leading-tight text-muted-foreground"
+                                  >
+                                    <span className="shrink-0 font-medium text-foreground/75">{tag.label}:</span>
+                                    <span className="truncate">{tag.value}</span>
+                                  </span>
+                                ))}
+                                {parsedUser.attachments.map((att, aIdx) => (
+                                  <span
+                                    key={`att-${aIdx}`}
+                                    className="inline-flex max-w-[200px] items-center truncate rounded-md border border-border/65 bg-background/55 px-1.5 py-0.5 font-mono text-[10px] leading-tight text-muted-foreground"
+                                  >
+                                    {att.filename}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div>{cleanUserText}</div>
+                          </BubbleContent>
                         </Bubble>
                         <MessageActionBar
                           role="user"
-                          copyText={content}
+                          copyText={cleanUserText}
                           emphasize={gIdx === lastUserTurnIdx}
-                          onReuseInComposer={() => handleReuseUserMessage(content)}
-                          onEditAndBranch={canFork ? () => void handleEditAndBranchUserMessage(content, parentId) : undefined}
+                          onReuseInComposer={() => handleReuseUserMessage(cleanUserText)}
+                          onEditAndBranch={canFork ? () => void handleEditAndBranchUserMessage(cleanUserText, parentId) : undefined}
                           actionsDisabled={streaming || uploadingAttachments || compactingContext || !canExecute || (interrupted && !!prompt.trim())}
                         />
                       </MessageContent>
                     </Message>
                   );
                   if (!interrupted) return userMessage;
-                  const readablePartial =
+                  const readablePartial = stripFollowUpFences(
                     item.copyablePartial !== undefined
                       ? item.copyablePartial
                       : authorizedStructuredStreamLanguages.size > 0
                         ? projectReadableProseForCopy(item.partial, authorizedStructuredStreamLanguages)
-                        : item.partial;
+                        : item.partial,
+                  );
+                  const cleanInterruptedDisplay = stripFollowUpFences(item.partial);
                   const result = buildAssistantCopyText(readablePartial, item.steps) || item.notice;
                   const hasInterruptedContent =
-                    Boolean(item.partial) ||
+                    Boolean(cleanInterruptedDisplay) ||
                     Boolean(item.preParsedStructuredArtifacts && item.preParsedStructuredArtifacts.length > 0);
                   return (
                     <div key={item.id} className="group/msg space-y-3">
@@ -7760,7 +8886,7 @@ export function WorkspaceClient({
                       {hasInterruptedContent && (
                         authorizedStructuredStreamLanguages.size > 0 ? (
                           <MarkdownMessage
-                            content={item.partial}
+                            content={cleanInterruptedDisplay}
                             structuredStreamLanguages={authorizedStructuredStreamLanguages}
                             preParsedStructuredArtifacts={item.preParsedStructuredArtifacts}
                             rendererConfig={authorizedRendererConfig}
@@ -7768,7 +8894,7 @@ export function WorkspaceClient({
                             onOpenArtifact={handleOpenArtifact}
                           />
                         ) : (
-                          <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{item.partial}</p>
+                          <p className="text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">{cleanInterruptedDisplay}</p>
                         )
                       )}
                       <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-xs leading-relaxed text-muted-foreground">
@@ -7782,7 +8908,14 @@ export function WorkspaceClient({
                             variant="outline"
                             size="xs"
                             className="h-6 shrink-0 gap-1 px-2 text-[11px]"
-                            onClick={() => void dispatchTurn(item.prompt)}
+                            onClick={() =>
+                              void dispatchTurn(cleanUserText, matchedRetrySkill, {
+                                bypassSkillIntentNudge: true,
+                                skipSlashCommandMatch: true,
+                                overrideIntakeAnswers: retryIntake,
+                                overrideAttachmentsBlock: retryAttachmentsBlock,
+                              })
+                            }
                           >
                             <RefreshCw className="size-3" />
                             {locale === 'zh-CN' ? '重试' : 'Retry'}
@@ -7811,8 +8944,8 @@ export function WorkspaceClient({
                   : (finalMsg?.content ?? '');
                 const parsedAssistant = finalMsg
                   ? extractFollowUpsFromContent(effectiveFinalRaw)
-                  : { cleanedContent: '', followUps: [] };
-                const assistantText = (parsedAssistant.cleanedContent || effectiveFinalRaw).trim();
+                  : { cleanedContent: '', followUps: [], hadFollowUpFence: false };
+                const assistantText = parsedAssistant.cleanedContent.trim();
                 const readableAssistantText = isCrossSegmentStructured
                   ? formatCrossSegmentCopyText(assistantText, item.projectedTurnArtifacts ?? [])
                   : authorizedStructuredStreamLanguages.size > 0
@@ -7854,7 +8987,7 @@ export function WorkspaceClient({
                 const markdownDecision = markdownExtraction?.decision ?? null;
                 const displayMarkdownContent = markdownDecision
                   ? (markdownExtraction?.cleanedContent ?? '')
-                  : (parsedAssistant.cleanedContent || effectiveFinalRaw);
+                  : parsedAssistant.cleanedContent;
                 const showFollowUps =
                   isLastAssistant &&
                   !streaming &&
@@ -7881,7 +9014,10 @@ export function WorkspaceClient({
                     turnLeafEntryId !== activeLeafId,
                 );
                 const hasPrecedingUser =
-                  gIdx > 0 && groupedConversation.slice(0, gIdx).some((prev) => prev.kind === 'user');
+                  gIdx > 0 &&
+                  groupedConversation
+                    .slice(0, gIdx)
+                    .some((prev) => prev.kind === 'user' && !isAutoRepairTurnPrompt(prev.message.content));
                 const canRegenerate = Boolean(
                   isLastAssistant && !streaming && canExecute && selectedSessionId && hasPrecedingUser,
                 );
@@ -7892,10 +9028,15 @@ export function WorkspaceClient({
                   .filter((x) => x.kind === 'assistant_turn').length;
                 const precedingUserItem = groupedConversation
                   .slice(0, gIdx)
-                  .findLast((x) => x.kind === 'user');
+                  .findLast((x) => x.kind === 'user' && !isAutoRepairTurnPrompt(x.message.content));
                 const rawPromptLabel =
                   precedingUserItem && precedingUserItem.kind === 'user'
-                    ? (precedingUserItem.message.content || '').trim().replace(/\s+/g, ' ')
+                    ? extractDisplayUserPrompt(precedingUserItem.message.content || '', {
+                        knownOutputHints: entitledSkills,
+                        locale,
+                      })
+                        .trim()
+                        .replace(/\s+/g, ' ')
                     : '';
                 const turnReplayLabel = rawPromptLabel
                   ? `${locale === 'zh-CN' ? `任务 ${turnNumber}` : `Task ${turnNumber}`} · ${rawPromptLabel.slice(0, 18)}${rawPromptLabel.length > 18 ? '…' : ''}`
@@ -7919,11 +9060,19 @@ export function WorkspaceClient({
                       !turnLeafEntryId ||
                       sessionTruncated.leafEntryId === turnLeafEntryId),
                 );
+                const persistedUnclosedFence =
+                  isLastAssistant && !streaming && !hasActiveSettlingTurn
+                    ? detectUnclosedFenceContext(
+                        finalMsg?.content || effectiveFinalRaw,
+                        authorizedStructuredStreamLanguages,
+                      )
+                    : null;
                 const hasUnclosedDraftFence = Boolean(
-                  assistantText &&
-                    hasTrailingUnclosedFence(assistantText) &&
-                    selectedSessionId &&
-                    continuationsRef.current[selectedSessionId],
+                  selectedSessionId &&
+                    (persistedUnclosedFence !== null ||
+                      (assistantText &&
+                        hasTrailingUnclosedFence(assistantText) &&
+                        continuationsRef.current[selectedSessionId])),
                 );
                 const showTruncatedInlineBar = Boolean(
                   isLastAssistant &&
@@ -7932,8 +9081,7 @@ export function WorkspaceClient({
                     (matchesRecordedTruncation || hasUnclosedDraftFence),
                 );
                 const truncatedUnclosedFence = showTruncatedInlineBar
-                  ? sessionTruncated?.unclosedFence ??
-                    detectUnclosedFenceContext(effectiveFinalRaw, authorizedStructuredStreamLanguages)
+                  ? sessionTruncated?.unclosedFence ?? persistedUnclosedFence
                   : null;
                 const contextualSuggestions = showFollowUps
                   ? buildContextualPostDeliverySuggestions(turnDeliveries, assistantText, locale)
@@ -8067,7 +9215,23 @@ export function WorkspaceClient({
                             data-testid="truncated-continue-btn"
                             disabled={!canExecute || streaming || uploadingAttachments || Boolean(sessionDetail?.tombstone_digest)}
                             className="h-7 gap-1 px-2.5 text-[11px]"
-                            onClick={() =>
+                            onClick={() => {
+                              const immediateUser = groupedConversation
+                                .slice(0, gIdx)
+                                .findLast((x) => x.kind === 'user');
+                              const parsedImmediateRepair =
+                                immediateUser && immediateUser.kind === 'user'
+                                  ? parseAutoRepairTurnPrompt(immediateUser.message.content)
+                                  : null;
+                              const persistedAttempt = parsedImmediateRepair
+                                ? (parsedImmediateRepair.attempt ?? DEFAULT_MAX_AUTO_REPAIRS)
+                                : undefined;
+                              const persistedCap = parsedImmediateRepair
+                                ? Math.max(
+                                    DEFAULT_MAX_AUTO_REPAIRS,
+                                    parsedImmediateRepair.maxAttempts ?? DEFAULT_MAX_AUTO_REPAIRS,
+                                  )
+                                : undefined;
                               void handleContinueTruncatedTurn({
                                 accumulatedContent: effectiveFinalRaw || sessionTruncated?.accumulatedContent || '',
                                 leafEntryId: turnLeafEntryId ?? null,
@@ -8075,8 +9239,18 @@ export function WorkspaceClient({
                                   (precedingUserItem && precedingUserItem.kind === 'user'
                                     ? precedingUserItem.message.content
                                     : sessionTruncated?.originalUserPrompt) || '',
-                              })
-                            }
+                                workOrderId: sessionTruncated?.workOrderId ?? null,
+                                isRepairPass:
+                                  Boolean(sessionTruncated?.isRepairPass) ||
+                                  Boolean(parsedImmediateRepair),
+                                repairPassAttempt:
+                                  sessionTruncated?.repairPassAttempt ?? persistedAttempt,
+                                repairAttemptsUsed:
+                                  sessionTruncated?.repairAttemptsUsed ?? persistedCap,
+                                lastRepairDiagnosticFingerprint:
+                                  sessionTruncated?.lastRepairDiagnosticFingerprint ?? null,
+                              });
+                            }}
                           >
                             <Zap className="size-3" />
                             <span>{t('workspace.autoContinue.continueBtn')}</span>
@@ -8287,6 +9461,7 @@ export function WorkspaceClient({
                           const targetSkill = pendingSkillNudge.match.skill;
                           const pendingPromptText = pendingSkillNudge.prompt;
                           setPendingSkillNudge(null);
+                          setDismissedIntentForPrompt('');
                           activateSkill(targetSkill);
                           void dispatchTurn(pendingPromptText, targetSkill, {
                             includeStagedAttachments: true,
@@ -8307,6 +9482,7 @@ export function WorkspaceClient({
                           const pendingPromptText = pendingSkillNudge.prompt;
                           setNudgeBypassedForPrompt(pendingPromptText);
                           setPendingSkillNudge(null);
+                          setDismissedIntentForPrompt('');
                           void dispatchTurn(pendingPromptText, null, {
                             includeStagedAttachments: true,
                             bypassSkillIntentNudge: true,
@@ -8323,33 +9499,40 @@ export function WorkspaceClient({
                   <div
                     data-testid="skill-intent-activation-bar"
                     className={cn(
-                      'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition-colors',
-                      detectedIntentMatches[0]?.strength === 'strong'
-                        ? 'border-primary/40 bg-primary/[0.08]'
-                        : 'border-primary/25 bg-primary/5',
+                      'flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-xs transition-colors',
+                      smartAutoBindSkill && detectedIntentMatches[0]?.strength === 'strong'
+                        ? 'border-border/80 bg-muted/40'
+                        : detectedIntentMatches[0]?.strength === 'strong'
+                          ? 'border-primary/40 bg-primary/[0.08]'
+                          : 'border-primary/25 bg-primary/5',
                     )}
                   >
                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-foreground">
-                        <Sparkles className="size-3.5 text-primary" />
-                        {t('workspace.intentDetectedLabel')}
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                        <Sparkles className="size-3.5 text-foreground/75" />
+                        {smartAutoBindSkill && detectedIntentMatches[0]?.strength === 'strong'
+                          ? locale === 'zh-CN'
+                            ? '直接发送将自动启用'
+                            : 'Auto-activates on send'
+                          : t('workspace.intentDetectedLabel')}
                       </span>
                       {detectedIntentMatches.map((match) => (
                         <Button
                           key={match.skill.id}
                           type="button"
-                          variant={match.strength === 'strong' ? 'default' : 'secondary'}
+                          variant={
+                            smartAutoBindSkill && match.strength === 'strong'
+                              ? 'secondary'
+                              : match.strength === 'strong'
+                                ? 'default'
+                                : 'secondary'
+                          }
                           size="xs"
-                          className="h-6.5 gap-1.5 px-2.5 text-[11px]"
+                          className="h-6 gap-1.5 px-2 text-[11px]"
                           onClick={() => activateSkill(match.skill)}
                         >
-                          {match.strength === 'strong' && (
-                            <span className="rounded bg-primary-foreground/20 px-1 py-0 text-[9.5px] font-semibold">
-                              {t('workspace.intentStrongBadge')}
-                            </span>
-                          )}
                           <span>{resolveLocalizedText(match.skill.name, locale)}</span>
-                          <span className="font-mono text-[10px] opacity-80">{match.skill.slashCommand}</span>
+                          <span className="font-mono text-[10px] opacity-75">{match.skill.slashCommand}</span>
                         </Button>
                       ))}
                     </div>
@@ -9760,7 +10943,7 @@ export function WorkspaceClient({
             treeVersion={treeVersion}
             canExecute={canExecute}
             selectedSessionId={selectedSessionId}
-            onSwitchBranch={(id) => void handleSwitchBranch(id)}
+            onSwitchBranch={handleInspectorSwitchBranch}
             authorizedPluginPanels={authorizedPluginPanels}
             mountedKeepAlivePanels={mountedKeepAlivePanels}
             tenantId={sessionInfo.session?.tenantId ?? ''}
@@ -9773,15 +10956,7 @@ export function WorkspaceClient({
             liveArtifacts={scopedLiveArtifacts}
             pluginHost={pluginHost}
             locale={locale}
-            labels={{
-              noTools: t('workspace.noTools'),
-              statusCalling: t('workspace.toolTrace.statusCalling'),
-              statusError: t('workspace.toolTrace.statusError'),
-              statusSuccess: t('workspace.toolTrace.statusSuccess'),
-              viewOutput: t('workspace.toolTrace.viewOutput'),
-              treeMeta: t('workspace.treeMeta', { version: treeVersion, count: treeEntries.length }),
-              resetRoot: t('workspace.resetRoot'),
-            }}
+            labels={inspectorHostLabels}
           />
           </>
         )}
@@ -9832,9 +11007,70 @@ export function WorkspaceClient({
                   grant={pendingHitl.grantId}
                 </Badge>
               </div>
-              <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/50 p-3 font-mono text-xs text-foreground whitespace-pre-wrap">
-                {pendingHitl.prompt}
-              </div>
+              {(() => {
+                const parsedHitl = parseSkillTurnPromptForDisplay(pendingHitl.prompt, {
+                  knownOutputHints: entitledSkills,
+                  locale,
+                });
+                const cleanHitlPrompt = parsedHitl.userText || pendingHitl.prompt;
+                return (
+                  <div className="space-y-2">
+                    <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/50 p-3 text-xs text-foreground whitespace-pre-wrap">
+                      {(parsedHitl.skillName || parsedHitl.slashCommand) && (
+                        <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" className="gap-1 text-[10px] font-medium">
+                            <Sparkles className="size-2.5 text-muted-foreground" />
+                            <span>{parsedHitl.skillName || parsedHitl.slashCommand}</span>
+                            {parsedHitl.skillName && parsedHitl.slashCommand && (
+                              <span className="font-mono opacity-75">{parsedHitl.slashCommand}</span>
+                            )}
+                          </Badge>
+                        </div>
+                      )}
+                      <div className="font-mono">{cleanHitlPrompt}</div>
+                    </div>
+                    {(parsedHitl.isStructuredEnvelope || Boolean(pendingHitl.skillInvocation)) && (
+                      <details
+                        data-testid="hitl-full-payload-details"
+                        className="rounded-lg border border-border/70 bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+                      >
+                        <summary className="cursor-pointer select-none font-medium text-foreground/80 hover:text-foreground">
+                          {locale === 'zh-CN'
+                            ? '查看完整执行请求原文（含技能指令 / 参数）'
+                            : 'Inspect full wire prompt payload (including skill guidance / metadata)'}
+                        </summary>
+                        {pendingHitl.skillInvocation && (
+                          <div className="mt-2 space-y-1 rounded border border-border/60 bg-background/80 p-2 text-[10.5px]">
+                            <p className="text-muted-foreground">
+                              {locale === 'zh-CN'
+                                ? '受控租户技能指令将由服务端按以下已锁定修订与摘要动态拼装：'
+                                : 'Server-governed workflow guidance is assembled server-side from this pinned revision and digest:'}
+                            </p>
+                            <pre className="max-h-32 overflow-auto font-mono text-[10.5px] leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                              {JSON.stringify(
+                                {
+                                  owner: pendingHitl.skillInvocation.owner,
+                                  resource_id: pendingHitl.skillInvocation.resource_id,
+                                  revision_id: pendingHitl.skillInvocation.revision_id,
+                                  digest: pendingHitl.skillInvocation.digest,
+                                  locale: pendingHitl.skillInvocation.locale,
+                                  answers: pendingHitl.skillInvocation.answers,
+                                  custom_note: pendingHitl.skillInvocation.custom_note,
+                                },
+                                null,
+                                2,
+                              )}
+                            </pre>
+                          </div>
+                        )}
+                        <pre className="mt-2 max-h-40 overflow-auto rounded border border-border/60 bg-background/80 p-2 font-mono text-[10.5px] leading-relaxed text-foreground whitespace-pre-wrap break-words">
+                          {pendingHitl.prompt}
+                        </pre>
+                      </details>
+                    )}
+                  </div>
+                );
+              })()}
               {pendingHitl.attachmentIds && pendingHitl.attachmentIds.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {stagedAttachments

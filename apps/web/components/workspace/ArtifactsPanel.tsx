@@ -862,7 +862,6 @@ function OrderedArtifactRow({
       >
         <div className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/70 bg-muted/50">
           {thumbUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
             <img
               src={thumbUrl}
               alt={file.filename}

@@ -27,6 +27,9 @@ export function CompilerOnlyScriptlessFrame({
   title,
   disclaimer,
   blockedTitle,
+  frameless = false,
+  fillHeight = false,
+  heightClassName = 'h-[540px]',
 }: {
   fragment: CompiledScriptlessFragment;
   policy?: CompilerOutputPolicy;
@@ -35,6 +38,9 @@ export function CompilerOnlyScriptlessFrame({
   title: string;
   disclaimer?: string;
   blockedTitle: string;
+  frameless?: boolean;
+  fillHeight?: boolean;
+  heightClassName?: string;
 }) {
   const safety = useMemo(
     () => verifyCompiledFragmentInBrowserDom(fragment.html, policy),
@@ -72,21 +78,37 @@ export function CompilerOnlyScriptlessFrame({
   }
 
   return (
-    <div className="flex flex-col items-center gap-2">
+    <div
+      className={
+        frameless
+          ? fillHeight
+            ? 'flex h-full min-h-0 w-full flex-1 flex-col'
+            : 'flex w-full flex-col'
+          : 'flex flex-col items-center gap-2'
+      }
+    >
       <div
-        style={{ width: `min(100%, ${viewportWidth}px)` }}
-        className="overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm transition-[width] duration-200"
+        style={frameless ? undefined : { width: `min(100%, ${viewportWidth}px)` }}
+        className={
+          frameless
+            ? fillHeight
+              ? 'min-h-0 w-full flex-1 overflow-hidden'
+              : 'w-full overflow-hidden'
+            : 'overflow-hidden rounded-2xl border border-border/80 bg-background shadow-sm transition-[width] duration-200'
+        }
       >
         <iframe
           title={title || 'Scriptless Compiled Preview'}
           sandbox=""
           referrerPolicy="no-referrer"
           srcDoc={srcDoc}
-          className="h-[540px] w-full border-0"
+          className={`${fillHeight ? 'h-full' : heightClassName} w-full border-0`}
         />
       </div>
       {disclaimer && (
-        <p className="text-center text-[10.5px] text-muted-foreground">{disclaimer}</p>
+        <p className="px-2 pt-2 text-center text-[10.5px] leading-relaxed text-muted-foreground">
+          {disclaimer}
+        </p>
       )}
     </div>
   );

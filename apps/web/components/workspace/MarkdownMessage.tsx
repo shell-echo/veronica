@@ -20,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
+import { stripFollowUpFences } from '@/lib/workspace/followups';
 import {
   projectStructuredMessageSegments,
   type StructuredStreamArtifact,
@@ -779,13 +780,15 @@ function StructuredStreamProgressCard({
 }
 
 function renderMarkdownChunk(
-  content: string,
+  rawContent: string,
   keyPrefix: string,
   sources?: Map<string, Source>,
   files?: InlineFiles,
   onOpenArtifact?: (artifact: WorkspaceArtifact) => void,
   isStreaming = false,
 ): React.ReactNode[] {
+  const content = stripFollowUpFences(rawContent);
+  if (!content.trim()) return [];
   const blocks: React.ReactNode[] = [];
   const parsedArtifacts = parseStreamingCodeArtifacts(content, {
     isStreaming,
@@ -859,17 +862,7 @@ function renderMarkdownChunk(
   return blocks;
 }
 
-export function MarkdownMessage({
-  files,
-  sources,
-  content,
-  onOpenArtifact,
-  structuredStreamLanguages,
-  preParsedStructuredArtifacts,
-  rendererConfig,
-  isStreaming = false,
-  onOpenStructuredArtifact,
-}: {
+export interface MarkdownMessageProps {
   files?: InlineFiles;
   sources?: Map<string, Source>;
   content: string;
@@ -879,7 +872,56 @@ export function MarkdownMessage({
   rendererConfig?: StudioConfig;
   isStreaming?: boolean;
   onOpenStructuredArtifact?: (artifact: StructuredStreamArtifact) => void;
-}) {
+}
+
+function areInlineFilesEqual(a?: InlineFiles, b?: InlineFiles): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.session !== b.session || a.files.length !== b.files.length) return false;
+  for (let i = 0; i < a.files.length; i += 1) {
+    if (a.files[i] !== b.files[i]) return false;
+  }
+  return true;
+}
+
+function areSourceMapsEqual(a?: Map<string, Source>, b?: Map<string, Source>): boolean {
+  if (a === b) return true;
+  if (!a || !b) return (!a || a.size === 0) && (!b || b.size === 0);
+  if (a.size !== b.size) return false;
+  for (const [k, v] of a) {
+    if (b.get(k) !== v) return false;
+  }
+  return true;
+}
+
+function areMarkdownMessagePropsEqual(
+  prev: MarkdownMessageProps,
+  next: MarkdownMessageProps,
+): boolean {
+  return (
+    prev.content === next.content &&
+    prev.isStreaming === next.isStreaming &&
+    prev.structuredStreamLanguages === next.structuredStreamLanguages &&
+    prev.preParsedStructuredArtifacts === next.preParsedStructuredArtifacts &&
+    prev.rendererConfig === next.rendererConfig &&
+    prev.onOpenArtifact === next.onOpenArtifact &&
+    prev.onOpenStructuredArtifact === next.onOpenStructuredArtifact &&
+    areInlineFilesEqual(prev.files, next.files) &&
+    areSourceMapsEqual(prev.sources, next.sources)
+  );
+}
+
+export const MarkdownMessage = React.memo(function MarkdownMessage({
+  files,
+  sources,
+  content,
+  onOpenArtifact,
+  structuredStreamLanguages,
+  preParsedStructuredArtifacts,
+  rendererConfig,
+  isStreaming = false,
+  onOpenStructuredArtifact,
+}: MarkdownMessageProps) {
   const blocks: React.ReactNode[] = [];
   if (preParsedStructuredArtifacts && preParsedStructuredArtifacts.length > 0) {
     preParsedStructuredArtifacts.forEach((artifact, aIdx) => {
@@ -923,4 +965,4 @@ export function MarkdownMessage({
       </li>)}</ol>
     </section>}
   </div>;
-}
+}, areMarkdownMessagePropsEqual);

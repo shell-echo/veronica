@@ -29,6 +29,7 @@ import {
 import {
   computeXiaohongshuNoteScopeKey,
   reduceXiaohongshuSnapshots,
+  resolveExplicitBoundDeliveryRevisionIds,
 } from '../plugins/xiaohongshu/reducer.ts';
 import {
   buildXiaohongshuOfflineBundleHtml,
@@ -134,24 +135,43 @@ describe('Xiaohongshu Official Plugin Pack Registration & Metadata', () => {
     const selectionSrc = fs.readFileSync(new URL('../plugins/packs/selection.ts', import.meta.url), 'utf8');
     assert.equal(/from\s+['"]react['"]/.test(selectionSrc), false);
 
-    // Split mode container-query isolation, sticky scroll, and Rules-of-Hooks placement guard
+    // Shared platform primitives delegation, PNG/ZIP export guard, and Rules-of-Hooks placement guard
     const studioSrc = fs.readFileSync(
       new URL('../plugins/xiaohongshu/XiaohongshuNoteStudio.tsx', import.meta.url),
       'utf8',
     );
     assert.equal(studioSrc.includes('lg:grid-cols-2'), false, 'Split mode must use @container, not lg:grid-cols-2');
-    assert.ok(studioSrc.includes('@container'), 'Split mode must declare @container');
-    assert.ok(studioSrc.includes('@[760px]:grid-cols-2'), 'Split mode must split columns via @[760px]:grid-cols-2');
-    assert.ok(
-      studioSrc.includes('grid-rows-[minmax(160px,0.38fr)_minmax(0,0.62fr)]'),
-      'Split mode must bound stacked row heights',
-    );
-    assert.ok(studioSrc.includes('useStickyScroll'), 'Live JSONL pane must reuse useStickyScroll');
-    const earlyReturnIdx = studioSrc.indexOf('if (!effectiveAst || !report)');
+    assert.ok(studioSrc.includes('LiveStudioSplitPane'), 'Split mode must reuse CAP-05 LiveStudioSplitPane');
+    assert.ok(studioSrc.includes('LiveCodeStreamPane'), 'Source/split JSONL view must reuse CAP-05 LiveCodeStreamPane');
+    assert.ok(studioSrc.includes('projectActiveJsonlSource'), 'Must project JSONL + partial line via shared liveJsonlView');
+    assert.ok(studioSrc.includes('useAsyncExportGuard'), 'Async PNG/ZIP exports must use monotonic export generation guard');
+    assert.ok(studioSrc.includes('rasterizeScriptlessSvgToPngBlob'), 'Must support 1080x1440 single-slide PNG export');
+    assert.ok(studioSrc.includes('buildStoreZipBytes'), 'Must support local validated PNG+caption ZIP export');
+    assert.ok(studioSrc.includes('noteScopeKey,'), 'Export fingerprint must bind noteScopeKey lineage');
+    assert.ok(studioSrc.includes('signal: task.signal'), 'Governed ZIP fetch must bind exportGuard AbortSignal');
+    assert.equal(studioSrc.includes('.includes(noteSlug)'), false, 'Must not infer CAP-14 ownership from filename substrings');
+
+    // Issue #2 & #4 regression guards: AutoFitDeviceViewport on both Mobile & PC, React.memo + stable keys,
+    // zero animate-pulse, gated mid-stream SVG/validation/alert thrashing, and preserved lightbox focus ref
+    assert.ok(studioSrc.includes('AutoFitDeviceViewport'), 'XiaohongshuNoteStudio must reuse CAP-05 AutoFitDeviceViewport');
+    assert.ok(studioSrc.includes('xhs-mobile-autofit'), 'Mobile note/feed frame must auto-fit cleanly');
+    assert.ok(studioSrc.includes('xhs-pc-autofit'), 'PC explore modal frame must auto-fit cleanly');
+    assert.equal(studioSrc.includes('min(72vh, 670px)'), false, 'Phone frame must use AutoFitDeviceViewport instead of clipping 72vh height');
+    assert.ok(studioSrc.includes('useStageScrollWrapper={false}'), 'Bounded stage height must flow directly to AutoFitDeviceViewport');
+    assert.ok(studioSrc.includes('React.memo(XiaohongshuCardLiveView)'), 'XiaohongshuCardLiveView must be memoized');
+    assert.ok(studioSrc.includes('key="active-slide"'), 'Active slide must preserve stable key across streaming updates');
+    assert.equal(studioSrc.includes('animate-pulse'), false, 'XiaohongshuNoteStudio must not flash animate-pulse while streaming');
+    assert.ok(studioSrc.includes('needsSlideSvgs'), 'Full SVG batch serialization must be gated during live streaming preview');
+    assert.ok(studioSrc.includes('实时渲染中'), 'Streaming compliance bar must render calm steady progress copy');
+    assert.ok(studioSrc.includes('restoreFocusRef={carouselLightboxTriggerRef}'), 'Lightbox focus restoration ref must remain intact');
+
+    const earlyReturnIdx = studioSrc.indexOf('if (!effectiveAst) {\n    return (\n      <LiveCanvasEmptyState');
     assert.ok(earlyReturnIdx > 0);
     const afterEarlyReturn = studioSrc.slice(earlyReturnIdx);
     assert.equal(
-      /\buse(?:State|Memo|Effect|Callback|Ref|StickyScroll)\s*\(/.test(afterEarlyReturn),
+      /\buse(?:State|Memo|Effect|Ref|Callback|LayoutEffect|Reducer|Context|StickyScroll|ScopedResetState|ScopedTransientFeedback|AsyncExportGuard)\s*\(/.test(
+        afterEarlyReturn,
+      ),
       false,
       'No React hooks may be called after conditional early return',
     );
@@ -453,12 +473,26 @@ describe('Xiaohongshu Compliance Validator & Banned Script Rejection', () => {
     );
   });
 
-  it('reuses CAP-05 local offline QR encoding and detects private local studio hosts honestly', () => {
+  it('reuses CAP-05 local offline QR encoding, detects private hosts honestly, and requires explicit CAP-14 delivery bindings (P0-3)', () => {
     const localUrl = 'http://localhost:3000/workspace?session=sess_xhs_01';
     assert.equal(isPrivateOrLocalHandoffHost(localUrl), true);
     assert.equal(isPrivateOrLocalHandoffHost('https://studio.example.com/p/tok_abc'), false);
     const qr = encodeQrMatrix(localUrl);
     assert.ok(qr.version >= 1 && qr.version <= 10);
     assert.equal(qr.modules.length, qr.size);
+
+    // Unbound session deliveries (even with similar filenames like note-10.png) MUST NOT be swept
+    const deliveries = [
+      { revisionId: 'rev_10', filename: 'note-10.png', status: 'available' as const, acceptance: 'passed' as const },
+      { revisionId: 'rev_1', filename: 'note-1.png', status: 'available' as const, acceptance: 'passed' as const },
+      { revisionId: 'rev_bad', filename: 'note-1-failed.png', status: 'available' as const, acceptance: 'failed' as const },
+      { revisionId: 'rev_pending', filename: 'note-1-pending.png', status: 'pending_scan' as const, acceptance: 'passed' as const },
+    ];
+    assert.deepEqual(resolveExplicitBoundDeliveryRevisionIds(undefined, deliveries), []);
+    assert.deepEqual(resolveExplicitBoundDeliveryRevisionIds([], deliveries), []);
+    assert.deepEqual(
+      resolveExplicitBoundDeliveryRevisionIds(['rev_1', 'rev_1', 'rev_bad', 'rev_pending', 'rev_unknown'], deliveries),
+      ['rev_1'],
+    );
   });
 });

@@ -11,6 +11,7 @@
  *   and never marks a malformed or unclosed stream as cleanly completed.
  */
 
+import { stripFollowUpFences } from './followups.ts';
 import { utf8ByteLength } from './htmlCompileUtils.ts';
 
 export type StructuredStreamLifecycleState =
@@ -543,7 +544,7 @@ export function projectReadableProseForCopy(
   return segments
     .map((seg) =>
       seg.kind === 'markdown'
-        ? seg.content.trim()
+        ? stripFollowUpFences(seg.content).trim()
         : `[${seg.artifact.language} · ${seg.artifact.records.length} ops]`,
     )
     .filter(Boolean)
@@ -568,7 +569,7 @@ export function formatCrossSegmentCopyText(
   artifacts: readonly StructuredStreamArtifact[],
 ): string {
   const parts: string[] = [];
-  const trimmed = finalProse.trim();
+  const trimmed = stripFollowUpFences(finalProse).trim();
   if (trimmed) parts.push(trimmed);
   for (const art of artifacts) {
     parts.push(`[${art.language} · ${art.records.length} ops]`);
@@ -689,16 +690,17 @@ export function projectLiveTurnTail(
   options: { idPrefix?: string; isStreaming?: boolean; finalizeMode?: 'closed' | 'interrupted' } = {},
 ): LiveTurnTailProjection {
   if (registeredLanguages.size === 0) {
+    const clean = stripFollowUpFences(currentRaw);
     return {
-      displayText: currentRaw,
+      displayText: clean,
       preParsedArtifacts: [],
       hasCrossSegmentFence: false,
-      copyText: currentRaw.trim(),
+      copyText: clean.trim(),
     };
   }
   if (priorSegments.length === 0) {
     return {
-      displayText: currentRaw,
+      displayText: stripFollowUpFences(currentRaw),
       preParsedArtifacts: [],
       hasCrossSegmentFence: false,
       copyText: projectReadableProseForCopy(currentRaw, registeredLanguages),
@@ -711,13 +713,15 @@ export function projectLiveTurnTail(
   );
   if (!projected.hasCrossSegmentFence) {
     return {
-      displayText: currentRaw,
+      displayText: stripFollowUpFences(currentRaw),
       preParsedArtifacts: [],
       hasCrossSegmentFence: false,
       copyText: projectReadableProseForCopy(currentRaw, registeredLanguages),
     };
   }
-  const tailProse = projected.proseBySegment[projected.proseBySegment.length - 1] ?? '';
+  const tailProse = stripFollowUpFences(
+    projected.proseBySegment[projected.proseBySegment.length - 1] ?? '',
+  );
   return {
     displayText: tailProse,
     preParsedArtifacts: projected.artifacts,

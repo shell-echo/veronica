@@ -28,6 +28,9 @@ export const WECHAT_LIMITS = {
   maxBlocks: 64,
   maxNestingDepth: 10,
   maxNegativeMarginPx: 49,
+  maxParagraphChars: 3000,
+  maxCalloutBodyChars: 1500,
+  maxExpandDrawerBodyChars: 1500,
 } as const;
 
 export const WECHAT_THEME_IDS = [
@@ -432,7 +435,7 @@ export function parseWeChatBlock(
       };
     }
     case 'paragraph': {
-      const text = cleanText(rec.text ?? rec.body, 3000);
+      const text = cleanText(rec.text ?? rec.body, WECHAT_LIMITS.maxParagraphChars);
       if (!text) return null;
       return {
         id,
@@ -443,7 +446,7 @@ export function parseWeChatBlock(
       };
     }
     case 'callout': {
-      const body = cleanText(rec.body ?? rec.text, 1500);
+      const body = cleanText(rec.body ?? rec.text, WECHAT_LIMITS.maxCalloutBodyChars);
       if (!body) return null;
       const rawTone = typeof rec.tone === 'string' ? rec.tone.trim().toLowerCase() : 'insight';
       const tone =
@@ -522,7 +525,10 @@ export function parseWeChatBlock(
     }
     case 'expand_drawer': {
       const prompt = cleanText(rec.prompt ?? rec.title, 100);
-      const expandedBody = cleanText(rec.expandedBody ?? rec.body ?? rec.detail, 1500);
+      const expandedBody = cleanText(
+        rec.expandedBody ?? rec.body ?? rec.detail,
+        WECHAT_LIMITS.maxExpandDrawerBodyChars,
+      );
       if (!prompt || !expandedBody) return null;
       return {
         id,

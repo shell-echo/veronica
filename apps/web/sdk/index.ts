@@ -23,15 +23,23 @@ export * from '../lib/workspace/pluginAuthorization.ts';
 // CAP-02 & CAP-11: Plugin Workspace Host SDK & Stream Mode Types
 export * from '../lib/workspace/studioPluginHost.ts';
 
-// CAP-04: Structured Incremental Stream, CoW Reducer, Live Artifacts & Inspector Arbitration
+// CAP-04: Structured Incremental Stream, CoW Reducer, Follow-Up Fence Stripper, Live Artifacts, Inspector Arbitration, Skill Prompt Display & Delivery Auto-Repair
 export * from '../lib/workspace/structuredStream.ts';
 export * from '../lib/workspace/structuredDocumentReducer.ts';
+export * from '../lib/workspace/followups.ts';
 export * from '../lib/workspace/liveArtifacts.ts';
 export * from '../lib/workspace/inspectorArbitration.ts';
+export * from '../lib/workspace/skillPromptDisplay.ts';
+export * from '../lib/workspace/deliveryAutoRepair.ts';
 
-// CAP-05 & CAP-14: Compiler Output Guard, HTML Compile Utilities & Offline QR Encoder
+// CAP-05 & CAP-14: Compiler Output Guard, HTML Compile Utilities, SVG Layout/Policy, Live JSONL Projector, Store ZIP, Export Guard & Offline QR Encoder
 export * from '../lib/workspace/compilerOutputGuard.ts';
 export * from '../lib/workspace/htmlCompileUtils.ts';
+export * from '../lib/workspace/svgTextLayout.ts';
+export * from '../lib/workspace/liveJsonlView.ts';
+export * from '../lib/workspace/staticSvgPolicy.ts';
+export * from '../lib/workspace/storeZip.ts';
+export * from '../lib/workspace/asyncExportGuard.ts';
 export * from '../lib/workspace/qrSvg.ts';
 
 // CAP-06: Governed Deliveries & Provisional Pending-Delivery State Machine

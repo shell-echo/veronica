@@ -17,13 +17,22 @@ import {
   ChevronRight,
   Copy,
   Download,
+  FileCode2,
   Heart,
+  ImageDown,
   Loader2,
+  Maximize2,
+  Menu,
   MessageCircle,
+  Monitor,
   Package,
   PencilLine,
+  Plus,
   QrCode,
+  RefreshCw,
+  Search,
   Share2,
+  Smartphone,
   Star,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,27 +41,52 @@ import {
   LiveCanvasShell,
 } from '@/components/workspace/LiveCanvasShell';
 import {
+  LiveCodeStreamPane,
+  type LiveCodeViewTab,
+} from '@/components/workspace/LiveCodeStreamPane';
+import { LiveStudioSplitPane } from '@/components/workspace/LiveStudioSplitPane';
+import {
   LocalQrHandoffModal,
   type HandoffLifecycleState,
 } from '@/components/workspace/LocalQrHandoffModal';
+import {
+  AutoFitDeviceViewport,
+  DesktopBrowserFrame,
+  PhoneDeviceFrame,
+  PreviewDotGridStage,
+  PreviewLightboxModal,
+} from '@/components/workspace/PreviewDeviceFrames';
+import {
+  useAsyncExportGuard,
+  useScopedResetState,
+  useScopedTransientFeedback,
+} from '@/components/workspace/useStudioTransientState';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import {
   copyPlainTextToClipboard,
   sanitizeDownloadSlug,
+  triggerBinaryFileDownload,
   triggerTextFileDownload,
   utf8ByteLength,
 } from '@/lib/workspace/htmlCompileUtils';
 import type { LiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
+import { projectActiveJsonlSource } from '@/lib/workspace/liveJsonlView';
 import { isPrivateOrLocalHandoffHost } from '@/lib/workspace/qrSvg';
+import { buildStoreZipBytes } from '@/lib/workspace/storeZip';
+import {
+  rasterizeScriptlessSvgBatchToPngs,
+  rasterizeScriptlessSvgToPngBlob,
+} from '@/lib/workspace/svgRasterize.browser';
+import { computeDocumentContentDigest } from '@/lib/workspace/structuredDocumentReducer';
 import type { StudioPluginHost } from '@/lib/workspace/studioPluginHost';
-import { useStickyScroll } from '@/lib/workspace/useStickyScroll';
 import type { StudioLocale } from '@/plugins/registry';
 import {
   XiaohongshuCardLiveView,
   renderAllXiaohongshuSlideSvgs,
 } from './cardRenderer';
 import {
+  XIAOHONGSHU_LIMITS,
   XIAOHONGSHU_NOTE_LANGUAGE,
   XIAOHONGSHU_THEMES,
   XIAOHONGSHU_THEME_IDS,
@@ -63,20 +97,96 @@ import {
   type XiaohongshuThemeId,
 } from './noteSchema';
 import {
+  buildXiaohongshuReconcileCommitPromptResult,
   computeXiaohongshuNoteScopeKey,
   reduceXiaohongshuSnapshots,
+  resolveExplicitBoundDeliveryRevisionIds,
 } from './reducer';
 import {
+  XIAOHONGSHU_PNG_EXPORT_SIZE,
+  buildXiaohongshuSlideFilename,
+} from './svgCardExporter';
+import {
+  XIAOHONGSHU_SVG_POLICY,
   validateXiaohongshuExport,
   validateXiaohongshuNote,
   validateXiaohongshuSingleSlideExport,
 } from './validator';
 
-export { computeXiaohongshuNoteScopeKey };
+export { computeXiaohongshuNoteScopeKey, resolveExplicitBoundDeliveryRevisionIds };
+
+const MemoXiaohongshuCardLiveView = React.memo(XiaohongshuCardLiveView);
 
 type StudioViewMode = 'preview' | 'split' | 'source';
 type DeviceLayout = 'mobile' | 'pc';
-type SourceSubTab = 'jsonl' | 'svg';
+type MobilePreviewSubMode = 'note' | 'feed';
+
+interface MockPeerFeedNote {
+  id: string;
+  tag: string;
+  titleZh: string;
+  titleEn: string;
+  authorZh: string;
+  authorEn: string;
+  likes: string;
+  bg: string;
+  ink: string;
+  accent: string;
+  tall?: boolean;
+}
+
+/** Pure local typographic peer cards (zero external URLs) for realistic Discovery Feed cover testing. */
+const XHS_FEED_PEER_CARDS: readonly MockPeerFeedNote[] = [
+  {
+    id: 'peer-1',
+    tag: '效率笔记',
+    titleZh: '周末复盘模板：把一周杂事理成 3 件事',
+    titleEn: 'Weekly review template: distilling tasks into 3 priorities',
+    authorZh: '职场观察室',
+    authorEn: 'WorkLab',
+    likes: '679',
+    bg: '#eef2f6',
+    ink: '#1e293b',
+    accent: '#475569',
+  },
+  {
+    id: 'peer-2',
+    tag: '生活方式',
+    titleZh: '极简桌面改造记录，效率翻倍的小细节',
+    titleEn: 'Minimal desk setup details that doubled daily focus',
+    authorZh: '桌搭日记',
+    authorEn: 'DeskDaily',
+    likes: '1.2k',
+    bg: '#f5efe6',
+    ink: '#3a2d21',
+    accent: '#9a6b3f',
+    tall: true,
+  },
+  {
+    id: 'peer-3',
+    tag: '设计灵感',
+    titleZh: '高级感杂志排版的 4 个留白黄金比例',
+    titleEn: '4 editorial whitespace ratios for crisp layouts',
+    authorZh: '视觉手账',
+    authorEn: 'TypeCraft',
+    likes: '842',
+    bg: '#f3f1f7',
+    ink: '#2d2640',
+    accent: '#6d5c9e',
+  },
+  {
+    id: 'peer-4',
+    tag: '城市漫步',
+    titleZh: '适合周末独自放空的 5 家安静咖啡馆',
+    titleEn: '5 quiet neighborhood cafes for weekend reading',
+    authorZh: '早安咖啡馆',
+    authorEn: 'CafeNotes',
+    likes: '493',
+    bg: '#edf4f0',
+    ink: '#1e352b',
+    accent: '#41765f',
+  },
+];
 
 export interface XiaohongshuNoteStudioProps {
   snapshots: readonly LiveArtifactSnapshot[];
@@ -84,6 +194,11 @@ export interface XiaohongshuNoteStudioProps {
   host?: StudioPluginHost;
   /** Optional externally resolved server handoff URL (e.g. `/p/<token>` on current origin). */
   sessionHandoffUrl?: string;
+  /**
+   * Optional explicit server `ArtifactDelivery` revision IDs bound strictly to this note.
+   * Never inferred via filename substrings; when omitted, ZIP handoff uses local validated PNG ZIP.
+   */
+  boundDeliveryRevisionIds?: readonly string[];
 }
 
 function resolveAuthorInitial(author: string): string {
@@ -123,6 +238,7 @@ export function XiaohongshuNoteStudio({
   locale,
   host,
   sessionHandoffUrl,
+  boundDeliveryRevisionIds,
 }: XiaohongshuNoteStudioProps) {
   const zh = locale === 'zh-CN';
   const state = useMemo(() => reduceXiaohongshuSnapshots(snapshots), [snapshots]);
@@ -136,8 +252,15 @@ export function XiaohongshuNoteStudio({
   const [mode, setMode] = useState<StudioViewMode>('preview');
   const [device, setDevice] = useState<DeviceLayout>('mobile');
   const [darkMode, setDarkMode] = useState(false);
-  const [sourceTab, setSourceTab] = useState<SourceSubTab>('jsonl');
-  const [themeOverride, setThemeOverride] = useState<XiaohongshuThemeId | null>(null);
+  const [mobileSubMode, setMobileSubMode] = useState<MobilePreviewSubMode>('note');
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const carouselLightboxTriggerRef = useRef<HTMLDivElement | null>(null);
+  const [sourceTab, setSourceTab] = useState<LiveCodeViewTab>('jsonl');
+  const [splitSourceTab, setSplitSourceTab] = useState<LiveCodeViewTab>('jsonl');
+  const [themeOverride, setThemeOverride] = useScopedResetState<XiaohongshuThemeId | null>(
+    noteScopeKey,
+    null,
+  );
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [userPinnedSlide, setUserPinnedSlide] = useState(false);
 
@@ -145,44 +268,30 @@ export function XiaohongshuNoteStudio({
   const [followed, setFollowed] = useState(false);
   const [liked, setLiked] = useState(false);
   const [collected, setCollected] = useState(false);
-  const [copiedCopy, setCopiedCopy] = useState(false);
+  const copiedFeedback = useScopedTransientFeedback<'caption'>(noteScopeKey);
+  const copiedCopy = copiedFeedback.active === 'caption';
 
-  // Local QR & CAP-14 handoff modal state
+  // Local QR & handoff modal state
   const [handoffOpen, setHandoffOpen] = useState(false);
-  const [handoffBusy, setHandoffBusy] = useState(false);
   const [handoffUrl, setHandoffUrl] = useState('');
   const [handoffExpiresAt, setHandoffExpiresAt] = useState(() => Math.floor(Date.now() / 1000) + 900);
   const [handoffStatus, setHandoffStatus] = useState<HandoffLifecycleState>('ready');
 
   const touchStartXRef = useRef<number | null>(null);
-  const copiedTimerRef = useRef<number | null>(null);
   const scopeRef = useRef(noteScopeKey);
   scopeRef.current = noteScopeKey;
 
   useEffect(() => {
-    if (copiedTimerRef.current !== null) {
-      window.clearTimeout(copiedTimerRef.current);
-      copiedTimerRef.current = null;
-    }
-    setThemeOverride(null);
     setActiveSlideIndex(0);
     setUserPinnedSlide(false);
     setFollowed(false);
     setLiked(false);
     setCollected(false);
-    setCopiedCopy(false);
+    setMobileSubMode('note');
+    setLightboxOpen(false);
     setHandoffOpen(false);
     setHandoffStatus('ready');
   }, [noteScopeKey]);
-
-  useEffect(() => {
-    return () => {
-      if (copiedTimerRef.current !== null) {
-        window.clearTimeout(copiedTimerRef.current);
-        copiedTimerRef.current = null;
-      }
-    };
-  }, []);
 
   const effectiveAst: XiaohongshuNoteAst | null = useMemo(() => {
     if (!baseAst) return null;
@@ -191,8 +300,36 @@ export function XiaohongshuNoteStudio({
   }, [baseAst, themeOverride]);
 
   const isStreaming = state.status === 'streaming' || state.status === 'commit_received';
-  const canExportCommitted =
-    state.status === 'committed' && !state.hasConflict && state.committed !== null;
+  // Strict committed-only export eligibility
+  const canExportCommitted = state.canExportCommitted;
+
+  // Export generation guard strictly separated from genesis scopeKey yet bound to noteScopeKey,
+  // activeBranchLeafId, and canonical committed content digest so sibling branches, distinct
+  // lineages, revisions, themes, or eligibility changes always abort stale async exports.
+  const effectiveContentDigest = useMemo(
+    () =>
+      effectiveAst
+        ? computeDocumentContentDigest({
+            documentId: effectiveAst.noteId,
+            meta: effectiveAst.meta,
+            entities: effectiveAst.cards,
+          })
+        : '',
+    [effectiveAst],
+  );
+  const exportFingerprint = [
+    noteScopeKey,
+    host?.view.sessionId ?? '',
+    host?.view.activeBranchLeafId ?? '',
+    effectiveAst?.noteId ?? '',
+    String(effectiveAst?.revision ?? 0),
+    effectiveContentDigest,
+    effectiveAst?.theme ?? '',
+    String(effectiveAst?.cards.length ?? 0),
+    canExportCommitted ? '1' : '0',
+  ].join('::');
+  const exportGuard = useAsyncExportGuard(exportFingerprint);
+  const exportBusy = exportGuard.busy;
 
   // Follow newly arriving cards automatically during streaming unless user manually navigated
   useEffect(() => {
@@ -208,20 +345,32 @@ export function XiaohongshuNoteStudio({
     }
   }, [effectiveAst?.cards.length, isStreaming, userPinnedSlide, activeSlideIndex]);
 
+  // Gate heavy SVG serialization and compliance validation during live preview streaming
+  // to eliminate per-token main-thread jank and transient diagnostic banner flicker.
+  const needsSlideSvgs = !isStreaming || mode === 'source' || mode === 'split';
+
   const slideSvgs = useMemo(
-    () => (effectiveAst ? renderAllXiaohongshuSlideSvgs(effectiveAst) : []),
-    [effectiveAst],
+    () => (effectiveAst && needsSlideSvgs ? renderAllXiaohongshuSlideSvgs(effectiveAst) : []),
+    [effectiveAst, needsSlideSvgs],
   );
 
   const report = useMemo(
     () =>
-      effectiveAst
+      effectiveAst && !isStreaming
         ? validateXiaohongshuNote(effectiveAst, {
             slideSvgs,
-            requireTitle: !isStreaming,
+            requireTitle: true,
           })
         : null,
     [effectiveAst, slideSvgs, isStreaming],
+  );
+
+  const cardMeta = useMemo(
+    () => ({
+      author: effectiveAst?.meta.author ?? '',
+      title: effectiveAst?.meta.title ?? '',
+    }),
+    [effectiveAst?.meta.author, effectiveAst?.meta.title],
   );
 
   const exportGate = useMemo(
@@ -229,17 +378,10 @@ export function XiaohongshuNoteStudio({
     [effectiveAst, slideSvgs, canExportCommitted],
   );
 
-  const latestRawJsonl = useMemo(() => {
-    const matching = snapshots.filter((s) => s.language === XIAOHONGSHU_NOTE_LANGUAGE);
-    if (matching.length === 0) return '';
-    return matching[matching.length - 1].rawContent;
-  }, [snapshots]);
-
-  const jsonlStreamScroll = useStickyScroll<HTMLDivElement, HTMLPreElement>({
-    enabled: mode === 'split' || (mode === 'source' && sourceTab === 'jsonl'),
-    initialPinned: true,
-    bottomThresholdPx: 32,
-  });
+  const jsonlSource = useMemo(
+    () => projectActiveJsonlSource(snapshots, XIAOHONGSHU_NOTE_LANGUAGE, state.partialLinePreview),
+    [snapshots, state.partialLinePreview],
+  );
 
   const safeSlideIdx =
     effectiveAst && effectiveAst.cards.length > 0
@@ -274,29 +416,135 @@ export function XiaohongshuNoteStudio({
   );
 
   const handleCopyCaptionAndTags = async () => {
-    if (!effectiveAst) return;
-    if (report && report.issues.some((i) => i.ruleId === 'xhs.safety.no_raw_html_or_script')) {
+    if (!effectiveAst || isStreaming) return;
+    const activeReport = report ?? validateXiaohongshuNote(effectiveAst, { requireTitle: false });
+    if (activeReport.issues.some((i) => i.ruleId === 'xhs.safety.no_raw_html_or_script')) {
       toast.error(zh ? '检测到禁用脚本或裸 HTML，已阻止复制。' : 'Blocked copy due to forbidden markup.');
       return;
     }
     const text = formatXiaohongshuPlainText(effectiveAst);
-    const startScope = scopeRef.current;
+    const startScope = noteScopeKey;
     const ok = await copyPlainTextToClipboard(text);
-    if (scopeRef.current !== startScope) return;
+    if (!copiedFeedback.isScopeCurrent(startScope)) return;
     if (ok) {
-      if (copiedTimerRef.current !== null) {
-        window.clearTimeout(copiedTimerRef.current);
-      }
-      setCopiedCopy(true);
-      copiedTimerRef.current = window.setTimeout(() => {
-        setCopiedCopy(false);
-        copiedTimerRef.current = null;
-      }, 2000);
+      copiedFeedback.flash('caption', 2000);
       toast.success(zh ? '已复制小红书标题、正文与话题标签' : 'Copied Xiaohongshu title, caption & hashtags');
     } else {
       toast.error(zh ? '无法访问剪贴板，请改用导出按钮' : 'Clipboard unavailable');
     }
   };
+
+  const handleDownloadActivePng = async () => {
+    if (!effectiveAst || !activeCard) return;
+    if (!canExportCommitted) {
+      toast.error(zh ? '请待笔记完成有效提交后再下载高清 PNG。' : 'Wait for commit before exporting PNG.');
+      return;
+    }
+    if (hasForbiddenMarkup || (exportGate !== null && !exportGate.safe)) {
+      toast.error(
+        zh
+          ? '笔记包含禁用脚本/裸 HTML 或未通过小红书合规门禁，已阻止导出。'
+          : 'Export blocked: note failed compliance or safety gate.',
+      );
+      return;
+    }
+    const svg = slideSvgs[safeSlideIdx] ?? '';
+    const gate = validateXiaohongshuSingleSlideExport(effectiveAst, svg);
+    if (!gate.safe) {
+      toast.error(
+        zh
+          ? `卡片安全校验未通过：${gate.reasons.join(', ')}`
+          : `Slide safety gate blocked: ${gate.reasons.join(', ')}`,
+      );
+      return;
+    }
+
+    const task = exportGuard.begin();
+    try {
+      const pngBlob = await rasterizeScriptlessSvgToPngBlob(svg, {
+        width: XIAOHONGSHU_PNG_EXPORT_SIZE.width,
+        height: XIAOHONGSHU_PNG_EXPORT_SIZE.height,
+        narrowPolicy: XIAOHONGSHU_SVG_POLICY,
+        signal: task.signal,
+      });
+      if (!task.isCurrent()) return;
+      const slug = sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note');
+      const slideFile = buildXiaohongshuSlideFilename(safeSlideIdx, activeCard.type, 'png');
+      triggerBinaryFileDownload(`${slug}-${slideFile}`, pngBlob, 'image/png');
+      toast.success(
+        zh
+          ? `已导出第 ${safeSlideIdx + 1} 张 1080×1440 高清 PNG`
+          : `Exported slide ${safeSlideIdx + 1} PNG (1080×1440)`,
+      );
+    } catch (err) {
+      if (!task.isCurrent() || (err instanceof Error && err.message === 'svg-rasterize-aborted')) {
+        return;
+      }
+      toast.error(
+        zh
+          ? '本页 PNG 栅格化失败，可改用单页 SVG 导出。'
+          : 'PNG rasterization failed; try Slide SVG export instead.',
+      );
+    } finally {
+      exportGuard.finish(task.generation);
+    }
+  };
+
+  const handleDownloadLocalPngZip = useCallback(async () => {
+    if (!effectiveAst || !canExportCommitted) {
+      toast.error(zh ? '请待笔记完成有效提交后再导出 PNG 压缩包。' : 'Wait for commit before exporting ZIP.');
+      return;
+    }
+    const gate = validateXiaohongshuExport(effectiveAst, slideSvgs);
+    if (!gate.safe) {
+      toast.error(
+        zh
+          ? `合规或安全校验未通过：${gate.reasons.join(', ')}`
+          : `Export blocked: ${gate.reasons.join(', ')}`,
+      );
+      return;
+    }
+
+    const task = exportGuard.begin();
+    try {
+      const items = effectiveAst.cards.map((card, idx) => ({
+        filename: buildXiaohongshuSlideFilename(idx, card.type, 'png'),
+        svg: slideSvgs[idx] ?? '',
+        width: XIAOHONGSHU_PNG_EXPORT_SIZE.width,
+        height: XIAOHONGSHU_PNG_EXPORT_SIZE.height,
+      }));
+      const pngs = await rasterizeScriptlessSvgBatchToPngs(items, {
+        narrowPolicy: XIAOHONGSHU_SVG_POLICY,
+        signal: task.signal,
+      });
+      if (!task.isCurrent()) return;
+
+      const zip = buildStoreZipBytes([
+        ...pngs.map((p) => ({ filename: p.filename, data: p.bytes })),
+        { filename: 'caption.txt', data: formatXiaohongshuPlainText(effectiveAst) },
+      ]);
+      if (!task.isCurrent()) return;
+
+      const slug = sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note');
+      triggerBinaryFileDownload(`${slug}-xiaohongshu-png-pack.zip`, zip.bytes, 'application/zip');
+      toast.success(
+        zh
+          ? `已打包下载全套 ${pngs.length} 张 1080×1440 PNG 与文案（本地校验 ZIP）`
+          : `Downloaded ${pngs.length} 1080×1440 PNG slides + caption (local validated ZIP)`,
+      );
+    } catch (err) {
+      if (!task.isCurrent() || (err instanceof Error && err.message === 'svg-rasterize-aborted')) {
+        return;
+      }
+      toast.error(
+        zh
+          ? '全套 PNG 打包失败，未输出残缺压缩包；可改用离线网页包或单页导出。'
+          : 'PNG ZIP export failed (no partial archive written); try HTML pack or single slide.',
+      );
+    } finally {
+      exportGuard.finish(task.generation);
+    }
+  }, [effectiveAst, canExportCommitted, slideSvgs, exportGuard, zh]);
 
   const handleDownloadActiveSvg = () => {
     if (!effectiveAst || !activeCard) return;
@@ -323,14 +571,14 @@ export function XiaohongshuNoteStudio({
       return;
     }
     const slug = sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note');
-    const num = String(safeSlideIdx + 1).padStart(2, '0');
-    triggerTextFileDownload(`${slug}-slide-${num}.svg`, svg, 'image/svg+xml;charset=utf-8');
+    const slideFile = buildXiaohongshuSlideFilename(safeSlideIdx, activeCard.type, 'svg');
+    triggerTextFileDownload(`${slug}-${slideFile}`, svg, 'image/svg+xml;charset=utf-8');
     toast.success(zh ? `已下载第 ${safeSlideIdx + 1} 张 3:4 卡片 SVG` : `Downloaded slide ${safeSlideIdx + 1} SVG`);
   };
 
   const handleDownloadFullBundle = useCallback(() => {
     if (!effectiveAst || !canExportCommitted) {
-      toast.error(zh ? '请待笔记完成有效提交后再下载全套卡片与文案。' : 'Wait for commit before exporting.');
+      toast.error(zh ? '请待笔记完成有效提交后再下载离线网页包。' : 'Wait for commit before exporting.');
       return;
     }
     const gate = validateXiaohongshuExport(effectiveAst, slideSvgs);
@@ -346,8 +594,8 @@ export function XiaohongshuNoteStudio({
     triggerTextFileDownload(`${slug}-xiaohongshu-pack.html`, gate.bundleHtml, 'text/html;charset=utf-8');
     toast.success(
       zh
-        ? `已下载全套 ${effectiveAst.cards.length} 张 3:4 卡片 + 文案离线包`
-        : `Downloaded all ${effectiveAst.cards.length} cards + caption bundle`,
+        ? `已下载全套 ${effectiveAst.cards.length} 张 3:4 卡片离线网页包`
+        : `Downloaded all ${effectiveAst.cards.length} cards offline HTML pack`,
     );
   }, [effectiveAst, canExportCommitted, slideSvgs, zh]);
 
@@ -385,26 +633,40 @@ export function XiaohongshuNoteStudio({
     }
   };
 
-  const handleCap14ZipFallback = async () => {
-    if (!effectiveAst) return;
+  /**
+   * Strict separation between governed server ZIP bundles and local validated PNG ZIP exports:
+   * - Only attempts a governed server ZIP when explicit `boundDeliveryRevisionIds` match verified
+   *   available deliveries in this session (zero filename substring inference).
+   * - Runs through the SAME monotonic `exportGuard` (`AbortSignal` + generation check) as local
+   *   PNG and ZIP exports so revision/theme/lineage switches, A->B->A toggles, or unmounts abort cleanly.
+   * - Never silently falls back to local export if a governed server request is rejected by auth,
+   *   RBAC, approval, or outbound policy.
+   * - When no explicit server delivery bindings are supplied, generates the local validated
+   *   1080×1440 PNG + caption ZIP directly.
+   */
+  const handleHandoffZipDownload = async () => {
+    if (!effectiveAst || !canExportCommitted) {
+      toast.error(zh ? '请待笔记完成有效提交后再下载压缩包。' : 'Wait for commit before exporting.');
+      return;
+    }
     const sessionId = host?.view.sessionId;
-    const availableRevisionIds = (host?.view.deliveries ?? [])
-      .filter((d) => d.status === 'available' && d.acceptance === 'passed' && d.revisionId)
-      .map((d) => d.revisionId)
-      .slice(0, 18);
+    const explicitRevisionIds = resolveExplicitBoundDeliveryRevisionIds(
+      boundDeliveryRevisionIds,
+      host?.view.deliveries,
+    );
 
-    // Attempt governed CAP-14 server ZIP bundle when available server ArtifactDeliveries exist
-    if (sessionId && availableRevisionIds.length > 0) {
-      setHandoffBusy(true);
+    if (sessionId && explicitRevisionIds.length > 0) {
+      const task = exportGuard.begin();
       try {
         const res = await fetch(
           `/api/tenant/agent/sessions/${encodeURIComponent(sessionId)}/artifacts/bundle.zip`,
           {
             method: 'POST',
             credentials: 'same-origin',
+            signal: task.signal,
             headers: { 'Content-Type': 'application/json; charset=utf-8' },
             body: JSON.stringify({
-              revision_ids: availableRevisionIds,
+              revision_ids: explicitRevisionIds,
               bundle_name: sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note'),
               companion_text: formatXiaohongshuPlainText(effectiveAst),
               companion_filename: 'caption.txt',
@@ -412,31 +674,69 @@ export function XiaohongshuNoteStudio({
             }),
           },
         );
+        if (!task.isCurrent()) return;
         const ct = (res.headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
         if (res.ok && ct === 'application/zip') {
           const blob = await res.blob();
-          const url = URL.createObjectURL(blob);
-          try {
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `${sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note')}.zip`;
-            a.click();
-          } finally {
-            URL.revokeObjectURL(url);
-          }
-          toast.success(zh ? '已下载受治理 ZIP 交付包' : 'Downloaded governed ZIP bundle');
-          setHandoffBusy(false);
+          if (!task.isCurrent()) return;
+          triggerBinaryFileDownload(
+            `${sanitizeDownloadSlug(effectiveAst.meta.title || effectiveAst.noteId, 'xhs-note')}-governed.zip`,
+            blob,
+            'application/zip',
+          );
+          toast.success(zh ? '已下载受治理服务端 ZIP 交付包' : 'Downloaded governed server ZIP bundle');
           return;
         }
-      } catch {
-        // Fall through cleanly to offline validated HTML+SVG+caption export
+        // Fail closed on governed server denials — NEVER silently bypass into a local download
+        const errPayload = (await res.json().catch(() => ({}))) as { error?: string; detail?: string };
+        if (!task.isCurrent()) return;
+        const reason = errPayload.error || errPayload.detail || `HTTP ${res.status}`;
+        toast.error(
+          zh
+            ? `受治理服务端 ZIP 导出被拒绝或不可用（${reason}），未自动切换本地下载。`
+            : `Governed server ZIP export denied or unavailable (${reason}); did not silently fall back.`,
+        );
+        return;
+      } catch (err) {
+        if (!task.isCurrent() || (err instanceof Error && err.name === 'AbortError')) {
+          return;
+        }
+        toast.error(
+          zh
+            ? '无法连接受治理服务端 ZIP 接口，请确认网络或直接使用主工具栏「全套 PNG (ZIP)」本地导出。'
+            : 'Unable to reach governed ZIP endpoint; use the local PNG ZIP button in the toolbar instead.',
+        );
+        return;
       } finally {
-        setHandoffBusy(false);
+        exportGuard.finish(task.generation);
       }
     }
 
-    // Honest local fallback when no server binary deliveries exist or BFF requires elevated session
-    handleDownloadFullBundle();
+    // No explicit server delivery bindings exist: generate local validated 1080×1440 PNG + caption ZIP
+    await handleDownloadLocalPngZip();
+  };
+
+  const handlePrefillReconcileCommit = () => {
+    if (!host) return;
+    const result = buildXiaohongshuReconcileCommitPromptResult(state, locale);
+    if (!result.ok) {
+      toast.error(
+        result.reason === 'exceeds_limit'
+          ? zh
+            ? '待校准草稿体积超出单次提示承载上限，请切换到「实时源码」核对并分步修改。'
+            : 'Pending draft exceeds single-prompt replay capacity; inspect Source view to edit incrementally.'
+          : zh
+            ? '当前没有可重放的待校准草稿，请先切换到「实时源码」核对状态或重新生成。'
+            : 'No replayable pending draft is currently available; inspect Source view or regenerate.',
+      );
+      return;
+    }
+    host.actions.prefillComposer(result.prompt);
+    toast.info(
+      zh
+        ? '已将完整校准重放请求填入输入框，确认发送后即可完成规范提交'
+        : 'Prefilled full-replay reconciliation prompt in composer',
+    );
   };
 
   const handlePrefillCardEdit = (card: XiaohongshuCard, idx: number) => {
@@ -452,7 +752,7 @@ export function XiaohongshuNoteStudio({
     );
   };
 
-  if (!effectiveAst || !report) {
+  if (!effectiveAst) {
     return (
       <LiveCanvasEmptyState
         title={zh ? '小红书互动图文画布已就绪' : 'Xiaohongshu Live Studio Ready'}
@@ -472,17 +772,36 @@ export function XiaohongshuNoteStudio({
   const collectsText = effectiveAst.meta.collectsLabel || (collected ? '865' : '864');
   const commentsText = effectiveAst.meta.commentsLabel || '328';
 
-  const bodyRatio = Math.min(
-    100,
-    Math.round((report.metrics.bodyChars / report.metrics.maxBodyChars) * 100),
-  );
+  const bodyRatio = report
+    ? Math.min(100, Math.round((report.metrics.bodyChars / report.metrics.maxBodyChars) * 100))
+    : 0;
+  // Suppress transient non-conflict diagnostics/mismatch banners mid-stream to prevent layout-shift flicker
   const alertMessage = state.hasConflict
     ? state.conflictDetail
-    : state.diagnostics.length > 0
-      ? zh
-        ? `流式解析记录到 ${state.diagnostics.length} 条诊断，已保留所有合法卡片。`
-        : `${state.diagnostics.length} stream diagnostic(s); valid cards preserved.`
-      : null;
+    : isStreaming
+      ? null
+      : state.hasPendingReconcileDraft && state.pendingReconcileDraft
+        ? zh
+          ? `待校准草稿声明了 ${state.commitExpectedCount} 张卡片，实际解析出 ${state.pendingReconcileDraft.cards.length} 张合法卡片；为确保交付完整暂未提交，请发送校准请求重新提交。`
+          : `Pending draft declared ${state.commitExpectedCount} cards but parsed ${state.pendingReconcileDraft.cards.length} valid cards; export stays locked until reconciled.`
+        : state.diagnostics.length > 0
+          ? zh
+            ? `流式解析记录到 ${state.diagnostics.length} 条诊断，已保留所有合法卡片。`
+            : `${state.diagnostics.length} stream diagnostic(s); valid cards preserved.`
+          : null;
+  const alertAction =
+    !isStreaming && state.hasPendingReconcileDraft && state.pendingReconcileDraft && host ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="xs"
+        className="h-6 gap-1 border-amber-500/40 bg-background/90 px-2 text-[10.5px] text-foreground hover:bg-background"
+        onClick={handlePrefillReconcileCommit}
+      >
+        <RefreshCw className="size-3" />
+        <span>{zh ? '生成校准请求' : 'Draft reconcile prompt'}</span>
+      </Button>
+    ) : null;
 
   const isLocalHost =
     typeof window !== 'undefined' ? isPrivateOrLocalHandoffHost(window.location.origin) : false;
@@ -525,17 +844,31 @@ export function XiaohongshuNoteStudio({
           }
         }}
       >
-        {/* Full-bleed 3:4 slide */}
+        {/* Full-bleed 3:4 slide (click opens zoomable lightbox; keep focus target mounted across slide changes) */}
         <div className="relative w-full">
           {activeCard ? (
-            <div key={`${noteScopeKey}::${activeCard.id}::${safeSlideIdx}`} className="transition-opacity duration-200">
-              <XiaohongshuCardLiveView
+            <div
+              ref={carouselLightboxTriggerRef}
+              onClick={() => setLightboxOpen(true)}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setLightboxOpen(true);
+                }
+              }}
+              aria-label={zh ? `放大查看第 ${safeSlideIdx + 1} 张卡片` : `Zoom slide ${safeSlideIdx + 1}`}
+              className="cursor-zoom-in"
+            >
+              <MemoXiaohongshuCardLiveView
+                key="active-slide"
                 card={activeCard}
                 themeId={effectiveAst.theme}
                 slideIndex={safeSlideIdx}
                 totalSlides={total}
-                meta={effectiveAst.meta}
-                isHighlighted={isStreaming && activeCard.id === state.lastUpdatedCardId}
+                meta={cardMeta}
+                isHighlighted={false}
               />
             </div>
           ) : (
@@ -545,11 +878,42 @@ export function XiaohongshuNoteStudio({
             </div>
           )}
 
+          {/* Top-left floating quick-edit (`改这张`) & zoom overlay (Prezto-style inline iteration) */}
+          {!isStreaming && activeCard && (
+            <div className="absolute top-2.5 left-2.5 z-20 flex items-center gap-1.5">
+              {host && canExportCommitted && (
+                <button
+                  type="button"
+                  data-testid="xhs-inline-edit-slide-btn"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handlePrefillCardEdit(activeCard, safeSlideIdx);
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-xs transition-opacity hover:bg-black/75"
+                >
+                  <PencilLine className="size-2.5" />
+                  <span>{zh ? '改这张' : 'Edit'}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={zh ? '全屏查看大图' : 'Open lightbox'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setLightboxOpen(true);
+                }}
+                className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full bg-black/50 text-white opacity-0 backdrop-blur-xs transition-opacity group-hover/stage:opacity-100 focus:opacity-100 hover:bg-black/70"
+              >
+                <Maximize2 className="size-3" />
+              </button>
+            </div>
+          )}
+
           {/* Top-right Xiaohongshu counter badge (e.g. 1/6) */}
           {total > 0 && (
             <div
               data-testid="xhs-slide-counter"
-              className="pointer-events-none absolute top-3 right-3 z-20 rounded-full bg-black/55 px-2.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-white backdrop-blur-xs"
+              className="pointer-events-none absolute top-2.5 right-2.5 z-20 rounded-full bg-black/55 px-2 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums text-white backdrop-blur-xs"
             >
               {safeSlideIdx + 1}/{total}
             </div>
@@ -557,7 +921,7 @@ export function XiaohongshuNoteStudio({
 
           {/* Live streaming indicator pill */}
           {isStreaming && (
-            <div className="pointer-events-none absolute top-3 left-3 z-20 inline-flex items-center gap-1 rounded-full bg-[#ff2442]/90 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-white shadow-xs">
+            <div className="pointer-events-none absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1 rounded-full bg-[#ff2442]/90 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-white shadow-xs">
               <Loader2 className="size-2.5 animate-spin" />
               <span>{zh ? `生成中 · ${total}张` : `LIVE · ${total}`}</span>
             </div>
@@ -570,7 +934,10 @@ export function XiaohongshuNoteStudio({
                 type="button"
                 aria-label={zh ? '上一张卡片' : 'Previous slide'}
                 disabled={safeSlideIdx <= 0}
-                onClick={() => stepSlide(-1)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stepSlide(-1);
+                }}
                 className={cn(
                   'absolute top-1/2 left-2 z-20 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-opacity disabled:pointer-events-none disabled:opacity-0',
                   variant === 'pc' ? 'opacity-0 group-hover/stage:opacity-100 focus:opacity-100' : 'opacity-80 hover:opacity-100',
@@ -582,7 +949,10 @@ export function XiaohongshuNoteStudio({
                 type="button"
                 aria-label={zh ? '下一张卡片' : 'Next slide'}
                 disabled={safeSlideIdx >= total - 1}
-                onClick={() => stepSlide(1)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  stepSlide(1);
+                }}
                 className={cn(
                   'absolute top-1/2 right-2 z-20 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-opacity disabled:pointer-events-none disabled:opacity-0',
                   variant === 'pc' ? 'opacity-0 group-hover/stage:opacity-100 focus:opacity-100' : 'opacity-80 hover:opacity-100',
@@ -594,7 +964,7 @@ export function XiaohongshuNoteStudio({
           )}
         </div>
 
-        {/* Pagination dots (PC overlay bottom / Mobile underneath) */}
+        {/* Pagination dots (PC stage bottom) */}
         {total > 1 && variant === 'pc' && (
           <div className="flex items-center justify-center gap-1.5 py-2.5">
             {effectiveAst.cards.map((card, idx) => (
@@ -632,7 +1002,7 @@ export function XiaohongshuNoteStudio({
               toast.info(zh ? `已复制话题 #${tag}` : `Copied #${tag}`);
             }}
             style={{ color: darkMode ? '#7ea8ec' : '#13386c' }}
-            className="cursor-pointer text-[14px] font-medium hover:underline"
+            className="cursor-pointer text-[13.5px] font-medium hover:underline"
           >
             #{tag}
           </button>
@@ -641,364 +1011,127 @@ export function XiaohongshuNoteStudio({
     );
   };
 
-  const renderMobileNotePreview = () => (
+  const renderMobileSubModeSwitcher = () => (
     <div
-      data-testid="xhs-mobile-preview"
-      style={{ width: 'min(100%, 375px)' }}
+      role="tablist"
+      aria-label={zh ? '手机端预览模式' : 'Mobile preview mode'}
       className={cn(
-        'mx-auto flex shrink-0 flex-col overflow-hidden rounded-[26px] border shadow-lg transition-colors',
+        'inline-flex items-center rounded-lg border p-0.5 text-[11.5px] shadow-2xs',
         darkMode
-          ? 'border-zinc-800 bg-[#121212] text-[#f2f2f2]'
-          : 'border-zinc-200/90 bg-white text-[#222222]',
+          ? 'border-zinc-800 bg-[#1a1a1e]'
+          : 'border-zinc-200/90 bg-white/95',
       )}
     >
-      {/* Authentic Xiaohongshu Mobile App Top Bar */}
-      <div
+      <button
+        type="button"
+        role="tab"
+        data-testid="xhs-mobile-note-tab"
+        aria-selected={mobileSubMode === 'note'}
+        onClick={() => setMobileSubMode('note')}
         className={cn(
-          'flex items-center justify-between gap-2 border-b px-3 py-2.5',
-          darkMode ? 'border-zinc-800/90 bg-[#121212]' : 'border-zinc-100 bg-white',
+          'cursor-pointer rounded-md px-3 py-1 font-medium transition-colors',
+          mobileSubMode === 'note'
+            ? darkMode
+              ? 'bg-zinc-800 text-zinc-100'
+              : 'bg-zinc-900 text-white'
+            : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        <div className="flex min-w-0 items-center gap-2">
-          <ChevronLeft className={cn('size-5 shrink-0', darkMode ? 'text-zinc-200' : 'text-zinc-700')} />
-          <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff2442] to-[#ff6b81] text-[12px] font-bold text-white shadow-2xs">
-            {authorInitial}
-          </div>
-          <span className="truncate text-[13.5px] font-semibold">{authorName}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setFollowed((v) => !v)}
-            className={cn(
-              'cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors',
-              followed
-                ? darkMode
-                  ? 'border border-zinc-700 bg-zinc-800 text-zinc-300'
-                  : 'border border-zinc-200 bg-zinc-100 text-zinc-600'
-                : 'bg-[#ff2442] text-white hover:bg-[#e61e3a]',
-            )}
-          >
-            {followed ? (zh ? '已关注' : 'Following') : zh ? '关注' : 'Follow'}
-          </button>
-          <Share2 className={cn('size-4', darkMode ? 'text-zinc-300' : 'text-zinc-600')} />
-        </div>
-      </div>
-
-      {/* Authentic 3:4 Full-Bleed Swipeable Carousel */}
-      {renderCarouselStage('mobile')}
-
-      {/* Red Active Pagination Dots Underneath */}
-      {effectiveAst.cards.length > 1 && (
-        <div className="flex items-center justify-center gap-1.5 pt-2.5 pb-1">
-          {effectiveAst.cards.map((card, idx) => (
-            <button
-              key={card.id}
-              type="button"
-              aria-label={`${zh ? '第' : 'Slide'} ${idx + 1}`}
-              onClick={() => selectSlide(idx, effectiveAst.cards.length)}
-              className={cn(
-                'cursor-pointer rounded-full transition-colors',
-                idx === safeSlideIdx
-                  ? 'h-1.5 w-3.5 bg-[#ff2442]'
-                  : darkMode
-                    ? 'size-1.5 bg-zinc-700'
-                    : 'size-1.5 bg-zinc-300',
-              )}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Authentic Mobile Note Text Region */}
-      <div className="px-3.5 pt-2.5 pb-4">
-        <h1 className="text-[17px] font-bold leading-[1.42] tracking-tight">
-          {effectiveAst.meta.title || (zh ? '未命名小红书笔记' : 'Untitled Note')}
-        </h1>
-        {effectiveAst.meta.body && (
-          <p
-            className={cn(
-              'mt-2 whitespace-pre-wrap break-words text-[15px] leading-[1.65]',
-              darkMode ? 'text-[#e2e2e6]' : 'text-[#333333]',
-            )}
-          >
-            {effectiveAst.meta.body}
-          </p>
-        )}
-        {renderHashtags()}
-        <div
-          className={cn(
-            'mt-3 text-[12px]',
-            darkMode ? 'text-zinc-500' : 'text-[#999999]',
-          )}
-        >
-          {dateLocationLine}
-        </div>
-      </div>
-
-      {/* Authentic Mobile Bottom Sticky Bar */}
-      <div
+        {zh ? '笔记预览' : 'Note View'}
+      </button>
+      <button
+        type="button"
+        role="tab"
+        data-testid="xhs-mobile-feed-tab"
+        aria-selected={mobileSubMode === 'feed'}
+        onClick={() => setMobileSubMode('feed')}
         className={cn(
-          'flex items-center gap-2.5 border-t px-3 py-2.5',
-          darkMode ? 'border-zinc-800 bg-[#161618]' : 'border-zinc-100 bg-white',
+          'cursor-pointer rounded-md px-3 py-1 font-medium transition-colors',
+          mobileSubMode === 'feed'
+            ? darkMode
+              ? 'bg-zinc-800 text-zinc-100'
+              : 'bg-zinc-900 text-white'
+            : 'text-muted-foreground hover:text-foreground',
         )}
       >
-        <div
-          className={cn(
-            'flex min-w-0 flex-1 items-center rounded-full px-3 py-1.5 text-[12px]',
-            darkMode ? 'bg-[#252529] text-zinc-400' : 'bg-[#f4f4f6] text-[#999999]',
-          )}
-        >
-          <span className="truncate">{zh ? '说点什么...' : 'Say something...'}</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setLiked((v) => !v)}
-          className="flex shrink-0 cursor-pointer items-center gap-1 text-[11.5px] tabular-nums"
-        >
-          <Heart
-            className={cn(
-              'size-4.5 transition-colors',
-              liked ? 'fill-[#ff2442] text-[#ff2442]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
-            )}
-          />
-          <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{likesText}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setCollected((v) => !v)}
-          className="flex shrink-0 cursor-pointer items-center gap-1 text-[11.5px] tabular-nums"
-        >
-          <Star
-            className={cn(
-              'size-4.5 transition-colors',
-              collected ? 'fill-[#ffb800] text-[#ffb800]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
-            )}
-          />
-          <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{collectsText}</span>
-        </button>
-        <div className="flex shrink-0 items-center gap-1 text-[11.5px] tabular-nums">
-          <MessageCircle className={cn('size-4.5', darkMode ? 'text-zinc-300' : 'text-zinc-700')} />
-          <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{commentsText}</span>
-        </div>
-      </div>
-    </div>
-  );
-
-  const renderPcWebNotePreview = () => (
-    <div
-      data-testid="xhs-pc-preview"
-      className={cn(
-        'w-full shrink-0 overflow-x-auto rounded-2xl p-3 [scrollbar-gutter:stable] sm:p-4',
-        darkMode ? 'bg-[#121212]' : 'bg-[#f7f7f7]',
-      )}
-    >
-      <div
-        className={cn(
-          'mx-auto grid min-w-[660px] max-w-[900px] grid-cols-[55%_45%] overflow-hidden rounded-2xl border shadow-md',
-          darkMode
-            ? 'border-zinc-800 bg-[#18181b] text-[#f2f2f2]'
-            : 'border-zinc-200/80 bg-white text-[#222222]',
-        )}
-      >
-        {/* Left Column (~55%): 3:4 Visual Slide Stage */}
-        <div className={cn('min-w-0 border-r', darkMode ? 'border-zinc-800' : 'border-zinc-100')}>
-          {renderCarouselStage('pc')}
-        </div>
-
-        {/* Right Column (~45%): Sticky Author Bar + Scrollable Note & Comments + Sticky Engagement Bar */}
-        <div className="flex max-h-[580px] min-h-0 min-w-0 flex-col">
-          {/* Sticky Top Author Bar */}
-          <div
-            className={cn(
-              'flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3',
-              darkMode ? 'border-zinc-800 bg-[#18181b]' : 'border-zinc-100 bg-white',
-            )}
-          >
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff2442] to-[#ff6b81] text-[13px] font-bold text-white">
-                {authorInitial}
-              </div>
-              <span className="truncate text-[14px] font-semibold">{authorName}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFollowed((v) => !v)}
-              className={cn(
-                'shrink-0 cursor-pointer rounded-full px-3.5 py-1 text-[12px] font-semibold transition-colors',
-                followed
-                  ? darkMode
-                    ? 'border border-zinc-700 bg-zinc-800 text-zinc-300'
-                    : 'border border-zinc-200 bg-zinc-100 text-zinc-600'
-                  : 'bg-[#ff2442] text-white hover:bg-[#e61e3a]',
-              )}
-            >
-              {followed ? (zh ? '已关注' : 'Following') : zh ? '关注' : 'Follow'}
-            </button>
-          </div>
-
-          {/* Independently Scrollable Middle Area */}
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 [scrollbar-gutter:stable]">
-            <h1 className="text-[18px] font-bold leading-[1.42] tracking-tight">
-              {effectiveAst.meta.title || (zh ? '未命名小红书笔记' : 'Untitled Note')}
-            </h1>
-            {effectiveAst.meta.body && (
-              <p
-                className={cn(
-                  'mt-2.5 whitespace-pre-wrap break-words text-[14.5px] leading-[1.68]',
-                  darkMode ? 'text-[#e2e2e6]' : 'text-[#333333]',
-                )}
-              >
-                {effectiveAst.meta.body}
-              </p>
-            )}
-            {renderHashtags()}
-            <div className={cn('mt-3 text-[12px]', darkMode ? 'text-zinc-500' : 'text-[#999999]')}>
-              {dateLocationLine}
-            </div>
-
-            {/* Subtle Divider + Comment Preview Section */}
-            <div className={cn('mt-4 border-t pt-3.5', darkMode ? 'border-zinc-800' : 'border-zinc-100')}>
-              <div className={cn('mb-3 text-[12px] font-medium', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
-                {zh ? `共 ${commentsText} 条评论` : `${commentsText} comments`}
-              </div>
-              <div className="space-y-3 text-[12.5px]">
-                <div className="flex items-start gap-2">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-[10px] font-bold text-[#ff2442]">
-                    小
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className={cn('text-[11.5px]', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
-                      {zh ? '灵感收藏家' : 'Reader'}
-                    </div>
-                    <p className={cn('mt-0.5 leading-snug', darkMode ? 'text-zinc-200' : 'text-zinc-700')}>
-                      {zh ? '排版太清晰了，马住慢慢看！' : 'Super crisp slides, bookmarked!'}
-                    </p>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-[10px] font-bold text-amber-600 dark:text-amber-400">
-                    薯
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className={cn('text-[11.5px]', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
-                      {zh ? '笔记搭子' : 'Creator'}
-                    </div>
-                    <p className={cn('mt-0.5 leading-snug', darkMode ? 'text-zinc-200' : 'text-zinc-700')}>
-                      {zh ? '求更新下一期干货卡片～' : 'Looking forward to the next carousel!'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Sticky Bottom Engagement Bar */}
-          <div
-            className={cn(
-              'shrink-0 space-y-2.5 border-t px-4 py-3',
-              darkMode ? 'border-zinc-800 bg-[#18181b]' : 'border-zinc-100 bg-white',
-            )}
-          >
-            <div className="flex items-center justify-between text-[12px] tabular-nums">
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => setLiked((v) => !v)}
-                  className="flex cursor-pointer items-center gap-1"
-                >
-                  <Heart
-                    className={cn(
-                      'size-4.5',
-                      liked ? 'fill-[#ff2442] text-[#ff2442]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
-                    )}
-                  />
-                  <span>{likesText}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCollected((v) => !v)}
-                  className="flex cursor-pointer items-center gap-1"
-                >
-                  <Star
-                    className={cn(
-                      'size-4.5',
-                      collected ? 'fill-[#ffb800] text-[#ffb800]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
-                    )}
-                  />
-                  <span>{collectsText}</span>
-                </button>
-                <span className="flex items-center gap-1">
-                  <MessageCircle className={cn('size-4.5', darkMode ? 'text-zinc-300' : 'text-zinc-700')} />
-                  <span>{commentsText}</span>
-                </span>
-              </div>
-              <Share2 className={cn('size-4', darkMode ? 'text-zinc-400' : 'text-zinc-500')} />
-            </div>
-            <div
-              className={cn(
-                'rounded-full px-3.5 py-1.5 text-[12px]',
-                darkMode ? 'bg-[#252529] text-zinc-400' : 'bg-[#f4f4f6] text-[#999999]',
-              )}
-            >
-              {zh ? '说点什么...' : 'Add a comment...'}
-            </div>
-          </div>
-        </div>
-      </div>
+        {zh ? '封面预览' : 'Feed Cover'}
+      </button>
     </div>
   );
 
   const renderThumbnailStrip = () => {
     if (effectiveAst.cards.length === 0) return null;
     return (
-      <div className="mt-3 w-full max-w-[900px] min-w-0">
-        <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] tabular-nums text-muted-foreground">
-          <span>
-            {zh
-              ? `卡片缩略图（${safeSlideIdx + 1}/${effectiveAst.cards.length} · 3:4 竖版）`
-              : `Slides (${safeSlideIdx + 1}/${effectiveAst.cards.length} · 3:4)`}
-          </span>
-          {host && canExportCommitted && activeCard && (
-            <button
-              type="button"
-              onClick={() => handlePrefillCardEdit(activeCard, safeSlideIdx)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[10.5px] text-muted-foreground hover:text-foreground"
-            >
-              <PencilLine className="size-2.5" />
-              <span>{zh ? `定点微调第 ${safeSlideIdx + 1} 张` : `Edit slide ${safeSlideIdx + 1}`}</span>
-            </button>
-          )}
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-1">
+      <div
+        data-testid="xhs-thumbnail-rail"
+        className={cn(
+          'w-full max-w-[900px] min-w-0 rounded-xl border px-3 py-2.5 shadow-2xs',
+          darkMode
+            ? 'border-zinc-800 bg-[#18181c]/95'
+            : 'border-zinc-200/80 bg-white/95',
+        )}
+      >
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
           {effectiveAst.cards.map((card, idx) => {
             const active = idx === safeSlideIdx;
-            const streamingThis = isStreaming && card.id === state.lastUpdatedCardId;
             return (
-              <button
+              <div
                 key={card.id}
-                type="button"
-                onClick={() => selectSlide(idx, effectiveAst.cards.length)}
                 className={cn(
-                  'group relative w-[68px] shrink-0 cursor-pointer overflow-hidden rounded-lg border text-left transition-opacity',
+                  'group relative w-[58px] shrink-0 overflow-hidden rounded-lg border transition-opacity',
                   active
-                    ? 'border-[#ff2442] ring-2 ring-[#ff2442]/35'
+                    ? 'border-foreground ring-2 ring-foreground/25'
                     : 'border-border/80 opacity-80 hover:opacity-100',
                 )}
               >
-                <XiaohongshuCardLiveView
-                  card={card}
-                  themeId={effectiveAst.theme}
-                  slideIndex={idx}
-                  totalSlides={effectiveAst.cards.length}
-                  meta={effectiveAst.meta}
-                  compact
-                  isHighlighted={streamingThis}
-                />
-                <div className="truncate bg-background/95 px-1 py-0.5 text-center text-[9px] font-medium text-muted-foreground">
-                  {String(idx + 1).padStart(2, '0')} · {describeXiaohongshuCardLabel(card, locale)}
-                </div>
-              </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectSlide(idx, effectiveAst.cards.length);
+                    if (device === 'mobile' && mobileSubMode === 'feed') {
+                      setMobileSubMode('note');
+                    }
+                  }}
+                  className="block w-full cursor-pointer text-left"
+                >
+                  <div className="relative">
+                    <MemoXiaohongshuCardLiveView
+                      card={card}
+                      themeId={effectiveAst.theme}
+                      slideIndex={idx}
+                      totalSlides={effectiveAst.cards.length}
+                      meta={cardMeta}
+                      compact
+                      isHighlighted={false}
+                    />
+                    <span className="pointer-events-none absolute top-1 left-1 rounded bg-black/65 px-1 py-0 font-mono text-[8.5px] font-semibold text-white">
+                      {idx + 1}
+                    </span>
+                  </div>
+                  <div className="truncate bg-background px-1 py-1 text-center text-[9.5px] font-medium text-muted-foreground">
+                    {idx === 0
+                      ? zh
+                        ? '封面'
+                        : 'Cover'
+                      : zh
+                        ? `配图 ${idx + 1}`
+                        : `Slide ${idx + 1}`}
+                  </div>
+                </button>
+                {host && canExportCommitted && (
+                  <button
+                    type="button"
+                    aria-label={zh ? `微调第 ${idx + 1} 张` : `Edit slide ${idx + 1}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handlePrefillCardEdit(card, idx);
+                    }}
+                    className="absolute top-1 right-1 flex size-4.5 cursor-pointer items-center justify-center rounded-full bg-black/70 text-white opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100"
+                  >
+                    <PencilLine className="size-2.5" />
+                  </button>
+                )}
+              </div>
             );
           })}
         </div>
@@ -1006,15 +1139,598 @@ export function XiaohongshuNoteStudio({
     );
   };
 
+  const renderMobileDiscoveryFeed = () => {
+    const coverCard = effectiveAst.cards[0] ?? null;
+    const categories = zh
+      ? ['推荐', '穿搭', '美食', '职场', '科技', '好物']
+      : ['For You', 'Style', 'Food', 'Work', 'Tech', 'Picks'];
+    return (
+      <PhoneDeviceFrame
+        darkMode={darkMode}
+        screenBg={darkMode ? '#121214' : '#f7f7f7'}
+        statusBarFg={darkMode ? '#f2f2f2' : '#222222'}
+        screenWidthPx={368}
+        fillContainer
+        dataTestId="xhs-mobile-feed-preview"
+        topBar={
+          <div className={darkMode ? 'bg-[#121214] text-[#f2f2f2]' : 'bg-white text-[#222222]'}>
+            {/* Authentic Xiaohongshu Explore Top Tabs */}
+            <div className="flex h-[38px] items-center justify-between px-3.5 select-none">
+              <Menu className="size-4 opacity-70" />
+              <div className="flex items-center gap-5 text-[13px]">
+                <span className="opacity-55">{zh ? '关注' : 'Follow'}</span>
+                <span className="relative pb-0.5 font-bold">
+                  {zh ? '推荐' : 'Explore'}
+                  <span className="absolute -bottom-0.5 left-1/2 h-[2px] w-4 -translate-x-1/2 rounded-full bg-[#ff2442]" />
+                </span>
+                <span className="opacity-55">{zh ? '附近' : 'Nearby'}</span>
+              </div>
+              <Search className="size-4 opacity-70" />
+            </div>
+            {/* Category Strip */}
+            <div
+              className={cn(
+                'flex items-center gap-3.5 overflow-x-auto border-b px-3.5 py-1.5 text-[10.5px] select-none',
+                darkMode ? 'border-zinc-800/80' : 'border-zinc-100',
+              )}
+            >
+              {categories.map((cat, idx) => (
+                <span
+                  key={cat}
+                  className={cn(
+                    'shrink-0',
+                    idx === 0 ? 'font-semibold text-foreground' : 'text-muted-foreground',
+                  )}
+                >
+                  {cat}
+                </span>
+              ))}
+            </div>
+          </div>
+        }
+        bottomBar={
+          <div
+            className={cn(
+              'grid grid-cols-5 items-center border-t px-2 py-2 text-center text-[11px] select-none',
+              darkMode
+                ? 'border-zinc-800 bg-[#141416] text-zinc-400'
+                : 'border-zinc-100 bg-white text-zinc-500',
+            )}
+          >
+            <span className={cn('font-semibold', darkMode ? 'text-white' : 'text-zinc-900')}>
+              {zh ? '首页' : 'Home'}
+            </span>
+            <span>{zh ? '购物' : 'Shop'}</span>
+            <span className="mx-auto flex h-6 w-9 items-center justify-center rounded-lg bg-[#ff2442] text-white">
+              <Plus className="size-4 stroke-[2.5]" />
+            </span>
+            <span>{zh ? '消息' : 'Inbox'}</span>
+            <span>{zh ? '我' : 'Me'}</span>
+          </div>
+        }
+      >
+        {/* 2-Column Masonry Waterfall (User Cover Featured #1 Beside Peer Cards) */}
+        <div className="grid grid-cols-2 items-start gap-1.5 p-1.5">
+          {/* Featured User Note Card */}
+          <button
+            type="button"
+            data-testid="xhs-feed-featured-card"
+            onClick={() => setMobileSubMode('note')}
+            className={cn(
+              'group col-span-1 cursor-pointer overflow-hidden rounded-[8px] border text-left transition-shadow hover:shadow-sm',
+              darkMode
+                ? 'border-zinc-800 bg-[#1a1a1f]'
+                : 'border-zinc-200/70 bg-white',
+            )}
+          >
+            <div className="relative">
+              {coverCard ? (
+                <MemoXiaohongshuCardLiveView
+                  card={coverCard}
+                  themeId={effectiveAst.theme}
+                  slideIndex={0}
+                  totalSlides={effectiveAst.cards.length}
+                  meta={cardMeta}
+                  compact
+                />
+              ) : (
+                <div className="aspect-[3/4] w-full bg-muted" />
+              )}
+              <span className="absolute top-1.5 left-1.5 rounded-full bg-[#ff2442] px-1.5 py-0.5 text-[8.5px] font-semibold text-white shadow-2xs">
+                {zh ? '当前封面' : 'Your Cover'}
+              </span>
+            </div>
+            <div className="p-2">
+              <div className="line-clamp-2 text-[11px] font-semibold leading-[1.35]">
+                {effectiveAst.meta.title || (zh ? '未命名小红书笔记' : 'Untitled Note')}
+              </div>
+              <div className="mt-1.5 flex items-center justify-between gap-1 text-[9.5px] text-muted-foreground">
+                <span className="flex min-w-0 items-center gap-1">
+                  <span className="flex size-3.5 shrink-0 items-center justify-center rounded-full bg-[#ff2442] text-[7.5px] font-bold text-white">
+                    {authorInitial}
+                  </span>
+                  <span className="truncate">{authorName}</span>
+                </span>
+                <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
+                  <Heart className="size-2.5" />
+                  {zh ? '刚刚' : 'Now'}
+                </span>
+              </div>
+            </div>
+          </button>
+
+          {/* Realistic Pure-Local Peer Context Cards */}
+          {XHS_FEED_PEER_CARDS.map((peer) => (
+            <div
+              key={peer.id}
+              className={cn(
+                'overflow-hidden rounded-[8px] border',
+                darkMode
+                  ? 'border-zinc-800/80 bg-[#1a1a1f]'
+                  : 'border-zinc-200/60 bg-white',
+              )}
+            >
+              <div
+                style={{
+                  backgroundColor: darkMode ? '#222228' : peer.bg,
+                  color: darkMode ? '#e4e4e7' : peer.ink,
+                }}
+                className={cn(
+                  'flex flex-col justify-between p-3 select-none',
+                  peer.tall ? 'aspect-[3/4]' : 'aspect-[4/5]',
+                )}
+              >
+                <span
+                  style={{ color: darkMode ? '#a1a1aa' : peer.accent }}
+                  className="text-[8.5px] font-semibold tracking-wider uppercase"
+                >
+                  {peer.tag}
+                </span>
+                <div className="text-[12.5px] font-bold leading-[1.35]">
+                  {zh ? peer.titleZh : peer.titleEn}
+                </div>
+                <div className="h-[2px] w-6 rounded-full opacity-35" style={{ backgroundColor: peer.accent }} />
+              </div>
+              <div className="p-2">
+                <div className="line-clamp-2 text-[10.5px] font-medium leading-[1.35] opacity-85">
+                  {zh ? peer.titleZh : peer.titleEn}
+                </div>
+                <div className="mt-1.5 flex items-center justify-between text-[9px] text-muted-foreground">
+                  <span className="truncate">{zh ? peer.authorZh : peer.authorEn}</span>
+                  <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums">
+                    <Heart className="size-2.5" />
+                    {peer.likes}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </PhoneDeviceFrame>
+    );
+  };
+
+  const renderMobileNotePreview = (fillViewport: boolean) => (
+    <PreviewDotGridStage
+      darkMode={darkMode}
+      fillViewport={fillViewport}
+      topSlot={renderMobileSubModeSwitcher()}
+      bottomSlot={renderThumbnailStrip()}
+    >
+      <AutoFitDeviceViewport
+        naturalWidth={388}
+        naturalHeight={748}
+        minScale={0.42}
+        fitAxis={fillViewport ? 'both' : 'width'}
+        locale={locale}
+        darkMode={darkMode}
+        dataTestId="xhs-mobile-autofit"
+      >
+        {mobileSubMode === 'feed' ? (
+          renderMobileDiscoveryFeed()
+        ) : (
+          <PhoneDeviceFrame
+            darkMode={darkMode}
+            screenBg={darkMode ? '#121212' : '#ffffff'}
+            statusBarFg={darkMode ? '#f2f2f2' : '#222222'}
+            screenWidthPx={368}
+            fillContainer
+            dataTestId="xhs-mobile-preview"
+          topBar={
+            <div
+              className={cn(
+                'flex h-[42px] items-center justify-between gap-2 border-b px-3 select-none',
+                darkMode ? 'border-zinc-800/90 bg-[#121212]' : 'border-zinc-100 bg-white',
+              )}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <ChevronLeft className={cn('size-5 shrink-0', darkMode ? 'text-zinc-200' : 'text-zinc-700')} />
+                <div className="flex size-6.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff2442] to-[#ff6b81] text-[11px] font-bold text-white shadow-2xs">
+                  {authorInitial}
+                </div>
+                <span className="truncate text-[13px] font-semibold">{authorName}</span>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFollowed((v) => !v)}
+                  className={cn(
+                    'cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-colors',
+                    followed
+                      ? darkMode
+                        ? 'border border-zinc-700 bg-zinc-800 text-zinc-300'
+                        : 'border border-zinc-200 bg-zinc-100 text-zinc-600'
+                      : 'border border-[#ff2442] text-[#ff2442] hover:bg-[#ff2442]/10',
+                  )}
+                >
+                  {followed ? (zh ? '已关注' : 'Following') : zh ? '关注' : 'Follow'}
+                </button>
+                <Share2 className={cn('size-4', darkMode ? 'text-zinc-300' : 'text-zinc-600')} />
+              </div>
+            </div>
+          }
+          bottomBar={
+            <div
+              className={cn(
+                'flex items-center gap-2.5 border-t px-3 py-2',
+                darkMode ? 'border-zinc-800 bg-[#161618]' : 'border-zinc-100 bg-white',
+              )}
+            >
+              <div
+                className={cn(
+                  'flex min-w-0 flex-1 items-center rounded-full px-3 py-1.5 text-[11.5px]',
+                  darkMode ? 'bg-[#252529] text-zinc-400' : 'bg-[#f4f4f6] text-[#999999]',
+                )}
+              >
+                <span className="truncate">{zh ? '说点什么...' : 'Say something...'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLiked((v) => !v)}
+                className="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] tabular-nums"
+              >
+                <Heart
+                  className={cn(
+                    'size-4 transition-colors',
+                    liked ? 'fill-[#ff2442] text-[#ff2442]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
+                  )}
+                />
+                <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{likesText}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCollected((v) => !v)}
+                className="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] tabular-nums"
+              >
+                <Star
+                  className={cn(
+                    'size-4 transition-colors',
+                    collected ? 'fill-[#ffb800] text-[#ffb800]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
+                  )}
+                />
+                <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{collectsText}</span>
+              </button>
+              <div className="flex shrink-0 items-center gap-1 text-[11px] tabular-nums">
+                <MessageCircle className={cn('size-4', darkMode ? 'text-zinc-300' : 'text-zinc-700')} />
+                <span className={darkMode ? 'text-zinc-300' : 'text-zinc-700'}>{commentsText}</span>
+              </div>
+            </div>
+          }
+        >
+          {/* Authentic 3:4 Full-Bleed Swipeable Carousel */}
+          {renderCarouselStage('mobile')}
+
+          {/* Red Active Pagination Dots Underneath */}
+          {effectiveAst.cards.length > 1 && (
+            <div className="flex items-center justify-center gap-1.5 pt-2.5 pb-1">
+              {effectiveAst.cards.map((card, idx) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  aria-label={`${zh ? '第' : 'Slide'} ${idx + 1}`}
+                  onClick={() => selectSlide(idx, effectiveAst.cards.length)}
+                  className={cn(
+                    'cursor-pointer rounded-full transition-colors',
+                    idx === safeSlideIdx
+                      ? 'h-1.5 w-3.5 bg-[#ff2442]'
+                      : darkMode
+                        ? 'size-1.5 bg-zinc-700'
+                        : 'size-1.5 bg-zinc-300',
+                  )}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Authentic Mobile Note Text Region */}
+          <div className="px-3.5 pt-2.5 pb-5">
+            <h1 className="text-[16.5px] font-bold leading-[1.42] tracking-tight">
+              {effectiveAst.meta.title || (zh ? '未命名小红书笔记' : 'Untitled Note')}
+            </h1>
+            {effectiveAst.meta.body && (
+              <p
+                className={cn(
+                  'mt-2 whitespace-pre-wrap break-words text-[14px] leading-[1.68]',
+                  darkMode ? 'text-[#e2e2e6]' : 'text-[#333333]',
+                )}
+              >
+                {effectiveAst.meta.body}
+              </p>
+            )}
+            {renderHashtags()}
+            <div
+              className={cn(
+                'mt-3 text-[11.5px]',
+                darkMode ? 'text-zinc-500' : 'text-[#999999]',
+              )}
+            >
+              {dateLocationLine}
+            </div>
+          </div>
+        </PhoneDeviceFrame>
+        )}
+      </AutoFitDeviceViewport>
+    </PreviewDotGridStage>
+  );
+
+  /**
+   * Authentic Real Xiaohongshu PC Web (`xiaohongshu.com/explore`) Desktop Modal Preview:
+   * - Mounted on `PreviewDotGridStage` + `AutoFitDeviceViewport` + `DesktopBrowserFrame` (`xiaohongshu.com/explore`)
+   * - Real Xiaohongshu PC top nav bar (red wordmark pill, rounded search input, Discover/Publish/Inbox)
+   * - Subtle dimmed Explore feed backdrop behind the iconic floating `rounded-[20px]` 2-column detail modal
+   * - Left (~50%): crisp full-height 3:4 carousel stage with hover arrows, `改这张`, zoom lightbox & dots
+   * - Right (~50%): sticky author + solid `#ff2442` follow bar, scrollable title/body/hashtags/comments,
+   *   and real desktop single-row bottom comment input + heart/star/comment/share counters
+   */
+  const renderPcWebNotePreview = (fillViewport: boolean) => (
+    <PreviewDotGridStage
+      darkMode={darkMode}
+      fillViewport={fillViewport}
+      bottomSlot={renderThumbnailStrip()}
+    >
+      <AutoFitDeviceViewport
+        naturalWidth={980}
+        naturalHeight={700}
+        minScale={0.38}
+        fitAxis={fillViewport ? 'both' : 'width'}
+        locale={locale}
+        darkMode={darkMode}
+        dataTestId="xhs-pc-autofit"
+      >
+        <DesktopBrowserFrame
+          urlLabel="xiaohongshu.com/explore"
+          darkMode={darkMode}
+          fillContainer
+          dataTestId="xhs-pc-preview"
+        >
+          {/* Real Xiaohongshu PC Web Header Bar */}
+          <div
+            className={cn(
+              'flex h-[48px] shrink-0 items-center justify-between gap-4 border-b px-5 select-none',
+              darkMode
+                ? 'border-zinc-800 bg-[#141417] text-zinc-200'
+                : 'border-zinc-100 bg-white text-zinc-800',
+            )}
+          >
+            <span className="inline-flex shrink-0 items-center rounded-full bg-[#ff2442] px-3 py-1 text-[13px] font-black tracking-tight text-white">
+              {zh ? '小红书' : 'RED'}
+            </span>
+            <div
+              className={cn(
+                'flex h-[32px] max-w-[340px] flex-1 items-center justify-between rounded-full px-3.5 text-[12px]',
+                darkMode ? 'bg-[#222228] text-zinc-400' : 'bg-[#f5f5f5] text-zinc-400',
+              )}
+            >
+              <span className="truncate">{zh ? '搜索小红书' : 'Search Xiaohongshu'}</span>
+              <Search className="size-3.5 shrink-0 opacity-75" />
+            </div>
+            <div className="flex shrink-0 items-center gap-4 text-[12.5px]">
+              <span className="font-semibold">{zh ? '发现' : 'Explore'}</span>
+              <span className="opacity-60">{zh ? '发布' : 'Publish'}</span>
+              <span className="opacity-60">{zh ? '通知' : 'Alerts'}</span>
+            </div>
+          </div>
+
+          {/* Dimmed Explore Feed Backdrop + Centered Authentic 2-Column Note Detail Modal */}
+          <div
+            className={cn(
+              'relative flex min-h-0 flex-1 items-center justify-center overflow-hidden px-6 py-3',
+              darkMode ? 'bg-[#0e0e11]' : 'bg-[#f3f3f4]',
+            )}
+          >
+            <div
+              data-testid="xhs-pc-detail-modal"
+              className={cn(
+                'mx-auto grid h-full max-h-[582px] w-full max-w-[820px] grid-cols-[49%_51%] overflow-hidden rounded-[20px] border shadow-[0_20px_50px_-14px_rgba(0,0,0,0.2)]',
+                darkMode
+                  ? 'border-zinc-800 bg-[#18181c] text-[#f2f2f2]'
+                  : 'border-zinc-200/80 bg-white text-[#222222]',
+              )}
+            >
+              {/* Left Column (49%): Crisp 3:4 Media Gallery Stage */}
+              <div className={cn('min-h-0 min-w-0 border-r', darkMode ? 'border-zinc-800' : 'border-zinc-100')}>
+                {renderCarouselStage('pc')}
+              </div>
+
+              {/* Right Column (51%): Sticky Author Bar + Scrollable Note & Comments + Sticky Engagement Bar */}
+              <div className="flex h-full min-h-0 min-w-0 flex-col">
+              {/* Sticky Top Author Bar (Real Xiaohongshu Desktop Style) */}
+              <div
+                className={cn(
+                  'flex h-[62px] shrink-0 items-center justify-between gap-2 border-b px-5',
+                  darkMode ? 'border-zinc-800 bg-[#18181c]' : 'border-zinc-100 bg-white',
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#ff2442] to-[#ff6b81] text-[13.5px] font-bold text-white shadow-2xs">
+                    {authorInitial}
+                  </div>
+                  <span className="truncate text-[14.5px] font-semibold">{authorName}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFollowed((v) => !v)}
+                  className={cn(
+                    'shrink-0 cursor-pointer rounded-full px-5 py-1.5 text-[12.5px] font-semibold transition-colors',
+                    followed
+                      ? darkMode
+                        ? 'border border-zinc-700 bg-zinc-800 text-zinc-300'
+                        : 'border border-zinc-200 bg-zinc-100 text-zinc-600'
+                      : 'bg-[#ff2442] text-white hover:bg-[#e61e3a]',
+                  )}
+                >
+                  {followed ? (zh ? '已关注' : 'Following') : zh ? '关注' : 'Follow'}
+                </button>
+              </div>
+
+              {/* Independently Scrollable Middle Content + Comments Area */}
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 [scrollbar-gutter:stable]">
+                <h1 className="text-[18px] font-bold leading-[1.42] tracking-tight">
+                  {effectiveAst.meta.title || (zh ? '未命名小红书笔记' : 'Untitled Note')}
+                </h1>
+                {effectiveAst.meta.body && (
+                  <p
+                    className={cn(
+                      'mt-2.5 whitespace-pre-wrap break-words text-[14.5px] leading-[1.72]',
+                      darkMode ? 'text-[#e2e2e6]' : 'text-[#333333]',
+                    )}
+                  >
+                    {effectiveAst.meta.body}
+                  </p>
+                )}
+                {renderHashtags()}
+                <div className={cn('mt-3.5 text-[12px]', darkMode ? 'text-zinc-500' : 'text-[#999999]')}>
+                  {dateLocationLine}
+                </div>
+
+                {/* Hairline Divider + Authentic Xiaohongshu PC Comments Thread */}
+                <div className={cn('mt-4 border-t pt-4', darkMode ? 'border-zinc-800' : 'border-zinc-100')}>
+                  <div className={cn('mb-3.5 text-[12.5px] font-medium', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
+                    {zh ? `共 ${commentsText} 条评论` : `${commentsText} comments`}
+                  </div>
+                  <div className="space-y-3.5 text-[13px]">
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-rose-500/15 text-[11px] font-bold text-[#ff2442]">
+                        小
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className={cn('text-[12px]', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
+                          {zh ? '灵感收藏家' : 'Reader'}
+                        </div>
+                        <p className={cn('mt-0.5 leading-snug', darkMode ? 'text-zinc-200' : 'text-zinc-800')}>
+                          {zh ? '排版太清晰了，马住慢慢看！' : 'Super crisp slides, bookmarked!'}
+                        </p>
+                        <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                          <span>{zh ? '2 小时前 · 上海' : '2h ago'}</span>
+                          <span>{zh ? '回复' : 'Reply'}</span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-center gap-0.5 text-[10px] text-muted-foreground tabular-nums">
+                        <Heart className="size-3.5" />
+                        <span>26</span>
+                      </div>
+                    </div>
+                    <div className="flex items-start gap-2.5">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-amber-500/15 text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                        薯
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className={cn('text-[12px]', darkMode ? 'text-zinc-400' : 'text-zinc-500')}>
+                          {zh ? '笔记搭子' : 'Creator'}
+                        </div>
+                        <p className={cn('mt-0.5 leading-snug', darkMode ? 'text-zinc-200' : 'text-zinc-800')}>
+                          {zh ? '求更新下一期干货卡片～' : 'Looking forward to the next carousel!'}
+                        </p>
+                        <div className="mt-1 flex items-center gap-3 text-[11px] text-muted-foreground">
+                          <span>{zh ? '刚刚 · 北京' : 'Just now'}</span>
+                          <span>{zh ? '回复' : 'Reply'}</span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-center gap-0.5 text-[10px] text-muted-foreground tabular-nums">
+                        <Heart className="size-3.5" />
+                        <span>12</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Authentic Real Xiaohongshu PC Sticky Bottom Bar */}
+              <div
+                className={cn(
+                  'shrink-0 border-t px-4 py-3',
+                  darkMode ? 'border-zinc-800 bg-[#18181c]' : 'border-zinc-100 bg-white',
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={cn(
+                      'min-w-0 flex-1 truncate rounded-full px-3.5 py-2 text-[12px]',
+                      darkMode ? 'bg-[#252529] text-zinc-400' : 'bg-[#f5f5f5] text-[#999999]',
+                    )}
+                  >
+                    {zh ? '说点什么...' : 'Add a comment...'}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3 text-[12px] tabular-nums">
+                    <button
+                      type="button"
+                      onClick={() => setLiked((v) => !v)}
+                      className="flex cursor-pointer items-center gap-1"
+                    >
+                      <Heart
+                        className={cn(
+                          'size-4.5',
+                          liked ? 'fill-[#ff2442] text-[#ff2442]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
+                        )}
+                      />
+                      <span>{likesText}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCollected((v) => !v)}
+                      className="flex cursor-pointer items-center gap-1"
+                    >
+                      <Star
+                        className={cn(
+                          'size-4.5',
+                          collected ? 'fill-[#ffb800] text-[#ffb800]' : darkMode ? 'text-zinc-300' : 'text-zinc-700',
+                        )}
+                      />
+                      <span>{collectsText}</span>
+                    </button>
+                    <span className="flex items-center gap-1">
+                      <MessageCircle className={cn('size-4.5', darkMode ? 'text-zinc-300' : 'text-zinc-700')} />
+                      <span>{commentsText}</span>
+                    </span>
+                    <Share2 className={cn('size-4', darkMode ? 'text-zinc-400' : 'text-zinc-500')} />
+                  </div>
+                </div>
+              </div>
+              </div>
+            </div>
+          </div>
+        </DesktopBrowserFrame>
+      </AutoFitDeviceViewport>
+    </PreviewDotGridStage>
+  );
+
   return (
     <>
       <LiveCanvasShell<StudioViewMode>
         locale={locale}
         status={state.status}
-        revisionLabel={zh ? `已提交 v${effectiveAst.revision}` : `v${effectiveAst.revision}`}
+        revisionLabel={
+          zh
+            ? effectiveAst.revision > 1
+              ? `已同步 · 第 ${effectiveAst.revision} 稿`
+              : '已同步'
+            : effectiveAst.revision > 1
+              ? `Synced · Draft ${effectiveAst.revision}`
+              : 'Synced'
+        }
         itemCount={effectiveAst.cards.length}
         stickyScrollEnabled={false}
-        useStageScrollWrapper={mode === 'preview'}
+        useStageScrollWrapper={false}
         toolbarLeftExtra={
           <div className="flex min-w-0 items-center gap-1.5">
             <select
@@ -1029,30 +1745,40 @@ export function XiaohongshuNoteStudio({
                 </option>
               ))}
             </select>
-            <div className="inline-flex rounded-md border border-border/70 bg-muted/40 p-0.5 text-[10px]">
+            <div
+              role="group"
+              aria-label={zh ? '切换小红书预览视口' : 'Xiaohongshu viewport'}
+              className="inline-flex rounded-lg border border-border/70 bg-muted/40 p-0.5 text-[10.5px]"
+            >
               <button
                 type="button"
+                data-testid="xhs-viewport-mobile"
+                aria-pressed={device === 'mobile'}
                 onClick={() => setDevice('mobile')}
                 className={cn(
-                  'cursor-pointer rounded px-1.5 py-0.5 font-medium transition-colors',
+                  'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors',
                   device === 'mobile'
                     ? 'bg-background text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {zh ? '手机预览' : 'Mobile'}
+                <Smartphone className="size-3" />
+                <span>{zh ? '手机' : 'Mobile'}</span>
               </button>
               <button
                 type="button"
+                data-testid="xhs-viewport-pc"
+                aria-pressed={device === 'pc'}
                 onClick={() => setDevice('pc')}
                 className={cn(
-                  'cursor-pointer rounded px-1.5 py-0.5 font-medium transition-colors',
+                  'inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium transition-colors',
                   device === 'pc'
                     ? 'bg-background text-foreground shadow-2xs'
                     : 'text-muted-foreground hover:text-foreground',
                 )}
               >
-                {zh ? 'PC预览' : 'PC Web'}
+                <Monitor className="size-3" />
+                <span>PC</span>
               </button>
             </div>
           </div>
@@ -1064,17 +1790,6 @@ export function XiaohongshuNoteStudio({
         ]}
         activeMode={mode}
         onModeChange={setMode}
-        isCompactViewport={device === 'mobile'}
-        onToggleViewport={() => setDevice((d) => (d === 'mobile' ? 'pc' : 'mobile'))}
-        viewportToggleTitle={
-          device === 'mobile'
-            ? zh
-              ? '切换小红书 PC 网页双栏布局'
-              : 'Switch to PC Web two-column layout'
-            : zh
-              ? '切换 375px 小红书手机 App 布局'
-              : 'Switch to 375px Mobile App layout'
-        }
         darkMode={darkMode}
         onToggleDarkMode={() => setDarkMode((d) => !d)}
         darkModeToggleTitle={
@@ -1087,40 +1802,57 @@ export function XiaohongshuNoteStudio({
               : 'Dark preview'
         }
         alertMessage={alertMessage}
-        compliance={{
-          status: report.status,
-          statusLabel: zh
-            ? report.status === 'failed'
-              ? '小红书规范阻断'
-              : report.status === 'warnings'
-                ? '小红书规范提示'
-                : '小红书规范通过'
-            : `Compliance ${report.status}`,
-          budgetLabel: `${zh ? '正文' : 'Body'} ${report.metrics.bodyChars}/${report.metrics.maxBodyChars}`,
-          budgetRatio: bodyRatio,
-          extraBadges: [
-            `${zh ? '标题' : 'Title'} ${report.metrics.titleChars}/${report.metrics.maxTitleChars}`,
-            `${zh ? '卡片' : 'Cards'} ${report.metrics.cardCount}/${report.metrics.maxCards}`,
-            `${zh ? '话题' : 'Tags'} ${report.metrics.hashtagCount}/${report.metrics.maxHashtags}`,
-          ],
-          metaLabel: `v${report.rulepack.version}`,
-          emptyPassMessage: zh
-            ? '标题、正文、3:4 卡片数量、话题标签与无脚本 SVG 校验全部通过。'
-            : 'Title, body, 3:4 slide count, hashtags, and scriptless SVG checks all passed.',
-          issues: report.issues.map((issue) => ({
-            ruleId: issue.ruleId,
-            severity: issue.severity,
-            message: zh ? issue.messageZh : issue.message,
-          })),
-        }}
+        alertAction={alertAction}
+        compliance={
+          isStreaming || !report
+            ? {
+                status: 'passed',
+                statusLabel: zh
+                  ? `实时渲染中 · ${effectiveAst.cards.length} 张卡片`
+                  : `Rendering live · ${effectiveAst.cards.length} slides`,
+                budgetLabel: `${zh ? '卡片' : 'Cards'} ${effectiveAst.cards.length}/${XIAOHONGSHU_LIMITS.maxCards}`,
+                metaLabel: zh ? '流式完成后自动核验' : 'Checks run on completion',
+                issues: [],
+              }
+            : {
+                status: report.status,
+                statusLabel: zh
+                  ? report.status === 'failed'
+                    ? '小红书规范阻断'
+                    : report.status === 'warnings'
+                      ? '小红书规范提示'
+                      : '小红书规范通过'
+                  : report.status === 'failed'
+                    ? 'Checks failed'
+                    : report.status === 'warnings'
+                      ? 'Checks warnings'
+                      : 'Checks passed',
+                budgetLabel: `${zh ? '正文' : 'Body'} ${report.metrics.bodyChars}/${report.metrics.maxBodyChars}`,
+                budgetRatio: bodyRatio,
+                extraBadges: [
+                  `${zh ? '标题' : 'Title'} ${report.metrics.titleChars}/${report.metrics.maxTitleChars}`,
+                  `${zh ? '卡片' : 'Cards'} ${report.metrics.cardCount}/${report.metrics.maxCards}`,
+                  `${zh ? '话题' : 'Tags'} ${report.metrics.hashtagCount}/${report.metrics.maxHashtags}`,
+                ],
+                metaLabel: zh ? '3:4 图文核查' : '3:4 Note Checks',
+                emptyPassMessage: zh
+                  ? '标题、正文、3:4 卡片数量、话题标签与无脚本 SVG 校验全部通过。'
+                  : 'Title, body, 3:4 slide count, hashtags, and scriptless SVG checks all passed.',
+                issues: report.issues.map((issue) => ({
+                  ruleId: issue.ruleId,
+                  severity: issue.severity,
+                  message: zh ? issue.messageZh : issue.message,
+                })),
+              }
+        }
         footerActions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Button
               type="button"
               variant="default"
               size="xs"
-              disabled={hasForbiddenMarkup}
-              className="h-7 gap-1 bg-[#ff2442] px-2.5 text-[11px] text-white hover:bg-[#e51e39]"
+              disabled={isStreaming || hasForbiddenMarkup}
+              className="h-7 gap-1 px-2.5 text-[11px]"
               onClick={() => void handleCopyCaptionAndTags()}
             >
               {copiedCopy ? <Check className="size-3" /> : <Copy className="size-3" />}
@@ -1129,6 +1861,37 @@ export function XiaohongshuNoteStudio({
             <Button
               type="button"
               variant="outline"
+              size="xs"
+              disabled={
+                exportBusy ||
+                !canExportCommitted ||
+                !activeCard ||
+                hasForbiddenMarkup ||
+                (singleSlideExportGate !== null && !singleSlideExportGate.safe) ||
+                (exportGate !== null && !exportGate.safe)
+              }
+              title={zh ? '导出当前卡片为 1080×1440 高清 PNG（可直接上传小红书）' : 'Export active slide as 1080×1440 PNG'}
+              className="h-7 gap-1 px-2 text-[11px]"
+              onClick={() => void handleDownloadActivePng()}
+            >
+              {exportBusy ? <Loader2 className="size-3 animate-spin" /> : <ImageDown className="size-3" />}
+              <span>{zh ? '本页 PNG' : 'Slide PNG'}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              disabled={exportBusy || !canExportCommitted || (exportGate !== null && !exportGate.safe)}
+              title={zh ? '本地打包全套 1080×1440 高清 PNG 与文案文本（ZIP）' : 'Download all 1080×1440 PNG slides + caption (local ZIP)'}
+              className="h-7 gap-1 px-2 text-[11px]"
+              onClick={() => void handleDownloadLocalPngZip()}
+            >
+              <Package className="size-3" />
+              <span>{zh ? '全套 PNG (ZIP)' : 'All PNG (ZIP)'}</span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
               size="xs"
               disabled={
                 !canExportCommitted ||
@@ -1141,18 +1904,18 @@ export function XiaohongshuNoteStudio({
               onClick={handleDownloadActiveSvg}
             >
               <Download className="size-3" />
-              <span>{zh ? '下载单页 SVG' : 'Slide SVG'}</span>
+              <span>{zh ? '单页 SVG' : 'Slide SVG'}</span>
             </Button>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="xs"
               disabled={!canExportCommitted || (exportGate !== null && !exportGate.safe)}
               className="h-7 gap-1 px-2 text-[11px]"
               onClick={handleDownloadFullBundle}
             >
-              <Package className="size-3" />
-              <span>{zh ? '下载全套卡片 + 文案' : 'Full Pack'}</span>
+              <FileCode2 className="size-3" />
+              <span>{zh ? '离线网页包' : 'HTML Pack'}</span>
             </Button>
             <Button
               type="button"
@@ -1162,8 +1925,8 @@ export function XiaohongshuNoteStudio({
               title={
                 isLocalHost
                   ? zh
-                    ? '打开本地离线二维码交接（自动检测本地地址并支持 ZIP 降级下载）'
-                    : 'Open local offline QR handoff with ZIP fallback'
+                    ? '打开本地离线二维码交接（自动检测本地地址并支持 ZIP 下载）'
+                    : 'Open local offline QR handoff with ZIP download'
                   : zh
                     ? '打开手机扫码交接'
                     : 'Open mobile QR handoff'
@@ -1172,103 +1935,102 @@ export function XiaohongshuNoteStudio({
               onClick={() => void handleOpenMobileHandoff()}
             >
               <QrCode className="size-3" />
-              <span>{zh ? '手机扫码交接' : 'Mobile QR Handoff'}</span>
+              <span>{zh ? '手机扫码交接' : 'Mobile QR'}</span>
             </Button>
           </div>
         }
       >
         {mode === 'source' ? (
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="flex shrink-0 items-center justify-between border-b border-border/70 bg-muted/40 px-3 py-1.5 text-[11px]">
-              <div className="inline-flex rounded-md border border-border/70 bg-background p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setSourceTab('jsonl')}
-                  className={cn(
-                    'cursor-pointer rounded px-2 py-0.5 font-medium',
-                    sourceTab === 'jsonl'
-                      ? 'bg-primary/10 text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {zh ? '实时 JSONL 源码' : 'Live JSONL'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSourceTab('svg')}
-                  className={cn(
-                    'cursor-pointer rounded px-2 py-0.5 font-medium',
-                    sourceTab === 'svg'
-                      ? 'bg-primary/10 text-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
-                >
-                  {zh
-                    ? `第 ${safeSlideIdx + 1} 张独立 SVG`
-                    : `Slide ${safeSlideIdx + 1} SVG`}
-                </button>
-              </div>
-              <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-                {sourceTab === 'jsonl'
-                  ? `${latestRawJsonl.split('\n').length} lines`
-                  : '900×1200 · scriptless'}
-              </span>
-            </div>
-            {sourceTab === 'jsonl' ? (
-              <div
-                ref={jsonlStreamScroll.scrollRef}
-                className="min-h-0 min-w-0 flex-1 overflow-auto p-3 [scrollbar-gutter:stable]"
-              >
-                <pre
-                  ref={jsonlStreamScroll.contentRef}
-                  className="font-mono text-[10.5px] leading-relaxed text-foreground"
-                >
-                  {latestRawJsonl || (zh ? '// 等待结构化流输出…' : '// Waiting for structured stream…')}
-                </pre>
-              </div>
-            ) : (
-              <pre className="min-h-0 min-w-0 flex-1 overflow-auto p-3 font-mono text-[10.5px] leading-relaxed [scrollbar-gutter:stable] text-foreground">
-                {slideSvgs[safeSlideIdx] || ''}
-              </pre>
-            )}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col p-2.5">
+            <LiveCodeStreamPane
+              dataTestId="xhs-live-code-pane"
+              jsonlSource={jsonlSource}
+              locale={locale}
+              isStreaming={isStreaming}
+              activeTab={sourceTab}
+              onTabChange={setSourceTab}
+              secondarySource={slideSvgs[safeSlideIdx] || ''}
+              jsonlTabLabel={zh ? '实时 JSONL 源码' : 'Live JSONL'}
+              secondaryTabLabel={zh ? `第 ${safeSlideIdx + 1} 张独立 SVG` : `Slide ${safeSlideIdx + 1} SVG`}
+              secondaryStatusLabel="900×1200 · SVG"
+              emptyJsonlMessage={zh ? '等待 xiaohongshu-note 结构化流输出…' : 'Waiting for xiaohongshu-note JSONL stream…'}
+            />
           </div>
         ) : mode === 'split' ? (
-          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col">
-            <div className="grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-[minmax(160px,0.38fr)_minmax(0,0.62fr)] divide-y divide-border/70 @[760px]:grid-cols-2 @[760px]:grid-rows-1 @[760px]:divide-x @[760px]:divide-y-0">
-              <div className="flex min-h-0 min-w-0 flex-col bg-background/60">
-                <div className="flex shrink-0 items-center justify-between border-b border-border/70 px-3 py-1.5 text-[10.5px] font-medium text-muted-foreground">
-                  <span>{zh ? '实时流式施工（JSONL）' : 'Live Stream (JSONL)'}</span>
-                  <span className="font-mono tabular-nums">
-                    {effectiveAst.cards.length} {zh ? '张卡片' : 'cards'}
-                  </span>
-                </div>
-                <div
-                  ref={jsonlStreamScroll.scrollRef}
-                  className="min-h-0 min-w-0 flex-1 overflow-auto p-3 [scrollbar-gutter:stable]"
-                >
-                  <pre
-                    ref={jsonlStreamScroll.contentRef}
-                    className="font-mono text-[10.5px] leading-relaxed text-foreground"
-                  >
-                    {latestRawJsonl}
-                  </pre>
-                </div>
-              </div>
-              <div className="min-h-0 min-w-0 overflow-y-auto p-3 [scrollbar-gutter:stable]">
-                <div className="flex min-w-0 flex-col items-center">
-                  {device === 'mobile' ? renderMobileNotePreview() : renderPcWebNotePreview()}
-                  {renderThumbnailStrip()}
-                </div>
-              </div>
-            </div>
-          </div>
+          <LiveStudioSplitPane
+            dataTestId="xhs-split-live-stage"
+            locale={locale}
+            stickyRightScroll={false}
+            left={
+              <LiveCodeStreamPane
+                dataTestId="xhs-split-code-pane"
+                jsonlSource={jsonlSource}
+                locale={locale}
+                isStreaming={isStreaming}
+                activeTab={splitSourceTab}
+                onTabChange={setSplitSourceTab}
+                secondarySource={slideSvgs[safeSlideIdx] || ''}
+                jsonlTabLabel={zh ? 'JSONL 实时流' : 'JSONL Stream'}
+                secondaryTabLabel={zh ? `第 ${safeSlideIdx + 1} 张 SVG` : `Slide ${safeSlideIdx + 1} SVG`}
+                jsonlStatusLabel={`${effectiveAst.cards.length} ${zh ? '张卡片' : 'cards'}`}
+                secondaryStatusLabel="900×1200 · SVG"
+                emptyJsonlMessage={zh ? '等待 xiaohongshu-note 结构化流输出…' : 'Waiting for xiaohongshu-note JSONL stream…'}
+              />
+            }
+            right={
+              device === 'mobile' ? renderMobileNotePreview(false) : renderPcWebNotePreview(false)
+            }
+          />
         ) : (
-          <div className="flex w-full min-w-0 flex-col items-center">
-            {device === 'mobile' ? renderMobileNotePreview() : renderPcWebNotePreview()}
-            {renderThumbnailStrip()}
-          </div>
+          device === 'mobile' ? renderMobileNotePreview(true) : renderPcWebNotePreview(true)
         )}
       </LiveCanvasShell>
+
+      <PreviewLightboxModal
+        open={lightboxOpen}
+        title={
+          activeCard
+            ? `${buildXiaohongshuSlideFilename(safeSlideIdx, activeCard.type, 'png')} · ${describeXiaohongshuCardLabel(activeCard, locale)}`
+            : effectiveAst.meta.title || effectiveAst.noteId
+        }
+        currentIndex={safeSlideIdx}
+        totalCount={effectiveAst.cards.length}
+        darkMode={darkMode}
+        restoreFocusRef={carouselLightboxTriggerRef}
+        editLabel={host && canExportCommitted && activeCard ? (zh ? '改这张' : 'Edit slide') : undefined}
+        onEditCurrent={
+          host && canExportCommitted && activeCard
+            ? () => handlePrefillCardEdit(activeCard, safeSlideIdx)
+            : undefined
+        }
+        onClose={() => setLightboxOpen(false)}
+        onSelectIndex={(idx) => selectSlide(idx, effectiveAst.cards.length)}
+        renderCurrent={() =>
+          activeCard ? (
+            <MemoXiaohongshuCardLiveView
+              card={activeCard}
+              themeId={effectiveAst.theme}
+              slideIndex={safeSlideIdx}
+              totalSlides={effectiveAst.cards.length}
+              meta={cardMeta}
+            />
+          ) : null
+        }
+        renderThumbnail={(idx) => {
+          const card = effectiveAst.cards[idx];
+          if (!card) return null;
+          return (
+            <MemoXiaohongshuCardLiveView
+              card={card}
+              themeId={effectiveAst.theme}
+              slideIndex={idx}
+              totalSlides={effectiveAst.cards.length}
+              meta={cardMeta}
+              compact
+            />
+          );
+        }}
+      />
 
       <LocalQrHandoffModal
         open={handoffOpen}
@@ -1277,7 +2039,7 @@ export function XiaohongshuNoteStudio({
         expiresAtUnixSec={handoffExpiresAt}
         status={handoffStatus}
         locale={zh ? 'zh' : 'en'}
-        busy={handoffBusy}
+        busy={exportBusy}
         onClose={() => setHandoffOpen(false)}
         onRevoke={() => {
           setHandoffStatus('revoked');
@@ -1287,7 +2049,7 @@ export function XiaohongshuNoteStudio({
           setHandoffStatus('user_confirmed');
           toast.success(zh ? '已记录用户自述完成交接' : 'Marked handoff self-confirmed');
         }}
-        onDownloadZipFallback={() => void handleCap14ZipFallback()}
+        onDownloadZipFallback={() => void handleHandoffZipDownload()}
       />
     </>
   );

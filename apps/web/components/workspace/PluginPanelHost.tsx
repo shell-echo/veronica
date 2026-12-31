@@ -16,8 +16,10 @@ interface PluginPanelRendererProps {
 /**
  * Dedicated child component invoking `panel.render(...)` inside its own render scope
  * so a surrounding React Error Boundary catches render-time exceptions per panel (P2-09).
+ * Memoized so unrelated streaming text deltas in WorkspaceClient never force plugin
+ * preview panels to re-render when their filtered `liveArtifacts` and `host` are unchanged.
  */
-export function PluginPanelRenderer({
+export const PluginPanelRenderer = React.memo(function PluginPanelRenderer({
   panel,
   sessionId,
   activeSkill,
@@ -26,7 +28,7 @@ export function PluginPanelRenderer({
   host,
 }: PluginPanelRendererProps) {
   return <>{panel.render({ sessionId, activeSkill, locale, liveArtifacts, host })}</>;
-}
+});
 
 export interface PluginPanelErrorBoundaryProps {
   panelId: string;

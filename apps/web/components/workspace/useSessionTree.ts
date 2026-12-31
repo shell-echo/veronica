@@ -4,6 +4,11 @@ import { toast } from '@/lib/toast';
 import { reconcileBranch } from '@/lib/workspace/artifacts';
 import type { BranchTreeEntry } from '@/components/workspace/BranchTreeGraph';
 
+export interface SessionTreeReloadResult {
+  activeLeafId: string | null;
+  consistent?: boolean;
+}
+
 export interface UseSessionTreeOptions {
   selectedSessionId: string;
   visibleSessionRef: React.MutableRefObject<string>;
@@ -12,7 +17,7 @@ export interface UseSessionTreeOptions {
   csrf: string;
   locale: string;
   onClearBeforeSwitch: () => void;
-  onReloadSession: (sid: string) => Promise<unknown>;
+  onReloadSession: (sid: string) => Promise<SessionTreeReloadResult | null | void>;
   onError: (msg: string | null) => void;
   formatSwitchedInfo: (target: string) => string;
 }
@@ -56,6 +61,7 @@ export function useSessionTree({
         },
       }).catch(() => ({ ok: false, status: 0, error: 'offline' }));
       if (visibleSessionRef.current !== selectedSessionId) return false;
+      const reloadResultRef: { current: SessionTreeReloadResult | null | void } = { current: null };
       const switched = await reconcileBranch(
         res,
         () => {
@@ -64,15 +70,25 @@ export function useSessionTree({
           setTreeEntries([]);
         },
         async () => {
-          await onReloadSession(selectedSessionId);
+          reloadResultRef.current = await onReloadSession(selectedSessionId);
         },
       );
       if (visibleSessionRef.current !== selectedSessionId) return false;
-      if (!switched) {
+      const reloadResult = reloadResultRef.current;
+      const reloadVerified =
+        switched &&
+        reloadResult != null &&
+        reloadResult.consistent !== false &&
+        (reloadResult.activeLeafId ?? null) === (entryId ?? null);
+      if (!reloadVerified) {
         toast.error(
-          locale === 'zh-CN'
-            ? `切换分支失败 (${res.status}): ${res.error}`
-            : `Branch switch failed (${res.status}): ${res.error}`,
+          !switched
+            ? locale === 'zh-CN'
+              ? `切换分支失败 (${res.status}): ${res.error}`
+              : `Branch switch failed (${res.status}): ${res.error}`
+            : locale === 'zh-CN'
+              ? '分支已请求切换，但会话状态未能一致刷新，已中止后续操作。'
+              : 'Branch switch could not be verified after reload; follow-up action aborted.',
         );
         return false;
       }

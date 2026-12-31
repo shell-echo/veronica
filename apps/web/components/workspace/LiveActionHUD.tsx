@@ -33,7 +33,7 @@ export function LiveActionHUD({ action, humanControlActive, className }: LiveAct
     >
       <div
         className={cn(
-          'inline-flex max-w-[92%] items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-medium shadow-lg backdrop-blur-md transition-all duration-200 motion-reduce:transition-none',
+          'inline-flex max-w-[92%] items-center gap-2 rounded-full border px-3 py-1.5 text-[11.5px] font-medium shadow-lg backdrop-blur-md transition-[background-color,border-color,color,opacity] duration-200 motion-reduce:transition-none',
           isHumanRequired
             ? 'border-amber-400/60 bg-amber-950/90 text-amber-100'
             : isFailed

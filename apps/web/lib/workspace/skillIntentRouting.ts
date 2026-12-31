@@ -66,58 +66,236 @@ const CJK_CHAR_RE = /[\u3400-\u9fff\uf900-\ufaff]/g;
 const STUB_MODEL_RE = /(?:^|[-_:/])(?:stub|mock|echo|fake|dummy|noop)(?:$|[-_:/])/i;
 const SMART_AUTO_BIND_KEY_PREFIX = 'veronica_ws_skill_autobind:';
 
-function scoreKeyword(kw: string, normalizedInput: string): number {
-  if (!kw || !normalizedInput.includes(kw)) return 0;
-  const cjkCount = (kw.match(CJK_CHAR_RE) ?? []).length;
-  const nonCjkCount = Math.max(0, kw.length - cjkCount);
-  let score = Math.min(14, Math.round(cjkCount * 3 + nonCjkCount * 1.5));
+const NEGATION_IMMEDIATE_PHRASE_RE =
+  /(?:不要|别用|别写|别按|别走|别做|别改|别转|别|不用|无需|不带|避免|去掉|删掉|删除|移除|去除|不是|而非|千万别|一定别|切忌|\b(?:don't|do not|never|avoid|without|remove|delete|no|not)\b)[^,，。！？!?;；\n的]{0,14}$/i;
+const NEGATION_GOVERNING_ACTION_RE =
+  /(?:不要|别|不用|无需|避免|千万别|一定别|切忌|\b(?:don't|do not|never|avoid|without|stop)\b)[^,，。！？!?;；\n]{0,14}(?:改成|改为|转成|转为|换成|换为|改写成|改写为|重写成|重写为|变成|变为|做成|写成|生成|写一篇|写个|做一个|做个|创作|\b(?:convert(?:ed)?\s+to|turn(?:ed)?\s+into|rewrite(?:n)?\s+as|switch\s+to|create|write|draft|generate|make)\b)/i;
+const CONTRAST_RESET_RE = /(?:而是|反而|但是|但|不过|\bbut\b|\binstead\b)/i;
+const DELETION_EDIT_CONTEXT_RE =
+  /(?:删掉|删除|去掉|移除|去除|替换掉|删去|\b(?:delete|remove|strip)\b)/i;
+const LITERAL_FIELD_EDIT_RE =
+  /(?:(?:标题|副标题|主标题|名字|名称|作者|标签|措辞|文案|文字|字样|第一段|第二段|最后一段|这一段|这句话|这个词)\s*(?:改成|改为|换成|换为|写成|写为|替换成|替换为|加上|设为|定为|叫)|(?:改成|改为|替换成|替换为|换成|换为|写成|加上|加入|包含|提到)\s*[“"‘'「『《]?$)/i;
+const FIELD_EDIT_PREFIX_RE =
+  /(?:标题|副标题|主标题|名字|名称|作者|标签|措辞|文案|文字|字样|第一段|第二段|最后一段|这一段|这句话|这个词)\s*(?:改成|改为|换成|换为|写成|写为|替换成|替换为)/i;
+const TARGET_CONVERSION_PREFIX_RE =
+  /(?:改成|改为|转成|转为|换成|换为|改写成|改写为|重写成|重写为|变成|变为|而是|生成|新写|再写|创作|来一篇|写(?:一篇|一个|一份|一套|篇|个)|做(?:一篇|一个|一份|一套|篇|个)|\b(?:convert(?:ed)? to|turn(?:ed)? into|rewrite(?:n)? as|switch to|create|write|draft|generate|make)\b)[^,，。！？!?;；\n]{0,16}$/i;
+const TOPIC_PREPOSITION_SUFFIX_RE =
+  /(?:关于|介绍|讲|聊|分析|拆解|评测|对比|\b(?:about|regarding)\b)\s*$/i;
+const TARGETED_CURRENT_DOC_EDIT_RE =
+  /(?:\bbaseRevision\s*=|\barticleId\s*=|\bnoteId\s*=|\bdocumentId\s*=|仅使用\s*replace|定点改稿|局部修改)/i;
 
-  // Reward standalone ASCII word matches (e.g. short acronyms) without penalizing CJK phrases
-  if (cjkCount === 0 && /^[a-z0-9_-]{2,}$/.test(kw)) {
-    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(?:^|[^a-z0-9_])${escaped}(?:$|[^a-z0-9_])`, 'i').test(normalizedInput)) {
-      score += 3;
-    }
-  }
-  return Math.max(2, score);
+const ASYMMETRIC_QUOTE_PAIRS: Record<string, string> = {
+  '“': '”',
+  '‘': '’',
+  '「': '」',
+  '『': '』',
+  '《': '》',
+};
+
+interface QuotedRange {
+  start: number;
+  end: number;
+  openChar: string;
 }
 
-/**
- * Deterministically score authorized skills against user input using `slashCommand` and
- * `intentKeywords`. Works across both built-in/plugin skills and runtime tenant skills.
- */
-export function evaluateSkillIntentMatches(
+interface RawKeywordSpan {
+  kw: string;
+  start: number;
+  end: number;
+  score: number;
+}
+
+interface EvaluatedKeywordSpan extends RawKeywordSpan {
+  explicitTarget: boolean;
+}
+
+interface DetailedSkillIntentMatch extends SkillIntentMatch {
+  hasExplicitTarget: boolean;
+}
+
+function computeQuotedRanges(text: string): QuotedRange[] {
+  const ranges: QuotedRange[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const ch = text[i];
+    const asymClose = ASYMMETRIC_QUOTE_PAIRS[ch];
+    if (asymClose) {
+      const closeIdx = text.indexOf(asymClose, i + 1);
+      const nlIdx = text.indexOf('\n', i + 1);
+      if (closeIdx > i + 1 && (nlIdx < 0 || closeIdx < nlIdx)) {
+        ranges.push({ start: i + 1, end: closeIdx, openChar: ch });
+        i = closeIdx + 1;
+        continue;
+      }
+    } else if (ch === '"') {
+      const closeIdx = text.indexOf('"', i + 1);
+      const nlIdx = text.indexOf('\n', i + 1);
+      if (closeIdx > i + 1 && (nlIdx < 0 || closeIdx < nlIdx)) {
+        ranges.push({ start: i + 1, end: closeIdx, openChar: ch });
+        i = closeIdx + 1;
+        continue;
+      }
+    } else if (ch === "'") {
+      const prev = i > 0 ? text[i - 1] : '';
+      // Skip contractions / possessives like don't or user's
+      if (!prev || !/[a-z0-9]/i.test(prev)) {
+        let search = i + 1;
+        const nlIdx = text.indexOf('\n', i + 1);
+        const bound = nlIdx >= 0 ? nlIdx : text.length;
+        while (search < bound) {
+          const closeIdx = text.indexOf("'", search);
+          if (closeIdx < 0 || closeIdx >= bound) break;
+          const after = closeIdx + 1 < text.length ? text[closeIdx + 1] : '';
+          if (!after || !/[a-z0-9]/i.test(after)) {
+            if (closeIdx > i + 1) {
+              ranges.push({ start: i + 1, end: closeIdx, openChar: ch });
+              i = closeIdx + 1;
+            }
+            break;
+          }
+          search = closeIdx + 1;
+        }
+        if (i > search) continue;
+      }
+    }
+    i += 1;
+  }
+  return ranges;
+}
+
+function findRawKeywordSpans(kw: string, normalizedInput: string): RawKeywordSpan[] {
+  if (!kw) return [];
+  const spans: RawKeywordSpan[] = [];
+  let searchFrom = 0;
+  const cjkCount = (kw.match(CJK_CHAR_RE) ?? []).length;
+  const isAsciiWord = cjkCount === 0 && /^[a-z0-9_-]{2,}$/.test(kw);
+
+  const nonCjkCount = Math.max(0, kw.length - cjkCount);
+  let score = Math.min(14, Math.round(cjkCount * 3 + nonCjkCount * 1.5));
+  if (isAsciiWord) {
+    score += 3;
+  }
+  score = Math.max(2, score);
+
+  while (searchFrom <= normalizedInput.length - kw.length) {
+    const idx = normalizedInput.indexOf(kw, searchFrom);
+    if (idx < 0) break;
+    searchFrom = idx + 1;
+
+    // Avoid matching ASCII keyword fragments inside larger ASCII identifiers
+    if (isAsciiWord) {
+      const beforeChar = idx > 0 ? normalizedInput[idx - 1] : '';
+      const afterChar = idx + kw.length < normalizedInput.length ? normalizedInput[idx + kw.length] : '';
+      if ((beforeChar && /[a-z0-9_]/i.test(beforeChar)) || (afterChar && /[a-z0-9_]/i.test(afterChar))) {
+        continue;
+      }
+    }
+
+    spans.push({ kw, start: idx, end: idx + kw.length, score });
+  }
+  return spans;
+}
+
+function isClausePrefixNegated(clausePrefix: string): boolean {
+  const contrastParts = clausePrefix.split(CONTRAST_RESET_RE);
+  const activeSegment = (contrastParts[contrastParts.length - 1] ?? '').replace(/[“"‘'「『《\s]+$/, '');
+  if (!activeSegment) return false;
+  if (NEGATION_IMMEDIATE_PHRASE_RE.test(activeSegment)) return true;
+  if (NEGATION_GOVERNING_ACTION_RE.test(activeSegment)) return true;
+  return false;
+}
+
+function evaluateDeduplicatedSkillSpans(
+  skill: WorkspaceSkill,
+  normalizedInput: string,
+  quotedRanges: readonly QuotedRange[],
+): EvaluatedKeywordSpan[] {
+  const seenKw = new Set<string>();
+  const rawSpans: RawKeywordSpan[] = [];
+  for (const rawKw of skill.intentKeywords ?? []) {
+    const kw = (rawKw || '').trim().toLowerCase();
+    if (!kw || seenKw.has(kw)) continue;
+    seenKw.add(kw);
+    rawSpans.push(...findRawKeywordSpans(kw, normalizedInput));
+  }
+
+  // Deduplicate overlapping spans BEFORE evaluating negation, quotes, or target intent so a
+  // shorter substring entry can never bypass suppression applied to its enclosing longer phrase.
+  rawSpans.sort((a, b) => (b.end - b.start) - (a.end - a.start) || b.score - a.score || a.start - b.start);
+  const nonOverlapping: RawKeywordSpan[] = [];
+  for (const span of rawSpans) {
+    if (nonOverlapping.some((a) => span.start < a.end && span.end > a.start)) {
+      continue;
+    }
+    nonOverlapping.push(span);
+  }
+
+  const evaluated: EvaluatedKeywordSpan[] = [];
+  for (const span of nonOverlapping) {
+    // Extract current clause prefix before this occurrence (bounded by punctuation)
+    const rawPrefix = normalizedInput.slice(Math.max(0, span.start - 40), span.start);
+    const clauseParts = rawPrefix.split(/[,，。！？!?;；\n]/);
+    const clausePrefix = clauseParts[clauseParts.length - 1] ?? '';
+
+    const enclosingQuote = quotedRanges.find((q) => span.start >= q.start && span.end <= q.end) ?? null;
+    if (enclosingQuote) {
+      // Quoted book titles, deletions, or literal copy/title edits never represent a skill intent
+      if (
+        enclosingQuote.openChar === '《' ||
+        DELETION_EDIT_CONTEXT_RE.test(clausePrefix) ||
+        LITERAL_FIELD_EDIT_RE.test(clausePrefix)
+      ) {
+        continue;
+      }
+    }
+
+    if (isClausePrefixNegated(clausePrefix)) {
+      continue;
+    }
+
+    const explicitTarget =
+      enclosingQuote === null &&
+      !FIELD_EDIT_PREFIX_RE.test(clausePrefix) &&
+      !TOPIC_PREPOSITION_SUFFIX_RE.test(clausePrefix) &&
+      TARGET_CONVERSION_PREFIX_RE.test(clausePrefix);
+
+    evaluated.push({ ...span, explicitTarget });
+  }
+  return evaluated;
+}
+
+function evaluateSkillIntentMatchesDetailed(
   skills: readonly WorkspaceSkill[],
   rawInput: string,
   limit = 3,
-): SkillIntentMatch[] {
+): DetailedSkillIntentMatch[] {
   const normalized = (rawInput || '').trim().toLowerCase();
   if (normalized.length < 2 || skills.length === 0) return [];
 
-  const matches: SkillIntentMatch[] = [];
+  const quotedRanges = computeQuotedRanges(normalized);
+  const matches: DetailedSkillIntentMatch[] = [];
   for (const skill of skills) {
     let score = 0;
     const matchedKeywords: string[] = [];
+    let hasExplicitTarget = false;
 
     if (skill.slashCommand && normalized.startsWith(skill.slashCommand.toLowerCase())) {
       score += 100;
       matchedKeywords.push(skill.slashCommand);
+      hasExplicitTarget = true;
     }
 
-    const seenKw = new Set<string>();
-    for (const rawKw of skill.intentKeywords ?? []) {
-      const kw = (rawKw || '').trim().toLowerCase();
-      if (!kw || seenKw.has(kw)) continue;
-      seenKw.add(kw);
-      const kwScore = scoreKeyword(kw, normalized);
-      if (kwScore > 0) {
-        score += kwScore;
-        matchedKeywords.push(kw);
+    const acceptedSpans = evaluateDeduplicatedSkillSpans(skill, normalized, quotedRanges);
+    for (const span of acceptedSpans) {
+      score += span.score;
+      matchedKeywords.push(span.kw);
+      if (span.explicitTarget) {
+        hasExplicitTarget = true;
       }
     }
 
-    if (matchedKeywords.length >= 2) {
-      score += (matchedKeywords.length - 1) * 4;
+    if (acceptedSpans.length >= 2) {
+      score += (acceptedSpans.length - 1) * 4;
     }
 
     if (score > 0) {
@@ -126,12 +304,14 @@ export function evaluateSkillIntentMatches(
         score,
         strength: score >= STRONG_MATCH_SCORE_THRESHOLD || matchedKeywords.length >= 2 ? 'strong' : 'moderate',
         matchedKeywords,
+        hasExplicitTarget,
       });
     }
   }
 
   matches.sort(
     (a, b) =>
+      Number(b.hasExplicitTarget) - Number(a.hasExplicitTarget) ||
       b.score - a.score ||
       b.matchedKeywords.length - a.matchedKeywords.length ||
       a.skill.id.localeCompare(b.skill.id),
@@ -140,8 +320,25 @@ export function evaluateSkillIntentMatches(
 }
 
 /**
- * Decide whether submitting `rawInput` should auto-bind a strongly matched skill, display an
- * explicit pre-send nudge, use the already-active skill, or proceed directly as plain chat.
+ * Deterministically score authorized skills against user input using `slashCommand` and
+ * `intentKeywords`. Deduplicates overlapping substring keyword matches before evaluating
+ * negation, quotation, and explicit target context so ordinary edits never trigger false switches.
+ */
+export function evaluateSkillIntentMatches(
+  skills: readonly WorkspaceSkill[],
+  rawInput: string,
+  limit = 3,
+): SkillIntentMatch[] {
+  return evaluateSkillIntentMatchesDetailed(skills, rawInput, limit).map(
+    ({ hasExplicitTarget: _t, ...rest }) => rest,
+  );
+}
+
+/**
+ * Decide whether submitting `rawInput` should auto-bind a strongly matched skill (including
+ * seamlessly switching away from a previously active skill ONLY when the user expresses explicit
+ * conversion/creation intent targeting a different skill), display an explicit pre-send nudge,
+ * use the already-active skill, or proceed directly as plain chat.
  */
 export function resolveSubmitSkillIntent(params: {
   activeSkill: WorkspaceSkill | null;
@@ -152,32 +349,66 @@ export function resolveSubmitSkillIntent(params: {
   nudgeBypassedForPrompt?: string | null;
 }): SubmitSkillIntentResolution {
   const { activeSkill, skills, rawInput, autoBindEnabled, dismissedForPrompt, nudgeBypassedForPrompt } = params;
-  if (activeSkill) {
-    return { action: 'use_active', skill: activeSkill, match: null };
-  }
   const trimmed = (rawInput || '').trim();
   if (!trimmed || trimmed.startsWith('/')) {
-    return { action: 'plain_chat', skill: null, match: null };
-  }
-  if (dismissedForPrompt && dismissedForPrompt === trimmed) {
-    return { action: 'plain_chat', skill: null, match: null };
+    return activeSkill
+      ? { action: 'use_active', skill: activeSkill, match: null }
+      : { action: 'plain_chat', skill: null, match: null };
   }
 
-  const matches = evaluateSkillIntentMatches(skills, trimmed, 2);
-  const top = matches[0] ?? null;
+  if (dismissedForPrompt && dismissedForPrompt === trimmed) {
+    return activeSkill
+      ? { action: 'use_active', skill: activeSkill, match: null }
+      : { action: 'plain_chat', skill: null, match: null };
+  }
+
+  const detailedMatches = evaluateSkillIntentMatchesDetailed(skills, trimmed, Math.max(3, skills.length));
+  const top = detailedMatches[0] ?? null;
+  const second = detailedMatches[1] ?? null;
+  const stripInternal = (m: DetailedSkillIntentMatch | null): SkillIntentMatch | null =>
+    m ? { skill: m.skill, score: m.score, strength: m.strength, matchedKeywords: m.matchedKeywords } : null;
+
+  if (activeSkill) {
+    // Protect targeted edits / revision patches on the active artifact from accidental switches
+    if (TARGETED_CURRENT_DOC_EDIT_RE.test(trimmed)) {
+      return { action: 'use_active', skill: activeSkill, match: null };
+    }
+    if (autoBindEnabled && top && top.strength === 'strong' && top.skill.id !== activeSkill.id) {
+      const activeEntry = detailedMatches.find((m) => m.skill.id === activeSkill.id) ?? null;
+      const topExplicit = top.hasExplicitTarget;
+      const activeExplicit = Boolean(activeEntry?.hasExplicitTarget);
+      const secondExplicit = Boolean(
+        second && second.skill.id !== activeSkill.id && second.hasExplicitTarget,
+      );
+      // Require explicit creation/conversion target intent on the new skill (e.g. `改成...`, `写一篇...`)
+      // and ensure neither the active skill nor another rival skill is also explicitly targeted.
+      if (topExplicit && !activeExplicit && !secondExplicit) {
+        return { action: 'auto_bind', skill: top.skill, match: stripInternal(top) };
+      }
+    }
+    return { action: 'use_active', skill: activeSkill, match: null };
+  }
+
   if (!top || top.strength !== 'strong') {
-    return { action: 'plain_chat', skill: null, match: top };
+    return { action: 'plain_chat', skill: null, match: stripInternal(top) };
   }
 
   if (autoBindEnabled) {
-    return { action: 'auto_bind', skill: top.skill, match: top };
+    const isAmbiguousTie =
+      second !== null &&
+      second.strength === 'strong' &&
+      second.score === top.score &&
+      top.hasExplicitTarget === second.hasExplicitTarget;
+    if (!isAmbiguousTie) {
+      return { action: 'auto_bind', skill: top.skill, match: stripInternal(top) };
+    }
   }
 
   if (nudgeBypassedForPrompt && nudgeBypassedForPrompt === trimmed) {
-    return { action: 'plain_chat', skill: null, match: top };
+    return { action: 'plain_chat', skill: null, match: stripInternal(top) };
   }
 
-  return { action: 'nudge', skill: top.skill, match: top };
+  return { action: 'nudge', skill: top.skill, match: stripInternal(top) };
 }
 
 /**
@@ -333,11 +564,15 @@ export function loadSmartAutoBindPref(
   storageIdentity: string,
   storage: KeyValueStorageLike | null = resolveDefaultStorage(),
 ): boolean {
-  if (!storage || !storageIdentity) return false;
+  // Default to seamless intent-driven skill auto-binding (opt-out via explicit `'0'`),
+  // so users can trigger authorized skills directly from natural language without extra clicks.
+  if (!storage || !storageIdentity) return true;
   try {
-    return storage.getItem(`${SMART_AUTO_BIND_KEY_PREFIX}${storageIdentity}`) === '1';
+    const raw = storage.getItem(`${SMART_AUTO_BIND_KEY_PREFIX}${storageIdentity}`);
+    if (raw === null) return true;
+    return raw !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 

@@ -175,19 +175,31 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         owner_scope='application_internal_prototype',
         summary=(
             'Domain-neutral incremental NDJSON/JSONL fenced stream parser, six-exit prose projection '
-            '(live bubble, history, tool narration, interrupted, settling, copy), structured identity-scoped live artifact store, '
-            'centralized right-pane focus arbitration, and generic copy-on-write keyed-entity reducer separating fence closure from commit.'
+            '(live bubble, history, tool narration, interrupted, settling, copy), bounded line-based internal '
+            '`veronica-followup` fence extraction/stripping, structured identity-scoped live artifact store '
+            'with anti-flicker flush coalescing and normalized live-to-history handoff, centralized right-pane '
+            'focus arbitration, generic copy-on-write keyed-entity reducer with single-pass O(N) lineage scope '
+            'keys separating fence closure from commit, unambiguous skill-turn prompt envelope & clean display '
+            'parser (`skillPromptDisplay.ts`), and bounded post-generation delivery quality gate & auto-repair '
+            'engine (`deliveryAutoRepair.ts`).'
         ),
         code_refs=(
             'apps/web/lib/workspace/structuredStream.ts',
             'apps/web/lib/workspace/structuredDocumentReducer.ts',
+            'apps/web/lib/workspace/followups.ts',
             'apps/web/lib/workspace/liveArtifacts.ts',
             'apps/web/lib/workspace/inspectorArbitration.ts',
+            'apps/web/lib/workspace/skillPromptDisplay.ts',
+            'apps/web/lib/workspace/deliveryAutoRepair.ts',
         ),
         entitlement_refs=('allowed_ui_extensions',),
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/wechat-live-studio.test.ts',
+            'apps/web/tests/creative-platform-primitives.test.ts',
+            'apps/web/tests/skill-prompt-display.test.ts',
+            'apps/web/tests/delivery-auto-repair.test.ts',
+            'apps/web/tests/streaming-and-continuation.test.ts',
         ),
     ),
     PlatformCapabilityEntry(
@@ -199,23 +211,40 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
         summary=(
             'Compiler-output-only scriptless HTML/SVG structural and browser-DOM safety verifier, isolated '
             'zero-capability `<iframe sandbox="" referrerPolicy="no-referrer">` with strict CSP, shared dual-MIME '
-            'clipboard/download helpers, reusable `LiveCanvasShell` studio chrome, domain-neutral '
-            '`PresentationStageChrome`, and zero-dependency offline QR SVG encoder (`qrSvg.ts`) + `LocalQrHandoffModal`.'
+            'clipboard/binary-download helpers, Unicode/CJK SVG typography engine (`svgTextLayout.ts`), live JSONL '
+            'stream projector (`liveJsonlView.ts`), non-relaxable static SVG raster policy (`staticSvgPolicy.ts`), '
+            'pure-TS PKZIP Store archive builder (`storeZip.ts`), browser SVG-to-PNG rasterizer '
+            '(`svgRasterize.browser.ts`), reusable `LiveCanvasShell`, `LiveCodeStreamPane`, `LiveStudioSplitPane`, '
+            '`PreviewDeviceFrames` (`AutoFitDeviceViewport`, `computeAutoFitScale`, `PreviewDotGridStage`, '
+            '`PhoneDeviceFrame`, `DesktopBrowserFrame`, `PreviewLightboxModal`), `useStudioTransientState`, '
+            'domain-neutral `PresentationStageChrome`, and zero-dependency offline QR SVG encoder (`qrSvg.ts`) '
+            '+ `LocalQrHandoffModal`.'
         ),
         code_refs=(
             'apps/web/lib/workspace/compilerOutputGuard.ts',
             'apps/web/components/workspace/CompilerOnlyScriptlessFrame.tsx',
             'apps/web/components/workspace/LiveCanvasShell.tsx',
+            'apps/web/components/workspace/LiveCodeStreamPane.tsx',
+            'apps/web/components/workspace/LiveStudioSplitPane.tsx',
+            'apps/web/components/workspace/PreviewDeviceFrames.tsx',
+            'apps/web/components/workspace/useStudioTransientState.ts',
             'apps/web/components/workspace/PresentationStageChrome.tsx',
             'apps/web/lib/workspace/qrSvg.ts',
             'apps/web/components/workspace/LocalQrHandoffModal.tsx',
             'apps/web/lib/workspace/htmlCompileUtils.ts',
+            'apps/web/lib/workspace/svgTextLayout.ts',
+            'apps/web/lib/workspace/liveJsonlView.ts',
+            'apps/web/lib/workspace/staticSvgPolicy.ts',
+            'apps/web/lib/workspace/storeZip.ts',
+            'apps/web/lib/workspace/asyncExportGuard.ts',
+            'apps/web/lib/workspace/svgRasterize.browser.ts',
         ),
         entitlement_refs=('allowed_ui_extensions',),
         verification_refs=(
             'apps/web/tests/extension-conformance.test.ts',
             'apps/web/tests/wechat-live-studio.test.ts',
             'apps/web/tests/wave2-studio-primitives.test.ts',
+            'apps/web/tests/creative-platform-primitives.test.ts',
         ),
         deferred_notes=(
             'Track 2 strictly validates deterministic compiler-emitted HTML/SVG output and is NOT a general-purpose '

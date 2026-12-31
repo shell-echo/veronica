@@ -67,6 +67,14 @@ export interface TruncatedTurnDescriptor {
   unclosedFence: UnclosedFenceContext | null;
   originalUserPrompt: string;
   accumulatedContent: string;
+  /** True when the truncated turn was an internal auto-repair pass (manual continuation preserves repair isolation). */
+  isRepairPass?: boolean;
+  /** Repair pass attempt number when `isRepairPass` is true. */
+  repairPassAttempt?: number;
+  /** Total auto-repair attempts already consumed in this turn chain (enforces bounded cap across manual continuations). */
+  repairAttemptsUsed?: number;
+  /** Last repair diagnostic fingerprint (preserves repeated_diagnostic loop protection across manual continuations). */
+  lastRepairDiagnosticFingerprint?: string | null;
 }
 
 const OPEN_FENCE_RE = /^ {0,3}(`{3,}|~{3,})([^\n]*)$/;
@@ -659,4 +667,22 @@ export function coalesceContinuedMessages<T extends CoalesceableMessage>(
   }
 
   return out;
+}
+
+/**
+ * Remove the coalesced message representing a truncated leaf currently being continued
+ * (`baseAccumulatedText` + `continuingLeafEntryId`) from prior branch history before
+ * evaluating post-continuation structured artifacts, preventing double-counting a closed
+ * structured block from the truncated turn as a second revision.
+ */
+export function excludeContinuedLeafFromMessages<T extends CoalesceableMessage>(
+  coalescedMessages: readonly T[],
+  continuingLeafEntryId: string | null | undefined,
+): T[] {
+  if (!continuingLeafEntryId) return coalescedMessages.slice();
+  return coalescedMessages.filter(
+    (m) =>
+      m.entry_id !== continuingLeafEntryId &&
+      !(Array.isArray(m.mergedEntryIds) && m.mergedEntryIds.includes(continuingLeafEntryId)),
+  );
 }

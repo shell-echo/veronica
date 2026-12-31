@@ -216,7 +216,6 @@ export function ArtifactDeliveryCard({ file, session, onPreview, compact = false
               isTallImage ? 'h-56 p-0' : 'max-h-64 p-1.5'
             }`}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={thumbUrl}
               alt={file.filename}
@@ -321,7 +320,6 @@ export function ArtifactDeliveryCard({ file, session, onPreview, compact = false
             }}
           >
             <div className="mx-auto flex w-fit min-w-full justify-center">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={thumbUrl}
                 alt={file.filename}

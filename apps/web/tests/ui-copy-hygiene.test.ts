@@ -10,7 +10,7 @@ const webRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '.
 const repoRoot = path.resolve(webRoot, '..', '..');
 
 const INTERNAL_JARGON_RE =
-  /\b(?:BP0[1-9](?:R\d+)?|B0[78]|CT\d{2,3}|Track[- ]?2|CAP-\d{2}|Wave\s*\d+[A-Za-z]?|P[0-2]-\d{2})\b/i;
+  /\b(?:BP0[1-9](?:R\d+)?|B0[78]|CT\d{2,3}|Track[- ]?2|CAP-\d{2}|Wave\s*\d+[A-Za-z]?|P[0-2]-\d{2}|Tier-[12])\b/i;
 const INTERNAL_JARGON_GLOBAL_RE = new RegExp(INTERNAL_JARGON_RE.source, 'gi');
 
 function readWebFile(relPath: string): string {
@@ -189,6 +189,19 @@ describe('UI copy hygiene (human-readable strings, zero internal jargon)', () =>
       [],
       `Found internal jargon in user-facing UI code:\n${violations.join('\n')}`,
     );
+
+    // Ensure creative plugin studios do not leak raw revision/rulepack version strings (e.g. `已提交 v1`, `v2026.12.30`)
+    for (const studioRel of [
+      'plugins/wechat/WeChatArticleStudio.tsx',
+      'plugins/xiaohongshu/XiaohongshuNoteStudio.tsx',
+    ]) {
+      const studioSrc = stripCodeComments(readWebFile(studioRel));
+      assert.doesNotMatch(
+        studioSrc,
+        /已提交\s*v\$\{|`v\$\{effectiveAst\.revision\}`|`v\$\{report\.rulepack\.version\}`/,
+        `${studioRel} must not display raw revision/rulepack version prefixes to end users`,
+      );
+    }
 
     // Ensure preserved wire code and policy symbol names were NOT broken
     const shareSrc = readWebFile('components/share/TaskShareDialog.tsx');

@@ -314,3 +314,34 @@ export function triggerTextFileDownload(filename: string, content: string, mimeT
     URL.revokeObjectURL(url);
   }
 }
+
+export function triggerBinaryFileDownload(
+  filename: string,
+  data: Blob | Uint8Array,
+  mimeType = 'application/octet-stream',
+): void {
+  if (typeof document === 'undefined' || typeof URL === 'undefined') return;
+  const blob =
+    data instanceof Blob
+      ? data
+      : new Blob(
+          [
+            data.buffer.slice(
+              data.byteOffset,
+              data.byteOffset + data.byteLength,
+            ) as ArrayBuffer,
+          ],
+          { type: mimeType },
+        );
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  // Defer revocation slightly so Safari/Chrome finish initiating large binary downloads cleanly
+  if (typeof setTimeout === 'function') {
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } else {
+    URL.revokeObjectURL(url);
+  }
+}

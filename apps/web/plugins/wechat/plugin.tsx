@@ -8,12 +8,13 @@ import type {
 import { parseStructuredStreamText } from '@/lib/workspace/structuredStream';
 import { toLiveArtifactSnapshot } from '@/lib/workspace/liveArtifacts';
 import { WECHAT_ARTICLE_LANGUAGE } from './articleSchema';
+import { evaluateWeChatDelivery } from './reducer';
 import { WECHAT_OUTPUT_HINT, WECHAT_SKILL_ROUTING_HINT } from './skillConfig';
 import { WeChatArticleStudio } from './WeChatArticleStudio';
 
 const WECHAT_STREAM_LANG_SET = new Set<string>([WECHAT_ARTICLE_LANGUAGE]);
 
-export { WECHAT_OUTPUT_HINT, WECHAT_SKILL_ROUTING_HINT };
+export { WECHAT_OUTPUT_HINT, WECHAT_SKILL_ROUTING_HINT, evaluateWeChatDelivery };
 
 const wechatSkill: WorkspaceSkill = {
   id: 'skill.wechat.article',
@@ -24,7 +25,18 @@ const wechatSkill: WorkspaceSkill = {
   },
   category: 'document',
   slashCommand: '/wechat',
-  intentKeywords: ['wechat', '公众号', '推文', '微信文章', 'svg互动', '排版', '图文'],
+  intentKeywords: [
+    'wechat',
+    '公众号',
+    '微信公众号',
+    '公众号推文',
+    '公众号文章',
+    '微信推文',
+    '微信文章',
+    '微信图文',
+    '微信排版',
+    'svg互动',
+  ],
   routingHint: WECHAT_SKILL_ROUTING_HINT,
   starterPrompts: [
     {
@@ -120,6 +132,7 @@ export const wechatArticlePlugin: StudioPlugin = {
     'zh-CN': '面向微信公众号规范的互动推文创作工作台，支持逐块实时侧栏预览、深色模式检查与无损静态导出。',
   },
   structuredStreamLanguages: [WECHAT_ARTICLE_LANGUAGE],
+  evaluateDelivery: evaluateWeChatDelivery,
   summarizeStructuredArtifact(artifact, locale) {
     if (artifact.language !== WECHAT_ARTICLE_LANGUAGE) return null;
     const zh = locale === 'zh-CN';

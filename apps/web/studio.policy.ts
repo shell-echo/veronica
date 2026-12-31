@@ -124,6 +124,8 @@ export const BUILTIN_SANDBOX_TOOL_NAMES: readonly string[] = [
 
 export const BUILTIN_PLANNER_TOOL_NAMES: readonly string[] = ['update_plan', 'spawn_subagent', 'ask_clarification'];
 
+export const BUILTIN_MEMORY_TOOL_NAMES: readonly string[] = ['memory_search', 'memory_save', 'memory_delete'];
+
 export function findGatedToolsInPayload(
   body: Record<string, unknown>,
   gatedTools: readonly string[] = DEFAULT_HITL_APPROVAL_TOOLS,
@@ -139,6 +141,11 @@ export function findGatedToolsInPayload(
   }
   if (body.enable_planner === true) {
     for (const name of BUILTIN_PLANNER_TOOL_NAMES) {
+      if (gatedSet.has(name)) requested.add(name);
+    }
+  }
+  if (body.enable_memory === true) {
+    for (const name of BUILTIN_MEMORY_TOOL_NAMES) {
       if (gatedSet.has(name)) requested.add(name);
     }
   }

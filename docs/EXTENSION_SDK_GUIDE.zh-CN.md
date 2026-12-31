@@ -249,8 +249,10 @@ stateDiagram-v2
 3. **调用 `reduceStructuredDocumentSnapshots(...)` 归约 NDJSON/JSONL**（[structuredDocumentReducer.ts](../apps/web/lib/workspace/structuredDocumentReducer.ts)）：
    - 暴露标准状态：`status` 取值 `'idle' | 'streaming' | 'commit_received' | 'committed' | 'interrupted' | 'conflict' | 'invalid'`。
    - 严格区分**代码块闭合**与**已提交版本（committed revision）**：在 `requireCommitOp`（默认 `true`）模式下，若未收到合法终结 `{"op":"commit"}`、存在非整数 `expectedBlocks`/`expectedEntities`、数量不匹配、提交后篡改、重复提交或致命解析错误，**绝不**推进 `committed.revision`，始终保留上一个合法已提交快照。
-   - 通过 `documentId` 隔离多文档流（`committedByDocumentId`），并保证相同快照重放幂等。
-4. **右侧栏焦点仲裁**（[inspectorArbitration.ts](../apps/web/lib/workspace/inspectorArbitration.ts)）：
+   - 通过 `documentId` 隔离多文档流（`committedByDocumentId`），保证相同快照重放幂等，提供单次遍历 O(N) 的谱系作用域键（`computeStructuredDocumentScopeKey`），并在不削弱提交不变量的前提下暴露只读判定 `canExportCommitted` / `isCommittedDocumentExportable` 与 `onlyCommitCountMismatch` / `isOnlyCommitCountMismatch`。
+4. **有界 `veronica-followup` 内部控制围栏清洗**（[followups.ts](../apps/web/lib/workspace/followups.ts)）：
+   - `extractFollowUpsFromContent` 与 `stripFollowUpFences` 采用 O(n) CommonMark 逐行围栏状态机，确保独立 `veronica-followup` 控制块（无论合法、畸形或流式未闭合）绝不把原始控制 JSON 泄漏到聊天气泡或复制文本中，同时完整保留嵌套在外层代码块中的文档示例。
+5. **右侧栏焦点仲裁**（[inspectorArbitration.ts](../apps/web/lib/workspace/inspectorArbitration.ts)）：
    - 用户主动关闭右侧栏（`manual_close`）后保持尊重，直至用户再次显式打开（`manual_open`）或切换会话。
    - 活跃的结构化实时流优先于后台沙箱自动发现。
 
@@ -270,7 +272,11 @@ stateDiagram-v2
 
 ### 通用画布壳、演示放映舞台与本地二维码交接套件
 
-- **`LiveCanvasShell`**（[LiveCanvasShell.tsx](../apps/web/components/workspace/LiveCanvasShell.tsx)）：可复用的工作室顶栏、设备/模式切换栏、吸底滚动正文区与底栏状态壳。
+- **`LiveCanvasShell`**、**`LiveCodeStreamPane`**、**`LiveStudioSplitPane`** 与 **`useStudioTransientState`**（[LiveCanvasShell.tsx](../apps/web/components/workspace/LiveCanvasShell.tsx)、[LiveCodeStreamPane.tsx](../apps/web/components/workspace/LiveCodeStreamPane.tsx)、[LiveStudioSplitPane.tsx](../apps/web/components/workspace/LiveStudioSplitPane.tsx)、[useStudioTransientState.ts](../apps/web/components/workspace/useStudioTransientState.ts)、[liveJsonlView.ts](../apps/web/lib/workspace/liveJsonlView.ts)）：可复用的工作室顶栏/告警/合规底栏壳、吸底 JSONL 与编译源码双视图面板、基于 `@container` 的响应式分屏工作台，以及按文档作用域重置的反馈状态与独立于谱系作用域键的单调异步导出守卫（`useAsyncExportGuard`）。
+- **Unicode/中文 SVG 排版、静态 SVG 栅格化与纯 TS Store ZIP 打包**（[svgTextLayout.ts](../apps/web/lib/workspace/svgTextLayout.ts)、[staticSvgPolicy.ts](../apps/web/lib/workspace/staticSvgPolicy.ts)、[storeZip.ts](../apps/web/lib/workspace/storeZip.ts)、[svgRasterize.browser.ts](../apps/web/lib/workspace/svgRasterize.browser.ts)）：
+  - `layoutSvgText` / `measureTextUnits` / `computeBadgeLayout`：零 DOM 依赖的 Unicode 字素安全、中文避头尾禁则断行与动态胶囊宽度计算引擎。
+  - `prepareSafeSvgForRasterization` + `STRICT_STATIC_SVG_RASTER_POLICY`：不可放宽的静态 SVG 栅格化安全契约，在浏览器 XML `DOMParser` 复核与顺序离屏 `<canvas>` PNG 栅格化（`rasterizeScriptlessSvgToPngBlob`、`rasterizeScriptlessSvgBatchToPngs`）之前，fail-closed 拦截 XML DTD/PI/CDATA/注释、脚本、外来命名空间、外链引用及超限路径/像素预算。
+  - `buildStoreZipBytes` / `sanitizeZipEntryName` / `crc32`：零依赖 PKZIP Store（方法 0）UTF-8 归档构建器，自动中和路径穿越与 Windows 保留设备名并覆盖整包归档字节上限（与服务端受治理 `CAP-14` ZIP 交付包严格区分）。
 - **`PresentationStageChrome`**（[PresentationStageChrome.tsx](../apps/web/components/workspace/PresentationStageChrome.tsx)）：领域无关的演示放映舞台，适用于 PPT 幻灯片、故事板或分步交互画布：
   - Props（`PresentationStageChromeProps`）：`title`、`currentIndex`、`totalCount`、`currentStep?`、`totalSteps?`、`aspectRatio?`（默认 `16 / 9`）、`items?: readonly PresentationStageItemMeta[]`、`activeNotes?`、`publicProjection?`（对外投影时彻底剥离演讲者备注）、`locale?: 'zh' | 'en'`、`watermarkOverlay?`、`headerActions?`、`onSelectIndex`、`onStepForward?`、`onStepBackward?`、`onExit?`、`children`。
   - 内置快捷键：`F`（全屏）、`L`（激光笔）、`N`（演讲者备注抽屉，`publicProjection=true` 时禁用）、`G`（网格总览）以及方向键 / `Esc` 导航。
@@ -279,7 +285,7 @@ stateDiagram-v2
   - `renderQrSvgString(text, options?: { quietZone?: number; fgColor?: string; bgColor?: string; sizePx?: number })`：100% 本地生成矢量 `<svg>` 路径（**零**外部二维码图片服务调用）。
   - `isPrivateOrLocalHandoffHost(urlString)`：自动识别外部手机无法直连的本地/内网主机（`localhost`、`.local`、`.localhost`、`.internal`、RFC1918 IPv4、RFC6598 CGNAT、回环/ULA/链路本地及 IPv4 映射 IPv6）。
   - `LocalQrHandoffModal`（`LocalQrHandoffModalProps`：`open`、`title`、`handoffUrl`、`expiresAtUnixSec`、`status`、`locale?`、`busy?`、`onClose`、`onRevoke?`、`onConfirm?`、`onDownloadZipFallback?`）：内置 TTL 倒计时、四态进度（`ready | handoff_issued | launch_requested | user_confirmed` 及终态 `revoked | expired`——明确标注 `user_confirmed` 为调用方自报确认而非第三方平台回执）、一键撤销以及内网主机自动告警与受治理 ZIP 降级下载入口（`CAP-14`）。
-- **`htmlCompileUtils.ts`**（[htmlCompileUtils.ts](../apps/web/lib/workspace/htmlCompileUtils.ts)）：提供 `escHtml`、`utf8ByteLength`、`buildSafeDownloadableHtmlDocument`（自动转义 `<title>`）、`copyDualMimeHtmlToClipboard` 与 `triggerTextFileDownload`。复制剪贴板或导出文件前应先执行独立的最终产物校验。
+- **`htmlCompileUtils.ts`**（[htmlCompileUtils.ts](../apps/web/lib/workspace/htmlCompileUtils.ts)）：提供 `escHtml`、`utf8ByteLength`、`buildSafeDownloadableHtmlDocument`（自动转义 `<title>`）、`copyDualMimeHtmlToClipboard`、`triggerTextFileDownload` 与 `triggerBinaryFileDownload`。复制剪贴板或导出文件前应先执行独立的最终产物校验。
 
 ```tsx
 import { PresentationStageChrome } from '@/components/workspace/PresentationStageChrome';

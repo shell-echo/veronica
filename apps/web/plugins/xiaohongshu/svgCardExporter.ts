@@ -15,11 +15,14 @@ import {
   escMultiline,
 } from '../../lib/workspace/htmlCompileUtils.ts';
 import {
+  computeBadgeLayout,
+  layoutSvgText,
+  measureTextUnits,
+} from '../../lib/workspace/svgTextLayout.ts';
+import {
   XIAOHONGSHU_LIMITS,
   XIAOHONGSHU_THEMES,
   formatXiaohongshuPlainText,
-  splitGraphemes,
-  toWellFormedUnicode,
   type XiaohongshuCard,
   type XiaohongshuNoteAst,
   type XiaohongshuNoteMeta,
@@ -32,88 +35,48 @@ const H = XIAOHONGSHU_LIMITS.slideHeightPx;
 const FONT_SANS =
   "-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif";
 
-const LINE_START_FORBIDDEN = new Set(Array.from('，。！？：；、）》】」』”’·…—～.,!?;:)]}%'));
-const NARROW_ASCII = new Set(Array.from("ilI1.,:;'|!()[] /\\-`"));
-const WIDE_ASCII = new Set(Array.from('MW@#%&+='));
+/** Standard Xiaohongshu 3:4 high-resolution raster export dimensions (px). */
+export const XIAOHONGSHU_PNG_EXPORT_SIZE = {
+  width: 1080,
+  height: 1440,
+} as const;
 
-function graphemeUnits(g: string): number {
-  const cp = g.codePointAt(0) ?? 0;
-  if (cp === 0x0a || cp === 0x0d) return 0;
-  if (
-    (cp >= 0x2e80 && cp <= 0x9fff) ||
-    (cp >= 0xac00 && cp <= 0xd7af) ||
-    (cp >= 0xf900 && cp <= 0xfaff) ||
-    (cp >= 0xff00 && cp <= 0xff60) ||
-    (cp >= 0x20000 && cp <= 0x3ffff)
-  ) {
-    return 1.02;
-  }
-  if (g.includes('\u200d') || g.includes('\ufe0f') || (cp >= 0x1f000 && cp <= 0x1faff)) {
-    return 1.2;
-  }
-  if (cp <= 0x7f) {
-    if (NARROW_ASCII.has(g)) return 0.36;
-    if (WIDE_ASCII.has(g)) return 0.82;
-    if (g >= 'A' && g <= 'Z') return 0.68;
-    if (g >= '0' && g <= '9') return 0.6;
-    return 0.56;
-  }
-  return 0.72;
+const CARD_TYPE_FILE_SLUG: Readonly<Record<XiaohongshuCard['type'], string>> = {
+  cover_poster: 'cover',
+  list_card: 'list',
+  comparison_card: 'comparison',
+  quote_card: 'quote',
+  steps_card: 'steps',
+  stat_card: 'stats',
+  checklist_card: 'checklist',
+};
+
+/** Deterministic flat filename for exported slide PNG/SVG files inside local packs and ZIPs. */
+export function buildXiaohongshuSlideFilename(
+  slideIndex: number,
+  cardType: XiaohongshuCard['type'],
+  ext: 'png' | 'svg',
+): string {
+  const num = String(Math.max(1, slideIndex + 1)).padStart(2, '0');
+  const kind = CARD_TYPE_FILE_SLUG[cardType] ?? 'slide';
+  return `${num}-${kind}.${ext}`;
 }
 
 export function measureSvgUnits(text: string): number {
-  let total = 0;
-  for (const g of splitGraphemes(text)) total += graphemeUnits(g);
-  return total;
+  return measureTextUnits(text);
 }
 
-/** Deterministic grapheme-safe line wrapper for 900x1200 editorial cards. */
+/**
+ * Deterministic grapheme-safe, CJK-kinsoku-aware line wrapper for 900x1200 editorial cards,
+ * delegating to Veronica's shared CAP-05 `layoutSvgText` engine.
+ */
 export function wrapCardLines(text: string, maxUnits: number, maxLines: number): string[] {
-  const safe = toWellFormedUnicode(text).replace(/\r\n?/g, '\n').trim();
-  if (!safe) return [];
-  const capUnits = Math.max(3, maxUnits);
-  const capLines = Math.max(1, maxLines);
-  const lines: string[] = [];
-
-  for (const rawPara of safe.split('\n')) {
-    const para = rawPara.trim();
-    if (!para) continue;
-    const gs = splitGraphemes(para);
-    let cur = '';
-    let curU = 0;
-    for (let i = 0; i < gs.length; i += 1) {
-      const g = gs[i];
-      const u = graphemeUnits(g);
-      if (curU + u <= capUnits) {
-        cur += g;
-        curU += u;
-        continue;
-      }
-      if (LINE_START_FORBIDDEN.has(g) && curU + u <= capUnits + 0.85) {
-        cur += g;
-        curU += u;
-        continue;
-      }
-      if (cur) lines.push(cur.trimEnd());
-      cur = g === ' ' ? '' : g;
-      curU = g === ' ' ? 0 : u;
-    }
-    if (cur.trim()) lines.push(cur.trimEnd());
-  }
-
-  if (lines.length <= capLines) return lines;
-  const trimmed = lines.slice(0, capLines);
-  const lastGs = splitGraphemes(trimmed[capLines - 1]);
-  let fitted = '';
-  let used = 0;
-  for (const g of lastGs) {
-    const u = graphemeUnits(g);
-    if (used + u > capUnits - 0.9 && fitted.length > 0) break;
-    fitted += g;
-    used += u;
-  }
-  trimmed[capLines - 1] = `${fitted.trimEnd()}…`;
-  return trimmed;
+  const res = layoutSvgText(text, {
+    maxLineUnits: Math.max(3, maxUnits),
+    maxLines: Math.max(1, maxLines),
+    fontSize: 24,
+  });
+  return Array.from(res.lines);
 }
 
 function svgTextLines(
@@ -141,9 +104,8 @@ function svgTextLines(
     .join('');
 }
 
-function pillWidth(label: string, fontSize: number, padX = 22, minW = 96, maxW = 340): number {
-  const est = Math.ceil(measureSvgUnits(label) * fontSize + padX * 2);
-  return Math.max(minW, Math.min(maxW, est));
+function pillLayout(label: string, fontSize: number, padX = 22, minW = 96, maxW = 340) {
+  return computeBadgeLayout(label, { fontSize, padX, minWidth: minW, maxWidth: maxW });
 }
 
 function renderSlideChrome(
@@ -169,13 +131,12 @@ function renderSlideChrome(
 
   const headerParts: string[] = [];
   if (badgeText) {
-    const label = wrapCardLines(badgeText, 12, 1)[0] || badgeText;
-    const pw = pillWidth(label, 22, 22, 108, 340);
+    const badge = pillLayout(badgeText, 22, 22, 108, 340);
     const pillBg = isCover ? palette.coverBadgeBg : palette.accentSoft;
     const pillInk = isCover ? palette.coverBadgeInk : palette.accentInk;
     headerParts.push(
-      `<rect x="64" y="66" width="${pw}" height="46" rx="23" fill="${pillBg}"/>`,
-      `<text x="${64 + Math.round(pw / 2)}" y="97" font-family="${FONT_SANS}" font-size="22" font-weight="700" fill="${pillInk}" text-anchor="middle">${escHtml(label)}</text>`,
+      `<rect x="64" y="66" width="${badge.width}" height="46" rx="23" fill="${pillBg}"/>`,
+      `<text x="${64 + Math.round(badge.width / 2)}" y="97" font-family="${FONT_SANS}" font-size="22" font-weight="700" fill="${pillInk}" text-anchor="middle">${escHtml(badge.text)}</text>`,
     );
   } else {
     headerParts.push(

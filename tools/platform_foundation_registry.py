@@ -90,8 +90,9 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'session-scoped staleness-guarded `host.workspace` document CAS methods (`listDocuments`, `getDocument`, `saveDocument`), '
             'requester-only action requests (`listActions`, `requestAction`, `cancelAction` without approval/consume privileges), '
             'shared keepAlive/non-keepAlive panel input construction, CSRF-free `sessionSummary` projection, '
-            'fail-closed client RBAC-guarded `layout: "fullscreen-studio"` `/ext/<slug>` pages across the three '
-            'independently built Vite 8 SPAs (`spa/studio`, `spa/control-plane`, `spa/public-surfaces`), reusable '
+            'fail-closed client RBAC-guarded `layout: "fullscreen-studio"` `/ext/<slug>` pages across the four '
+            'independently built Vite 8 SPAs (`spa/studio`, `spa/tenant-console`, `spa/control-plane`, `spa/public-surfaces`), '
+            'built-in zero-CDN developer API reference (`components/shared/ApiReferencePanel.tsx`), reusable '
             'structural layout-stability primitives (`components/ui/stability.tsx`), and the copyable `templates/minimal-app/` starter.'
         ),
         code_refs=(
@@ -99,8 +100,14 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'apps/web/components/workspace/PluginPanelHost.tsx',
             'apps/web/components/workspace/InspectorPanelHost.tsx',
             'apps/web/components/extensions/ExtensionSlugClient.tsx',
+            'apps/web/vite.tenant-console.config.ts',
             'apps/web/spa/studio/App.tsx',
+            'apps/web/spa/tenant-console/index.html',
+            'apps/web/spa/tenant-console/main.tsx',
+            'apps/web/spa/tenant-console/App.tsx',
             'apps/web/spa/control-plane/App.tsx',
+            'apps/web/components/tenant/TenantConsoleClient.tsx',
+            'apps/web/components/shared/ApiReferencePanel.tsx',
             'apps/web/components/ui/stability.tsx',
             'apps/web/templates/minimal-app/src/veronicaClient.ts',
         ),
@@ -138,9 +145,11 @@ PLATFORM_CAPABILITIES: Tuple[PlatformCapabilityEntry, ...] = (
             'src/veronica/session_action_http_router.py',
             'src/veronica/wave2_runtime_mixin.py',
             'apps/web/server/api/tenant/[...path]/route.ts',
+            'apps/web/server/api/dev/openapi/route.ts',
             'apps/web/server/standalone/router.ts',
             'apps/web/server/standalone/server.ts',
             'apps/web/server/standalone/cli.ts',
+            'apps/web/server/standalone/bffApiCatalog.ts',
             'apps/web/server/standalone/runtimeConfig.ts',
             'apps/web/server/standalone/securityHeaders.ts',
         ),

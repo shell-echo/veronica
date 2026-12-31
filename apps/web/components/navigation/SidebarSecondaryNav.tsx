@@ -5,7 +5,13 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import { isCrossSpaHref, useShellConfig } from '@/lib/shellConfig';
+import {
+  canAccessPlatformConsole,
+  canAccessTenantConsole,
+  isCrossSpaHref,
+  useShellConfig,
+  type SpaAppId,
+} from '@/lib/shellConfig';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
@@ -18,14 +24,15 @@ import {
 } from '@/components/ui/sidebar';
 
 export interface SidebarSecondaryNavProps {
-  scope: 'workspace' | 'admin';
+  scope: 'workspace' | 'tenant' | 'admin';
   sessionInfo: SessionInfoResponse;
   className?: string;
 }
 
 /**
  * Shared shadcn/ui sidebar-08 secondary navigation group pinned above SidebarFooter.
- * Hosts authorized custom extension links and the compact runtime/governance status popover.
+ * Hosts authorized custom extension links (respecting tenant/platform role gates)
+ * and the compact runtime/governance status popover.
  */
 export function SidebarSecondaryNav({
   scope,
@@ -33,7 +40,7 @@ export function SidebarSecondaryNav({
   className,
 }: SidebarSecondaryNavProps) {
   const { t, locale } = useI18n();
-  const { navigation } = useShellConfig();
+  const { navigation, platformApiEnabled } = useShellConfig();
 
   const allPerms = new Set([
     ...(sessionInfo.tenantPermissions ?? []),
@@ -41,7 +48,20 @@ export function SidebarSecondaryNav({
   ]);
 
   const customNavItems = navigation.filter((item) => {
-    if (item.id === 'workspace' || item.id === 'capabilities' || item.id === 'admin') return false;
+    if (
+      item.id === 'workspace' ||
+      item.id === 'capabilities' ||
+      item.id === 'tenant' ||
+      item.id === 'admin'
+    ) {
+      return false;
+    }
+    if (item.href === '/tenant' || item.href.startsWith('/tenant/')) {
+      if (!canAccessTenantConsole(sessionInfo)) return false;
+    }
+    if (item.href === '/admin' || item.href.startsWith('/admin/')) {
+      if (!canAccessPlatformConsole(sessionInfo, platformApiEnabled)) return false;
+    }
     if (item.permission && !allPerms.has(item.permission)) return false;
     return true;
   });
@@ -52,7 +72,8 @@ export function SidebarSecondaryNav({
   const productionApproved = maturity.production_approved === true;
   const formalContractPassed = maturity.formal_contract_gate_passed === true;
   const formalStatusRaw = String(maturity.r36_49_formal_status ?? 'not_executed');
-  const currentApp = scope === 'admin' ? 'control-plane' : 'studio';
+  const currentApp: SpaAppId =
+    scope === 'admin' ? 'control-plane' : scope === 'tenant' ? 'tenant-console' : 'studio';
 
   return (
     <div className={cn('px-1 pt-2', className)}>

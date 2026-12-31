@@ -431,6 +431,9 @@ test('Toast error routing replaces native alert() and transient error <Alert> ba
   // 2. Transient error <Alert variant="destructive"> banners removed in favor of Veronica Toast
   const noDestructiveAlertFiles = [
     'components/workspace/SandboxPanel.tsx',
+    'components/tenant/TenantConsoleClient.tsx',
+    'components/tenant/TenantApplicationsPanel.tsx',
+    'components/tenant/TenantSandboxConnectionsPanel.tsx',
     'components/admin/AdminConsoleClient.tsx',
     'components/admin/CapabilityGovernancePanel.tsx',
     'components/admin/PreviewPolicyCard.tsx',

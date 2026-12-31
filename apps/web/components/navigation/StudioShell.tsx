@@ -1,7 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
-import { ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Blocks, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
-import { isCrossSpaHref, useShellConfig, type ShellNavEntry } from '@/lib/shellConfig';
+import { Building2, ShieldAlert, ShieldCheck, PanelsTopLeft, Layers2, Blocks, Moon, Sun, Monitor, Languages, ChevronDown } from 'lucide-react';
+import {
+  canAccessPlatformConsole,
+  canAccessTenantConsole,
+  isCrossSpaHref,
+  useShellConfig,
+  type ShellNavEntry,
+} from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { useTheme } from '@/lib/theme/ThemeProvider';
@@ -34,7 +40,15 @@ export function StudioShell({
   children,
 }: StudioShellProps) {
   const { pathname } = useLocation();
-  const { branding, navigation, workspaceUrl, controlPlaneUrl } = useShellConfig();
+  const {
+    branding,
+    navigation,
+    currentApp,
+    workspaceUrl,
+    tenantConsoleUrl,
+    controlPlaneUrl,
+    platformApiEnabled,
+  } = useShellConfig();
   const { locale, toggleLocale, t } = useI18n();
   const { theme, cycleTheme } = useTheme();
   const [sessionInfo, setSessionInfo] = useState<SessionInfoResponse | null>(null);
@@ -168,7 +182,8 @@ export function StudioShell({
   const navLabel = (item: ShellNavEntry) => {
     if (item.id === 'workspace') return t('shell.nav.workspace');
     if (item.id === 'capabilities') return t('shell.nav.capabilities');
-    if (item.id === 'admin') return t('shell.nav.admin');
+    if (item.id === 'tenant') return t('shell.nav.tenant');
+    if (item.id === 'admin') return t('shell.nav.platform');
     const raw = item.localizedLabel ?? item.label;
     return typeof raw === 'string' ? raw : (raw[locale] ?? raw.en);
   };
@@ -194,7 +209,7 @@ export function StudioShell({
           )}
         >
           <div className="flex min-w-0 items-center gap-2.5 sm:gap-4 lg:gap-5">
-            {isCrossSpaHref(workspaceUrl, pathname.startsWith('/admin') ? 'control-plane' : 'studio') ? (
+            {isCrossSpaHref(workspaceUrl, currentApp) ? (
               <a href={workspaceUrl} className="flex shrink-0 items-center gap-2.5">
                 {branding.logoImageUrl ? (
                   <img
@@ -241,15 +256,41 @@ export function StudioShell({
                 <Separator orientation="vertical" className="hidden h-5 md:block" />
                 <nav className="flex min-w-0 items-center gap-1 overflow-x-auto">
                   {navigation.map((item) => {
-                    const resolvedHref = item.id === 'admin' ? controlPlaneUrl : item.href;
+                    if (
+                      item.id === 'tenant' &&
+                      !canAccessTenantConsole(sessionInfo) &&
+                      currentApp !== 'tenant-console'
+                    ) {
+                      return null;
+                    }
+                    if (
+                      item.id === 'admin' &&
+                      !canAccessPlatformConsole(sessionInfo, platformApiEnabled) &&
+                      currentApp !== 'control-plane'
+                    ) {
+                      return null;
+                    }
+                    const resolvedHref =
+                      item.id === 'admin'
+                        ? controlPlaneUrl
+                        : item.id === 'tenant'
+                          ? tenantConsoleUrl
+                          : item.href;
                     const active =
-                      pathname === item.href ||
-                      Boolean(pathname?.startsWith(`${item.href}/`)) ||
+                      (item.id === 'tenant' && currentApp === 'tenant-console') ||
+                      (item.id === 'admin' && currentApp === 'control-plane') ||
                       (item.id === 'workspace' &&
-                        (pathname === '/capabilities' ||
+                        currentApp === 'studio' &&
+                        (pathname === '/' ||
+                          pathname === '/chat' ||
+                          Boolean(pathname?.startsWith('/chat/')) ||
+                          pathname === '/workspace' ||
+                          pathname === '/capabilities' ||
                           pathname === '/library' ||
                           pathname === '/projects' ||
-                          Boolean(pathname?.startsWith('/projects/'))));
+                          Boolean(pathname?.startsWith('/projects/')))) ||
+                      pathname === item.href ||
+                      Boolean(pathname?.startsWith(`${item.href}/`));
                     const allPerms = new Set([
                       ...(sessionInfo.tenantPermissions ?? []),
                       ...(sessionInfo.platformPermissions ?? []),
@@ -262,14 +303,15 @@ export function StudioShell({
                         ? PanelsTopLeft
                         : item.id === 'capabilities'
                           ? Blocks
-                          : Layers2;
+                          : item.id === 'tenant'
+                            ? Building2
+                            : Layers2;
                     const linkClass = cn(
                       'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-xs font-medium transition-colors sm:px-3',
                       active
                         ? 'bg-secondary text-foreground shadow-2xs'
                         : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
                     );
-                    const currentApp = pathname.startsWith('/admin') ? 'control-plane' : 'studio';
                     if (item.external || isCrossSpaHref(resolvedHref, currentApp)) {
                       return (
                         <a key={item.id} href={resolvedHref} className={linkClass}>

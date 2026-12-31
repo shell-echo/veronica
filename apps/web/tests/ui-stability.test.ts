@@ -35,10 +35,11 @@ test('globals.css defines stable scroll-gutter utilities and wires pre-paint spl
   );
 });
 
-test('Hub, Library, Projects, Admin, and PublicShare scroll hosts enforce app-scroll-viewport and unified page rails', () => {
+test('Hub, Library, Projects, Tenant, Admin, and PublicShare scroll hosts enforce app-scroll-viewport and unified page rails', () => {
   const capabilitySrc = readWebFile('components/capabilities/CapabilityHubClient.tsx');
   const librarySrc = readWebFile('components/library/ArtifactsLibraryClient.tsx');
   const projectsSrc = readWebFile('components/projects/ProjectsHubClient.tsx');
+  const tenantSrc = readWebFile('components/tenant/TenantConsoleClient.tsx');
   const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
   const shareSrc = readWebFile('components/share/PublicShareViewer.tsx');
 
@@ -61,6 +62,11 @@ test('Hub, Library, Projects, Admin, and PublicShare scroll hosts enforce app-sc
     'ProjectsHubClient scroll host must use app-scroll-viewport and overflow-x-hidden',
   );
   assert.match(
+    tenantSrc,
+    /app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/,
+    'TenantConsoleClient scroll host must use app-scroll-viewport and overflow-x-hidden',
+  );
+  assert.match(
     adminSrc,
     /app-scroll-viewport[^"]*overflow-y-auto overflow-x-hidden/,
     'AdminConsoleClient scroll host must use app-scroll-viewport and overflow-x-hidden',
@@ -77,6 +83,7 @@ test('Hub, Library, Projects, Admin, and PublicShare scroll hosts enforce app-sc
     ['CapabilityHubClient', capabilitySrc],
     ['ArtifactsLibraryClient', librarySrc],
     ['ProjectsHubClient', projectsSrc],
+    ['TenantConsoleClient', tenantSrc],
     ['AdminConsoleClient', adminSrc],
   ] as const) {
     assert.ok(
@@ -135,9 +142,11 @@ test('CapabilityHubClient contains all card types with min-w-0 + overflow-hidden
 
 test('Cold-load locale sync, shell skeleton, and fixed-layout table support prevent first-frame and edit reflows', () => {
   const studioHtml = readWebFile('spa/studio/index.html');
+  const tenantHtml = readWebFile('spa/tenant-console/index.html');
   const i18nSrc = readWebFile('lib/i18n/I18nProvider.tsx');
   const themeSrc = readWebFile('lib/theme/ThemeProvider.tsx');
   const shellSrc = readWebFile('components/navigation/StudioShell.tsx');
+  const tenantSrc = readWebFile('components/tenant/TenantConsoleClient.tsx');
   const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
   const workspaceSrc = readWebFile('components/workspace/WorkspaceClient.tsx');
   const tableSrc = readWebFile('components/ui/table.tsx');
@@ -145,6 +154,7 @@ test('Cold-load locale sync, shell skeleton, and fixed-layout table support prev
   // Pre-paint inline script populates theme, locale, and splitter CSS variables before mount
   assert.ok(studioHtml.includes('--ws-left-w'), 'spa/studio/index.html init script must populate --ws-left-w');
   assert.ok(studioHtml.includes('--ws-right-w'), 'spa/studio/index.html init script must populate --ws-right-w');
+  assert.ok(tenantHtml.includes('--ws-left-w'), 'spa/tenant-console/index.html init script must populate --ws-left-w');
 
   // Pure SPA resolves initial locale & theme synchronously on initial render (zero EN->ZH or dark-icon flash)
   assert.match(i18nSrc, /resolveInitialClientLocale/);
@@ -164,10 +174,12 @@ test('Cold-load locale sync, shell skeleton, and fixed-layout table support prev
   assert.match(shellSrc, /data-testid="studio-shell-skeleton"/);
   assert.match(shellSrc, /var\(--ws-left-w,264px\)/);
 
-  // AdminConsole uses --ws-left-w fallback on sidebar and opt-in fixedLayout tables
+  // TenantConsole and AdminConsole use --ws-left-w fallback on sidebar and opt-in fixedLayout tables
+  assert.match(tenantSrc, /var\(--resized-width,var\(--ws-left-w,264px\)\)/);
   assert.match(adminSrc, /var\(--resized-width,var\(--ws-left-w,264px\)\)/);
   assert.match(tableSrc, /fixedLayout\?: boolean/);
   assert.match(tableSrc, /fixedLayout && 'table-fixed'/);
+  assert.match(tenantSrc, /<Table fixedLayout/);
   assert.match(adminSrc, /<Table fixedLayout/);
 });
 
@@ -176,10 +188,15 @@ test('Dynamic counters/timers enforce tabular-nums and owned views eliminate bro
   const traceSrc = readWebFile('components/workspace/ToolExecutionTrace.tsx');
   const librarySrc = readWebFile('components/library/ArtifactsLibraryClient.tsx');
   const projectsSrc = readWebFile('components/projects/ProjectsHubClient.tsx');
+  const tenantSrc = readWebFile('components/tenant/TenantConsoleClient.tsx');
+  const tenantAppsSrc = readWebFile('components/tenant/TenantApplicationsPanel.tsx');
+  const tenantSbxSrc = readWebFile('components/tenant/TenantSandboxConnectionsPanel.tsx');
   const adminSrc = readWebFile('components/admin/AdminConsoleClient.tsx');
   const shareSrc = readWebFile('components/share/PublicShareViewer.tsx');
   const capabilitySrc = readWebFile('components/capabilities/CapabilityHubClient.tsx');
   const shellSrc = readWebFile('components/navigation/StudioShell.tsx');
+  const brandHeaderSrc = readWebFile('components/navigation/SidebarBrandHeader.tsx');
+  const secondaryNavSrc = readWebFile('components/navigation/SidebarSecondaryNav.tsx');
 
   // tabular-nums on timers & dynamic numeric readouts
   assert.match(handoffSrc, /tabular-nums[\s\S]{0,160}formatCountdown\(/);
@@ -188,7 +205,8 @@ test('Dynamic counters/timers enforce tabular-nums and owned views eliminate bro
   assert.match(librarySrc, /className="font-mono text-\[11px\] tabular-nums"/);
   assert.match(librarySrc, /tabular-nums[\s\S]{0,120}counts\[cat\]/);
   assert.match(projectsSrc, /text-\[11px\] text-muted-foreground tabular-nums/);
-  assert.match(adminSrc, /justify-between font-mono text-\[11px\] tabular-nums/);
+  assert.match(tenantSrc, /justify-between font-mono text-\[11px\] tabular-nums/);
+  assert.match(adminSrc, /font-mono text-xs tabular-nums/);
   assert.match(shareSrc, /tabular-nums[\s\S]{0,120}formatExpiry\(/);
 
   // Zero broad transition-all in owned component files
@@ -196,11 +214,16 @@ test('Dynamic counters/timers enforce tabular-nums and owned views eliminate bro
     ['CapabilityHubClient.tsx', capabilitySrc],
     ['ArtifactsLibraryClient.tsx', librarySrc],
     ['ProjectsHubClient.tsx', projectsSrc],
+    ['TenantConsoleClient.tsx', tenantSrc],
+    ['TenantApplicationsPanel.tsx', tenantAppsSrc],
+    ['TenantSandboxConnectionsPanel.tsx', tenantSbxSrc],
     ['AdminConsoleClient.tsx', adminSrc],
     ['PublicShareViewer.tsx', shareSrc],
     ['PublicHandoffClient.tsx', handoffSrc],
     ['ToolExecutionTrace.tsx', traceSrc],
     ['StudioShell.tsx', shellSrc],
+    ['SidebarBrandHeader.tsx', brandHeaderSrc],
+    ['SidebarSecondaryNav.tsx', secondaryNavSrc],
   ];
   for (const [name, src] of ownedComponents) {
     assert.equal(

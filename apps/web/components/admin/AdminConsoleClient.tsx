@@ -1,21 +1,19 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import {
-  Building2,
-  Shield,
-  Flame,
-  FileSearch,
-  Key,
-  Boxes,
-  Download,
-  RefreshCw,
-  Cpu,
   Activity,
+  ArrowRight,
+  BookOpen,
+  Building2,
+  Cpu,
+  FileSearch,
+  Flame,
+  RefreshCw,
+  Shield,
   Sliders,
-  AppWindow,
-  Eye,
-  Sparkles,
   X,
 } from 'lucide-react';
+import { useShellConfig } from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -26,9 +24,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { NativeSelect } from '@/components/ui/select';
-import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
-import { GovernedModuleIcon } from '@/components/ui/semanticIcons';
 import {
   SidebarContent,
   SidebarFooter,
@@ -44,22 +40,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { SidebarBrandHeader } from '@/components/navigation/SidebarBrandHeader';
 import { SidebarSecondaryNav } from '@/components/navigation/SidebarSecondaryNav';
 import { UserAccountMenu } from '@/components/navigation/UserAccountMenu';
-import {
-  resolveSyncedLeftRailWidth,
-} from '@/lib/workspace/layoutStorage';
+import { resolveSyncedLeftRailWidth } from '@/lib/workspace/layoutStorage';
 import { inferModelIconPreset } from '@/lib/workspace/modelIcons';
+import { ApiReferencePanel } from '@/components/shared/ApiReferencePanel';
 import { ModelOfferingsPanel } from '@/components/admin/ModelOfferingsPanel';
 import { ModelIconPicker } from '@/components/admin/ModelIconPicker';
 import { ModelIcon } from '@/components/workspace/ModelIcon';
-import {
-  PlatformEntitlementsPanel,
-  TenantApplicationsPanel,
-  TenantSandboxConnectionsPanel,
-} from '@/components/admin/CapabilityGovernancePanel';
-import { PreviewPolicyCard } from '@/components/admin/PreviewPolicyCard';
-import { StorageConnectionsPanel } from '@/components/admin/StorageConnectionsPanel';
-import { ExternalMcpServersPanel } from '@/components/admin/ExternalMcpServersPanel';
-import { TenantCapabilitiesPanel } from '@/components/admin/TenantCapabilitiesPanel';
+import { PlatformEntitlementsPanel } from '@/components/admin/CapabilityGovernancePanel';
 
 interface TenantRecord {
   tenant_id: string;
@@ -90,24 +77,6 @@ interface AuditEvent {
   event_digest: string;
   created_at: string;
   payload: Record<string, unknown>;
-}
-
-interface GrantRecord {
-  grant_id: string;
-  principal_id: string;
-  allowed_models: string[];
-  budget_token_limit: number;
-  used_tokens?: number;
-  remaining_tokens?: number;
-  revoked?: boolean;
-  budget_frozen?: boolean;
-}
-
-interface ModuleRecord {
-  module_dir: string;
-  module_id: string;
-  state: string;
-  version?: string;
 }
 
 interface ModelProviderRecord {
@@ -156,13 +125,7 @@ export type AdminTab =
   | 'platform-rbac'
   | 'platform-budget'
   | 'platform-audit'
-  | 'tenant-grants'
-  | 'tenant-modules'
-  | 'tenant-capabilities'
-  | 'tenant-sandboxes'
-  | 'tenant-preview'
-  | 'tenant-applications'
-  | 'tenant-audit';
+  | 'platform-api-docs';
 
 const VALID_ADMIN_TABS = new Set<AdminTab>([
   'platform-tenants',
@@ -171,14 +134,27 @@ const VALID_ADMIN_TABS = new Set<AdminTab>([
   'platform-rbac',
   'platform-budget',
   'platform-audit',
-  'tenant-grants',
-  'tenant-modules',
-  'tenant-capabilities',
-  'tenant-sandboxes',
-  'tenant-preview',
-  'tenant-applications',
-  'tenant-audit',
+  'platform-api-docs',
 ]);
+
+const ADMIN_TAB_PATHS: Readonly<Record<AdminTab, string>> = {
+  'platform-tenants': '/tenants',
+  'platform-capabilities': '/capabilities',
+  'platform-providers': '/providers',
+  'platform-rbac': '/rbac',
+  'platform-budget': '/budget',
+  'platform-audit': '/audit',
+  'platform-api-docs': '/api-docs',
+};
+
+function resolveInitialAdminTab(initialTab: AdminTab | undefined, search: string): AdminTab {
+  if (initialTab && VALID_ADMIN_TABS.has(initialTab)) return initialTab;
+  const fromQuery = new URLSearchParams(search).get('tab')?.trim();
+  if (fromQuery && VALID_ADMIN_TABS.has(fromQuery as AdminTab)) {
+    return fromQuery as AdminTab;
+  }
+  return 'platform-tenants';
+}
 
 export function AdminConsoleClient({
   sessionInfo,
@@ -192,6 +168,9 @@ export function AdminConsoleClient({
   initialTab?: AdminTab;
 }) {
   const { locale, t } = useI18n();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { platformApiEnabled, tenantConsoleUrl, workspaceUrl } = useShellConfig();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -225,21 +204,33 @@ export function AdminConsoleClient({
       window.removeEventListener('storage', onStorage);
     };
   }, [layoutStorageKey]);
+
   const csrf = sessionInfo.csrfToken ?? '';
   const pPerms = useMemo(() => new Set(sessionInfo.platformPermissions ?? []), [sessionInfo.platformPermissions]);
-  const tPerms = useMemo(() => new Set(sessionInfo.tenantPermissions ?? []), [sessionInfo.tenantPermissions]);
   const hasAnyPlatform = pPerms.size > 0;
+  const canUsePlatform = hasAnyPlatform && platformApiEnabled;
 
-  const [tab, setTab] = useState<AdminTab>(() => {
-    if (initialTab && VALID_ADMIN_TABS.has(initialTab)) return initialTab;
-    if (typeof window !== 'undefined') {
-      const fromQuery = new URLSearchParams(window.location.search).get('tab');
-      if (fromQuery && VALID_ADMIN_TABS.has(fromQuery as AdminTab)) {
-        return fromQuery as AdminTab;
+  const [tab, setTab] = useState<AdminTab>(() => resolveInitialAdminTab(initialTab, location.search));
+
+  useEffect(() => {
+    setTab(resolveInitialAdminTab(initialTab, location.search));
+  }, [initialTab, location.search]);
+
+  const selectTab = useCallback(
+    (nextTab: AdminTab) => {
+      setTab(nextTab);
+      setMobileDrawerOpen(false);
+      const targetPath = ADMIN_TAB_PATHS[nextTab];
+      if (location.pathname !== targetPath || location.search.includes('tab=')) {
+        const params = new URLSearchParams(location.search);
+        params.delete('tab');
+        const qs = params.toString();
+        void navigate(`${targetPath}${qs ? `?${qs}` : ''}`);
       }
-    }
-    return hasAnyPlatform ? 'platform-tenants' : 'tenant-grants';
-  });
+    },
+    [location.pathname, location.search, navigate],
+  );
+
   const setError = useCallback((msg: string | null) => {
     if (msg) toast.error(msg);
   }, []);
@@ -293,26 +284,11 @@ export function AdminConsoleClient({
     Record<string, { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null }>
   >({});
 
-  // Tenant Grants & Modules
-  const [grants, setGrants] = useState<GrantRecord[]>([]);
-  const [modules, setModules] = useState<ModuleRecord[]>([]);
-  const [grantFormId, setGrantFormId] = useState('grant-studio-1');
-  const [grantFormModels, setGrantFormModels] = useState('gpt-4o-mini,deepseek-chat');
-  const [grantFormBudget, setGrantFormBudget] = useState(200000);
-  const [grantFormMaxPerCall, setGrantFormMaxPerCall] = useState(16384);
-  const [grantFormPrincipal, setGrantFormPrincipal] = useState('');
-  const [snapshotPreview, setSnapshotPreview] = useState<string>('');
-
-  const clearFlash = () => {
-    setError(null);
-    setNotice(null);
-  };
-
   const loadTenants = useCallback(async () => {
     const res = await apiJson<{ items?: TenantRecord[] }>('/api/platform/tenants');
     if (res.ok) setTenants(res.data.items ?? []);
     else setError(`Load tenants failed (${res.status}): ${res.error}`);
-  }, []);
+  }, [setError]);
 
   const loadRbacPolicy = useCallback(async () => {
     const url =
@@ -326,7 +302,7 @@ export function AdminConsoleClient({
     } else {
       setError(`Load RBAC policy failed (${res.status}): ${res.error}`);
     }
-  }, [rbacScope, rbacTenantId]);
+  }, [rbacScope, rbacTenantId, setError]);
 
   const loadBudgetReservations = useCallback(async () => {
     const res = await apiJson<{ items?: ReservationItem[] }>(
@@ -334,7 +310,7 @@ export function AdminConsoleClient({
     );
     if (res.ok) setReservations(res.data.items ?? []);
     else setError(`Load reservations failed (${res.status}): ${res.error}`);
-  }, [budgetTenantId]);
+  }, [budgetTenantId, setError]);
 
   const loadPlatformAuditAndHealth = useCallback(async () => {
     const [aRes, hRes] = await Promise.all([
@@ -350,31 +326,22 @@ export function AdminConsoleClient({
     if (res.ok) {
       setProviders(res.data.items ?? []);
       setProviderRefreshToken((n) => n + 1);
-    } else setError(`Load model providers failed (${res.status}): ${res.error}`);
-  }, []);
-
-  const loadTenantGrants = useCallback(async () => {
-    const res = await apiJson<{ grants?: GrantRecord[] }>('/api/tenant/agent/grants');
-    if (res.ok) setGrants(res.data.grants ?? []);
-    else setError(`Load grants failed (${res.status}): ${res.error}`);
-  }, []);
-
-  const loadTenantModules = useCallback(async () => {
-    const res = await apiJson<{ modules?: ModuleRecord[] }>('/api/tenant/modules');
-    if (res.ok) setModules(res.data.modules ?? []);
-    else setError(`Load modules failed (${res.status}): ${res.error}`);
-  }, []);
+    } else {
+      setError(`Load model providers failed (${res.status}): ${res.error}`);
+    }
+  }, [setError]);
 
   useEffect(() => {
-    clearFlash();
+    // Graceful handoff guard: never fire `/api/platform/*` calls when caller lacks platform
+    // permissions or when `BFF_ENABLE_PLATFORM_API=0`.
+    if (!canUsePlatform) return;
     if (tab === 'platform-tenants' && pPerms.has('platform:tenant:read')) void loadTenants();
     if (tab === 'platform-providers' && pPerms.has('platform:provider:read')) void loadProviders();
     if (tab === 'platform-rbac' && pPerms.has('platform:rbac:read')) void loadRbacPolicy();
     if (tab === 'platform-budget' && pPerms.has('platform:budget:read')) void loadBudgetReservations();
     if (tab === 'platform-audit' && pPerms.has('platform:audit:read')) void loadPlatformAuditAndHealth();
-    if (tab === 'tenant-grants') void loadTenantGrants();
-    if (tab === 'tenant-modules') void loadTenantModules();
   }, [
+    canUsePlatform,
     tab,
     pPerms,
     loadTenants,
@@ -382,13 +349,10 @@ export function AdminConsoleClient({
     loadRbacPolicy,
     loadBudgetReservations,
     loadPlatformAuditAndHealth,
-    loadTenantGrants,
-    loadTenantModules,
   ]);
 
   const createProvider = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearFlash();
     const models = provModels
       .split(',')
       .map((s) => s.trim())
@@ -430,7 +394,6 @@ export function AdminConsoleClient({
 
   const saveEditProvider = async (p: ModelProviderRecord) => {
     if (savingProviderId) return;
-    clearFlash();
     const models = editProvModels
       .split(',')
       .map((s) => s.trim())
@@ -466,7 +429,6 @@ export function AdminConsoleClient({
   };
 
   const toggleProviderEnabled = async (p: ModelProviderRecord) => {
-    clearFlash();
     const res = await apiJson(`/api/platform/providers/${encodeURIComponent(p.provider_id)}`, {
       method: 'PATCH',
       csrfToken: csrf,
@@ -485,7 +447,6 @@ export function AdminConsoleClient({
   };
 
   const deleteProvider = async (p: ModelProviderRecord) => {
-    clearFlash();
     const res = await apiJson(`/api/platform/providers/${encodeURIComponent(p.provider_id)}`, {
       method: 'DELETE',
       csrfToken: csrf,
@@ -500,7 +461,6 @@ export function AdminConsoleClient({
   };
 
   const resetProviderCircuit = async (providerId: string) => {
-    clearFlash();
     const res = await apiJson(`/api/platform/providers/${encodeURIComponent(providerId)}/circuit/reset`, {
       method: 'POST',
       csrfToken: csrf,
@@ -515,7 +475,6 @@ export function AdminConsoleClient({
   };
 
   const probeProvider = async (providerId: string) => {
-    clearFlash();
     const res = await apiJson<{
       probe?: { reachable: boolean; status_code: number | null; latency_ms: number; error: string | null };
     }>(`/api/platform/providers/${encodeURIComponent(providerId)}/health`, {
@@ -534,7 +493,6 @@ export function AdminConsoleClient({
 
   const createTenant = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearFlash();
     const res = await apiJson('/api/platform/tenants', {
       method: 'POST',
       csrfToken: csrf,
@@ -555,7 +513,6 @@ export function AdminConsoleClient({
   };
 
   const transitionTenant = async (tenant: TenantRecord, action: 'suspend' | 'resume' | 'archive') => {
-    clearFlash();
     const res = await apiJson(`/api/platform/tenants/${encodeURIComponent(tenant.tenant_id)}/${action}`, {
       method: 'POST',
       csrfToken: csrf,
@@ -572,7 +529,6 @@ export function AdminConsoleClient({
 
   const saveRbacPolicy = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearFlash();
     let bindings: Record<string, string[]>;
     try {
       bindings = JSON.parse(rbacJson) as Record<string, string[]>;
@@ -604,7 +560,6 @@ export function AdminConsoleClient({
 
   const toggleGrantFreeze = async (e: React.FormEvent) => {
     e.preventDefault();
-    clearFlash();
     const res = await apiJson(
       `/api/platform/tenants/${encodeURIComponent(budgetTenantId)}/budget/grants/${encodeURIComponent(freezeGrantId.trim())}/freeze`,
       {
@@ -621,93 +576,17 @@ export function AdminConsoleClient({
     await loadBudgetReservations();
   };
 
-  const issueGrant = async (e: React.FormEvent) => {
-    e.preventDefault();
-    clearFlash();
-    const models = grantFormModels
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    const budgetVal = Math.max(1, Math.floor(Number(grantFormBudget) || 0));
-    const perCallVal = Math.max(1, Math.min(budgetVal, Math.floor(Number(grantFormMaxPerCall) || 0)));
-    const res = await apiJson('/api/tenant/agent/grants', {
-      method: 'POST',
-      csrfToken: csrf,
-      body: {
-        grant_id: grantFormId.trim(),
-        allowed_models: models,
-        budget_token_limit: budgetVal,
-        max_tokens_per_call: perCallVal,
-        ...(grantFormPrincipal.trim() ? { principal_id: grantFormPrincipal.trim() } : {}),
-      },
-    });
-    if (!res.ok) {
-      setError(`Issue grant failed (${res.status}): ${res.error}`);
-      return;
-    }
-    setNotice(`Issued grant ${grantFormId}.`);
-    await loadTenantGrants();
-  };
-
-  const revokeGrant = async (grantId: string) => {
-    clearFlash();
-    const res = await apiJson(`/api/tenant/agent/grants/${encodeURIComponent(grantId)}/revoke`, {
-      method: 'POST',
-      csrfToken: csrf,
-      body: {},
-    });
-    if (!res.ok) {
-      setError(`Revoke grant failed (${res.status}): ${res.error}`);
-      return;
-    }
-    setNotice(`Revoked grant ${grantId}.`);
-    await loadTenantGrants();
-  };
-
-  const runModuleAction = async (moduleId: string, action: 'admit' | 'deprecate' | 'revoke') => {
-    clearFlash();
-    const res = await apiJson(`/api/tenant/modules/${encodeURIComponent(moduleId)}/${action}`, {
-      method: 'POST',
-      csrfToken: csrf,
-      body: {},
-    });
-    if (!res.ok) {
-      setError(`Module ${action} failed (${res.status}): ${res.error}`);
-      return;
-    }
-    setNotice(`Module ${moduleId}: ${action} completed.`);
-    await loadTenantModules();
-  };
-
-  const exportSnapshot = async (kind: 'agent' | 'modules') => {
-    clearFlash();
-    const url = kind === 'agent' ? '/api/tenant/agent/audit' : '/api/tenant/modules/audit';
-    const res = await apiJson(url);
-    if (!res.ok) {
-      setError(`Audit export failed (${res.status}): ${res.error}`);
-      return;
-    }
-    const text = JSON.stringify(res.data, null, 2);
-    setSnapshotPreview(text);
-    const blob = new Blob([text], { type: 'application/json' });
-    const dl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = dl;
-    a.download = `veronica-${sessionInfo.session?.tenantId}-${kind}-audit.json`;
-    a.click();
-    URL.revokeObjectURL(dl);
-    setNotice(`Downloaded tamper-evident ${kind} audit snapshot.`);
-  };
-
-  const navBtn = (id: AdminTab, label: string, Icon: React.ComponentType<{ className?: string }>, allowed = true) => (
+  const navBtn = (
+    id: AdminTab,
+    label: string,
+    Icon: React.ComponentType<{ className?: string }>,
+    allowed = true,
+  ) => (
     <SidebarMenuItem key={id}>
       <SidebarMenuButton
         isActive={tab === id}
         disabled={!allowed}
-        onClick={() => {
-          setTab(id);
-          setMobileDrawerOpen(false);
-        }}
+        onClick={() => selectTab(id)}
         className={cn(
           'h-8 cursor-pointer gap-2.5 text-[13px]',
           !allowed && 'cursor-not-allowed opacity-45',
@@ -723,7 +602,7 @@ export function AdminConsoleClient({
     'platform-tenants': {
       title: t('admin.tenants.title'),
       desc: t('admin.tenants.desc'),
-      onRefresh: () => void loadTenants(),
+      onRefresh: canUsePlatform ? () => void loadTenants() : undefined,
     },
     'platform-capabilities': {
       title: t('admin.capabilities.title'),
@@ -732,55 +611,26 @@ export function AdminConsoleClient({
     'platform-providers': {
       title: t('admin.providers.title'),
       desc: t('admin.providers.desc'),
-      onRefresh: () => void loadProviders(),
+      onRefresh: canUsePlatform ? () => void loadProviders() : undefined,
     },
     'platform-rbac': {
       title: t('admin.rbac.title'),
       desc: t('admin.rbac.desc'),
-      onRefresh: () => void loadRbacPolicy(),
+      onRefresh: canUsePlatform ? () => void loadRbacPolicy() : undefined,
     },
     'platform-budget': {
       title: t('admin.budget.title'),
       desc: t('admin.budget.desc'),
-      onRefresh: () => void loadBudgetReservations(),
+      onRefresh: canUsePlatform ? () => void loadBudgetReservations() : undefined,
     },
     'platform-audit': {
       title: t('admin.audit.title'),
       desc: t('admin.audit.desc'),
-      onRefresh: () => void loadPlatformAuditAndHealth(),
+      onRefresh: canUsePlatform ? () => void loadPlatformAuditAndHealth() : undefined,
     },
-    'tenant-grants': {
-      title: t('admin.grants.title', { tenant: sessionInfo.session?.tenantId ?? '' }),
-      desc: t('admin.grants.desc'),
-      onRefresh: () => void loadTenantGrants(),
-    },
-    'tenant-modules': {
-      title: t('admin.modules.title'),
-      desc: t('admin.modules.desc'),
-      onRefresh: () => void loadTenantModules(),
-    },
-    'tenant-capabilities': {
-      title: locale === 'zh-CN' ? '租户技能与扩展编排' : 'Tenant Skills & Extensions',
-      desc:
-        locale === 'zh-CN'
-          ? '创建、发布、停用或回滚租户级声明式技能与扩展版本。'
-          : 'Author, publish, disable, or roll back tenant-scoped declarative skills and extensions.',
-    },
-    'tenant-sandboxes': {
-      title: t('admin.sandboxes.title'),
-      desc: t('admin.sandboxes.desc'),
-    },
-    'tenant-preview': {
-      title: t('admin.preview.title'),
-      desc: t('admin.preview.desc'),
-    },
-    'tenant-applications': {
-      title: t('admin.applications.title'),
-      desc: t('admin.applications.desc'),
-    },
-    'tenant-audit': {
-      title: t('admin.snapshots.title'),
-      desc: t('admin.snapshots.desc'),
+    'platform-api-docs': {
+      title: t('admin.apiDocs.title'),
+      desc: t('admin.apiDocs.desc'),
     },
   };
 
@@ -788,17 +638,12 @@ export function AdminConsoleClient({
   const activeTenantCount = tenants.filter((x) => x.state === 'active').length;
   const enabledProviderCount = providers.filter((x) => x.enabled).length;
   const configuredProviderCount = providers.filter((x) => !x.api_key_env_var || x.api_key_configured).length;
-  const activeGrantCount = grants.filter((x) => !x.revoked).length;
-  const activeModuleCount = modules.filter((x) => x.state === 'active').length;
-  const formatCompactTokens = (value: number) =>
-    value >= 1_000_000
-      ? `${(value / 1_000_000).toFixed(1)}M`
-      : value >= 1_000
-        ? `${(value / 1_000).toFixed(1)}K`
-        : String(value);
 
   return (
-    <div ref={containerRef} className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-sidebar lg:flex-row">
+    <div
+      ref={containerRef}
+      className="relative flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden bg-sidebar lg:flex-row"
+    >
       {/* Mobile Left Drawer Backdrop */}
       {mobileDrawerOpen && (
         <div
@@ -811,7 +656,11 @@ export function AdminConsoleClient({
       {/* Left Control Plane Sidebar (shadcn/ui sidebar-08 inset pattern, width-synced with Workspace) */}
       <aside
         data-variant="inset"
-        style={leftRailWidth !== null ? ({ '--resized-width': `${leftRailWidth}px` } as React.CSSProperties) : undefined}
+        style={
+          leftRailWidth !== null
+            ? ({ '--resized-width': `${leftRailWidth}px` } as React.CSSProperties)
+            : undefined
+        }
         className={cn(
           'peer fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col gap-2 border-r bg-sidebar p-2 shadow-2xl transition-transform duration-200 lg:static lg:z-auto lg:h-full lg:min-h-0 lg:w-[var(--resized-width,var(--ws-left-w,264px))] lg:translate-x-0 lg:border-r-0 lg:shadow-none',
           mobileDrawerOpen ? 'translate-x-0' : '-translate-x-full',
@@ -844,16 +693,16 @@ export function AdminConsoleClient({
               {t('admin.section.platform')}
             </div>
             <SidebarMenu className="flex flex-col gap-0.5">
-              {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, pPerms.has('platform:tenant:read'))}
-              {navBtn('platform-capabilities', t('admin.tab.capabilities'), Sliders, pPerms.has('platform:capability:read'))}
-              {navBtn('platform-providers', t('admin.tab.providers'), Cpu, pPerms.has('platform:provider:read'))}
-              {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, pPerms.has('platform:rbac:read'))}
-              {navBtn('platform-budget', t('admin.tab.budget'), Flame, pPerms.has('platform:budget:read'))}
-              {navBtn('platform-audit', t('admin.tab.audit'), FileSearch, pPerms.has('platform:audit:read'))}
+              {navBtn('platform-tenants', t('admin.tab.tenants'), Building2, canUsePlatform && pPerms.has('platform:tenant:read'))}
+              {navBtn('platform-capabilities', t('admin.tab.capabilities'), Sliders, canUsePlatform && pPerms.has('platform:capability:read'))}
+              {navBtn('platform-providers', t('admin.tab.providers'), Cpu, canUsePlatform && pPerms.has('platform:provider:read'))}
+              {navBtn('platform-rbac', t('admin.tab.rbac'), Shield, canUsePlatform && pPerms.has('platform:rbac:read'))}
+              {navBtn('platform-budget', t('admin.tab.budget'), Flame, canUsePlatform && pPerms.has('platform:budget:read'))}
+              {navBtn('platform-audit', t('admin.tab.audit'), FileSearch, canUsePlatform && pPerms.has('platform:audit:read'))}
             </SidebarMenu>
-            {!hasAnyPlatform && (
+            {!canUsePlatform && (
               <p className="px-2 pt-1 text-[11px] leading-relaxed text-muted-foreground">
-                {t('admin.noPlatformRoles')}
+                {!platformApiEnabled ? t('admin.handoff.disabledTitle') : t('admin.noPlatformRoles')}
               </p>
             )}
           </div>
@@ -862,26 +711,10 @@ export function AdminConsoleClient({
 
           <div className="space-y-1">
             <div className="px-2 pb-0.5 text-[11px] font-medium text-muted-foreground">
-              {t('admin.section.tenant', { tenant: sessionInfo.session?.tenantId ?? '' })}
+              {t('admin.section.developer')}
             </div>
             <SidebarMenu className="flex flex-col gap-0.5">
-              {navBtn('tenant-grants', t('admin.tab.grants'), Key, !sessionInfo.rbacEnabled || tPerms.has('agent:grant:read'))}
-              {navBtn('tenant-modules', t('admin.tab.modules'), Boxes, !sessionInfo.rbacEnabled || tPerms.has('module:read'))}
-              {navBtn(
-                'tenant-capabilities',
-                locale === 'zh-CN' ? '技能与扩展' : 'Skills & Extensions',
-                Sparkles,
-                !sessionInfo.rbacEnabled || tPerms.has('capability:read') || tPerms.has('capability:manage'),
-              )}
-              {navBtn('tenant-sandboxes', t('admin.tab.sandboxes'), Cpu, !sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage') || tPerms.has('sandbox:catalog:discover'))}
-              {navBtn('tenant-preview', t('admin.tab.preview'), Eye, !sessionInfo.rbacEnabled || tPerms.has('capability:read') || tPerms.has('capability:manage') || tPerms.has('sandbox:provider:manage'))}
-              {navBtn('tenant-applications', t('admin.tab.applications'), AppWindow, !sessionInfo.rbacEnabled || tPerms.has('application:read') || tPerms.has('application:manage'))}
-              {navBtn(
-                'tenant-audit',
-                t('admin.tab.snapshots'),
-                Download,
-                !sessionInfo.rbacEnabled || tPerms.has('agent:audit') || tPerms.has('module:audit'),
-              )}
+              {navBtn('platform-api-docs', t('admin.tab.apiDocs'), BookOpen, canUsePlatform)}
             </SidebarMenu>
           </div>
         </SidebarContent>
@@ -922,13 +755,27 @@ export function AdminConsoleClient({
             <Separator orientation="vertical" className="h-4" />
             <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <span className="shrink-0">{t('shell.nav.admin')}</span>
-              <span aria-hidden="true" className="text-border">/</span>
-              <span className="truncate font-medium text-foreground/90">{currentMeta.title}</span>
+              <span aria-hidden="true" className="text-border">
+                /
+              </span>
+              <span className="truncate font-medium text-foreground/90">
+                {canUsePlatform
+                  ? currentMeta.title
+                  : !platformApiEnabled
+                    ? t('admin.handoff.disabledTitle')
+                    : t('admin.handoff.title')}
+              </span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            {currentMeta.onRefresh && (
-              <Button type="button" variant="outline" size="xs" className="h-7 gap-1.5 px-2.5 text-xs" onClick={currentMeta.onRefresh}>
+            {canUsePlatform && currentMeta.onRefresh && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                className="h-7 gap-1.5 px-2.5 text-xs"
+                onClick={currentMeta.onRefresh}
+              >
                 <RefreshCw className="size-3.5" />
                 <span>{t('common.refresh')}</span>
               </Button>
@@ -938,1240 +785,938 @@ export function AdminConsoleClient({
 
         <div className="app-scroll-viewport min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto flex w-full min-w-0 max-w-6xl flex-col gap-5 px-4 py-4 sm:gap-6 sm:px-8 sm:py-6">
-            <div className="min-w-0 space-y-1">
-              <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{currentMeta.title}</h1>
-              <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{currentMeta.desc}</p>
-            </div>
-
-        {/* PLATFORM: TENANTS */}
-        {tab === 'platform-tenants' && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '租户总数' : 'Total Tenants'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{tenants.length}</div>
-                </CardContent>
-              </Card>
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '活跃租户' : 'Active'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeTenantCount}</div>
-                </CardContent>
-              </Card>
-              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '暂停 / 归档' : 'Suspended / Archived'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-muted-foreground">{tenants.length - activeTenantCount}</div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {pPerms.has('platform:tenant:write') && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
+            {!canUsePlatform ? (
+              <Card data-testid="admin-tenant-handoff" className="mx-auto mt-6 w-full max-w-xl border-border bg-card shadow-xs">
+                <CardHeader className="space-y-2 pb-3">
+                  <div className="inline-flex size-10 items-center justify-center rounded-xl border border-border bg-muted/40 text-muted-foreground">
+                    <Building2 className="size-5 shrink-0" aria-hidden="true" />
+                  </div>
+                  <CardTitle className="text-base font-semibold tracking-tight text-foreground">
+                    {!platformApiEnabled ? t('admin.handoff.disabledTitle') : t('admin.handoff.title')}
+                  </CardTitle>
+                  <CardDescription className="text-xs leading-relaxed text-muted-foreground">
+                    {!platformApiEnabled ? t('admin.handoff.disabledDesc') : t('admin.handoff.noPermsDesc')}
+                  </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <form onSubmit={createTenant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
-                    <Input
-                      value={newTenantId}
-                      onChange={(e) => setNewTenantId(e.target.value)}
-                      placeholder={t('admin.tenants.idPlaceholder')}
-                      className="h-8 font-mono text-xs"
-                      required
-                    />
-                    <Input
-                      value={newTenantName}
-                      onChange={(e) => setNewTenantName(e.target.value)}
-                      placeholder={t('admin.tenants.namePlaceholder')}
-                      className="h-8 text-xs"
-                      required
-                    />
-                    <Input
-                      value={newTenantPlan}
-                      onChange={(e) => setNewTenantPlan(e.target.value)}
-                      placeholder={t('admin.tenants.planPlaceholder')}
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Button type="submit" size="sm" className="h-8 text-xs">{t('admin.tenants.createBtn')}</Button>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <CardTitle className="text-sm">{t('admin.tenants.listTitle', { count: tenants.length })}</CardTitle>
-                    <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
-                  </div>
-                  <div className="flex w-full items-center gap-2 sm:w-auto">
-                    <Label htmlFor="lifecycle-reason" className="shrink-0 text-xs text-muted-foreground">
-                      {t('admin.tenants.auditReason')}
-                    </Label>
-                    <Input
-                      id="lifecycle-reason"
-                      value={lifecycleReason}
-                      onChange={(e) => setLifecycleReason(e.target.value)}
-                      className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
-                    />
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                {/* Mobile stacked tenant cards (zero horizontal clipping) */}
-                <div className="divide-y md:hidden">
-                  {tenants.map((tenant) => (
-                    <div key={tenant.tenant_id} className="space-y-2.5 p-3.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate font-mono text-xs font-semibold">{tenant.tenant_id}</div>
-                          <div className="truncate text-xs text-muted-foreground">{tenant.display_name}</div>
-                        </div>
-                        <Badge
-                          variant={
-                            tenant.state === 'active'
-                              ? 'success'
-                              : tenant.state === 'suspended'
-                                ? 'warning'
-                                : 'destructive'
-                          }
-                          className="shrink-0 font-mono text-[11px] tabular-nums"
-                        >
-                          {t(`common.${tenant.state}`)} · v{tenant.version}
-                        </Badge>
-                      </div>
-                      <div className="font-mono text-[11px] text-muted-foreground">
-                        plan={tenant.metadata?.plan ?? '--'} · streams={tenant.quota?.max_active_streams ?? '--'}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                        {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => void transitionTenant(tenant, 'suspend')}
-                          >
-                            {t('admin.tenants.suspend')}
-                          </Button>
-                        )}
-                        {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="xs"
-                            onClick={() => void transitionTenant(tenant, 'resume')}
-                          >
-                            {t('admin.tenants.resume')}
-                          </Button>
-                        )}
-                        {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="xs"
-                            onClick={() => void transitionTenant(tenant, 'archive')}
-                          >
-                            {t('admin.tenants.archive')}
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                  {tenants.length === 0 && (
-                    <div className="py-8 text-center text-xs text-muted-foreground">
-                      {t('admin.tenants.empty')}
+                <CardContent className="space-y-4">
+                  {sessionInfo.session && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/70 bg-muted/30 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+                      <span>tenant={sessionInfo.session.tenantId}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>principal={sessionInfo.session.principalId}</span>
                     </div>
                   )}
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button asChild size="sm" className="h-8 gap-1.5 text-xs">
+                      <a href={tenantConsoleUrl.endsWith('/') ? tenantConsoleUrl : `${tenantConsoleUrl}/`}>
+                        <span>{t('admin.handoff.goToTenant')}</span>
+                        <ArrowRight className="size-3.5 shrink-0" aria-hidden="true" />
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="h-8 text-xs">
+                      <a href={workspaceUrl}>{t('admin.handoff.backToWorkspace')}</a>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <>
+                <div className="min-w-0 space-y-1">
+                  <h1 className="text-lg font-semibold leading-snug tracking-tight text-foreground">
+                    {currentMeta.title}
+                  </h1>
+                  <p className="max-w-3xl text-[13px] leading-relaxed text-muted-foreground">
+                    {currentMeta.desc}
+                  </p>
                 </div>
 
-                {/* Desktop table */}
-                <div className="hidden md:block">
-                <Table fixedLayout className="min-w-[680px]">
-                  <colgroup>
-                    <col className="w-[30%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[26%]" />
-                    <col className="w-[24%]" />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('admin.tenants.colTenant')}</TableHead>
-                      <TableHead>{t('admin.tenants.colState')}</TableHead>
-                      <TableHead>{t('admin.tenants.colPlan')}</TableHead>
-                      <TableHead className="text-right">{t('admin.tenants.colActions')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {tenants.map((tenant) => (
-                      <TableRow key={tenant.tenant_id}>
-                        <TableCell>
-                          <div className="font-mono text-xs font-semibold">{tenant.tenant_id}</div>
-                          <div className="text-xs text-muted-foreground">{tenant.display_name}</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant={
-                              tenant.state === 'active'
-                                ? 'success'
-                                : tenant.state === 'suspended'
-                                  ? 'warning'
-                                  : 'destructive'
-                            }
-                            className="font-mono text-[11px] tabular-nums"
-                          >
-                            {t(`common.${tenant.state}`)} · v{tenant.version}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          plan={tenant.metadata?.plan ?? '--'} · streams={tenant.quota?.max_active_streams ?? '--'}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="inline-flex gap-1.5">
-                            {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="xs"
-                                onClick={() => void transitionTenant(tenant, 'suspend')}
-                              >
-                                {t('admin.tenants.suspend')}
-                              </Button>
-                            )}
-                            {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
-                              <Button
-                                type="button"
-                                variant="secondary"
-                                size="xs"
-                                onClick={() => void transitionTenant(tenant, 'resume')}
-                              >
-                                {t('admin.tenants.resume')}
-                              </Button>
-                            )}
-                            {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
-                              <Button
-                                type="button"
-                                variant="destructive"
-                                size="xs"
-                                onClick={() => void transitionTenant(tenant, 'archive')}
-                              >
-                                {t('admin.tenants.archive')}
-                              </Button>
-                            )}
+                {/* PLATFORM: TENANTS */}
+                {tab === 'platform-tenants' && (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      <Card className="gap-0 py-0 shadow-none">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '租户总数' : 'Total Tenants'}
                           </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {tenants.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          {t('admin.tenants.empty')}
-                        </TableCell>
-                      </TableRow>
+                          <div className="mt-1 text-xl font-semibold tabular-nums">{tenants.length}</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="gap-0 py-0 shadow-none">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '活跃租户' : 'Active'}
+                          </div>
+                          <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {activeTenantCount}
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '暂停 / 归档' : 'Suspended / Archived'}
+                          </div>
+                          <div className="mt-1 text-xl font-semibold tabular-nums text-muted-foreground">
+                            {tenants.length - activeTenantCount}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {pPerms.has('platform:tenant:write') && (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">{t('admin.tenants.registerCard')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <form onSubmit={createTenant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
+                            <Input
+                              value={newTenantId}
+                              onChange={(e) => setNewTenantId(e.target.value)}
+                              placeholder={t('admin.tenants.idPlaceholder')}
+                              className="h-8 font-mono text-xs"
+                              required
+                            />
+                            <Input
+                              value={newTenantName}
+                              onChange={(e) => setNewTenantName(e.target.value)}
+                              placeholder={t('admin.tenants.namePlaceholder')}
+                              className="h-8 text-xs"
+                              required
+                            />
+                            <Input
+                              value={newTenantPlan}
+                              onChange={(e) => setNewTenantPlan(e.target.value)}
+                              placeholder={t('admin.tenants.planPlaceholder')}
+                              className="h-8 font-mono text-xs"
+                            />
+                            <Button type="submit" size="sm" className="h-8 text-xs">
+                              {t('admin.tenants.createBtn')}
+                            </Button>
+                          </form>
+                        </CardContent>
+                      </Card>
                     )}
-                  </TableBody>
-                </Table>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
 
-        {/* PLATFORM: MODEL PROVIDERS */}
-        {tab === 'platform-providers' && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '模型供应商' : 'Providers'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{providers.length}</div>
-                </CardContent>
-              </Card>
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '已启用' : 'Enabled'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{enabledProviderCount}</div>
-                </CardContent>
-              </Card>
-              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '凭据就绪' : 'Credentials Ready'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{configuredProviderCount} / {providers.length}</div>
-                </CardContent>
-              </Card>
-            </div>
-
-            {pPerms.has('platform:provider:write') && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={createProvider} className="space-y-3">
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                      <Input
-                        value={provId}
-                        onChange={(e) => setProvId(e.target.value)}
-                        placeholder={t('admin.providers.idPlaceholder')}
-                        className="h-8 font-mono text-xs"
-                        required
-                      />
-                      <Input
-                        value={provName}
-                        onChange={(e) => setProvName(e.target.value)}
-                        placeholder={t('admin.providers.namePlaceholder')}
-                        className="h-8 text-xs"
-                        required
-                      />
-                      <NativeSelect
-                        value={provKind}
-                        onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
-                        className="h-8 font-mono text-xs"
-                      >
-                        <option value="openai_compat">{t('admin.providers.kindOpenAi')}</option>
-                        <option value="stub">{t('admin.providers.kindStub')}</option>
-                      </NativeSelect>
-                      {provKind === 'openai_compat' && (
-                        <>
-                          <Input
-                            value={provUrl}
-                            onChange={(e) => setProvUrl(e.target.value)}
-                            placeholder={t('admin.providers.urlPlaceholder')}
-                            className="h-8 font-mono text-xs"
-                            required
-                          />
-                          <Input
-                            value={provKeyEnv}
-                            onChange={(e) => setProvKeyEnv(e.target.value)}
-                            placeholder={t('admin.providers.keyEnvPlaceholder')}
-                            className="h-8 font-mono text-xs"
-                          />
-                        </>
-                      )}
-                      <Input
-                        value={provModels}
-                        onChange={(e) => setProvModels(e.target.value)}
-                        placeholder={t('admin.providers.modelsPlaceholder')}
-                        className="h-8 font-mono text-xs"
-                        required
-                      />
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                        <Input
-                          value={provScope}
-                          onChange={(e) => setProvScope(e.target.value)}
-                          placeholder={t('admin.providers.scopePlaceholder')}
-                          className="h-8 flex-1 font-mono text-xs sm:max-w-xs"
-                        />
-                        <ModelIconPicker
-                          value={provIcon}
-                          onChange={setProvIcon}
-                          previewModelId={provModels.split(',')[0]?.trim() || provId}
-                          className="w-44"
-                        />
-                      </div>
-                      <Button type="submit" size="sm" className="h-8 px-4 text-xs">
-                        {t('admin.providers.registerBtn')}
-                      </Button>
-                    </div>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm">{t('admin.providers.registryTitle', { count: providers.length })}</CardTitle>
-                <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table fixedLayout className="min-w-[760px]">
-                  <colgroup>
-                    <col className="w-[36%]" />
-                    <col className="w-[22%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[22%]" />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('admin.providers.colProvider')}</TableHead>
-                      <TableHead>{t('admin.providers.colScope')}</TableHead>
-                      <TableHead>{t('admin.providers.colCreds')}</TableHead>
-                      <TableHead className="text-right">{t('admin.providers.colActions')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {providers.map((p) => {
-                      const pr = probeResults[p.provider_id];
-                      const isEditingProv = editingProviderId === p.provider_id;
-                      const providerModelHint = resolveProviderIconHint(
-                        p,
-                        isEditingProv ? editProvModels.split(',') : p.models,
-                      );
-                      return (
-                        <TableRow key={p.provider_id}>
-                          <TableCell>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
-                                <ModelIcon
-                                  modelId={providerModelHint}
-                                  icon={isEditingProv ? editProvIcon || null : p.icon}
-                                  className="size-3.5 shrink-0"
-                                />
-                              </span>
-                              <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
-                              <Badge variant={p.enabled ? 'success' : 'secondary'} className="font-mono text-[10px] tabular-nums">
-                                {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
-                              </Badge>
-                              {p.circuit && (
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <CardTitle className="text-sm">
+                              {t('admin.tenants.listTitle', { count: tenants.length })}
+                            </CardTitle>
+                            <CardDescription className="text-xs">{t('admin.tenants.listDesc')}</CardDescription>
+                          </div>
+                          <div className="flex w-full items-center gap-2 sm:w-auto">
+                            <Label htmlFor="lifecycle-reason" className="shrink-0 text-xs text-muted-foreground">
+                              {t('admin.tenants.auditReason')}
+                            </Label>
+                            <Input
+                              id="lifecycle-reason"
+                              value={lifecycleReason}
+                              onChange={(e) => setLifecycleReason(e.target.value)}
+                              className="h-8 min-w-0 flex-1 font-mono text-xs sm:w-56 sm:flex-none"
+                            />
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        {/* Mobile stacked tenant cards (zero horizontal clipping) */}
+                        <div className="divide-y md:hidden">
+                          {tenants.map((tenant) => (
+                            <div key={tenant.tenant_id} className="space-y-2.5 p-3.5">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <div className="truncate font-mono text-xs font-semibold">{tenant.tenant_id}</div>
+                                  <div className="truncate text-xs text-muted-foreground">{tenant.display_name}</div>
+                                </div>
                                 <Badge
                                   variant={
-                                    p.circuit.circuit_state === 'open'
-                                      ? 'destructive'
-                                      : p.circuit.circuit_state === 'half_open'
+                                    tenant.state === 'active'
+                                      ? 'success'
+                                      : tenant.state === 'suspended'
                                         ? 'warning'
-                                        : 'outline'
+                                        : 'destructive'
                                   }
-                                  className="font-mono text-[10px] tabular-nums"
+                                  className="shrink-0 font-mono text-[11px] tabular-nums"
                                 >
-                                  {p.circuit.circuit_state === 'open'
-                                    ? `${t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })}${p.circuit.cooldown_remaining_seconds > 0 ? ` · ${t('admin.providers.circuitCooldown', { seconds: Math.ceil(p.circuit.cooldown_remaining_seconds) })}` : ''}`
-                                    : p.circuit.circuit_state === 'half_open'
-                                      ? t('admin.providers.circuitHalfOpen')
-                                      : t('admin.providers.circuitClosed')}
+                                  {t(`common.${tenant.state}`)} · v{tenant.version}
                                 </Badge>
-                              )}
-                            </div>
-                            {isEditingProv ? (
-                              <div className="mt-1.5 space-y-1.5">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                  <Input
-                                    value={editProvName}
-                                    onChange={(e) => setEditProvName(e.target.value)}
-                                    placeholder={t('admin.providers.namePlaceholder')}
-                                    className="h-7 min-w-[140px] flex-1 text-xs"
-                                  />
-                                  <ModelIconPicker
-                                    value={editProvIcon}
-                                    onChange={setEditProvIcon}
-                                    previewModelId={providerModelHint}
-                                    compact
-                                    className="w-36"
-                                  />
-                                </div>
-                                {p.provider_kind === 'openai_compat' && (
-                                  <Input
-                                    value={editProvUrl}
-                                    onChange={(e) => setEditProvUrl(e.target.value)}
-                                    placeholder={t('admin.providers.urlPlaceholder')}
-                                    className="h-7 font-mono text-[11px]"
-                                  />
-                                )}
                               </div>
-                            ) : (
-                              <>
-                                <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
-                                {p.base_url && (
-                                  <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">{p.base_url}</div>
-                                )}
-                              </>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Badge variant="outline" className="font-mono text-[10px]">
-                              scope={p.tenant_scope ?? t('common.global')}
-                            </Badge>
-                            {isEditingProv ? (
-                              <Input
-                                value={editProvModels}
-                                onChange={(e) => setEditProvModels(e.target.value)}
-                                placeholder={t('admin.providers.modelsPlaceholder')}
-                                className="mt-1 h-7 font-mono text-[11px]"
-                              />
-                            ) : (
-                              <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                                {p.models.join(', ')}
+                              <div className="font-mono text-[11px] text-muted-foreground">
+                                plan={tenant.metadata?.plan ?? '--'} · streams={tenant.quota?.max_active_streams ?? '--'}
                               </div>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-1">
-                              {isEditingProv && p.provider_kind === 'openai_compat' ? (
-                                <Input
-                                  value={editProvKeyEnv}
-                                  onChange={(e) => setEditProvKeyEnv(e.target.value)}
-                                  placeholder={t('admin.providers.keyEnvPlaceholder')}
-                                  className="h-7 font-mono text-[11px]"
-                                />
-                              ) : (
-                                <Badge
-                                  variant={
-                                    !p.api_key_env_var ? 'secondary' : p.api_key_configured ? 'success' : 'destructive'
-                                  }
-                                  className="font-mono text-[10px]"
-                                >
-                                  {p.api_key_env_var
-                                    ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
-                                    : t('admin.providers.keyless')}
-                                </Badge>
-                              )}
-                              {pr && (
-                                <div
-                                  className={cn(
-                                    'break-words font-mono text-[11px] tabular-nums',
-                                    pr.reachable ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
-                                  )}
-                                >
-                                  probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')} (
-                                  {pr.latency_ms}ms)
-                                  {pr.error ? ` · ${pr.error}` : ''}
-                                </div>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex flex-wrap justify-end gap-1.5">
-                              {isEditingProv ? (
-                                <>
-                                  <Button
-                                    type="button"
-                                    size="xs"
-                                    disabled={savingProviderId === p.provider_id}
-                                    onClick={() => void saveEditProvider(p)}
-                                  >
-                                    {t('admin.providers.saveBtn')}
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="xs"
-                                    disabled={savingProviderId === p.provider_id}
-                                    onClick={() => setEditingProviderId(null)}
-                                  >
-                                    {t('admin.providers.cancelBtn')}
-                                  </Button>
-                                </>
-                              ) : (
-                                <>
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
                                   <Button
                                     type="button"
                                     variant="outline"
                                     size="xs"
-                                    onClick={() => void probeProvider(p.provider_id)}
+                                    onClick={() => void transitionTenant(tenant, 'suspend')}
                                   >
-                                    <Activity className="size-3" /> {t('admin.providers.probe')}
+                                    {t('admin.tenants.suspend')}
                                   </Button>
-                                  {pPerms.has('platform:provider:write') && (
-                                    <>
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="xs"
-                                        onClick={() => startEditProvider(p)}
+                                )}
+                                {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
+                                  <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="xs"
+                                    onClick={() => void transitionTenant(tenant, 'resume')}
+                                  >
+                                    {t('admin.tenants.resume')}
+                                  </Button>
+                                )}
+                                {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
+                                  <Button
+                                    type="button"
+                                    variant="destructive"
+                                    size="xs"
+                                    onClick={() => void transitionTenant(tenant, 'archive')}
+                                  >
+                                    {t('admin.tenants.archive')}
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                          {tenants.length === 0 && (
+                            <div className="py-8 text-center text-xs text-muted-foreground">
+                              {t('admin.tenants.empty')}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Desktop table */}
+                        <div className="hidden md:block">
+                          <Table fixedLayout className="min-w-[680px]">
+                            <colgroup>
+                              <col className="w-[30%]" />
+                              <col className="w-[20%]" />
+                              <col className="w-[26%]" />
+                              <col className="w-[24%]" />
+                            </colgroup>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>{t('admin.tenants.colTenant')}</TableHead>
+                                <TableHead>{t('admin.tenants.colState')}</TableHead>
+                                <TableHead>{t('admin.tenants.colPlan')}</TableHead>
+                                <TableHead className="text-right">{t('admin.tenants.colActions')}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {tenants.map((tenant) => (
+                                <TableRow key={tenant.tenant_id}>
+                                  <TableCell>
+                                    <div className="font-mono text-xs font-semibold">{tenant.tenant_id}</div>
+                                    <div className="text-xs text-muted-foreground">{tenant.display_name}</div>
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge
+                                      variant={
+                                        tenant.state === 'active'
+                                          ? 'success'
+                                          : tenant.state === 'suspended'
+                                            ? 'warning'
+                                            : 'destructive'
+                                      }
+                                      className="font-mono text-[11px] tabular-nums"
+                                    >
+                                      {t(`common.${tenant.state}`)} · v{tenant.version}
+                                    </Badge>
+                                  </TableCell>
+                                  <TableCell className="font-mono text-xs text-muted-foreground">
+                                    plan={tenant.metadata?.plan ?? '--'} · streams=
+                                    {tenant.quota?.max_active_streams ?? '--'}
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="inline-flex gap-1.5">
+                                      {tenant.state === 'active' && pPerms.has('platform:tenant:suspend') && (
+                                        <Button
+                                          type="button"
+                                          variant="outline"
+                                          size="xs"
+                                          onClick={() => void transitionTenant(tenant, 'suspend')}
+                                        >
+                                          {t('admin.tenants.suspend')}
+                                        </Button>
+                                      )}
+                                      {tenant.state === 'suspended' && pPerms.has('platform:tenant:write') && (
+                                        <Button
+                                          type="button"
+                                          variant="secondary"
+                                          size="xs"
+                                          onClick={() => void transitionTenant(tenant, 'resume')}
+                                        >
+                                          {t('admin.tenants.resume')}
+                                        </Button>
+                                      )}
+                                      {tenant.state !== 'archived' && pPerms.has('platform:tenant:archive') && (
+                                        <Button
+                                          type="button"
+                                          variant="destructive"
+                                          size="xs"
+                                          onClick={() => void transitionTenant(tenant, 'archive')}
+                                        >
+                                          {t('admin.tenants.archive')}
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                              {tenants.length === 0 && (
+                                <TableRow>
+                                  <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                                    {t('admin.tenants.empty')}
+                                  </TableCell>
+                                </TableRow>
+                              )}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* PLATFORM: MODEL PROVIDERS */}
+                {tab === 'platform-providers' && (
+                  <div className="space-y-5">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      <Card className="gap-0 py-0 shadow-none">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '模型供应商' : 'Providers'}
+                          </div>
+                          <div className="mt-1 text-xl font-semibold tabular-nums">{providers.length}</div>
+                        </CardContent>
+                      </Card>
+                      <Card className="gap-0 py-0 shadow-none">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '已启用' : 'Enabled'}
+                          </div>
+                          <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {enabledProviderCount}
+                          </div>
+                        </CardContent>
+                      </Card>
+                      <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
+                        <CardContent className="px-4 py-3.5">
+                          <div className="text-[11px] text-muted-foreground">
+                            {locale === 'zh-CN' ? '凭据就绪' : 'Credentials Ready'}
+                          </div>
+                          <div className="mt-1 text-xl font-semibold tabular-nums">
+                            {configuredProviderCount} / {providers.length}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {pPerms.has('platform:provider:write') && (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">{t('admin.providers.registerCard')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <form onSubmit={createProvider} className="space-y-3">
+                            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                              <Input
+                                value={provId}
+                                onChange={(e) => setProvId(e.target.value)}
+                                placeholder={t('admin.providers.idPlaceholder')}
+                                className="h-8 font-mono text-xs"
+                                required
+                              />
+                              <Input
+                                value={provName}
+                                onChange={(e) => setProvName(e.target.value)}
+                                placeholder={t('admin.providers.namePlaceholder')}
+                                className="h-8 text-xs"
+                                required
+                              />
+                              <NativeSelect
+                                value={provKind}
+                                onChange={(e) => setProvKind(e.target.value as 'openai_compat' | 'stub')}
+                                className="h-8 font-mono text-xs"
+                              >
+                                <option value="openai_compat">{t('admin.providers.kindOpenAi')}</option>
+                                <option value="stub">{t('admin.providers.kindStub')}</option>
+                              </NativeSelect>
+                              {provKind === 'openai_compat' && (
+                                <>
+                                  <Input
+                                    value={provUrl}
+                                    onChange={(e) => setProvUrl(e.target.value)}
+                                    placeholder={t('admin.providers.urlPlaceholder')}
+                                    className="h-8 font-mono text-xs"
+                                    required
+                                  />
+                                  <Input
+                                    value={provKeyEnv}
+                                    onChange={(e) => setProvKeyEnv(e.target.value)}
+                                    placeholder={t('admin.providers.keyEnvPlaceholder')}
+                                    className="h-8 font-mono text-xs"
+                                  />
+                                </>
+                              )}
+                              <Input
+                                value={provModels}
+                                onChange={(e) => setProvModels(e.target.value)}
+                                placeholder={t('admin.providers.modelsPlaceholder')}
+                                className="h-8 font-mono text-xs"
+                                required
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center justify-between gap-2.5">
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                                <Input
+                                  value={provScope}
+                                  onChange={(e) => setProvScope(e.target.value)}
+                                  placeholder={t('admin.providers.scopePlaceholder')}
+                                  className="h-8 flex-1 font-mono text-xs sm:max-w-xs"
+                                />
+                                <ModelIconPicker
+                                  value={provIcon}
+                                  onChange={setProvIcon}
+                                  previewModelId={provModels.split(',')[0]?.trim() || provId}
+                                  className="w-44"
+                                />
+                              </div>
+                              <Button type="submit" size="sm" className="h-8 px-4 text-xs">
+                                {t('admin.providers.registerBtn')}
+                              </Button>
+                            </div>
+                          </form>
+                        </CardContent>
+                      </Card>
+                    )}
+
+                    <Card>
+                      <CardHeader className="pb-2">
+                        <CardTitle className="text-sm">
+                          {t('admin.providers.registryTitle', { count: providers.length })}
+                        </CardTitle>
+                        <CardDescription className="text-xs">{t('admin.providers.registryDesc')}</CardDescription>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table fixedLayout className="min-w-[760px]">
+                          <colgroup>
+                            <col className="w-[36%]" />
+                            <col className="w-[22%]" />
+                            <col className="w-[20%]" />
+                            <col className="w-[22%]" />
+                          </colgroup>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>{t('admin.providers.colProvider')}</TableHead>
+                              <TableHead>{t('admin.providers.colScope')}</TableHead>
+                              <TableHead>{t('admin.providers.colCreds')}</TableHead>
+                              <TableHead className="text-right">{t('admin.providers.colActions')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {providers.map((p) => {
+                              const pr = probeResults[p.provider_id];
+                              const isEditingProv = editingProviderId === p.provider_id;
+                              const providerModelHint = resolveProviderIconHint(
+                                p,
+                                isEditingProv ? editProvModels.split(',') : p.models,
+                              );
+                              return (
+                                <TableRow key={p.provider_id}>
+                                  <TableCell>
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border/70 bg-muted/40">
+                                        <ModelIcon
+                                          modelId={providerModelHint}
+                                          icon={isEditingProv ? editProvIcon || null : p.icon}
+                                          className="size-3.5 shrink-0"
+                                        />
+                                      </span>
+                                      <span className="font-mono text-xs font-semibold">{p.provider_id}</span>
+                                      <Badge
+                                        variant={p.enabled ? 'success' : 'secondary'}
+                                        className="font-mono text-[10px] tabular-nums"
                                       >
-                                        {t('admin.providers.editBtn')}
-                                      </Button>
-                                      {p.circuit &&
-                                        (p.circuit.circuit_state !== 'closed' || p.circuit.consecutive_failures > 0) && (
+                                        {p.enabled ? t('common.enabled') : t('common.disabled')} · v{p.version}
+                                      </Badge>
+                                      {p.circuit && (
+                                        <Badge
+                                          variant={
+                                            p.circuit.circuit_state === 'open'
+                                              ? 'destructive'
+                                              : p.circuit.circuit_state === 'half_open'
+                                                ? 'warning'
+                                                : 'outline'
+                                          }
+                                          className="font-mono text-[10px] tabular-nums"
+                                        >
+                                          {p.circuit.circuit_state === 'open'
+                                            ? `${t('admin.providers.circuitOpen', { failures: p.circuit.consecutive_failures })}${p.circuit.cooldown_remaining_seconds > 0 ? ` · ${t('admin.providers.circuitCooldown', { seconds: Math.ceil(p.circuit.cooldown_remaining_seconds) })}` : ''}`
+                                            : p.circuit.circuit_state === 'half_open'
+                                              ? t('admin.providers.circuitHalfOpen')
+                                              : t('admin.providers.circuitClosed')}
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    {isEditingProv ? (
+                                      <div className="mt-1.5 space-y-1.5">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          <Input
+                                            value={editProvName}
+                                            onChange={(e) => setEditProvName(e.target.value)}
+                                            placeholder={t('admin.providers.namePlaceholder')}
+                                            className="h-7 min-w-[140px] flex-1 text-xs"
+                                          />
+                                          <ModelIconPicker
+                                            value={editProvIcon}
+                                            onChange={setEditProvIcon}
+                                            previewModelId={providerModelHint}
+                                            compact
+                                            className="w-36"
+                                          />
+                                        </div>
+                                        {p.provider_kind === 'openai_compat' && (
+                                          <Input
+                                            value={editProvUrl}
+                                            onChange={(e) => setEditProvUrl(e.target.value)}
+                                            placeholder={t('admin.providers.urlPlaceholder')}
+                                            className="h-7 font-mono text-[11px]"
+                                          />
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <>
+                                        <div className="mt-0.5 text-xs text-muted-foreground">{p.display_name}</div>
+                                        {p.base_url && (
+                                          <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                                            {p.base_url}
+                                          </div>
+                                        )}
+                                      </>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Badge variant="outline" className="font-mono text-[10px]">
+                                      scope={p.tenant_scope ?? t('common.global')}
+                                    </Badge>
+                                    {isEditingProv ? (
+                                      <Input
+                                        value={editProvModels}
+                                        onChange={(e) => setEditProvModels(e.target.value)}
+                                        placeholder={t('admin.providers.modelsPlaceholder')}
+                                        className="mt-1 h-7 font-mono text-[11px]"
+                                      />
+                                    ) : (
+                                      <div className="mt-1 font-mono text-[11px] text-muted-foreground">
+                                        {p.models.join(', ')}
+                                      </div>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    <div className="space-y-1">
+                                      {isEditingProv && p.provider_kind === 'openai_compat' ? (
+                                        <Input
+                                          value={editProvKeyEnv}
+                                          onChange={(e) => setEditProvKeyEnv(e.target.value)}
+                                          placeholder={t('admin.providers.keyEnvPlaceholder')}
+                                          className="h-7 font-mono text-[11px]"
+                                        />
+                                      ) : (
+                                        <Badge
+                                          variant={
+                                            !p.api_key_env_var
+                                              ? 'secondary'
+                                              : p.api_key_configured
+                                                ? 'success'
+                                                : 'destructive'
+                                          }
+                                          className="font-mono text-[10px]"
+                                        >
+                                          {p.api_key_env_var
+                                            ? `${p.api_key_env_var}: ${p.api_key_configured ? t('common.set') : t('common.missing')}`
+                                            : t('admin.providers.keyless')}
+                                        </Badge>
+                                      )}
+                                      {pr && (
+                                        <div
+                                          className={cn(
+                                            'break-words font-mono text-[11px] tabular-nums',
+                                            pr.reachable ? 'text-emerald-700 dark:text-emerald-400' : 'text-destructive',
+                                          )}
+                                        >
+                                          probe: reachable={String(pr.reachable)} status={String(pr.status_code ?? '--')}{' '}
+                                          ({pr.latency_ms}ms)
+                                          {pr.error ? ` · ${pr.error}` : ''}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell className="text-right">
+                                    <div className="inline-flex flex-wrap justify-end gap-1.5">
+                                      {isEditingProv ? (
+                                        <>
+                                          <Button
+                                            type="button"
+                                            size="xs"
+                                            disabled={savingProviderId === p.provider_id}
+                                            onClick={() => void saveEditProvider(p)}
+                                          >
+                                            {t('admin.providers.saveBtn')}
+                                          </Button>
+                                          <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="xs"
+                                            disabled={savingProviderId === p.provider_id}
+                                            onClick={() => setEditingProviderId(null)}
+                                          >
+                                            {t('admin.providers.cancelBtn')}
+                                          </Button>
+                                        </>
+                                      ) : (
+                                        <>
                                           <Button
                                             type="button"
                                             variant="outline"
                                             size="xs"
-                                            onClick={() => void resetProviderCircuit(p.provider_id)}
+                                            onClick={() => void probeProvider(p.provider_id)}
                                           >
-                                            {t('admin.providers.resetCircuit')}
+                                            <Activity className="size-3" /> {t('admin.providers.probe')}
                                           </Button>
-                                        )}
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="xs"
-                                        onClick={() => void toggleProviderEnabled(p)}
-                                      >
-                                        {p.enabled ? t('common.disable') : t('common.enable')}
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="destructive"
-                                        size="xs"
-                                        onClick={() => void deleteProvider(p)}
-                                      >
-                                        {t('common.delete')}
-                                      </Button>
-                                    </>
-                                  )}
-                                </>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                    {providers.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          {t('admin.providers.empty')}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+                                          {pPerms.has('platform:provider:write') && (
+                                            <>
+                                              <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="xs"
+                                                onClick={() => startEditProvider(p)}
+                                              >
+                                                {t('admin.providers.editBtn')}
+                                              </Button>
+                                              {p.circuit &&
+                                                (p.circuit.circuit_state !== 'closed' ||
+                                                  p.circuit.consecutive_failures > 0) && (
+                                                  <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="xs"
+                                                    onClick={() => void resetProviderCircuit(p.provider_id)}
+                                                  >
+                                                    {t('admin.providers.resetCircuit')}
+                                                  </Button>
+                                                )}
+                                              <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="xs"
+                                                onClick={() => void toggleProviderEnabled(p)}
+                                              >
+                                                {p.enabled ? t('common.disable') : t('common.enable')}
+                                              </Button>
+                                              <Button
+                                                type="button"
+                                                variant="destructive"
+                                                size="xs"
+                                                onClick={() => void deleteProvider(p)}
+                                              >
+                                                {t('common.delete')}
+                                              </Button>
+                                            </>
+                                          )}
+                                        </>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                            {providers.length === 0 && (
+                              <TableRow>
+                                <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                                  {t('admin.providers.empty')}
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </CardContent>
+                    </Card>
 
-            <Separator />
+                    <Separator />
 
-            <ModelOfferingsPanel
-              providers={providers}
-              defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
-              canWrite={pPerms.has('platform:provider:write')}
-              csrf={csrf}
-              refreshToken={providerRefreshToken}
-              onNotice={(msg) => {
-                toast.success(msg);
-              }}
-              onError={(msg) => {
-                toast.error(msg);
-              }}
-            />
-          </div>
-        )}
-
-        {/* PLATFORM: DYNAMIC RBAC */}
-        {tab === 'platform-rbac' && (
-          <div className="space-y-5">
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <CardTitle className="text-sm">{t('admin.rbac.title')}</CardTitle>
-                    <CardDescription className="text-xs">{t('admin.rbac.desc')}</CardDescription>
+                    <ModelOfferingsPanel
+                      providers={providers}
+                      defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
+                      canWrite={pPerms.has('platform:provider:write')}
+                      csrf={csrf}
+                      refreshToken={providerRefreshToken}
+                      onNotice={(msg) => {
+                        toast.success(msg);
+                      }}
+                      onError={(msg) => {
+                        toast.error(msg);
+                      }}
+                    />
                   </div>
-                  <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
-                    v{rbacVersion}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <NativeSelect
-                    value={rbacScope}
-                    onChange={(e) => setRbacScope(e.target.value as 'platform' | 'tenant')}
-                    className="w-56 font-mono text-xs"
-                  >
-                    <option value="tenant">{t('admin.rbac.scopeTenant')}</option>
-                    <option value="platform">{t('admin.rbac.scopePlatform')}</option>
-                  </NativeSelect>
-                  {rbacScope === 'tenant' && (
-                    <Input
-                      value={rbacTenantId}
-                      onChange={(e) => setRbacTenantId(e.target.value)}
-                      className="w-44 font-mono text-xs"
-                    />
-                  )}
-                  <Button type="button" variant="outline" size="sm" onClick={() => void loadRbacPolicy()}>
-                    {t('admin.rbac.loadBtn', { version: rbacVersion })}
-                  </Button>
-                </div>
-                <form onSubmit={saveRbacPolicy} className="space-y-3">
-                  <Textarea
-                    rows={10}
-                    value={rbacJson}
-                    onChange={(e) => setRbacJson(e.target.value)}
-                    className="font-mono text-xs"
-                  />
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Input
-                      value={rbacReason}
-                      onChange={(e) => setRbacReason(e.target.value)}
-                      placeholder={t('admin.rbac.reasonPlaceholder')}
-                      className="flex-1 font-mono text-xs"
-                      required
-                    />
-                    {pPerms.has('platform:rbac:write') && (
-                      <Button type="submit">{t('admin.rbac.saveBtn', { version: rbacVersion })}</Button>
-                    )}
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-          </div>
-        )}
+                )}
 
-        {/* PLATFORM: BUDGET RECOVERY */}
-        {tab === 'platform-budget' && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Input
-                value={budgetTenantId}
-                onChange={(e) => setBudgetTenantId(e.target.value)}
-                className="w-48 font-mono text-xs"
-              />
-              <Button type="button" variant="outline" size="sm" onClick={() => void loadBudgetReservations()}>
-                {t('admin.budget.loadBtn')}
-              </Button>
-            </div>
-
-            {pPerms.has('platform:budget:recover') && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.budget.freezeCard')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2">
-                    <Input
-                      value={freezeGrantId}
-                      onChange={(e) => setFreezeGrantId(e.target.value)}
-                      placeholder={t('admin.budget.grantPlaceholder')}
-                      className="w-56 font-mono text-xs"
-                      required
-                    />
-                    <NativeSelect
-                      value={freezeFlag ? 'freeze' : 'unfreeze'}
-                      onChange={(e) => setFreezeFlag(e.target.value === 'freeze')}
-                      className="w-60 font-mono text-xs"
-                    >
-                      <option value="unfreeze">{t('admin.budget.unfreezeOpt')}</option>
-                      <option value="freeze">{t('admin.budget.freezeOpt')}</option>
-                    </NativeSelect>
-                    <Button type="submit" variant="secondary">
-                      {t('admin.budget.applyBtn')}
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <CardTitle className="text-sm">{t('admin.budget.title')}</CardTitle>
-                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
-                    {reservations.length}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table fixedLayout className="min-w-[680px]">
-                  <colgroup>
-                    <col className="w-[30%]" />
-                    <col className="w-[16%]" />
-                    <col className="w-[18%]" />
-                    <col className="w-[36%]" />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('admin.budget.colTurn')}</TableHead>
-                      <TableHead>{t('admin.budget.colState')}</TableHead>
-                      <TableHead>{t('admin.budget.colReserved')}</TableHead>
-                      <TableHead>{t('admin.budget.colExec')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {reservations.map((r) => (
-                      <TableRow key={r.turn_id}>
-                        <TableCell className="font-mono text-xs">
-                          <div className="truncate font-medium">{r.turn_id}</div>
-                          <div className="truncate text-muted-foreground">{r.grant_id}</div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="warning" className="font-mono text-[10px]">
-                            {r.state}
+                {/* PLATFORM: DYNAMIC RBAC */}
+                {tab === 'platform-rbac' && (
+                  <div className="space-y-5">
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <CardTitle className="text-sm">{t('admin.rbac.title')}</CardTitle>
+                            <CardDescription className="text-xs">{t('admin.rbac.desc')}</CardDescription>
+                          </div>
+                          <Badge variant="outline" className="font-mono text-[11px] tabular-nums">
+                            v{rbacVersion}
                           </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs tabular-nums">{r.reserved_tokens} tok</TableCell>
-                        <TableCell className="truncate font-mono text-xs text-muted-foreground tabular-nums">
-                          {r.execution_id} · epoch={r.owner_epoch}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                    {reservations.length === 0 && (
-                      <TableRow>
-                        <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
-                          {t('admin.budget.empty', { tenant: budgetTenantId })}
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* PLATFORM: AUDIT & HEALTH */}
-        {tab === 'platform-audit' && (
-          <div className="space-y-5">
-            {platformHealth && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.audit.healthCard')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px]">
-                    {JSON.stringify(platformHealth, null, 2)}
-                  </pre>
-                </CardContent>
-              </Card>
-            )}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <CardTitle className="text-sm">{t('admin.audit.title')}</CardTitle>
-                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
-                    {platformAudit.length}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table fixedLayout className="min-w-[700px]">
-                  <colgroup>
-                    <col className="w-[72px]" />
-                    <col className="w-[24%]" />
-                    <col className="w-[20%]" />
-                    <col className="w-[26%]" />
-                    <col className="w-[20%]" />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>#</TableHead>
-                      <TableHead>{t('admin.audit.colAction')}</TableHead>
-                      <TableHead>{t('admin.audit.colActor')}</TableHead>
-                      <TableHead>{t('admin.audit.colDigest')}</TableHead>
-                      <TableHead>{t('admin.audit.colTime')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {platformAudit.map((ev) => (
-                      <TableRow key={ev.event_id}>
-                        <TableCell className="font-mono text-xs tabular-nums">{ev.seq}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="max-w-full truncate font-mono text-[11px]">
-                            {ev.action}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="truncate font-mono text-xs">{ev.actor_principal_id}</TableCell>
-                        <TableCell className="truncate font-mono text-[11px] text-muted-foreground">
-                          {ev.event_digest}
-                        </TableCell>
-                        <TableCell className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">{ev.created_at}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* TENANT: GRANTS */}
-        {tab === 'tenant-grants' && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '授权总数' : 'Total Grants'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{grants.length}</div>
-                </CardContent>
-              </Card>
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '生效中' : 'Active Grants'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeGrantCount}</div>
-                </CardContent>
-              </Card>
-              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '累计已用 Token' : 'Total Used Tokens'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">
-                    {formatCompactTokens(grants.reduce((acc, g) => acc + (g.used_tokens ?? 0), 0))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-            {(!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.grants.issueCard')}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                    <span className="text-muted-foreground">
-                      {locale === 'zh-CN' ? '预算预设：' : 'Presets:'}
-                    </span>
-                    {[
-                      {
-                        label: locale === 'zh-CN' ? '基础问答 (32K / 4K)' : 'Basic Q&A (32K / 4K)',
-                        budget: 32000,
-                        perCall: 4096,
-                      },
-                      {
-                        label: locale === 'zh-CN' ? '自主工具 (200K / 16K)' : 'Autonomous Tools (200K / 16K)',
-                        budget: 200000,
-                        perCall: 16384,
-                      },
-                      {
-                        label: locale === 'zh-CN' ? '复杂交付/长推理 (1M / 32K)' : 'Complex / Reasoning (1M / 32K)',
-                        budget: 1000000,
-                        perCall: 32768,
-                      },
-                    ].map((preset) => (
-                      <Button
-                        key={preset.budget}
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-6 px-2 text-[11px]"
-                        onClick={() => {
-                          setGrantFormBudget(preset.budget);
-                          setGrantFormMaxPerCall(preset.perCall);
-                        }}
-                      >
-                        {preset.label}
-                      </Button>
-                    ))}
-                  </div>
-                  <form onSubmit={issueGrant} className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
-                    <Input
-                      value={grantFormId}
-                      onChange={(e) => setGrantFormId(e.target.value)}
-                      placeholder={t('admin.grants.idPlaceholder')}
-                      className="h-8 font-mono text-xs"
-                      required
-                    />
-                    <Input
-                      value={grantFormModels}
-                      onChange={(e) => setGrantFormModels(e.target.value)}
-                      placeholder={t('admin.grants.modelsPlaceholder')}
-                      className="h-8 font-mono text-xs"
-                      required
-                    />
-                    <Input
-                      type="number"
-                      min={1}
-                      value={grantFormBudget}
-                      onChange={(e) => setGrantFormBudget(Number(e.target.value))}
-                      placeholder={locale === 'zh-CN' ? '总预算 Token' : 'Total budget'}
-                      title={locale === 'zh-CN' ? '总预算 Token 上限 (budget_token_limit)' : 'Total token budget (budget_token_limit)'}
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Input
-                      type="number"
-                      min={1}
-                      max={32768}
-                      value={grantFormMaxPerCall}
-                      onChange={(e) => setGrantFormMaxPerCall(Number(e.target.value))}
-                      placeholder={locale === 'zh-CN' ? '单次输出上限' : 'Max per call'}
-                      title={locale === 'zh-CN' ? '单次调用输出上限 (max_tokens_per_call)' : 'Max output tokens per call'}
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Input
-                      value={grantFormPrincipal}
-                      onChange={(e) => setGrantFormPrincipal(e.target.value)}
-                      placeholder={t('admin.grants.principalPlaceholder')}
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Button type="submit" size="sm" className="h-8 text-xs">{t('admin.grants.issueBtn')}</Button>
-                  </form>
-                  {(grantFormBudget < 16000 || grantFormMaxPerCall < 2048 || grantFormMaxPerCall > grantFormBudget) && (
-                    <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
-                      {grantFormMaxPerCall > grantFormBudget
-                        ? (locale === 'zh-CN'
-                            ? '单次输出上限超过总预算，提交时将自动封顶为总预算。'
-                            : 'Max per-call output exceeds total budget and will be capped to total budget.')
-                        : (locale === 'zh-CN'
-                            ? '当前预算配置偏低（自主工具模式首轮系统提示词与工具定义约消耗 3,000–4,500 tokens）。建议总预算 ≥ 64,000 且单次输出 ≥ 4,096，避免首轮即触发预算熔断或输出截断。'
-                            : 'Budget is low for autonomous tooling (initial system prompt + tool schemas alone consume ~3,000–4,500 tokens). Recommend total budget >= 64,000 and max per call >= 4,096.')}
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            )}
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex min-w-0 items-center justify-between gap-2">
-                  <CardTitle className="text-sm">{t('admin.tab.grants')}</CardTitle>
-                  <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
-                    {grants.length}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table fixedLayout className="min-w-[680px]">
-                  <colgroup>
-                    <col className="w-[26%]" />
-                    <col className="w-[30%]" />
-                    <col className="w-[28%]" />
-                    <col className="w-[16%]" />
-                  </colgroup>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t('admin.grants.colGrant')}</TableHead>
-                      <TableHead>{t('admin.grants.colModels')}</TableHead>
-                      <TableHead>{t('admin.grants.colUsage')}</TableHead>
-                      <TableHead className="text-right">{t('admin.grants.colAction')}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {grants.map((g) => (
-                      <TableRow key={g.grant_id}>
-                        <TableCell>
-                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-xs font-semibold">
-                            <span className="min-w-0 truncate">{g.grant_id}</span>
-                            {g.revoked ? (
-                              <Badge variant="destructive" className="text-[10px]">
-                                {t('common.revoked')}
-                              </Badge>
-                            ) : !g.budget_frozen ? (
-                              <Badge variant="success" className="text-[10px]">
-                                {t('common.active')}
-                              </Badge>
-                            ) : null}
-                            {g.budget_frozen && (
-                              <Badge variant="warning" className="text-[10px]">
-                                {t('common.frozen')}
-                              </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <NativeSelect
+                            value={rbacScope}
+                            onChange={(e) => setRbacScope(e.target.value as 'platform' | 'tenant')}
+                            className="w-56 font-mono text-xs"
+                          >
+                            <option value="tenant">{t('admin.rbac.scopeTenant')}</option>
+                            <option value="platform">{t('admin.rbac.scopePlatform')}</option>
+                          </NativeSelect>
+                          {rbacScope === 'tenant' && (
+                            <Input
+                              value={rbacTenantId}
+                              onChange={(e) => setRbacTenantId(e.target.value)}
+                              className="w-44 font-mono text-xs"
+                            />
+                          )}
+                          <Button type="button" variant="outline" size="sm" onClick={() => void loadRbacPolicy()}>
+                            {t('admin.rbac.loadBtn', { version: rbacVersion })}
+                          </Button>
+                        </div>
+                        <form onSubmit={saveRbacPolicy} className="space-y-3">
+                          <Textarea
+                            rows={10}
+                            value={rbacJson}
+                            onChange={(e) => setRbacJson(e.target.value)}
+                            className="font-mono text-xs"
+                          />
+                          <div className="flex flex-wrap items-center gap-3">
+                            <Input
+                              value={rbacReason}
+                              onChange={(e) => setRbacReason(e.target.value)}
+                              placeholder={t('admin.rbac.reasonPlaceholder')}
+                              className="flex-1 font-mono text-xs"
+                              required
+                            />
+                            {pPerms.has('platform:rbac:write') && (
+                              <Button type="submit">{t('admin.rbac.saveBtn', { version: rbacVersion })}</Button>
                             )}
                           </div>
-                          <div className="truncate font-mono text-[11px] text-muted-foreground">{g.principal_id}</div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex min-w-0 flex-wrap gap-1">
-                            {g.allowed_models.map((modelId, idx) => (
-                              <Badge
-                                key={`${modelId}-${idx}`}
-                                variant="outline"
-                                className="max-w-full gap-1.5 font-mono text-[11px] font-normal [&>svg]:size-3.5"
-                              >
-                                <ModelIcon modelId={modelId} className="size-3.5 shrink-0" />
-                                <span className="truncate">{modelId}</span>
-                              </Badge>
-                            ))}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          {(() => {
-                            const used = g.used_tokens ?? 0;
-                            const limit = Math.max(1, g.budget_token_limit);
-                            const pct = Math.min(100, Math.round((used / limit) * 100));
-                            return (
-                              <div className="w-full max-w-44 space-y-1">
-                                <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
-                                  <span>{formatCompactTokens(used)} / {formatCompactTokens(g.budget_token_limit)}</span>
-                                  <span className="text-muted-foreground">{pct}%</span>
-                                </div>
-                                <Progress
-                                  value={pct}
-                                  className="h-1.5"
-                                  indicatorClassName={
-                                    pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-amber-500' : 'bg-emerald-500'
-                                  }
-                                />
-                              </div>
-                            );
-                          })()}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {!g.revoked && (!sessionInfo.rbacEnabled || tPerms.has('agent:grant:write')) && (
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              size="xs"
-                              onClick={() => void revokeGrant(g.grant_id)}
-                            >
-                              {t('admin.grants.revoke')}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* TENANT: MODULES */}
-        {tab === 'tenant-modules' && (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '模块总数' : 'Total Modules'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums">{modules.length}</div>
-                </CardContent>
-              </Card>
-              <Card className="gap-0 py-0 shadow-none">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '已准入活跃' : 'Admitted Active'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{activeModuleCount}</div>
-                </CardContent>
-              </Card>
-              <Card className="col-span-2 gap-0 py-0 shadow-none sm:col-span-1">
-                <CardContent className="px-4 py-3.5">
-                  <div className="text-[11px] text-muted-foreground">{locale === 'zh-CN' ? '未活跃 / 停用' : 'Inactive / Revoked'}</div>
-                  <div className="mt-1 text-xl font-semibold tabular-nums text-muted-foreground">{modules.length - activeModuleCount}</div>
-                </CardContent>
-              </Card>
-            </div>
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-3.5 md:grid-cols-[repeat(2,minmax(0,1fr))]">
-              {modules.map((m) => {
-                const modKey = m.module_dir || m.module_id;
-                return (
-                  <Card key={modKey} className="min-w-0 overflow-hidden">
-                    <CardHeader className="pb-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <GovernedModuleIcon moduleId={modKey} className="size-4 shrink-0" />
-                          <CardTitle className="min-w-0 truncate font-mono text-sm">{modKey}</CardTitle>
-                        </div>
-                        <Badge
-                          variant={
-                            m.state === 'active'
-                              ? 'success'
-                              : m.state === 'deprecated'
-                                ? 'warning'
-                                : m.state === 'revoked'
-                                  ? 'destructive'
-                                  : 'secondary'
-                          }
-                          className="shrink-0 font-mono text-[11px]"
-                        >
-                          {m.state}
-                        </Badge>
-                      </div>
-                    </CardHeader>
-                    {(!sessionInfo.rbacEnabled || tPerms.has('module:manage')) && (
-                      <CardContent className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          onClick={() => void runModuleAction(modKey, 'admit')}
-                        >
-                          {t('admin.modules.admit')}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          size="xs"
-                          onClick={() => void runModuleAction(modKey, 'deprecate')}
-                        >
-                          {t('admin.modules.deprecate')}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="xs"
-                          onClick={() => void runModuleAction(modKey, 'revoke')}
-                        >
-                          {t('admin.modules.revoke')}
-                        </Button>
+                        </form>
                       </CardContent>
+                    </Card>
+                  </div>
+                )}
+
+                {/* PLATFORM: BUDGET RECOVERY */}
+                {tab === 'platform-budget' && (
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={budgetTenantId}
+                        onChange={(e) => setBudgetTenantId(e.target.value)}
+                        className="w-48 font-mono text-xs"
+                      />
+                      <Button type="button" variant="outline" size="sm" onClick={() => void loadBudgetReservations()}>
+                        {t('admin.budget.loadBtn')}
+                      </Button>
+                    </div>
+
+                    {pPerms.has('platform:budget:recover') && (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">{t('admin.budget.freezeCard')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <form onSubmit={toggleGrantFreeze} className="flex flex-wrap items-center gap-2">
+                            <Input
+                              value={freezeGrantId}
+                              onChange={(e) => setFreezeGrantId(e.target.value)}
+                              placeholder={t('admin.budget.grantPlaceholder')}
+                              className="w-56 font-mono text-xs"
+                              required
+                            />
+                            <NativeSelect
+                              value={freezeFlag ? 'freeze' : 'unfreeze'}
+                              onChange={(e) => setFreezeFlag(e.target.value === 'freeze')}
+                              className="w-60 font-mono text-xs"
+                            >
+                              <option value="unfreeze">{t('admin.budget.unfreezeOpt')}</option>
+                              <option value="freeze">{t('admin.budget.freezeOpt')}</option>
+                            </NativeSelect>
+                            <Button type="submit" variant="secondary">
+                              {t('admin.budget.applyBtn')}
+                            </Button>
+                          </form>
+                        </CardContent>
+                      </Card>
                     )}
-                  </Card>
-                );
-              })}
-            </div>
-            <ExternalMcpServersPanel
-              csrf={csrf}
-              canManage={!sessionInfo.rbacEnabled || tPerms.has('module:manage')}
-            />
-          </div>
-        )}
 
-        {/* PLATFORM: TENANT CAPABILITY ENTITLEMENTS */}
-        {tab === 'platform-capabilities' && (
-          <PlatformEntitlementsPanel
-            csrf={csrf}
-            canWrite={pPerms.has('platform:capability:write')}
-            tenantOptions={tenants.map((item) => ({
-              tenant_id: item.tenant_id,
-              display_name: item.display_name,
-              state: item.state,
-            }))}
-            defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
-          />
-        )}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
+                          <CardTitle className="text-sm">{t('admin.budget.title')}</CardTitle>
+                          <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                            {reservations.length}
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table fixedLayout className="min-w-[680px]">
+                          <colgroup>
+                            <col className="w-[30%]" />
+                            <col className="w-[16%]" />
+                            <col className="w-[18%]" />
+                            <col className="w-[36%]" />
+                          </colgroup>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>{t('admin.budget.colTurn')}</TableHead>
+                              <TableHead>{t('admin.budget.colState')}</TableHead>
+                              <TableHead>{t('admin.budget.colReserved')}</TableHead>
+                              <TableHead>{t('admin.budget.colExec')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {reservations.map((r) => (
+                              <TableRow key={r.turn_id}>
+                                <TableCell className="font-mono text-xs">
+                                  <div className="truncate font-medium">{r.turn_id}</div>
+                                  <div className="truncate text-muted-foreground">{r.grant_id}</div>
+                                </TableCell>
+                                <TableCell>
+                                  <Badge variant="warning" className="font-mono text-[10px]">
+                                    {r.state}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="font-mono text-xs tabular-nums">{r.reserved_tokens} tok</TableCell>
+                                <TableCell className="truncate font-mono text-xs text-muted-foreground tabular-nums">
+                                  {r.execution_id} · epoch={r.owner_epoch}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                            {reservations.length === 0 && (
+                              <TableRow>
+                                <TableCell colSpan={4} className="py-8 text-center text-xs text-muted-foreground">
+                                  {t('admin.budget.empty', { tenant: budgetTenantId })}
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </TableBody>
+                        </Table>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
 
-        {/* TENANT: DECLARATIVE SKILLS & EXTENSIONS AUTHORING */}
-        {tab === 'tenant-capabilities' && (
-          <TenantCapabilitiesPanel
-            tenantId={sessionInfo.session?.tenantId ?? ''}
-            csrf={csrf}
-            canManage={!sessionInfo.rbacEnabled || tPerms.has('capability:manage')}
-          />
-        )}
+                {/* PLATFORM: AUDIT & HEALTH */}
+                {tab === 'platform-audit' && (
+                  <div className="space-y-5">
+                    {platformHealth && (
+                      <Card>
+                        <CardHeader className="pb-2">
+                          <CardTitle className="text-sm">{t('admin.audit.healthCard')}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <pre className="max-h-48 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px]">
+                            {JSON.stringify(platformHealth, null, 2)}
+                          </pre>
+                        </CardContent>
+                      </Card>
+                    )}
+                    <Card>
+                      <CardHeader className="pb-3">
+                        <div className="flex min-w-0 items-center justify-between gap-2">
+                          <CardTitle className="text-sm">{t('admin.audit.title')}</CardTitle>
+                          <Badge variant="secondary" className="font-mono text-[11px] tabular-nums">
+                            {platformAudit.length}
+                          </Badge>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="p-0">
+                        <Table fixedLayout className="min-w-[700px]">
+                          <colgroup>
+                            <col className="w-[72px]" />
+                            <col className="w-[24%]" />
+                            <col className="w-[20%]" />
+                            <col className="w-[26%]" />
+                            <col className="w-[20%]" />
+                          </colgroup>
+                          <TableHeader>
+                            <TableRow>
+                              <TableHead>#</TableHead>
+                              <TableHead>{t('admin.audit.colAction')}</TableHead>
+                              <TableHead>{t('admin.audit.colActor')}</TableHead>
+                              <TableHead>{t('admin.audit.colDigest')}</TableHead>
+                              <TableHead>{t('admin.audit.colTime')}</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {platformAudit.map((ev) => (
+                              <TableRow key={ev.event_id}>
+                                <TableCell className="font-mono text-xs tabular-nums">{ev.seq}</TableCell>
+                                <TableCell>
+                                  <Badge variant="outline" className="max-w-full truncate font-mono text-[11px]">
+                                    {ev.action}
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="truncate font-mono text-xs">{ev.actor_principal_id}</TableCell>
+                                <TableCell className="truncate font-mono text-[11px] text-muted-foreground">
+                                  {ev.event_digest}
+                                </TableCell>
+                                <TableCell className="truncate font-mono text-[11px] text-muted-foreground tabular-nums">
+                                  {ev.created_at}
+                                </TableCell>
+                              </TableRow>
+                            ))}
+                          </TableBody>
+                        </Table>
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
 
-        {/* TENANT: SANDBOX CONNECTIONS */}
-        {tab === 'tenant-sandboxes' && (
-          <TenantSandboxConnectionsPanel
-            csrf={csrf}
-            canManage={!sessionInfo.rbacEnabled || tPerms.has('sandbox:provider:manage')}
-          />
-        )}
+                {/* PLATFORM: TENANT CAPABILITY ENTITLEMENTS */}
+                {tab === 'platform-capabilities' && (
+                  <PlatformEntitlementsPanel
+                    csrf={csrf}
+                    canWrite={pPerms.has('platform:capability:write')}
+                    tenantOptions={tenants.map((item) => ({
+                      tenant_id: item.tenant_id,
+                      display_name: item.display_name,
+                      state: item.state,
+                    }))}
+                    defaultTenantId={sessionInfo.session?.tenantId ?? 'acme'}
+                  />
+                )}
 
-        {/* TENANT: PREVIEW & EXTERNAL STORAGE GOVERNANCE */}
-        {tab === 'tenant-preview' && (
-          <div className="space-y-5">
-            <PreviewPolicyCard
-              csrf={csrf}
-              canManage={
-                !sessionInfo.rbacEnabled ||
-                tPerms.has('capability:manage') ||
-                tPerms.has('sandbox:provider:manage') ||
-                tPerms.has('application:manage')
-              }
-            />
-            <StorageConnectionsPanel
-              csrf={csrf}
-              canManage={
-                !sessionInfo.rbacEnabled ||
-                tPerms.has('capability:manage') ||
-                tPerms.has('sandbox:provider:manage') ||
-                tPerms.has('application:manage')
-              }
-            />
-          </div>
-        )}
-
-        {/* TENANT: APPLICATIONS */}
-        {tab === 'tenant-applications' && (
-          <TenantApplicationsPanel
-            csrf={csrf}
-            canManage={!sessionInfo.rbacEnabled || tPerms.has('application:manage')}
-          />
-        )}
-
-        {/* TENANT: AUDIT */}
-        {tab === 'tenant-audit' && (
-          <div className="space-y-5">
-            <div className="flex flex-wrap gap-3">
-              <Button type="button" onClick={() => void exportSnapshot('agent')}>
-                <Download className="size-4" /> {t('admin.snapshots.exportAgent')}
-              </Button>
-              <Button type="button" variant="outline" onClick={() => void exportSnapshot('modules')}>
-                <Download className="size-4" /> {t('admin.snapshots.exportModules')}
-              </Button>
-            </div>
-            {snapshotPreview && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm">{t('admin.snapshots.title')}</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3.5 font-mono text-[11px]">
-                    {snapshotPreview}
-                  </pre>
-                </CardContent>
-              </Card>
+                {/* PLATFORM: DEVELOPER & API REFERENCE */}
+                {tab === 'platform-api-docs' && (
+                  <ApiReferencePanel
+                    scope="platform"
+                    tenantId={sessionInfo.session?.tenantId}
+                    principalId={sessionInfo.session?.principalId}
+                  />
+                )}
+              </>
             )}
-          </div>
-        )}
           </div>
         </div>
       </SidebarInset>

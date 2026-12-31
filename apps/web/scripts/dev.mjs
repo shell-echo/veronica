@@ -10,6 +10,7 @@ const webPort = process.env.VERONICA_DEV_WEB_PORT?.trim() || '3000';
 const bffPort = process.env.BFF_PORT?.trim() || '3001';
 const controlPlanePort = process.env.VERONICA_DEV_CONTROL_PLANE_PORT?.trim() || '3002';
 const publicPort = process.env.VERONICA_DEV_PUBLIC_PORT?.trim() || '3003';
+const tenantConsolePort = process.env.VERONICA_DEV_TENANT_CONSOLE_PORT?.trim() || '3004';
 
 function runStep(label, scriptRel) {
   const res = spawnSync(process.execPath, [resolve(webRoot, scriptRel)], {
@@ -61,6 +62,7 @@ const sharedEnv = {
   VERONICA_DEV_WEB_PORT: webPort,
   VERONICA_DEV_CONTROL_PLANE_PORT: controlPlanePort,
   VERONICA_DEV_PUBLIC_PORT: publicPort,
+  VERONICA_DEV_TENANT_CONSOLE_PORT: tenantConsolePort,
 };
 
 const processes = [
@@ -74,6 +76,12 @@ const processes = [
       BFF_HOST: '127.0.0.1',
       BFF_PORT: bffPort,
     },
+  },
+  {
+    name: 'vite-tenant-console',
+    cmd: viteBin,
+    args: ['--config', 'vite.tenant-console.config.ts', '--host', '127.0.0.1', '--port', tenantConsolePort],
+    env: sharedEnv,
   },
   {
     name: 'vite-control-plane',

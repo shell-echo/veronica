@@ -211,31 +211,40 @@ test('fetchUiCapabilityManifest parses valid responses and falls back cleanly on
   assert.deepEqual(corruptRes.manifest, createEmptyUiCapabilityManifest());
 });
 
-test('Control Plane CapabilityGovernancePanel has zero compile-time import of studio.config and preserves UI stability', () => {
+test('Control Plane CapabilityGovernancePanel and TenantApplicationsPanel have zero compile-time import of studio.config and preserve UI stability', () => {
   const webRoot = resolve(import.meta.dirname, '..');
   const panelSrc = readFileSync(resolve(webRoot, 'components/admin/CapabilityGovernancePanel.tsx'), 'utf8');
+  const tenantAppsSrc = readFileSync(resolve(webRoot, 'components/tenant/TenantApplicationsPanel.tsx'), 'utf8');
   const manifestLibSrc = readFileSync(resolve(webRoot, 'lib/capabilities/uiCapabilityManifest.ts'), 'utf8');
 
-  // Zero compile-time coupling to studio.config or plugins/registry in Control Plane
-  assert.equal(/studio\.config/.test(panelSrc), false, 'CapabilityGovernancePanel must NOT import studio.config');
-  assert.equal(/\bstudioConfig\b/.test(panelSrc), false, 'CapabilityGovernancePanel must NOT reference studioConfig');
-  assert.equal(
-    /from\s+['"]@\/plugins\/registry['"]/.test(panelSrc),
-    false,
-    'CapabilityGovernancePanel must NOT import @/plugins/registry',
-  );
+  let totalCheckboxLabels = 0;
+  for (const [label, src] of [
+    ['CapabilityGovernancePanel', panelSrc],
+    ['TenantApplicationsPanel', tenantAppsSrc],
+  ] as const) {
+    // Zero compile-time coupling to studio.config or plugins/registry in Control Plane / Tenant Console
+    assert.equal(/studio\.config/.test(src), false, `${label} must NOT import studio.config`);
+    assert.equal(/\bstudioConfig\b/.test(src), false, `${label} must NOT reference studioConfig`);
+    assert.equal(
+      /from\s+['"]@\/plugins\/registry['"]/.test(src),
+      false,
+      `${label} must NOT import @/plugins/registry`,
+    );
 
-  // Consumes pure-JSON manifest loader + manual ID fallback
-  assert.ok(panelSrc.includes("from '@/lib/capabilities/uiCapabilityManifest'"));
-  assert.ok(panelSrc.includes('fetchUiCapabilityManifest'));
-  assert.ok(panelSrc.includes('parseManualIdTokens'));
+    // Consumes pure-JSON manifest loader + manual ID fallback
+    assert.ok(src.includes("from '@/lib/capabilities/uiCapabilityManifest'"));
+    assert.ok(src.includes('fetchUiCapabilityManifest'));
+    assert.ok(src.includes('parseManualIdTokens'));
 
-  // Checkbox grid labels include min-w-0 for layout stability
-  const checkboxLabelMatches = panelSrc.match(/<label[\s\S]*?className="[^"]*cursor-pointer[^"]*"/g) ?? [];
-  assert.ok(checkboxLabelMatches.length >= 8, 'expected checkbox grid labels');
-  for (const labelSnippet of checkboxLabelMatches) {
-    assert.ok(labelSnippet.includes('min-w-0'), `checkbox grid label missing min-w-0: ${labelSnippet}`);
+    // Checkbox grid labels include min-w-0 for layout stability
+    const checkboxLabelMatches = src.match(/<label[\s\S]*?className="[^"]*cursor-pointer[^"]*"/g) ?? [];
+    assert.ok(checkboxLabelMatches.length >= 4, `expected checkbox grid labels in ${label}`);
+    for (const labelSnippet of checkboxLabelMatches) {
+      assert.ok(labelSnippet.includes('min-w-0'), `${label} checkbox grid label missing min-w-0: ${labelSnippet}`);
+    }
+    totalCheckboxLabels += checkboxLabelMatches.length;
   }
+  assert.ok(totalCheckboxLabels >= 8, 'expected combined checkbox grid labels >= 8');
 
   // uiCapabilityManifest.ts stays 100% zero-React and zero-Next
   assert.equal(/from\s+['"]react['"]/.test(manifestLibSrc), false, 'uiCapabilityManifest must not import react');

@@ -21,7 +21,10 @@ ENV HOSTNAME=0.0.0.0
 
 RUN addgroup -g 10001 -S studio && adduser -u 10001 -S studio -G studio
 COPY --from=builder --chown=studio:studio /app/package.json ./package.json
-COPY --from=builder --chown=studio:studio /app/dist ./dist
+COPY --from=builder --chown=studio:studio /app/dist/studio ./dist/studio
+COPY --from=builder --chown=studio:studio /app/dist/tenant-console ./dist/tenant-console
+COPY --from=builder --chown=studio:studio /app/dist/control-plane ./dist/control-plane
+COPY --from=builder --chown=studio:studio /app/dist/public-surfaces ./dist/public-surfaces
 COPY --from=builder --chown=studio:studio /app/public ./public
 COPY --from=builder --chown=studio:studio /app/server ./server
 COPY --from=builder --chown=studio:studio /app/lib ./lib

@@ -110,6 +110,11 @@ test('Pure Vite 8 cutover: ZERO next/* imports, ZERO next dependency, and ZERO a
   assert.ok(pkg.devDependencies?.vite, 'package.json must depend on vite');
   assert.ok(pkg.devDependencies?.['@vitejs/plugin-react'], 'package.json must depend on @vitejs/plugin-react');
   assert.ok(pkg.devDependencies?.['@tailwindcss/vite'], 'package.json must depend on @tailwindcss/vite');
+  assert.ok(pkg.scripts?.['build:tenant-console'], 'package.json must define build:tenant-console');
+  assert.ok(
+    pkg.scripts?.build?.includes('build:tenant-console'),
+    'package.json build script must include build:tenant-console',
+  );
 
   // Legacy Next.js directories/files must be completely removed
   assert.equal(existsSync(resolve(WEB_ROOT, 'app')), false, 'apps/web/app/ must be removed');
@@ -138,8 +143,8 @@ test('Pure Vite 8 cutover: ZERO next/* imports, ZERO next dependency, and ZERO a
   }
 });
 
-test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency graphs', () => {
-  // 1. Studio SPA must NEVER import components/admin/**
+test('Strict 4-SPA and pure-TS SDK import isolation across transitive dependency graphs', () => {
+  // 1. Studio SPA must NEVER import components/admin/** or components/tenant/**
   const studioGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/studio/main.tsx'));
   const studioRelFiles = Array.from(studioGraph.localFiles).map((f) => relative(WEB_ROOT, f));
   assert.ok(studioRelFiles.some((f) => f === 'components/workspace/WorkspaceClient.tsx'));
@@ -149,15 +154,66 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
       false,
       `spa/studio must NEVER import components/admin/** (found ${rel})`,
     );
+    assert.equal(
+      rel.startsWith('components/tenant/'),
+      false,
+      `spa/studio must NEVER import components/tenant/** (found ${rel})`,
+    );
   }
 
-  // 2. Control Plane SPA must NEVER import WorkspaceClient, studio.config, wechat, xiaohongshu, or MonacoCodeView
+  // 2. Tenant Console SPA must host all tenant governance + API docs with ZERO platform ops, studio, or Monaco leaks
+  const tenantGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/tenant-console/main.tsx'));
+  const tenantRelFiles = Array.from(tenantGraph.localFiles).map((f) => relative(WEB_ROOT, f));
+  assert.ok(tenantRelFiles.some((f) => f === 'components/tenant/TenantConsoleClient.tsx'));
+  assert.ok(
+    tenantRelFiles.some((f) => f === 'components/capabilities/TenantCapabilityEditorDialog.tsx'),
+    'spa/tenant-console must host TenantCapabilityEditorDialog',
+  );
+  assert.ok(
+    tenantRelFiles.some((f) => f === 'components/shared/ApiReferencePanel.tsx'),
+    'spa/tenant-console must host ApiReferencePanel',
+  );
+  for (const absFile of tenantGraph.localFiles) {
+    const rel = relative(WEB_ROOT, absFile);
+    assert.equal(rel.includes('WorkspaceClient'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel === 'studio.config.ts', false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.startsWith('plugins/wechat/'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.startsWith('plugins/xiaohongshu/'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.includes('MonacoCodeView'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.includes('AdminConsoleClient'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.includes('CapabilityGovernancePanel'), false, `spa/tenant-console leaked ${rel}`);
+    assert.equal(rel.includes('ModelOfferingsPanel'), false, `spa/tenant-console leaked ${rel}`);
+
+    const src = readFileSync(absFile, 'utf8');
+    // Zero runtime /api/platform/* calls anywhere in Tenant Console
+    assert.equal(
+      /(?:apiJson|fetch)\s*(?:<[^>]*>)?\s*\(\s*['"`]\/api\/platform\b/.test(src),
+      false,
+      `spa/tenant-console must NEVER call /api/platform/* (found in ${rel})`,
+    );
+    // Outside the shared doc snippet generator, zero /api/platform/ references at all
+    if (rel !== 'components/shared/ApiReferencePanel.tsx') {
+      assert.equal(
+        src.includes('/api/platform/'),
+        false,
+        `spa/tenant-console must contain zero /api/platform/ references (found in ${rel})`,
+      );
+    }
+  }
+  assert.equal(
+    tenantGraph.externalSpecifiers.has('monaco-editor'),
+    false,
+    'spa/tenant-console must not depend on monaco-editor',
+  );
+
+  // 3. Control Plane SPA must host purified Platform Ops + API docs with ZERO tenant console, studio, or Monaco leaks
   const controlPlaneGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/control-plane/main.tsx'));
   const cpRelFiles = Array.from(controlPlaneGraph.localFiles).map((f) => relative(WEB_ROOT, f));
   assert.ok(cpRelFiles.some((f) => f === 'components/admin/AdminConsoleClient.tsx'));
+  assert.ok(cpRelFiles.some((f) => f === 'components/admin/CapabilityGovernancePanel.tsx'));
   assert.ok(
-    cpRelFiles.some((f) => f === 'components/capabilities/TenantCapabilityEditorDialog.tsx'),
-    'spa/control-plane must host TenantCapabilityEditorDialog',
+    cpRelFiles.some((f) => f === 'components/shared/ApiReferencePanel.tsx'),
+    'spa/control-plane must host ApiReferencePanel',
   );
   for (const rel of cpRelFiles) {
     assert.equal(rel.includes('WorkspaceClient'), false, `spa/control-plane leaked ${rel}`);
@@ -165,6 +221,13 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
     assert.equal(rel.startsWith('plugins/wechat/'), false, `spa/control-plane leaked ${rel}`);
     assert.equal(rel.startsWith('plugins/xiaohongshu/'), false, `spa/control-plane leaked ${rel}`);
     assert.equal(rel.includes('MonacoCodeView'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('TenantConsoleClient'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('PreviewPolicyCard'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('TenantCapabilitiesPanel'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('StorageConnectionsPanel'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('ExternalMcpServersPanel'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.includes('SandboxInteractionPolicyCard'), false, `spa/control-plane leaked ${rel}`);
+    assert.equal(rel.startsWith('components/tenant/'), false, `spa/control-plane leaked ${rel}`);
   }
   assert.equal(
     controlPlaneGraph.externalSpecifiers.has('monaco-editor'),
@@ -172,7 +235,7 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
     'spa/control-plane must not depend on monaco-editor',
   );
 
-  // 3. Public Surfaces SPA must NEVER import WorkspaceClient, AdminConsoleClient, studio.config, or MonacoCodeView
+  // 4. Public Surfaces SPA must NEVER import WorkspaceClient, AdminConsoleClient, TenantConsoleClient, studio.config, or MonacoCodeView
   const publicGraph = walkImportGraph(resolve(WEB_ROOT, 'spa/public-surfaces/main.tsx'));
   const pubRelFiles = Array.from(publicGraph.localFiles).map((f) => relative(WEB_ROOT, f));
   assert.ok(pubRelFiles.some((f) => f === 'components/share/PublicShareViewer.tsx'));
@@ -180,6 +243,7 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
   for (const rel of pubRelFiles) {
     assert.equal(rel.includes('WorkspaceClient'), false, `spa/public-surfaces leaked ${rel}`);
     assert.equal(rel.includes('AdminConsoleClient'), false, `spa/public-surfaces leaked ${rel}`);
+    assert.equal(rel.includes('TenantConsoleClient'), false, `spa/public-surfaces leaked ${rel}`);
     assert.equal(rel === 'studio.config.ts', false, `spa/public-surfaces leaked ${rel}`);
     assert.equal(rel.includes('MonacoCodeView'), false, `spa/public-surfaces leaked ${rel}`);
   }
@@ -189,7 +253,7 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
     'spa/public-surfaces must not depend on monaco-editor',
   );
 
-  // 4. sdk/index.ts must be 100% pure-TS: ZERO React, ZERO Next, ZERO studio.config, ZERO vertical packs
+  // 5. sdk/index.ts must be 100% pure-TS: ZERO React, ZERO Next, ZERO studio.config, ZERO vertical packs
   const sdkGraph = walkImportGraph(resolve(WEB_ROOT, 'sdk/index.ts'));
   const sdkRelFiles = Array.from(sdkGraph.localFiles).map((f) => relative(WEB_ROOT, f));
   assert.ok(sdkRelFiles.length >= 12, 'sdk/index.ts should export CAP-01..06/11/14 & streaming/manifest modules');
@@ -204,6 +268,163 @@ test('Strict 3-SPA and pure-TS SDK import isolation across transitive dependency
     assert.equal(rel.startsWith('plugins/wechat/'), false, `sdk/index.ts must not import ${rel}`);
     assert.equal(rel.startsWith('plugins/xiaohongshu/'), false, `sdk/index.ts must not import ${rel}`);
     assert.equal(extname(rel), '.ts', `sdk/index.ts must remain pure .ts without .tsx modules (found ${rel})`);
+  }
+});
+
+test('Role-aware 3-plane navigation helpers, legacy /admin redirects, and graceful handoff contracts', async () => {
+  const cpAppSrc = readFileSync(resolve(WEB_ROOT, 'spa/control-plane/App.tsx'), 'utf8');
+  for (const [legacyRoute, targetSubpath] of [
+    ['/grants', '/grants'],
+    ['/modules', '/modules'],
+    ['/tenant-capabilities', '/capabilities'],
+    ['/sandboxes', '/sandboxes'],
+    ['/preview', '/preview'],
+    ['/applications', '/applications'],
+    ['/snapshots', '/snapshots'],
+  ] as const) {
+    assert.ok(
+      cpAppSrc.includes(`path="${legacyRoute}"`) && cpAppSrc.includes(`subpath="${targetSubpath}"`),
+      `spa/control-plane/App.tsx must redirect legacy ${legacyRoute} -> /tenant${targetSubpath}`,
+    );
+  }
+  assert.ok(cpAppSrc.includes('window.location.replace('), 'LegacyTenantRedirect must call window.location.replace');
+  assert.ok(cpAppSrc.includes("path=\"/api-docs\""), 'spa/control-plane/App.tsx must expose /api-docs');
+
+  const adminSrc = readFileSync(resolve(WEB_ROOT, 'components/admin/AdminConsoleClient.tsx'), 'utf8');
+  assert.ok(adminSrc.includes('data-testid="admin-tenant-handoff"'), 'AdminConsoleClient must render graceful tenant handoff card');
+  assert.ok(adminSrc.includes('if (!canUsePlatform) return;'), 'AdminConsoleClient must skip /api/platform/* fetches without platform access');
+
+  const [{ createServer }, reactPluginMod, React, { renderToStaticMarkup }, reactRouterMod] = await Promise.all([
+    import('vite'),
+    import('@vitejs/plugin-react'),
+    import('react'),
+    import('react-dom/server'),
+    import('react-router'),
+  ]);
+  const server = await createServer({
+    root: WEB_ROOT,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [reactPluginMod.default()],
+    resolve: { alias: { '@': WEB_ROOT } },
+    server: { middlewareMode: true, hmr: false },
+    appType: 'custom',
+  });
+  try {
+    const [shellMod, headerMod, i18nMod, adminMod] = await Promise.all([
+      server.ssrLoadModule('/lib/shellConfig.tsx') as Promise<typeof import('../lib/shellConfig.tsx')>,
+      server.ssrLoadModule('/components/navigation/SidebarBrandHeader.tsx') as Promise<
+        typeof import('../components/navigation/SidebarBrandHeader.tsx')
+      >,
+      server.ssrLoadModule('/lib/i18n/I18nProvider.tsx') as Promise<typeof import('../lib/i18n/I18nProvider.tsx')>,
+      server.ssrLoadModule('/components/admin/AdminConsoleClient.tsx') as Promise<
+        typeof import('../components/admin/AdminConsoleClient.tsx')
+      >,
+    ]);
+
+    // End-user (agent-operator): sees ONLY Workspace (neither /tenant nor /admin)
+    const endUserSession = {
+      authenticated: true,
+      rbacEnabled: true,
+      session: { tenantId: 'acme', principalId: 'bob', displayName: 'Bob', provider: 'local-dev' },
+      tenantPermissions: ['agent:turn:execute', 'agent:grant:read', 'sandbox:use', 'capability:read', 'application:read'],
+      platformPermissions: [],
+    } as unknown as import('../lib/studioApi.ts').SessionInfoResponse;
+    assert.equal(shellMod.canAccessTenantConsole(endUserSession), false);
+    assert.equal(shellMod.canAccessPlatformConsole(endUserSession, true), false);
+
+    // Tenant Admin: sees /tenant, never /admin
+    const tenantAdminSession = {
+      authenticated: true,
+      rbacEnabled: true,
+      session: { tenantId: 'acme', principalId: 'alice', displayName: 'Alice', provider: 'local-dev' },
+      tenantPermissions: ['agent:grant:read', 'agent:grant:write', 'module:read', 'module:manage', 'capability:manage'],
+      platformPermissions: [],
+    } as unknown as import('../lib/studioApi.ts').SessionInfoResponse;
+    assert.equal(shellMod.canAccessTenantConsole(tenantAdminSession), true);
+    assert.equal(shellMod.canAccessPlatformConsole(tenantAdminSession, true), false);
+
+    // Platform Admin: sees /tenant + /admin ONLY when platformApiEnabled=true
+    const platformAdminSession = {
+      authenticated: true,
+      rbacEnabled: true,
+      session: { tenantId: 'acme', principalId: 'plat-admin', displayName: 'Plat Admin', provider: 'local-dev' },
+      tenantPermissions: ['agent:grant:write'],
+      platformPermissions: ['platform:tenant:read', 'platform:provider:read'],
+    } as unknown as import('../lib/studioApi.ts').SessionInfoResponse;
+    assert.equal(shellMod.canAccessTenantConsole(platformAdminSession), true);
+    assert.equal(shellMod.canAccessPlatformConsole(platformAdminSession, true), true);
+    assert.equal(shellMod.canAccessPlatformConsole(platformAdminSession, false), false);
+
+    // Cross-SPA href classification across all 3 app mounts
+    assert.equal(shellMod.isCrossSpaHref('/tenant', 'studio'), true);
+    assert.equal(shellMod.isCrossSpaHref('/tenant/grants', 'studio'), true);
+    assert.equal(shellMod.isCrossSpaHref('/admin', 'studio'), true);
+    assert.equal(shellMod.isCrossSpaHref('/chat', 'studio'), false);
+    assert.equal(shellMod.isCrossSpaHref('/tenant/grants', 'tenant-console'), false);
+    assert.equal(shellMod.isCrossSpaHref('/chat', 'tenant-console'), true);
+    assert.equal(shellMod.isCrossSpaHref('/admin', 'tenant-console'), true);
+    assert.equal(shellMod.isCrossSpaHref('/admin/tenants', 'control-plane'), false);
+    assert.equal(shellMod.isCrossSpaHref('/tenant', 'control-plane'), true);
+    assert.equal(shellMod.isCrossSpaHref('/chat', 'control-plane'), true);
+
+    // SSR verification of role-aware SidebarBrandHeader switcher
+    const renderHeader = (
+      scope: 'workspace' | 'tenant' | 'admin',
+      sessionInfo: import('../lib/studioApi.ts').SessionInfoResponse,
+    ) =>
+      renderToStaticMarkup(
+        React.createElement(i18nMod.I18nProvider, {
+          defaultLocale: 'zh-CN',
+          children: React.createElement(shellMod.ShellConfigProvider, {
+            currentApp: scope === 'admin' ? 'control-plane' : scope === 'tenant' ? 'tenant-console' : 'studio',
+            children: React.createElement(headerMod.SidebarBrandHeader, { scope, sessionInfo }),
+          }),
+        }),
+      );
+
+    // End User on Workspace -> ZERO /tenant, ZERO /admin links
+    const endUserHeaderHtml = renderHeader('workspace', endUserSession);
+    assert.equal(endUserHeaderHtml.includes('href="/tenant"'), false);
+    assert.equal(endUserHeaderHtml.includes('href="/admin"'), false);
+
+    // Tenant Admin on Workspace -> /tenant link present, ZERO /admin link
+    const tenantAdminWsHeaderHtml = renderHeader('workspace', tenantAdminSession);
+    assert.equal(tenantAdminWsHeaderHtml.includes('href="/tenant"'), true);
+    assert.equal(tenantAdminWsHeaderHtml.includes('href="/admin"'), false);
+
+    // Tenant Admin on Tenant Console -> /chat link present, ZERO /admin link
+    const tenantAdminTcHeaderHtml = renderHeader('tenant', tenantAdminSession);
+    assert.equal(tenantAdminTcHeaderHtml.includes('href="/chat"'), true);
+    assert.equal(tenantAdminTcHeaderHtml.includes('href="/admin"'), false);
+
+    // Platform Admin on Tenant Console -> /chat AND /admin links present
+    const platAdminTcHeaderHtml = renderHeader('tenant', platformAdminSession);
+    assert.equal(platAdminTcHeaderHtml.includes('href="/chat"'), true);
+    assert.equal(platAdminTcHeaderHtml.includes('href="/admin"'), true);
+
+    // SSR verification of AdminConsoleClient graceful handoff card for pure Tenant Admin (zero 403 dead-end)
+    const handoffHtml = renderToStaticMarkup(
+      React.createElement(reactRouterMod.MemoryRouter, {
+        initialEntries: ['/tenants'],
+        children: React.createElement(i18nMod.I18nProvider, {
+          defaultLocale: 'zh-CN',
+          children: React.createElement(shellMod.ShellConfigProvider, {
+            branding: shellMod.CONTROL_PLANE_BRANDING,
+            currentApp: 'control-plane',
+            children: React.createElement(adminMod.AdminConsoleClient, {
+              sessionInfo: tenantAdminSession,
+              refreshSession: async () => {},
+            }),
+          }),
+        }),
+      }),
+    );
+    assert.ok(handoffHtml.includes('data-testid="admin-tenant-handoff"'));
+    assert.ok(handoffHtml.includes('href="/tenant/"'));
+    assert.ok(handoffHtml.includes('前往租户管理台'));
+  } finally {
+    await server.close();
   }
 });
 
@@ -251,12 +472,14 @@ test('Plugin pack selection supports VITE_VERONICA_PLUGIN_PACKS with legacy NEXT
   }
 });
 
-test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-surfaces}, /diagram-library, /api/config, and manifest', async () => {
+test('Live HTTP standalone BFF serves built dist/{studio,tenant-console,control-plane,public-surfaces}, /diagram-library, /api/config, and manifest', async () => {
   const studioDir = resolve(WEB_ROOT, 'dist/studio');
+  const tenantConsoleDir = resolve(WEB_ROOT, 'dist/tenant-console');
   const controlPlaneDir = resolve(WEB_ROOT, 'dist/control-plane');
   const publicSurfacesDir = resolve(WEB_ROOT, 'dist/public-surfaces');
   const hasRealDist =
     existsSync(resolve(studioDir, 'index.html')) &&
+    existsSync(resolve(tenantConsoleDir, 'index.html')) &&
     existsSync(resolve(controlPlaneDir, 'index.html')) &&
     existsSync(resolve(publicSurfacesDir, 'index.html'));
 
@@ -264,7 +487,7 @@ test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-su
     host: '127.0.0.1',
     port: 0,
     ...(hasRealDist
-      ? { studioDir, controlPlaneDir, publicSurfacesDir }
+      ? { studioDir, tenantConsoleDir, controlPlaneDir, publicSurfacesDir }
       : {}),
     env: {
       ...process.env,
@@ -323,21 +546,40 @@ test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-su
       const studioJs = await studioAssetRes.text();
       assert.ok(studioJs.length > 10_000);
 
-      // 5. /admin/tenants -> Control Plane SPA HTML + hashed /admin/assets/*.js
-      const adminRes = await fetch(`${handle.baseUrl}/admin/tenants`);
-      assert.equal(adminRes.status, 200);
-      const adminHtml = await adminRes.text();
-      assert.ok(adminHtml.includes('<title>Veronica Control Plane</title>'), 'expected control-plane HTML');
-      const adminAssetMatch = adminHtml.match(/src="(\/admin\/assets\/[^"]+\.js)"/);
-      assert.ok(adminAssetMatch, 'expected Vite hashed JS entry under /admin/assets/ in control-plane index.html');
-      const adminAssetRes = await fetch(`${handle.baseUrl}${adminAssetMatch[1]}`);
-      assert.equal(adminAssetRes.status, 200);
-      assert.match(adminAssetRes.headers.get('cache-control') ?? '', /immutable/i);
-      const adminJs = await adminAssetRes.text();
-      assert.ok(adminJs.length > 10_000);
-      assert.equal(adminJs.includes('monaco-editor'), false, 'control-plane bundle must not include monaco-editor');
+      // 5. /tenant/grants & /tenant/api-docs -> Tenant Console SPA HTML + hashed /tenant/assets/*.js
+      for (const tenantRoute of ['/tenant/grants', '/tenant/api-docs'] as const) {
+        const tenantRes = await fetch(`${handle.baseUrl}${tenantRoute}`);
+        assert.equal(tenantRes.status, 200);
+        assert.equal(tenantRes.headers.get('x-frame-options'), 'DENY');
+        const tenantHtml = await tenantRes.text();
+        assert.ok(tenantHtml.includes('<title>Veronica Tenant Console</title>'), `expected tenant-console HTML on ${tenantRoute}`);
+        const tenantAssetMatch = tenantHtml.match(/src="(\/tenant\/assets\/[^"]+\.js)"/);
+        assert.ok(tenantAssetMatch, 'expected Vite hashed JS entry under /tenant/assets/ in tenant-console index.html');
+        const tenantAssetRes = await fetch(`${handle.baseUrl}${tenantAssetMatch[1]}`);
+        assert.equal(tenantAssetRes.status, 200);
+        assert.match(tenantAssetRes.headers.get('cache-control') ?? '', /immutable/i);
+        const tenantJs = await tenantAssetRes.text();
+        assert.ok(tenantJs.length > 10_000);
+        assert.equal(tenantJs.includes('monaco-editor'), false, 'tenant-console bundle must not include monaco-editor');
+      }
 
-      // 6. /share/abc -> Public Surfaces SPA HTML + hashed /_public/assets/*.js
+      // 6. /admin/tenants & /admin/api-docs -> Control Plane SPA HTML + hashed /admin/assets/*.js
+      for (const adminRoute of ['/admin/tenants', '/admin/api-docs'] as const) {
+        const adminRes = await fetch(`${handle.baseUrl}${adminRoute}`);
+        assert.equal(adminRes.status, 200);
+        const adminHtml = await adminRes.text();
+        assert.ok(adminHtml.includes('<title>Veronica Control Plane</title>'), `expected control-plane HTML on ${adminRoute}`);
+        const adminAssetMatch = adminHtml.match(/src="(\/admin\/assets\/[^"]+\.js)"/);
+        assert.ok(adminAssetMatch, 'expected Vite hashed JS entry under /admin/assets/ in control-plane index.html');
+        const adminAssetRes = await fetch(`${handle.baseUrl}${adminAssetMatch[1]}`);
+        assert.equal(adminAssetRes.status, 200);
+        assert.match(adminAssetRes.headers.get('cache-control') ?? '', /immutable/i);
+        const adminJs = await adminAssetRes.text();
+        assert.ok(adminJs.length > 10_000);
+        assert.equal(adminJs.includes('monaco-editor'), false, 'control-plane bundle must not include monaco-editor');
+      }
+
+      // 7. /share/abc -> Public Surfaces SPA HTML + hashed /_public/assets/*.js
       const shareRes = await fetch(`${handle.baseUrl}/share/abc`);
       assert.equal(shareRes.status, 200);
       const shareHtml = await shareRes.text();
@@ -351,7 +593,7 @@ test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-su
       assert.ok(pubJs.length > 10_000);
       assert.equal(pubJs.includes('monaco-editor'), false, 'public-surfaces bundle must not include monaco-editor');
 
-      // 7. /p/abc -> Public Surfaces SPA HTML WITH strict /p/* isolation headers
+      // 8. /p/abc -> Public Surfaces SPA HTML WITH strict /p/* isolation headers
       const handoffRes = await fetch(`${handle.baseUrl}/p/abc`);
       assert.equal(handoffRes.status, 200);
       assert.equal(handoffRes.headers.get('referrer-policy'), 'no-referrer');
@@ -366,12 +608,14 @@ test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-su
   }
 });
 
-test('Split-origin dist/control-plane and dist/public-surfaces serve icon.png & logo.png without studioDir and exclude diagram-library', async () => {
+test('Split-origin dist/{tenant-console,control-plane,public-surfaces} serve icon.png & logo.png without studioDir and exclude diagram-library', async () => {
   const studioDir = resolve(WEB_ROOT, 'dist/studio');
+  const tenantConsoleDir = resolve(WEB_ROOT, 'dist/tenant-console');
   const controlPlaneDir = resolve(WEB_ROOT, 'dist/control-plane');
   const publicSurfacesDir = resolve(WEB_ROOT, 'dist/public-surfaces');
   const hasRealDist =
     existsSync(resolve(studioDir, 'index.html')) &&
+    existsSync(resolve(tenantConsoleDir, 'index.html')) &&
     existsSync(resolve(controlPlaneDir, 'index.html')) &&
     existsSync(resolve(publicSurfacesDir, 'index.html'));
   if (!hasRealDist) {
@@ -380,9 +624,10 @@ test('Split-origin dist/control-plane and dist/public-surfaces serve icon.png & 
 
   const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-  // 1. Verify disk artifacts: tiny brand icons present in all SPAs; 3 MB diagram-library ONLY in studio
+  // 1. Verify disk artifacts: tiny brand icons present in all 4 SPAs; 3 MB diagram-library ONLY in studio
   assert.equal(existsSync(resolve(studioDir, 'diagram-library')), true, 'dist/studio must include diagram-library');
   for (const [label, dir] of [
+    ['dist/tenant-console', tenantConsoleDir],
     ['dist/control-plane', controlPlaneDir],
     ['dist/public-surfaces', publicSurfacesDir],
   ] as const) {
@@ -398,7 +643,55 @@ test('Split-origin dist/control-plane and dist/public-surfaces serve icon.png & 
     }
   }
 
-  // 2. Split-origin Control Plane BFF (NO studioDir mounted)
+  // 2. Split-origin Tenant Console BFF (NO studioDir, NO controlPlaneDir, BFF_ENABLE_PLATFORM_API=0)
+  const tcBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    tenantConsoleDir,
+    env: { ...process.env, BFF_ENABLE_PLATFORM_API: '0' },
+  });
+  try {
+    const tcHtmlRes = await fetch(`${tcBff.baseUrl}/tenant/grants`);
+    assert.equal(tcHtmlRes.status, 200);
+    const tcHtml = await tcHtmlRes.text();
+    const tcIconMatch = tcHtml.match(/<link\s+rel="icon"\s+href="([^"]+)"/i);
+    assert.ok(tcIconMatch, 'tenant-console HTML must declare an icon link');
+    assert.equal(tcIconMatch[1], '/tenant/icon.png', 'tenant-console favicon must use its /tenant/ base');
+
+    const tcIconRes = await fetch(`${tcBff.baseUrl}${tcIconMatch[1]}`);
+    assert.equal(tcIconRes.status, 200);
+    assert.equal(tcIconRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await tcIconRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+
+    const tcLogoRes = await fetch(`${tcBff.baseUrl}/tenant/logo.png`);
+    assert.equal(tcLogoRes.status, 200);
+    assert.equal(tcLogoRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await tcLogoRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+
+    // Verify compiled Tenant Console bundle resolves brand logo under /tenant/ (never hardcoded root /logo.png)
+    const tcAssetMatch = tcHtml.match(/src="(\/tenant\/assets\/[^"]+\.js)"/);
+    assert.ok(tcAssetMatch, 'expected Vite hashed JS entry in tenant-console index.html');
+    const tcBundleJs = await (await fetch(`${tcBff.baseUrl}${tcAssetMatch[1]}`)).text();
+    assert.equal(
+      /logoImageUrl:\s*['"`]\/logo\.png['"`]/.test(tcBundleJs),
+      false,
+      'tenant-console bundle must not hardcode root /logo.png',
+    );
+    assert.ok(
+      tcBundleJs.includes('/tenant/') && tcBundleJs.includes('logo.png'),
+      'tenant-console bundle must resolve logo.png against the /tenant/ base URL',
+    );
+
+    // Platform API stays fail-closed (403 platform-api-disabled) on customer-facing Tenant Console edge
+    const platBlockedRes = await fetch(`${tcBff.baseUrl}/api/platform/tenants`);
+    assert.equal(platBlockedRes.status, 403);
+    const platBlockedJson = (await platBlockedRes.json()) as { error?: string };
+    assert.equal(platBlockedJson.error, 'platform-api-disabled');
+  } finally {
+    await tcBff.close();
+  }
+
+  // 3. Split-origin Control Plane BFF (NO studioDir mounted)
   const cpBff = await startStandaloneBffServer({
     host: '127.0.0.1',
     port: 0,
@@ -440,7 +733,7 @@ test('Split-origin dist/control-plane and dist/public-surfaces serve icon.png & 
     await cpBff.close();
   }
 
-  // 3. Split-origin Public Surfaces BFF (NO studioDir mounted)
+  // 4. Split-origin Public Surfaces BFF (NO studioDir mounted)
   const pubBff = await startStandaloneBffServer({
     host: '127.0.0.1',
     port: 0,

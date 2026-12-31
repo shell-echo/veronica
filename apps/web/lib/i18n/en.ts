@@ -27,6 +27,10 @@ export const enMessages = {
   'shell.subtitle': 'Governed Agent Workspace',
   'shell.nav.workspace': 'Workspace',
   'shell.nav.capabilities': 'Capabilities',
+  'shell.nav.tenant': 'Tenant Console',
+  'shell.nav.tenantShort': 'Tenant',
+  'shell.nav.platform': 'Platform Ops',
+  'shell.nav.platformShort': 'Platform',
   'shell.nav.admin': 'Control Plane',
   'shell.health.ok': 'healthy',
   'shell.health.offline': 'offline',
@@ -416,15 +420,34 @@ export const enMessages = {
   // Control Plane Sidebar
   'admin.section.platform': 'Platform Plane (Sig v2)',
   'admin.section.tenant': 'Tenant Plane ({tenant})',
+  'admin.section.developer': 'Developer & API',
   'admin.noPlatformRoles': 'Current principal has no platform roles (fail-closed).',
   'admin.tab.tenants': 'Tenant Registry & Lifecycle',
   'admin.tab.providers': 'Model Providers & Routing',
   'admin.tab.rbac': 'Dynamic RBAC Policies',
   'admin.tab.budget': 'Budget Recovery & Freeze',
   'admin.tab.audit': 'Platform Audit & Health',
+  'admin.tab.apiDocs': 'API Reference',
   'admin.tab.grants': 'Agent Grants',
   'admin.tab.modules': 'Governed Modules',
   'admin.tab.snapshots': 'Audit Snapshots & Export',
+  'admin.apiDocs.title': 'Platform API Reference & Developer Docs',
+  'admin.apiDocs.desc':
+    'Inspect full platform and tenant OpenAPI 3.1.0 contracts, BFF proxy routes, SSE stream events, and SDK entrypoints.',
+  'admin.handoff.title': 'Tenant Governance Has Its Own Console',
+  'admin.handoff.disabledTitle': 'Platform Control Plane API Is Disabled',
+  'admin.handoff.noPermsDesc':
+    'Your current account does not hold platform-level operator roles. Use the Tenant Console to manage agent grants, modules, capabilities, sandboxes, preview policies, and applications.',
+  'admin.handoff.disabledDesc':
+    'This deployment disables cross-tenant platform APIs at the BFF edge. Tenant governance remains available in the Tenant Console.',
+  'admin.handoff.goToTenant': 'Go to Tenant Console',
+  'admin.handoff.backToWorkspace': 'Back to Workspace',
+  'admin.redirectingToTenant': 'Redirecting to Tenant Console...',
+  'tenant.section.developer': 'Developer & API',
+  'tenant.tab.apiDocs': 'API Reference',
+  'tenant.apiDocs.title': 'Tenant API Reference & Developer Docs',
+  'tenant.apiDocs.desc':
+    'Inspect tenant-scoped OpenAPI 3.1.0 contracts, BFF proxy routes, SSE stream events, and self-service SDK entrypoints.',
 
   // Control Plane: Tenants
   'admin.tenants.title': 'Tenant Registry & Lifecycle',

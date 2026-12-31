@@ -63,8 +63,8 @@ function createBrandIconAssetsPlugin(base: string): Plugin {
 
 export interface VeronicaSpaConfigOptions {
   /** Directory name under `apps/web/spa/` and `apps/web/dist/`. */
-  appName: 'studio' | 'control-plane' | 'public-surfaces';
-  /** Vite public base URL (`'/'`, `'/admin/'`, `'/_public/'`). */
+  appName: 'studio' | 'tenant-console' | 'control-plane' | 'public-surfaces';
+  /** Vite public base URL (`'/'`, `'/tenant/'`, `'/admin/'`, `'/_public/'`). */
   base: string;
   /** Dev server port when running standalone. */
   devPort: number;
@@ -85,7 +85,7 @@ function buildDevProxy(bffTarget: string, extra?: Record<string, string>) {
 
 /**
  * Shared Vite 8 + React 19 + Tailwind CSS v4 configuration factory for Veronica's
- * 3 independently built SPAs (`studio`, `control-plane`, `public-surfaces`).
+ * 4 independently built SPAs (`studio`, `tenant-console`, `control-plane`, `public-surfaces`).
  */
 export function createVeronicaSpaConfig(options: VeronicaSpaConfigOptions): UserConfig {
   const bffPort = process.env.BFF_PORT?.trim() || '3001';

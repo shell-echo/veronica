@@ -233,16 +233,36 @@ export function StudioApp() {
     }
   }, []);
 
+  const studioNavigation = (() => {
+    const mapped = studioConfig.navigation.map((item) => ({
+      ...item,
+      external: item.id === 'admin' || item.id === 'tenant',
+    }));
+    if (!mapped.some((item) => item.id === 'tenant')) {
+      const adminIdx = mapped.findIndex((item) => item.id === 'admin');
+      const tenantEntry = {
+        id: 'tenant',
+        href: '/tenant',
+        label: 'Tenant Console',
+        external: true,
+      };
+      if (adminIdx >= 0) {
+        mapped.splice(adminIdx, 0, tenantEntry);
+      } else {
+        mapped.push(tenantEntry);
+      }
+    }
+    return mapped;
+  })();
+
   return (
     <ThemeProvider>
       <TooltipProvider delayDuration={250}>
         <I18nProvider overrides={studioConfig.i18nOverrides}>
           <ShellConfigProvider
             branding={studioConfig.branding}
-            navigation={studioConfig.navigation.map((item) => ({
-              ...item,
-              external: item.id === 'admin',
-            }))}
+            navigation={studioNavigation}
+            currentApp="studio"
             workspaceUrl="/chat"
           >
             <PreviewCodeEditorProvider component={MonacoCodeView}>

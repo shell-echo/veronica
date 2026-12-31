@@ -1578,15 +1578,19 @@ class TestPlatformFoundationSync(unittest.TestCase):
                 msg=f'Forbidden next/* import found in {path.relative_to(REPO_ROOT)}',
             )
 
-        # 3. Verify 3 independent SPA entrypoints, Vite configs, standalone BFF, and SDK/stability primitives
+        # 3. Verify 4 independent SPA entrypoints, Vite configs, standalone BFF, API docs, and SDK/stability primitives
         required_web_files = (
             'vite.shared.ts',
             'vite.studio.config.ts',
+            'vite.tenant-console.config.ts',
             'vite.control-plane.config.ts',
             'vite.public-surfaces.config.ts',
             'spa/studio/index.html',
             'spa/studio/main.tsx',
             'spa/studio/App.tsx',
+            'spa/tenant-console/index.html',
+            'spa/tenant-console/main.tsx',
+            'spa/tenant-console/App.tsx',
             'spa/control-plane/index.html',
             'spa/control-plane/main.tsx',
             'spa/control-plane/App.tsx',
@@ -1595,6 +1599,8 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'spa/public-surfaces/App.tsx',
             'sdk/index.ts',
             'components/ui/stability.tsx',
+            'components/shared/ApiReferencePanel.tsx',
+            'components/tenant/TenantConsoleClient.tsx',
             'components/extensions/ExtensionSlugClient.tsx',
             'components/handoff/PublicHandoffClient.tsx',
             'lib/capabilities/uiCapabilityManifest.ts',
@@ -1614,6 +1620,7 @@ class TestPlatformFoundationSync(unittest.TestCase):
             'server/api/auth/session/route.ts',
             'server/api/config/route.ts',
             'server/api/config/ui-capabilities/route.ts',
+            'server/api/dev/openapi/route.ts',
             'server/api/tenant/[...path]/route.ts',
             'server/api/platform/[...path]/route.ts',
             'server/api/stream/[...path]/route.ts',

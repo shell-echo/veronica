@@ -1,37 +1,35 @@
 import React from 'react';
-import { Layers2, PanelsTopLeft } from 'lucide-react';
-import { useShellConfig } from '@/lib/shellConfig';
+import { Building2, Layers2, PanelsTopLeft } from 'lucide-react';
+import {
+  canAccessPlatformConsole,
+  canAccessTenantConsole,
+  useShellConfig,
+} from '@/lib/shellConfig';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { cn } from '@/lib/utils';
 
 export interface SidebarBrandHeaderProps {
-  scope: 'workspace' | 'admin';
+  scope: 'workspace' | 'tenant' | 'admin';
   sessionInfo: SessionInfoResponse;
   trailing?: React.ReactNode;
   className?: string;
 }
 
+/**
+ * Backward-compatible alias indicating whether the current principal can enter
+ * any governance surface beyond the end-user Workspace.
+ */
 export function canAccessControlPlane(sessionInfo: SessionInfoResponse): boolean {
-  if (!sessionInfo.rbacEnabled) return true;
-  if ((sessionInfo.platformPermissions?.length ?? 0) > 0) return true;
-  const tenantPerms = new Set(sessionInfo.tenantPermissions ?? []);
-  return (
-    tenantPerms.has('agent:grant:read') ||
-    tenantPerms.has('agent:grant:write') ||
-    tenantPerms.has('module:read') ||
-    tenantPerms.has('module:manage') ||
-    tenantPerms.has('application:read') ||
-    tenantPerms.has('application:manage') ||
-    tenantPerms.has('sandbox:provider:manage')
-  );
+  return canAccessTenantConsole(sessionInfo);
 }
 
 /**
- * Shared shadcn/ui sidebar-08 brand anchor & segmented Workspace / Control Plane switcher.
- * Cross-plane links use standard document anchors (`<a>`) so switching between the Studio SPA
- * and the independent Control Plane SPA (co-hosted `/admin` or split-origin `controlPlaneUrl`)
- * loads the target bundle cleanly.
+ * Shared shadcn/ui sidebar-08 brand anchor & role-aware 3-plane segmented switcher
+ * (`Workspace` / `Tenant Console` / `Platform Ops`).
+ * Cross-plane links use standard document anchors (`<a>`) so switching between the
+ * Studio SPA (`/`), Tenant Console SPA (`/tenant`), and Platform Control Plane SPA
+ * (`/admin` or split-origin `controlPlaneUrl`) loads the target bundle cleanly.
  */
 export function SidebarBrandHeader({
   scope,
@@ -40,18 +38,69 @@ export function SidebarBrandHeader({
   className,
 }: SidebarBrandHeaderProps) {
   const { t } = useI18n();
-  const { branding, workspaceUrl, controlPlaneUrl } = useShellConfig();
-  const showPlaneSwitcher = canAccessControlPlane(sessionInfo);
+  const { branding, workspaceUrl, tenantConsoleUrl, controlPlaneUrl, platformApiEnabled } =
+    useShellConfig();
+
+  const canTenant = canAccessTenantConsole(sessionInfo);
+  const canPlatform = canAccessPlatformConsole(sessionInfo, platformApiEnabled);
+
+  const showTenantPill = canTenant || scope === 'tenant' || scope === 'admin';
+  const showPlatformPill = canPlatform || scope === 'admin';
+
+  const pills: Array<{
+    id: 'workspace' | 'tenant' | 'admin';
+    href: string;
+    label: string;
+    fullLabel: string;
+    Icon: React.ComponentType<{ className?: string }>;
+    active: boolean;
+  }> = [
+    {
+      id: 'workspace',
+      href: workspaceUrl,
+      label: t('shell.nav.workspace'),
+      fullLabel: t('shell.nav.workspace'),
+      Icon: PanelsTopLeft,
+      active: scope === 'workspace',
+    },
+  ];
+
+  const isThreePlane = showTenantPill && showPlatformPill;
+
+  if (showTenantPill) {
+    pills.push({
+      id: 'tenant',
+      href: tenantConsoleUrl,
+      label: isThreePlane ? t('shell.nav.tenantShort') : t('shell.nav.tenant'),
+      fullLabel: t('shell.nav.tenant'),
+      Icon: Building2,
+      active: scope === 'tenant',
+    });
+  }
+
+  if (showPlatformPill) {
+    pills.push({
+      id: 'admin',
+      href: controlPlaneUrl,
+      label: isThreePlane ? t('shell.nav.platformShort') : t('shell.nav.platform'),
+      fullLabel: t('shell.nav.admin'),
+      Icon: Layers2,
+      active: scope === 'admin',
+    });
+  }
+
+  const showPlaneSwitcher = pills.length > 1;
   const subtitle = showPlaneSwitcher
     ? (sessionInfo.session?.tenantId ?? t('shell.nav.workspace'))
     : scope === 'admin'
       ? t('shell.nav.admin')
-      : t('shell.nav.workspace');
+      : scope === 'tenant'
+        ? t('shell.nav.tenant')
+        : t('shell.nav.workspace');
 
   const activePillClass =
     'bg-background text-foreground shadow-2xs dark:bg-sidebar-accent dark:text-sidebar-foreground';
-  const inactivePillClass =
-    'text-muted-foreground hover:text-sidebar-foreground';
+  const inactivePillClass = 'text-muted-foreground hover:text-sidebar-foreground';
 
   return (
     <div className={cn('space-y-2', className)}>
@@ -81,55 +130,33 @@ export function SidebarBrandHeader({
       {showPlaneSwitcher && (
         <nav
           aria-label={t('shell.nav.workspace')}
-          className="grid grid-cols-2 gap-0.5 rounded-lg border border-sidebar-border/80 bg-black/[0.04] p-0.5 dark:bg-black/30"
+          className={cn(
+            'grid gap-0.5 rounded-lg border border-sidebar-border/80 bg-black/[0.04] p-0.5 dark:bg-black/30',
+            pills.length === 3 ? 'grid-cols-3' : 'grid-cols-2',
+          )}
         >
-          {scope === 'workspace' ? (
-            <span
-              aria-current="page"
-              className={cn(
-                'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium select-none',
-                activePillClass,
-              )}
-            >
-              <PanelsTopLeft className="size-3.5 shrink-0" />
-              <span className="truncate">{t('shell.nav.workspace')}</span>
-            </span>
-          ) : (
-            <a
-              href={workspaceUrl}
-              className={cn(
-                'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
-                inactivePillClass,
-              )}
-            >
-              <PanelsTopLeft className="size-3.5 shrink-0" />
-              <span className="truncate">{t('shell.nav.workspace')}</span>
-            </a>
-          )}
-
-          {scope === 'admin' ? (
-            <span
-              aria-current="page"
-              className={cn(
-                'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium select-none',
-                activePillClass,
-              )}
-            >
-              <Layers2 className="size-3.5 shrink-0" />
-              <span className="truncate">{t('shell.nav.admin')}</span>
-            </span>
-          ) : (
-            <a
-              href={controlPlaneUrl}
-              className={cn(
-                'inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors',
-                inactivePillClass,
-              )}
-            >
-              <Layers2 className="size-3.5 shrink-0" />
-              <span className="truncate">{t('shell.nav.admin')}</span>
-            </a>
-          )}
+          {pills.map(({ id, href, label, fullLabel, Icon, active }) => {
+            const pillClass = cn(
+              'inline-flex h-7 min-w-0 items-center justify-center rounded-md font-medium',
+              pills.length === 3 ? 'gap-1 px-1.5 text-[11px]' : 'gap-1.5 px-2 text-xs',
+              active ? cn('select-none', activePillClass) : cn('transition-colors', inactivePillClass),
+            );
+            const iconClass = pills.length === 3 ? 'size-3 shrink-0' : 'size-3.5 shrink-0';
+            if (active) {
+              return (
+                <span key={id} aria-current="page" title={fullLabel} className={pillClass}>
+                  <Icon className={iconClass} />
+                  <span className="truncate">{label}</span>
+                </span>
+              );
+            }
+            return (
+              <a key={id} href={href} title={fullLabel} className={pillClass}>
+                <Icon className={iconClass} />
+                <span className="truncate">{label}</span>
+              </a>
+            );
+          })}
         </nav>
       )}
     </div>

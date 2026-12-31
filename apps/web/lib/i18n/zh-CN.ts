@@ -422,12 +422,12 @@ export const zhCnMessages: MessageCatalog = {
   'admin.tab.rbac': '动态 RBAC 策略',
   'admin.tab.budget': '预算恢复与冻结',
   'admin.tab.audit': '平台审计与健康',
-  'admin.tab.apiDocs': 'API 与定制开发',
+  'admin.tab.apiDocs': '定制开发与 API',
   'admin.tab.grants': 'Agent 授权',
   'admin.tab.modules': '受治理模块',
   'admin.tab.snapshots': '审计快照与导出',
-  'admin.apiDocs.title': 'API 与定制开发',
-  'admin.apiDocs.desc': '平台全量 OpenAPI 3.1.0 参考、Sig v2 签名接入、4-SPA 分源部署与企业级定制开发指南。',
+  'admin.apiDocs.title': '定制开发与 API',
+  'admin.apiDocs.desc': '企业级定制开发指南、4-SPA 分源部署、Sig v2 签名接入与平台全量 OpenAPI 3.1.0 参考。',
   'admin.handoff.title': '租户管理已独立部署在租户管理台',
   'admin.handoff.disabledTitle': '当前节点未开启平台运维接口',
   'admin.handoff.noPermsDesc':
@@ -438,9 +438,9 @@ export const zhCnMessages: MessageCatalog = {
   'admin.handoff.backToWorkspace': '返回工作区',
   'admin.redirectingToTenant': '正在前往租户管理台…',
   'tenant.section.developer': '开发与扩展',
-  'tenant.tab.apiDocs': 'API 与定制开发',
-  'tenant.apiDocs.title': 'API 与定制开发',
-  'tenant.apiDocs.desc': '租户级 API 参考、工作区前端定制、受治理模块/外部技能扩展与多语言开发指南。',
+  'tenant.tab.apiDocs': '定制开发与 API',
+  'tenant.apiDocs.title': '定制开发与 API',
+  'tenant.apiDocs.desc': '工作区前端定制、受治理模块/外部技能扩展、多语言开发指南与租户级 API 参考。',
 
   // 控制平面：租户管理
   'admin.tenants.title': '租户注册与生命周期管理',

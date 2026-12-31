@@ -427,13 +427,13 @@ export const enMessages = {
   'admin.tab.rbac': 'Dynamic RBAC Policies',
   'admin.tab.budget': 'Budget Recovery & Freeze',
   'admin.tab.audit': 'Platform Audit & Health',
-  'admin.tab.apiDocs': 'API & Customization',
+  'admin.tab.apiDocs': 'Customization & API',
   'admin.tab.grants': 'Agent Grants',
   'admin.tab.modules': 'Governed Modules',
   'admin.tab.snapshots': 'Audit Snapshots & Export',
-  'admin.apiDocs.title': 'API & Customization',
+  'admin.apiDocs.title': 'Customization & API',
   'admin.apiDocs.desc':
-    'Full platform OpenAPI 3.1.0 reference, Sig v2 request signing, 4-SPA split-origin deployment, and enterprise customization guide.',
+    'Enterprise customization guide, 4-SPA split-origin deployment, Sig v2 request signing, and full platform OpenAPI 3.1.0 reference.',
   'admin.handoff.title': 'Tenant Governance Has Its Own Console',
   'admin.handoff.disabledTitle': 'Platform Control Plane API Is Disabled',
   'admin.handoff.noPermsDesc':
@@ -444,10 +444,10 @@ export const enMessages = {
   'admin.handoff.backToWorkspace': 'Back to Workspace',
   'admin.redirectingToTenant': 'Redirecting to Tenant Console...',
   'tenant.section.developer': 'Developer & Extensions',
-  'tenant.tab.apiDocs': 'API & Customization',
-  'tenant.apiDocs.title': 'API & Customization',
+  'tenant.tab.apiDocs': 'Customization & API',
+  'tenant.apiDocs.title': 'Customization & API',
   'tenant.apiDocs.desc':
-    'Tenant-scoped API reference, Workspace UI customization, governed module/external skill extensions, and multi-language development guide.',
+    'Workspace UI customization, governed module/external skill extensions, multi-language development guide, and tenant-scoped API reference.',
 
   // Control Plane: Tenants
   'admin.tenants.title': 'Tenant Registry & Lifecycle',

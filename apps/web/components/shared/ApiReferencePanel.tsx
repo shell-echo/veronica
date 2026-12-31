@@ -1773,7 +1773,7 @@ function GuideCodeBlock({
 }
 
 /**
- * Built-in monochrome API & Customization panel shared between Tenant Console (`scope="tenant"`)
+ * Built-in monochrome Customization & API panel shared between Tenant Console (`scope="tenant"`)
  * and Platform Control Plane (`scope="platform"`). Consumes `GET /api/dev/openapi?scope=<scope>`
  * with zero external CDNs, `?view=backend|bff|guide` URL sync, and strict bundle isolation.
  */
@@ -2042,7 +2042,7 @@ export function ApiReferencePanel({
                   <BookOpen className="size-3.5" aria-hidden="true" />
                 </span>
                 <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
-                  {isZh ? 'API 与定制开发' : 'API & Customization'}
+                  {isZh ? '定制开发与 API' : 'Customization & API'}
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -2171,7 +2171,7 @@ export function ApiReferencePanel({
       {/* 3 Clean Sub-View Segmented Tabs */}
       <div
         role="tablist"
-        aria-label={isZh ? 'API 与定制开发视图切换' : 'API & Customization Views'}
+        aria-label={isZh ? '定制开发与 API 视图切换' : 'Customization & API Views'}
         className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
       >
         {(

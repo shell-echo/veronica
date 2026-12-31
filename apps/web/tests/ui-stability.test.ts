@@ -252,3 +252,19 @@ test('InspectorPanelHost renders a no-session guidance card instead of a blank b
     `InspectorPanelHost scroll containers must apply app-scroll-viewport + overflow-x-hidden (found ${scrollMatches.length})`,
   );
 });
+
+test('Button primitive preserves invariant 1px border box across toggleable variants and avoids transition-all', () => {
+  const buttonSrc = readWebFile('components/ui/button.tsx');
+  assert.equal(
+    buttonSrc.includes('transition-all'),
+    false,
+    'button.tsx must not animate layout geometry with transition-all',
+  );
+  for (const variant of ['default', 'destructive', 'outline', 'secondary', 'ghost'] as const) {
+    assert.match(
+      buttonSrc,
+      new RegExp(`${variant}:\\s*[\\r\\n\\s]*'[^']*\\bborder\\b`),
+      `Button variant "${variant}" must keep a 1px border box so toggling default/outline/secondary/ghost causes zero horizontal jitter`,
+    );
+  }
+});

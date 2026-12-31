@@ -24,19 +24,19 @@ node scripts/bootstrap.mjs --with-sandbox
 - **左侧导航栏**：中性单色工作区导航（新建对话、项目空间、能力中心、产物库）、按角色动态显示的三平面切换器（工作区 / 租户管理 / 平台运维，跨 SPA 零闪烁过渡），以及面向有权限开发者的底部 **开发文档** 快捷入口（直达 `/tenant/api-docs?view=guide`）。
 - **中间主舞台**：技能启动卡片（启用 `VITE_VERONICA_PLUGIN_PACKS` 时自动呈现官方可选包）、由零依赖 BFF 服务端签名驱动的实时 SSE 流式对话、拖拽/粘贴附件上传与结构化交互决策卡片。
 
-### 租户管理台 SPA（`/tenant/*`）
+### 租户管理台 SPA（`/tenant`）
 
 ![Veronica 租户管理台实机截图](assets/studio-tenant-console.png)
 
 界面核心亮点：
-- **独立客户侧租户自助治理（`spa/tenant-console`）**：涵盖 Agent 授权、受治理模块与外部 MCP、租户技能与扩展编排、沙箱连接、**预览与存储治理**（20 种格式中 15 种支持在线编辑——含 OOXML 与纯标准库预写安检的 ODF `odt`/`ods`/`odp`，5 种只读格式配 `<CircleHelp>` 说明提示，全站统一单色 `<FileTypeIcon>`）、应用配置、审计快照与租户视角开发文档——零平台运维代码，可在 `BFF_ENABLE_PLATFORM_API=0` 的边缘安全运行。
+- **独立客户侧租户自助治理（`spa/tenant-console`）**：默认进入 **Agent 预算授权**首页（`/tenant`，支持预算预设、模型白名单签发与一键吊销），左侧覆盖受治理模块与外部 MCP、租户技能与扩展编排、沙箱连接、预览与存储治理（20 种格式中 15 种支持在线编辑——含 OOXML 与纯标准库预写安检的 ODF `odt`/`ods`/`odp`，5 种只读格式配 `<CircleHelp>` 说明提示，全站统一单色 `<FileTypeIcon>`）、应用配置、审计快照与租户视角开发文档——零平台运维代码，可在 `BFF_ENABLE_PLATFORM_API=0` 的边缘安全运行。
 
-### 平台控制平面 SPA（`/admin/*`）
+### 平台控制平面 SPA（`/admin`）
 
 ![Veronica 平台控制平面实机截图](assets/studio-control-plane.png)
 
 界面核心亮点：
-- **纯粹跨租户平台运维（`spa/control-plane`）**：租户注册与生命周期（`active` / 冻结 `423` / 归档 `410`）、**平台能力授权**（4 层向后兼容目录多语言驱动的双列卡片）、多模型 Provider 注册与动态路由、动态 RBAC 策略、预算冻结与恢复、哈希链平台审计账本与全量开发文档——可独立隔离在内网 VPN/mTLS 后方。
+- **纯粹跨租户平台运维（`spa/control-plane`）**：默认进入 **租户注册与生命周期管理**首页（`/admin`，多租户注册、配额查看与 CAS 校验的 `active` / 冻结 `423` / 归档 `410` 状态流转），左侧覆盖平台能力授权（4 层向后兼容目录多语言驱动的双列卡片）、多模型 Provider 注册与动态路由、动态 RBAC 策略、预算冻结与恢复、哈希链平台审计账本与全量开发文档——可独立隔离在内网 VPN/mTLS 后方。
 
 ### 内置零 CDN 开发文档（`/tenant/api-docs`、`/admin/api-docs`）
 

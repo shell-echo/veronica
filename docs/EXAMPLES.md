@@ -24,19 +24,19 @@ What you are looking at:
 - **Left Sidebar**: Monochrome workspace navigation (`New Chat`, `Projects`, `Capability Hub`, `Library`), role-aware 3-plane switcher (`Workspace` / `Tenant Console` / `Platform Ops`) with zero-flash cross-SPA transitions, and a role-gated **Developer Docs** footer shortcut straight to `/tenant/api-docs?view=guide`.
 - **Center Stage**: Skill launchpad cards (including optional official packs when enabled via `VITE_VERONICA_PLUGIN_PACKS`), live SSE streaming signed server-side via the zero-dependency BFF, drag/paste attachment uploads, and structured interactive decision cards.
 
-### Tenant Console SPA (`/tenant/*`)
+### Tenant Console SPA (`/tenant`)
 
 ![Veronica Tenant Console](assets/studio-tenant-console.png)
 
 What you are looking at:
-- **Isolated Customer-Facing Administration (`spa/tenant-console`)**: Agent Grants, Governed Modules & external MCP servers, Tenant Capabilities authoring, Sandbox Connections, **Preview & Storage Governance** (15/20 editable formats including OOXML and ODF `odt`/`ods`/`odp` with pure-stdlib pre-write safety checks, 5 read-only formats with `<CircleHelp>` reason tooltips, and unified monochrome `<FileTypeIcon>` parity), Application profiles, Audit Snapshots, and tenant-scoped Developer Docs — zero platform ops code, safe to deploy with `BFF_ENABLE_PLATFORM_API=0`.
+- **Isolated Customer-Facing Administration (`spa/tenant-console`)**: Opens on **Agent Budget Grants** (`/tenant`, preset token limits, model whitelists, and one-click revocation) with left-hand navigation to Governed Modules & external MCP servers, Tenant Capabilities authoring, Sandbox Connections, Preview & Storage Governance (15/20 editable formats including OOXML and ODF `odt`/`ods`/`odp` with pure-stdlib pre-write safety checks, 5 read-only formats with `<CircleHelp>` reason tooltips, and unified monochrome `<FileTypeIcon>` parity), Application Profiles, Audit Snapshots, and tenant-scoped Developer Docs — zero platform ops code, safe to deploy with `BFF_ENABLE_PLATFORM_API=0`.
 
-### Platform Control Plane SPA (`/admin/*`)
+### Platform Control Plane SPA (`/admin`)
 
 ![Veronica Platform Control Plane](assets/studio-control-plane.png)
 
 What you are looking at:
-- **Pure Cross-Tenant Platform Operations (`spa/control-plane`)**: Tenant Registry & Lifecycle (`active` / `suspended` `423` / `archived` `410`), **Platform Capability Entitlements** (stacked bilingual 2-column capability cards powered by 4-tier catalog i18n), Model Providers & Multi-Tenant Routing, Dynamic RBAC Policies, Budget Freeze & Recovery, Hash-Chained Platform Audit Ledger, and full-scope Developer Docs — safely lockable behind internal VPN/mTLS.
+- **Pure Cross-Tenant Platform Operations (`spa/control-plane`)**: Opens on **Tenant Registry & Lifecycle** (`/admin`, tenant onboarding, quotas, and CAS-versioned `active` / `suspended` `423` / `archived` `410` transitions) with left-hand navigation to Platform Capability Entitlements (bilingual 2-column capability cards powered by 4-tier catalog i18n), Model Providers & Multi-Tenant Routing, Dynamic RBAC Policies, Budget Freeze & Recovery, Hash-Chained Platform Audit Ledger, and full-scope Developer Docs — safely lockable behind internal VPN/mTLS.
 
 ### Built-In Zero-CDN Developer Docs (`/tenant/api-docs`, `/admin/api-docs`)
 

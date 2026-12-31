@@ -27,11 +27,11 @@
   <!-- ==================== LAYER 1 ==================== -->
   <g>
     <rect x="28" y="50" width="1024" height="90" rx="12" fill="#F8FAFF" stroke="#818CF8" stroke-width="1.5"/>
-    <text x="48" y="71" class="layer-label" fill="#312E81">1. 接入客户端、开放协议与内置工作台</text>
+    <text x="48" y="71" class="layer-label" fill="#312E81">1. Web 多平面套件、接入客户端与开放协议</text>
 
     <rect x="48" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
-    <text x="165" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">内置 Web 工作台 (GET /ui)</text>
-    <text x="165" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">零 CDN · 严格 CSP · 审计与擦除演示</text>
+    <text x="165" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">四 SPA Web 套件与 /ui</text>
+    <text x="165" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">工作区 · 租户台 · 平台面 · 独立 BFF</text>
 
     <rect x="298" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
     <text x="415" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">OpenAI 受治理代理子集</text>
@@ -107,10 +107,10 @@
 
     <rect x="48" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
     <text x="289" y="462" text-anchor="middle" class="card-title" fill="#14532D">本地 SQLite WAL 存储（零外部依赖）</text>
-    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 个工作单库 + 4 个 Agent 库 · 在线备份校验 · secure_delete 与擦除证明版本</text>
+    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">工作单与 Agent 独立 WAL 库 · 在线备份校验 · secure_delete 与擦除证明</text>
 
     <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
-    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">分布式 PostgreSQL 18（Option A3 多副本模式）</text>
+    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">分布式 PostgreSQL 18（多副本高可用模式）</text>
     <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 10 张表 · 共享 CAS 快照 · pg_advisory_lock 互斥 · WAL 持久 Nonce 表</text>
   </g>
 
@@ -133,7 +133,7 @@
 
     <rect x="722" y="556" width="310" height="46" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
     <text x="877" y="576" text-anchor="middle" class="card-title" fill="#78350F">外部签名归档与诚实成熟度边界</text>
-    <text x="877" y="593" text-anchor="middle" class="card-sub" fill="#92400E">Ed25519 8-Gate 归档验签 · 保留原型门禁标志</text>
+    <text x="877" y="593" text-anchor="middle" class="card-sub" fill="#92400E">Ed25519 签名归档验签 · 保留原型门禁标志</text>
 
     <rect x="48" y="608" width="984" height="18" rx="6" fill="#FDE68A" stroke="#F59E0B" stroke-width="1.1"/>
     <text x="540" y="621" text-anchor="middle" class="strip-text" fill="#78350F">Python 核心运行时与 Go 离线校验器永久保持零强制第三方依赖（ASGI / Ed25519 / PostgreSQL 严格隔离在适配器之后）</text>

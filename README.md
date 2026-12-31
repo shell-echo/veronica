@@ -49,13 +49,13 @@
       <img src="docs/assets/studio-workspace.png" alt="Veronica User Workspace" />
     </td>
     <td width="50%">
-      <strong>Tenant Console (<code>/tenant/preview</code>)</strong><br/>
+      <strong>Tenant Console (<code>/tenant</code>)</strong><br/>
       <img src="docs/assets/studio-tenant-console.png" alt="Veronica Tenant Console" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <strong>Platform Control Plane (<code>/admin/capabilities</code>)</strong><br/>
+      <strong>Platform Control Plane (<code>/admin</code>)</strong><br/>
       <img src="docs/assets/studio-control-plane.png" alt="Veronica Platform Control Plane" />
     </td>
     <td width="50%">

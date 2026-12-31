@@ -27,11 +27,11 @@
   <!-- ==================== LAYER 1: CLIENTS & PROTOCOLS ==================== -->
   <g>
     <rect x="28" y="50" width="1024" height="90" rx="12" fill="#F8FAFF" stroke="#818CF8" stroke-width="1.5"/>
-    <text x="48" y="71" class="layer-label" fill="#312E81">1. Clients, Open Protocols &amp; Embedded Workbench</text>
+    <text x="48" y="71" class="layer-label" fill="#312E81">1. Clients, Web Suite &amp; Open Protocols</text>
 
     <rect x="48" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
-    <text x="165" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">Web Workbench (GET /ui)</text>
-    <text x="165" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">Zero-CDN · Strict CSP · Console</text>
+    <text x="165" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">4-SPA Web Suite &amp; /ui</text>
+    <text x="165" y="119" text-anchor="middle" class="card-sub" fill="#3730A3">Studio · Tenant · Platform · BFF</text>
 
     <rect x="298" y="82" width="234" height="46" rx="8" fill="#EEF2FF" stroke="#4F46E5" stroke-width="1.2"/>
     <text x="415" y="102" text-anchor="middle" class="card-title" fill="#1E1B4B">OpenAI Proxy Subset</text>
@@ -108,10 +108,10 @@
 
     <rect x="48" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
     <text x="289" y="462" text-anchor="middle" class="card-title" fill="#14532D">Local SQLite WAL Stores (Pure Python Stdlib)</text>
-    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">17 WorkOrder DBs + 4 Agent DBs · Online Backup · secure_delete + Proof v2</text>
+    <text x="289" y="479" text-anchor="middle" class="card-sub" fill="#15803D">WorkOrder &amp; Agent WAL DBs · Online Backup · secure_delete + Erasure Proof</text>
 
     <rect x="550" y="442" width="482" height="46" rx="8" fill="#DCFCE7" stroke="#16A34A" stroke-width="1.2"/>
-    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">Distributed PostgreSQL 18 (Option A3 Multi-Replica)</text>
+    <text x="791" y="462" text-anchor="middle" class="card-title" fill="#14532D">Distributed PostgreSQL 18 (Multi-Replica HA)</text>
     <text x="791" y="479" text-anchor="middle" class="card-sub" fill="#15803D">Agent 10 Tables · Shared CAS Snapshots · pg_advisory_lock · WAL Nonces</text>
   </g>
 
@@ -134,7 +134,7 @@
 
     <rect x="722" y="556" width="310" height="46" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
     <text x="877" y="576" text-anchor="middle" class="card-title" fill="#78350F">Signed Archive &amp; Honest Maturity</text>
-    <text x="877" y="593" text-anchor="middle" class="card-sub" fill="#92400E">Ed25519 8-Gate Bundle · production_approved=false</text>
+    <text x="877" y="593" text-anchor="middle" class="card-sub" fill="#92400E">Ed25519 Signed Bundle · production_approved=false</text>
 
     <rect x="48" y="608" width="984" height="18" rx="6" fill="#FDE68A" stroke="#F59E0B" stroke-width="1.1"/>
     <text x="540" y="621" text-anchor="middle" class="strip-text" fill="#78350F">Zero Mandatory Third-Party Dependencies in Core Python Runtime &amp; Go Witness (Optional Stack Isolated Behind Adapters)</text>

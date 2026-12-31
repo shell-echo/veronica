@@ -49,13 +49,13 @@
       <img src="docs/assets/studio-workspace.png" alt="Veronica 用户工作区实机截图" />
     </td>
     <td width="50%">
-      <strong>租户管理台（<code>/tenant/preview</code>）</strong><br/>
+      <strong>租户管理台（<code>/tenant</code>）</strong><br/>
       <img src="docs/assets/studio-tenant-console.png" alt="Veronica 租户管理台实机截图" />
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <strong>平台控制平面（<code>/admin/capabilities</code>）</strong><br/>
+      <strong>平台控制平面（<code>/admin</code>）</strong><br/>
       <img src="docs/assets/studio-control-plane.png" alt="Veronica 平台控制平面实机截图" />
     </td>
     <td width="50%">

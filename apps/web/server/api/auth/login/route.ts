@@ -8,8 +8,6 @@ import {
 import { readBoundedRequestJson } from '@/server/http/boundedBody';
 import { veronicaPlatformRequest, veronicaTenantRequest } from '@/server/veronica/client';
 
-export const dynamic = 'force-dynamic';
-
 const MAX_LOGIN_BODY_BYTES = 16 * 1024; // 16 KiB hard cap (P1-09)
 
 export async function POST(request: Request) {

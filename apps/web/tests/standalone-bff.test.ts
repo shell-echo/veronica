@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {
+import fs, {
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -7,12 +7,13 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 
 import {
   buildStudioCspReportOnly,
@@ -32,6 +33,8 @@ import {
   loadUiCapabilityManifest,
   startStandaloneBffServer,
 } from '../server/standalone/index.ts';
+import { resolveDiagramLibraryBase64 } from '../server/standalone/router.ts';
+import { resolveAutoUiCapabilitiesManifestPath } from '../server/standalone/server.ts';
 
 function collectTsFiles(dir: string): string[] {
   const out: string[] = [];
@@ -547,10 +550,15 @@ test('Runtime config & CSP unify isolated preview origin env vars and reject inv
       ui_extensions: [],
     });
   }
-  // Verify IsolatedPreview wires runtime /api/config origin override with build-time fallback
+  // Verify IsolatedPreview wires runtime /api/config origin override (via runtimeConfigClient or direct fetch) with build-time fallback
   const webRoot = resolve(import.meta.dirname, '..');
   const isoPreviewSrc = readFileSync(resolve(webRoot, 'components/workspace/IsolatedPreview.tsx'), 'utf8');
-  assert.ok(isoPreviewSrc.includes("fetchFn('/api/config'"));
+  const runtimeConfigClientSrc = readFileSync(resolve(webRoot, 'lib/runtimeConfigClient.ts'), 'utf8');
+  assert.ok(runtimeConfigClientSrc.includes("fetchFn('/api/config'"));
+  assert.ok(
+    isoPreviewSrc.includes('fetchRuntimeConfig') || isoPreviewSrc.includes("fetchFn('/api/config'"),
+    'IsolatedPreview must fetch runtime /api/config directly or via fetchRuntimeConfig',
+  );
   assert.ok(isoPreviewSrc.includes('loadRuntimeIsolatedPreviewOrigin'));
   assert.ok(isoPreviewSrc.includes('NEXT_PUBLIC_ISOLATED_PREVIEW_ORIGIN'));
   assert.ok(isoPreviewSrc.includes('NEXT_PUBLIC_PREVIEW_ORIGIN'));
@@ -803,7 +811,322 @@ test('Standalone BFF: opt-in /api/connector/* is strictly default-OFF and origin
   }
 });
 
-test('Zero next/* imports in server/standalone/** and server/api/**', () => {
+test('Standalone BFF: GET /diagram-library caches validated payload per path and invalidates on stat changes', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'veronica-diagram-cache-'));
+  const fileA = join(workDir, 'diagram-a');
+  const fileB = join(workDir, 'diagram-b');
+  const payloadA1 = Buffer.from('mermaid-v1').toString('base64');
+  const payloadA2Longer = Buffer.from('mermaid-v2-longer-bundle').toString('base64');
+  const payloadA3SameSize = Buffer.from('mermaid-v3-longer-bundle').toString('base64');
+  const payloadB1 = Buffer.from('mermaid-alt-path').toString('base64');
+  assert.equal(payloadA2Longer.length, payloadA3SameSize.length);
+
+  writeFileSync(fileA, `${payloadA1}\n`, 'utf8');
+  writeFileSync(fileB, payloadB1, 'utf8');
+
+  const readSpy = mock.method(fs, 'readFileSync');
+  const countReadsFor = (targetPath: string) =>
+    readSpy.mock.calls.filter((call) => String(call.arguments[0]) === targetPath).length;
+
+  const bff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    diagramLibraryPath: fileA,
+    env: {},
+  });
+
+  try {
+    // 1. First GET reads and caches; repeated GET & HEAD hit memory cache without re-reading disk
+    const res1 = await fetch(`${bff.baseUrl}/diagram-library`);
+    assert.equal(res1.status, 200);
+    assert.equal(res1.headers.get('content-length'), String(Buffer.byteLength(payloadA1, 'utf8')));
+    assert.equal(await res1.text(), payloadA1);
+    assert.equal(countReadsFor(fileA), 1);
+
+    const res2 = await fetch(`${bff.baseUrl}/diagram-library`);
+    assert.equal(res2.status, 200);
+    assert.equal(await res2.text(), payloadA1);
+    assert.equal(countReadsFor(fileA), 1, 'second GET /diagram-library must hit cache');
+
+    const headRes = await fetch(`${bff.baseUrl}/diagram-library`, { method: 'HEAD' });
+    assert.equal(headRes.status, 200);
+    assert.equal(headRes.headers.get('content-length'), String(Buffer.byteLength(payloadA1, 'utf8')));
+    assert.equal(await headRes.text(), '');
+    assert.equal(countReadsFor(fileA), 1, 'HEAD /diagram-library must hit cache');
+
+    // 2. Size change invalidates cache cleanly
+    writeFileSync(fileA, payloadA2Longer, 'utf8');
+    const res3 = await fetch(`${bff.baseUrl}/diagram-library`);
+    assert.equal(res3.status, 200);
+    assert.equal(res3.headers.get('content-length'), String(Buffer.byteLength(payloadA2Longer, 'utf8')));
+    assert.equal(await res3.text(), payloadA2Longer);
+    assert.equal(countReadsFor(fileA), 2);
+
+    const res4 = await fetch(`${bff.baseUrl}/diagram-library`);
+    assert.equal(res4.status, 200);
+    assert.equal(await res4.text(), payloadA2Longer);
+    assert.equal(countReadsFor(fileA), 2, 'updated payload must stay cached');
+
+    // 3. Same-size content update with newer mtimeMs invalidates cache cleanly
+    const prevMtimeMs = statSync(fileA).mtimeMs;
+    writeFileSync(fileA, payloadA3SameSize, 'utf8');
+    const bumped = new Date(prevMtimeMs + 2000);
+    utimesSync(fileA, bumped, bumped);
+
+    const res5 = await fetch(`${bff.baseUrl}/diagram-library`);
+    assert.equal(res5.status, 200);
+    assert.equal(await res5.text(), payloadA3SameSize);
+    assert.equal(countReadsFor(fileA), 3);
+
+    // 4. Separate resolved paths cache independently
+    const entryB1 = resolveDiagramLibraryBase64(fileB, {});
+    assert.equal(entryB1?.data, payloadB1);
+    assert.equal(countReadsFor(fileB), 1);
+
+    const entryB2 = resolveDiagramLibraryBase64(fileB, {});
+    assert.equal(entryB2?.data, payloadB1);
+    assert.equal(countReadsFor(fileB), 1);
+    assert.equal(countReadsFor(fileA), 3);
+  } finally {
+    readSpy.mock.restore();
+    await bff.close();
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Standalone BFF: graceful close() aborts active SSE stream promptly and enforces forceTimeoutMs fallback', async () => {
+  // 1. Active SSE stream listening on request.signal terminates cleanly without waiting for forceTimeoutMs
+  let handlerAborted = false;
+  let abortReason: unknown = null;
+  let resolveStreamAborted!: () => void;
+  const streamAbortedPromise = new Promise<void>((r) => {
+    resolveStreamAborted = r;
+  });
+
+  const sseBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    onInternalError: false,
+    handlers: {
+      stream: {
+        POST: async (request) => {
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(encoder.encode('event: ready\ndata: {"ok":true}\n\n'));
+              request.signal.addEventListener(
+                'abort',
+                () => {
+                  handlerAborted = true;
+                  abortReason = request.signal.reason;
+                  resolveStreamAborted();
+                  try {
+                    controller.close();
+                  } catch {
+                    // already closed/cancelled
+                  }
+                },
+                { once: true },
+              );
+            },
+          });
+          return new Response(stream, {
+            status: 200,
+            headers: {
+              'Content-Type': 'text/event-stream; charset=utf-8',
+              'Cache-Control': 'no-cache, no-transform',
+              Connection: 'keep-alive',
+            },
+          });
+        },
+      },
+    },
+  });
+
+  try {
+    const sseRes = await fetch(`${sseBff.baseUrl}/api/stream/agent/sessions/s1/turns/stream`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ prompt: 'hold open' }),
+    });
+    assert.equal(sseRes.status, 200);
+    assert.ok(sseRes.body);
+    const reader = sseRes.body.getReader();
+    const first = await reader.read();
+    assert.equal(first.done, false);
+    assert.ok(new TextDecoder().decode(first.value).includes('event: ready'));
+
+    const closeStart = Date.now();
+    await sseBff.close({ forceTimeoutMs: 5000 });
+    const closeElapsedMs = Date.now() - closeStart;
+
+    await Promise.race([
+      streamAbortedPromise,
+      new Promise<void>((_r, reject) => setTimeout(() => reject(new Error('sse-abort-not-propagated')), 1000)),
+    ]);
+    assert.equal(handlerAborted, true);
+    assert.equal(abortReason, 'server-shutdown');
+    assert.ok(
+      closeElapsedMs < 1500,
+      `expected active SSE close() to finish promptly via abort propagation, took ${closeElapsedMs}ms`,
+    );
+
+    // Drain/cancel client reader so undici releases its stream cleanly
+    await reader.cancel().catch(() => {
+      // already ended by server shutdown
+    });
+  } finally {
+    await sseBff.close({ forceTimeoutMs: 100 });
+  }
+
+  // 2. Unresponsive handler ignoring AbortSignal is forcibly terminated within forceTimeoutMs
+  let resolveHandlerEntered!: () => void;
+  const handlerEntered = new Promise<void>((r) => {
+    resolveHandlerEntered = r;
+  });
+
+  const stuckBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    onInternalError: false,
+    handlers: {
+      authSession: {
+        GET: async () => {
+          resolveHandlerEntered();
+          return await new Promise<Response>(() => {
+            // intentionally never resolves to exercise forceTimeoutMs fallback
+          });
+        },
+      },
+    },
+  });
+
+  const rawReq = httpRequest({
+    host: '127.0.0.1',
+    port: stuckBff.port,
+    method: 'GET',
+    path: '/api/auth/session',
+  });
+  rawReq.on('error', () => {
+    // expected socket reset when closeAllConnections() triggers
+  });
+  rawReq.end();
+
+  try {
+    await handlerEntered;
+    const t0 = Date.now();
+    await stuckBff.close({ forceTimeoutMs: 120 });
+    const elapsedMs = Date.now() - t0;
+    assert.ok(elapsedMs < 1500, `expected forceTimeoutMs fallback to close promptly, took ${elapsedMs}ms`);
+  } finally {
+    rawReq.destroy();
+    await stuckBff.close({ forceTimeoutMs: 50 });
+  }
+});
+
+test('Standalone BFF: unhandled 500 errors emit one sanitized log line without leaking query, cookies, or secrets', async () => {
+  const loggedLines: string[] = [];
+  const bff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    onInternalError: (line) => {
+      loggedLines.push(line);
+    },
+    handlers: {
+      authSession: {
+        GET: async () => {
+          throw new TypeError('unexpected failure\nBearer top-secret-bearer-token\r\nforged-log-line');
+        },
+      },
+    },
+  });
+
+  try {
+    const res = await fetch(`${bff.baseUrl}/api/auth/session?secret_param=do-not-log-qp&token=abc123`, {
+      headers: {
+        Cookie: `${SESSION_COOKIE_NAME}=super-secret-session-cookie`,
+        Authorization: 'Bearer super-secret-header-token',
+      },
+    });
+    assert.equal(res.status, 500);
+    assert.deepEqual(await res.json(), { error: 'bff-internal-error' });
+    assert.equal(loggedLines.length, 1);
+
+    const line = loggedLines[0]!;
+    assert.equal(line.includes('\n'), false, 'diagnostic line must be single-line');
+    assert.equal(line.includes('\r'), false, 'diagnostic line must strip CR');
+    assert.ok(line.includes('GET'));
+    assert.ok(line.includes('/api/auth/session'));
+    assert.ok(line.includes('TypeError'));
+    assert.ok(line.includes('unexpected failure'));
+    assert.ok(line.includes('Bearer [REDACTED]'));
+    assert.equal(line.includes('secret_param'), false, 'must strip query string');
+    assert.equal(line.includes('do-not-log-qp'), false, 'must strip query values');
+    assert.equal(line.includes('super-secret-session-cookie'), false, 'must never log cookies');
+    assert.equal(line.includes('super-secret-header-token'), false, 'must never log auth headers');
+    assert.equal(line.includes('top-secret-bearer-token'), false, 'must redact bearer tokens');
+  } finally {
+    await bff.close();
+  }
+});
+
+test('Standalone BFF: resolveAutoUiCapabilitiesManifestPath deduplicates discovery and rejects symlinks', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'veronica-manifest-discover-'));
+  const studioDir = join(workDir, 'studio');
+  const fallbackDir = join(workDir, 'fallback');
+  const symlinkDir = join(workDir, 'symlinked');
+  const targetManifest = join(workDir, 'outside.json');
+
+  mkdirSync(studioDir, { recursive: true });
+  mkdirSync(fallbackDir, { recursive: true });
+  mkdirSync(symlinkDir, { recursive: true });
+
+  const studioManifest = join(studioDir, 'ui-capabilities.manifest.json');
+  const fallbackManifest = join(fallbackDir, 'ui-capabilities.manifest.json');
+  writeFileSync(studioManifest, '{"version":1,"app_id":"studio","ui_skills":[],"ui_extensions":[]}');
+  writeFileSync(fallbackManifest, '{"version":1,"app_id":"fallback","ui_skills":[],"ui_extensions":[]}');
+  writeFileSync(targetManifest, '{"version":1,"app_id":"outside","ui_skills":[],"ui_extensions":[]}');
+  symlinkSync(targetManifest, join(symlinkDir, 'ui-capabilities.manifest.json'));
+
+  try {
+    // Explicit env or option suppresses auto-discovery
+    assert.equal(
+      resolveAutoUiCapabilitiesManifestPath({
+        env: { VERONICA_UI_CAPABILITIES_MANIFEST_PATH: '/custom/manifest.json' },
+        studioDir,
+      }),
+      undefined,
+    );
+    assert.equal(
+      resolveAutoUiCapabilitiesManifestPath({
+        env: {},
+        manifestJson: '{}',
+        studioDir,
+      }),
+      undefined,
+    );
+
+    // Prefers studioDir, falls back to fallbackStudioDir when studioDir is unset
+    assert.equal(
+      resolveAutoUiCapabilitiesManifestPath({ env: {}, studioDir, fallbackStudioDir: fallbackDir }),
+      studioManifest,
+    );
+    assert.equal(
+      resolveAutoUiCapabilitiesManifestPath({ env: {}, fallbackStudioDir: fallbackDir }),
+      fallbackManifest,
+    );
+
+    // Symlinked manifest fails closed (ignored)
+    assert.equal(
+      resolveAutoUiCapabilitiesManifestPath({ env: {}, studioDir: symlinkDir }),
+      undefined,
+    );
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Zero next/* imports and zero dead force-dynamic shims in server/standalone/** and server/api/**', () => {
   const webRoot = resolve(import.meta.dirname, '..');
   const files = [
     ...collectTsFiles(resolve(webRoot, 'server/standalone')),
@@ -821,6 +1144,11 @@ test('Zero next/* imports in server/standalone/** and server/api/**', () => {
       /import\(\s*['"]next(?:\/[^'"]*)?['"]\s*\)/.test(src),
       false,
       `Forbidden dynamic next/* import found in ${file}`,
+    );
+    assert.equal(
+      /export\s+const\s+dynamic\s*=\s*['"]force-dynamic['"]/.test(src),
+      false,
+      `Dead Next.js force-dynamic export found in ${file}`,
     );
   }
 });

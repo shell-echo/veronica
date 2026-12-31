@@ -20,12 +20,105 @@ export interface StandaloneSpaDirectories {
   publicSurfacesDir?: string;
 }
 
-export interface StandaloneBffServerOptions extends StandaloneBffRouterOptions, StandaloneSpaDirectories {}
+export interface StandaloneBffCloseOptions {
+  /**
+   * Maximum milliseconds to wait for active requests/streams to finish after aborting
+   * in-flight controllers before invoking `server.closeAllConnections()`. Defaults to `5000` ms.
+   */
+  forceTimeoutMs?: number;
+}
+
+export interface AutoManifestDiscoveryOptions {
+  env?: Record<string, string | undefined>;
+  manifestPath?: string;
+  manifestJson?: string;
+  studioDir?: string;
+  fallbackStudioDir?: string;
+}
+
+export interface StandaloneBffServerOptions extends StandaloneBffRouterOptions, StandaloneSpaDirectories {
+  /**
+   * Optional error logger for unhandled internal request errors (`500 bff-internal-error`).
+   * Defaults to writing a single sanitized line to `process.stderr`.
+   * Pass `false` or `null` to suppress output, or a callback `(line: string) => void` to capture it.
+   */
+  onInternalError?: ((line: string) => void) | false | null;
+  /** Default timeout (ms) used by `close()` before calling `server.closeAllConnections()`. Defaults to `5000`. */
+  shutdownForceTimeoutMs?: number;
+}
 
 export interface StandaloneBffServerHandle {
   server: Server;
   fetchHandler: WebFetchHandler;
-  close: () => Promise<void>;
+  close: (options?: StandaloneBffCloseOptions) => Promise<void>;
+}
+
+const DEFAULT_SHUTDOWN_FORCE_TIMEOUT_MS = 5000;
+
+/**
+ * Auto-discover a built `ui-capabilities.manifest.json` file when no explicit manifest
+ * option or environment variable (`VERONICA_UI_CAPABILITIES_MANIFEST_*` /
+ * `BFF_UI_CAPABILITIES_MANIFEST_*`) is configured.
+ * Rejects symlinks (`lstatSync().isFile()`) to match `loadUiCapabilityManifest()` fail-closed rules.
+ */
+export function resolveAutoUiCapabilitiesManifestPath(
+  options?: AutoManifestDiscoveryOptions,
+): string | undefined {
+  const env = options?.env ?? process.env;
+  const hasExplicitManifest = Boolean(
+    options?.manifestPath !== undefined ||
+      options?.manifestJson !== undefined ||
+      env.VERONICA_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
+      env.BFF_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
+      env.VERONICA_UI_CAPABILITIES_MANIFEST_PATH?.trim() ||
+      env.BFF_UI_CAPABILITIES_MANIFEST_PATH?.trim(),
+  );
+  if (hasExplicitManifest) return undefined;
+
+  const candidateDirs = [options?.studioDir, options?.fallbackStudioDir].filter(
+    (dir): dir is string => Boolean(dir && dir.trim()),
+  );
+  for (const dir of candidateDirs) {
+    const candidate = resolve(dir.trim(), 'ui-capabilities.manifest.json');
+    try {
+      if (existsSync(candidate) && lstatSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch {
+      // ignore unreadable fallback
+    }
+  }
+  return undefined;
+}
+
+function sanitizeLogSegment(raw: string, maxLen: number): string {
+  return raw
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/(Bearer\s+)\S+/gi, '$1[REDACTED]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function formatSanitizedInternalErrorLine(method: string, pathname: string, err: unknown): string {
+  const safeMethod =
+    method
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 16) || 'UNKNOWN';
+  const safePathname = sanitizeLogSegment(pathname || '/', 256) || '/';
+  let errName = 'Error';
+  let errMessage = '';
+  if (err instanceof Error) {
+    errName = sanitizeLogSegment(err.name || 'Error', 64) || 'Error';
+    errMessage = sanitizeLogSegment(err.message || '', 256);
+  } else {
+    errName = 'NonError';
+    errMessage = sanitizeLogSegment(String(err), 256);
+  }
+  return errMessage
+    ? `[veronica-bff] 500 ${safeMethod} ${safePathname} ${errName}: ${errMessage}`
+    : `[veronica-bff] 500 ${safeMethod} ${safePathname} ${errName}`;
 }
 
 const STATIC_MIME_TYPES: Readonly<Record<string, string>> = {
@@ -382,12 +475,16 @@ async function writeWebResponseToServerResponse(
   webRes: Response,
   res: ServerResponse,
   requestMethod: string,
+  signal?: AbortSignal,
 ): Promise<void> {
-  if (res.destroyed || res.writableEnded) {
+  if (res.destroyed || res.writableEnded || signal?.aborted) {
     try {
       await webRes.body?.cancel();
     } catch {
       // ignore
+    }
+    if (!res.destroyed && !res.writableEnded) {
+      res.end();
     }
     return;
   }
@@ -422,19 +519,26 @@ async function writeWebResponseToServerResponse(
   }
 
   const reader = webRes.body.getReader();
+  const cancelReader = () => {
+    void reader.cancel().catch(() => {
+      // ignore cancel error
+    });
+  };
   const onResClose = () => {
     if (!res.writableEnded) {
-      void reader.cancel().catch(() => {
-        // ignore cancel error
-      });
+      cancelReader();
     }
+  };
+  const onSignalAbort = () => {
+    cancelReader();
   };
   res.once('close', onResClose);
   res.once('error', onResClose);
+  signal?.addEventListener('abort', onSignalAbort, { once: true });
 
   try {
     while (true) {
-      if (res.destroyed || res.writableEnded) {
+      if (res.destroyed || res.writableEnded || signal?.aborted) {
         await reader.cancel().catch(() => {
           // ignore
         });
@@ -443,7 +547,7 @@ async function writeWebResponseToServerResponse(
       const { done, value } = await reader.read();
       if (done) break;
       if (!value || value.byteLength === 0) continue;
-      if (res.destroyed || res.writableEnded) {
+      if (res.destroyed || res.writableEnded || signal?.aborted) {
         await reader.cancel().catch(() => {
           // ignore
         });
@@ -456,17 +560,28 @@ async function writeWebResponseToServerResponse(
             res.off('drain', doneDrain);
             res.off('close', doneDrain);
             res.off('error', doneDrain);
+            signal?.removeEventListener('abort', doneDrain);
             resolveDrain();
           };
           res.once('drain', doneDrain);
           res.once('close', doneDrain);
           res.once('error', doneDrain);
+          if (signal?.aborted) {
+            doneDrain();
+            return;
+          }
+          signal?.addEventListener('abort', doneDrain, { once: true });
         });
       }
+    }
+  } catch (err) {
+    if (!signal?.aborted && !res.destroyed) {
+      throw err;
     }
   } finally {
     res.off('close', onResClose);
     res.off('error', onResClose);
+    signal?.removeEventListener('abort', onSignalAbort);
     try {
       reader.releaseLock();
     } catch {
@@ -496,25 +611,12 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
       : undefined);
 
   // Auto-locate built `<studioDir>/ui-capabilities.manifest.json` when no explicit manifest source is set
-  let autoManifestPath: string | undefined;
-  const hasExplicitManifest = Boolean(
-    options?.uiCapabilitiesManifestPath !== undefined ||
-      options?.uiCapabilitiesManifestJson !== undefined ||
-      env.VERONICA_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
-      env.BFF_UI_CAPABILITIES_MANIFEST_JSON?.trim() ||
-      env.VERONICA_UI_CAPABILITIES_MANIFEST_PATH?.trim() ||
-      env.BFF_UI_CAPABILITIES_MANIFEST_PATH?.trim(),
-  );
-  if (!hasExplicitManifest && options?.studioDir) {
-    const candidate = resolve(options.studioDir, 'ui-capabilities.manifest.json');
-    try {
-      if (existsSync(candidate) && lstatSync(candidate).isFile()) {
-        autoManifestPath = candidate;
-      }
-    } catch {
-      // ignore unreadable fallback
-    }
-  }
+  const autoManifestPath = resolveAutoUiCapabilitiesManifestPath({
+    env,
+    manifestPath: options?.uiCapabilitiesManifestPath,
+    manifestJson: options?.uiCapabilitiesManifestJson,
+    studioDir: options?.studioDir,
+  });
 
   const fetchHandler = createStandaloneBffRouter({
     ...options,
@@ -522,6 +624,24 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
     env,
     fallbackHandler,
   });
+
+  const logInternalError = (method: string, pathname: string, err: unknown) => {
+    if (options?.onInternalError === false || options?.onInternalError === null) return;
+    const line = formatSanitizedInternalErrorLine(method, pathname, err);
+    if (typeof options?.onInternalError === 'function') {
+      try {
+        options.onInternalError(line);
+      } catch {
+        // never let a custom logger break error handling
+      }
+      return;
+    }
+    process.stderr.write(`${line}\n`);
+  };
+
+  const activeControllers = new Set<AbortController>();
+  let isClosing = false;
+  let closePromise: Promise<void> | null = null;
 
   const server = createServer((req, res) => {
     const rawUrl = req.url || '/';
@@ -545,6 +665,11 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
     }
 
     const abortController = new AbortController();
+    activeControllers.add(abortController);
+    if (isClosing && !abortController.signal.aborted) {
+      abortController.abort('server-shutdown');
+    }
+
     const onAborted = () => {
       if (!abortController.signal.aborted) {
         abortController.abort('client-aborted');
@@ -563,34 +688,99 @@ export function createStandaloneBffServer(options?: StandaloneBffServerOptions):
       try {
         const webReq = incomingMessageToWebRequest(req, abortController.signal, env);
         const webRes = await fetchHandler(webReq);
-        await writeWebResponseToServerResponse(webRes, res, req.method || 'GET');
-      } catch {
+        await writeWebResponseToServerResponse(webRes, res, req.method || 'GET', abortController.signal);
+      } catch (err) {
+        if (abortController.signal.aborted) {
+          if (!res.destroyed && !res.writableEnded) {
+            if (res.headersSent) res.end();
+            else res.destroy();
+          }
+          return;
+        }
+        logInternalError(req.method || 'GET', rawPath, err);
         if (!res.destroyed && !res.writableEnded) {
-          const errRes = applySecurityHeaders(
-            Response.json(
-              { error: 'bff-internal-error' },
-              { status: 500, headers: { 'Cache-Control': 'no-store, private' } },
-            ),
-            rawPath,
-            options?.securityHeaders,
-          );
-          await writeWebResponseToServerResponse(errRes, res, req.method || 'GET');
+          if (!res.headersSent) {
+            const errRes = applySecurityHeaders(
+              Response.json(
+                { error: 'bff-internal-error' },
+                { status: 500, headers: { 'Cache-Control': 'no-store, private' } },
+              ),
+              rawPath,
+              options?.securityHeaders,
+            );
+            await writeWebResponseToServerResponse(errRes, res, req.method || 'GET');
+          } else {
+            res.destroy();
+          }
         }
       } finally {
+        activeControllers.delete(abortController);
         req.off('aborted', onAborted);
         res.off('close', onResClose);
+        if (isClosing) {
+          server.closeIdleConnections();
+        }
       }
     })();
   });
 
-  const close = () =>
-    new Promise<void>((resolveClose, rejectClose) => {
+  const close = (closeOptions?: StandaloneBffCloseOptions) => {
+    if (closePromise) return closePromise;
+    isClosing = true;
+
+    const rawTimeout =
+      closeOptions?.forceTimeoutMs ??
+      options?.shutdownForceTimeoutMs ??
+      DEFAULT_SHUTDOWN_FORCE_TIMEOUT_MS;
+    const forceTimeoutMs =
+      typeof rawTimeout === 'number' && !Number.isNaN(rawTimeout)
+        ? rawTimeout
+        : DEFAULT_SHUTDOWN_FORCE_TIMEOUT_MS;
+
+    for (const controller of Array.from(activeControllers)) {
+      if (!controller.signal.aborted) {
+        controller.abort('server-shutdown');
+      }
+    }
+
+    closePromise = new Promise<void>((resolveClose, rejectClose) => {
+      if (!server.listening) {
+        resolveClose();
+        return;
+      }
+
+      let closed = false;
+      let forceTimer: ReturnType<typeof setTimeout> | null = null;
+      const clearForceTimer = () => {
+        if (forceTimer !== null) {
+          clearTimeout(forceTimer);
+          forceTimer = null;
+        }
+      };
+
       server.close((err) => {
-        if (err) rejectClose(err);
-        else resolveClose();
+        closed = true;
+        clearForceTimer();
+        if (err && (err as NodeJS.ErrnoException).code !== 'ERR_SERVER_NOT_RUNNING') {
+          rejectClose(err);
+        } else {
+          resolveClose();
+        }
       });
+
       server.closeIdleConnections();
+
+      if (!closed && Number.isFinite(forceTimeoutMs) && forceTimeoutMs >= 0) {
+        forceTimer = setTimeout(() => {
+          forceTimer = null;
+          server.closeAllConnections();
+        }, forceTimeoutMs);
+        forceTimer.unref?.();
+      }
     });
+
+    return closePromise;
+  };
 
   return { server, fetchHandler, close };
 }

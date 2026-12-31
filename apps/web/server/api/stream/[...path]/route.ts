@@ -8,8 +8,6 @@ import {
   resolveHitlApprovalTools,
 } from '@/studio.policy';
 
-export const dynamic = 'force-dynamic';
-
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 function isAllowedStreamPath(segments: string[]): boolean {

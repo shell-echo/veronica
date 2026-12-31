@@ -20,8 +20,6 @@ import {
   type PublicShareVisitorContext,
 } from '@/server/veronica/client';
 
-export const dynamic = 'force-dynamic';
-
 type RouteContext = { params: Promise<{ token: string; path?: string[] }> };
 
 const SHARE_TOKEN_RE = /^vshr_[A-Za-z0-9_-]{32,96}$/;

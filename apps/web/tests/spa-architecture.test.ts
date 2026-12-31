@@ -365,3 +365,108 @@ test('Live HTTP standalone BFF serves built dist/{studio,control-plane,public-su
     await handle.close();
   }
 });
+
+test('Split-origin dist/control-plane and dist/public-surfaces serve icon.png & logo.png without studioDir and exclude diagram-library', async () => {
+  const studioDir = resolve(WEB_ROOT, 'dist/studio');
+  const controlPlaneDir = resolve(WEB_ROOT, 'dist/control-plane');
+  const publicSurfacesDir = resolve(WEB_ROOT, 'dist/public-surfaces');
+  const hasRealDist =
+    existsSync(resolve(studioDir, 'index.html')) &&
+    existsSync(resolve(controlPlaneDir, 'index.html')) &&
+    existsSync(resolve(publicSurfacesDir, 'index.html'));
+  if (!hasRealDist) {
+    return;
+  }
+
+  const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  // 1. Verify disk artifacts: tiny brand icons present in all SPAs; 3 MB diagram-library ONLY in studio
+  assert.equal(existsSync(resolve(studioDir, 'diagram-library')), true, 'dist/studio must include diagram-library');
+  for (const [label, dir] of [
+    ['dist/control-plane', controlPlaneDir],
+    ['dist/public-surfaces', publicSurfacesDir],
+  ] as const) {
+    assert.equal(
+      existsSync(resolve(dir, 'diagram-library')),
+      false,
+      `${label} must NOT duplicate the 3 MB diagram-library asset`,
+    );
+    for (const iconName of ['icon.png', 'logo.png'] as const) {
+      const absIcon = resolve(dir, iconName);
+      assert.equal(existsSync(absIcon), true, `${label}/${iconName} must exist for split-origin deployments`);
+      assert.ok(readFileSync(absIcon).subarray(0, 8).equals(PNG_MAGIC), `${label}/${iconName} must be valid PNG`);
+    }
+  }
+
+  // 2. Split-origin Control Plane BFF (NO studioDir mounted)
+  const cpBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    controlPlaneDir,
+    env: { ...process.env },
+  });
+  try {
+    const cpHtmlRes = await fetch(`${cpBff.baseUrl}/admin/tenants`);
+    assert.equal(cpHtmlRes.status, 200);
+    const cpHtml = await cpHtmlRes.text();
+    const cpIconMatch = cpHtml.match(/<link\s+rel="icon"\s+href="([^"]+)"/i);
+    assert.ok(cpIconMatch, 'control-plane HTML must declare an icon link');
+    assert.equal(cpIconMatch[1], '/admin/icon.png', 'control-plane favicon must use its /admin/ base');
+
+    const cpIconRes = await fetch(`${cpBff.baseUrl}${cpIconMatch[1]}`);
+    assert.equal(cpIconRes.status, 200);
+    assert.equal(cpIconRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await cpIconRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+
+    const cpLogoRes = await fetch(`${cpBff.baseUrl}/admin/logo.png`);
+    assert.equal(cpLogoRes.status, 200);
+    assert.equal(cpLogoRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await cpLogoRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+
+    // Verify compiled Control Plane bundle resolves brand logo under /admin/ (never hardcoded root /logo.png)
+    const cpAssetMatch = cpHtml.match(/src="(\/admin\/assets\/[^"]+\.js)"/);
+    assert.ok(cpAssetMatch, 'expected Vite hashed JS entry in control-plane index.html');
+    const cpBundleJs = await (await fetch(`${cpBff.baseUrl}${cpAssetMatch[1]}`)).text();
+    assert.equal(
+      /logoImageUrl:\s*['"`]\/logo\.png['"`]/.test(cpBundleJs),
+      false,
+      'control-plane bundle must not hardcode root /logo.png',
+    );
+    assert.ok(
+      cpBundleJs.includes('/admin/') && cpBundleJs.includes('logo.png'),
+      'control-plane bundle must resolve logo.png against the /admin/ base URL',
+    );
+  } finally {
+    await cpBff.close();
+  }
+
+  // 3. Split-origin Public Surfaces BFF (NO studioDir mounted)
+  const pubBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    publicSurfacesDir,
+    env: { ...process.env },
+  });
+  try {
+    for (const routePath of ['/share/abc', '/p/abc'] as const) {
+      const pubHtmlRes = await fetch(`${pubBff.baseUrl}${routePath}`);
+      assert.equal(pubHtmlRes.status, 200);
+      const pubHtml = await pubHtmlRes.text();
+      const pubIconMatch = pubHtml.match(/<link\s+rel="icon"\s+href="([^"]+)"/i);
+      assert.ok(pubIconMatch, `public-surfaces HTML on ${routePath} must declare an icon link`);
+      assert.equal(pubIconMatch[1], '/_public/icon.png', 'public-surfaces favicon must use its /_public/ base');
+    }
+
+    const pubIconRes = await fetch(`${pubBff.baseUrl}/_public/icon.png`);
+    assert.equal(pubIconRes.status, 200);
+    assert.equal(pubIconRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await pubIconRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+
+    const pubLogoRes = await fetch(`${pubBff.baseUrl}/_public/logo.png`);
+    assert.equal(pubLogoRes.status, 200);
+    assert.equal(pubLogoRes.headers.get('content-type'), 'image/png');
+    assert.ok(Buffer.from(await pubLogoRes.arrayBuffer()).subarray(0, 8).equals(PNG_MAGIC));
+  } finally {
+    await pubBff.close();
+  }
+});

@@ -1,8 +1,6 @@
 import { createOidcTransaction } from '@/server/auth/oidcTransaction';
 import { resolveAuthProvider } from '@/server/auth/resolveAuthProvider';
 
-export const dynamic = 'force-dynamic';
-
 export async function GET() {
   const provider = resolveAuthProvider();
   if (provider.id !== 'oidc' || !provider.getAuthorizationUrl) {

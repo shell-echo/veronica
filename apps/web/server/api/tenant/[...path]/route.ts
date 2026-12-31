@@ -13,8 +13,6 @@ import {
   resolveHitlApprovalTools,
 } from '@/studio.policy';
 
-export const dynamic = 'force-dynamic';
-
 type RouteContext = { params: Promise<{ path: string[] }> };
 
 const MAX_PROXY_BODY_BYTES = 1024 * 1024;

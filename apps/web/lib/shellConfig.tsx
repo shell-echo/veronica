@@ -32,18 +32,27 @@ export interface ShellConfigValue {
   runtimeConfig: ClientRuntimeConfig;
 }
 
+function resolveSpaBaseAssetUrl(filename: string): string {
+  const rawBase =
+    typeof import.meta.env !== 'undefined' && typeof import.meta.env.BASE_URL === 'string'
+      ? import.meta.env.BASE_URL
+      : '/';
+  const normalizedBase = rawBase.endsWith('/') ? rawBase : `${rawBase}/`;
+  return `${normalizedBase}${filename.replace(/^\/+/, '')}`;
+}
+
 export const DEFAULT_SHELL_BRANDING: ShellBrandingConfig = {
   productName: 'Veronica Studio',
   tagline: 'Governed Multi-Tenant Agent Workspace & Enterprise Control Plane',
   logoText: 'V',
-  logoImageUrl: '/logo.png',
+  logoImageUrl: resolveSpaBaseAssetUrl('logo.png'),
 };
 
 export const CONTROL_PLANE_BRANDING: ShellBrandingConfig = {
   productName: 'Veronica Control Plane',
   tagline: 'Enterprise Multi-Tenant Governance, RBAC, Model Routing & Audit Control Plane',
   logoText: 'V',
-  logoImageUrl: '/logo.png',
+  logoImageUrl: resolveSpaBaseAssetUrl('logo.png'),
 };
 
 const DEFAULT_SHELL_CONFIG: ShellConfigValue = {

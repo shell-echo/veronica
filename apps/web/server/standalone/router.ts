@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import fs from 'node:fs';
 import { resolve } from 'node:path';
 import {
   createConnectorChannelHandler,
@@ -15,12 +15,73 @@ import { ensureWebTsAliasHooks } from './tsAliasLoader.ts';
 
 const WEB_ROOT = resolve(import.meta.dirname, '..', '..');
 const VALID_BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
-let cachedDiagramLibraryBase64: string | null = null;
+const MAX_DIAGRAM_LIBRARY_CACHE_ENTRIES = 16;
 
-function resolveDiagramLibraryBase64(
+export interface DiagramLibraryCacheEntry {
+  data: string;
+  byteLength: number;
+  mtimeMs: number;
+  size: number;
+}
+
+const diagramLibraryCache = new Map<string, DiagramLibraryCacheEntry>();
+
+function setDiagramLibraryCache(filePath: string, entry: DiagramLibraryCacheEntry): void {
+  diagramLibraryCache.delete(filePath);
+  diagramLibraryCache.set(filePath, entry);
+  if (diagramLibraryCache.size > MAX_DIAGRAM_LIBRARY_CACHE_ENTRIES) {
+    const oldestKey = diagramLibraryCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      diagramLibraryCache.delete(oldestKey);
+    }
+  }
+}
+
+function readCachedDiagramLibrary(
+  filePath: string,
+  mode: 'base64-text' | 'raw-binary',
+): DiagramLibraryCacheEntry | null {
+  let st: fs.Stats;
+  try {
+    st = fs.lstatSync(filePath);
+  } catch {
+    diagramLibraryCache.delete(filePath);
+    return null;
+  }
+  if (!st.isFile()) {
+    diagramLibraryCache.delete(filePath);
+    return null;
+  }
+  const cached = diagramLibraryCache.get(filePath);
+  if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+    return cached;
+  }
+  try {
+    const content =
+      mode === 'base64-text'
+        ? fs.readFileSync(filePath, 'utf8').trim()
+        : fs.readFileSync(filePath).toString('base64');
+    if (content.length > 0 && VALID_BASE64_RE.test(content)) {
+      const entry: DiagramLibraryCacheEntry = {
+        data: content,
+        byteLength: Buffer.byteLength(content, 'utf8'),
+        mtimeMs: st.mtimeMs,
+        size: st.size,
+      };
+      setDiagramLibraryCache(filePath, entry);
+      return entry;
+    }
+  } catch {
+    // unreadable candidate
+  }
+  diagramLibraryCache.delete(filePath);
+  return null;
+}
+
+export function resolveDiagramLibraryBase64(
   explicitPath: string | undefined,
   env: Record<string, string | undefined>,
-): string | null {
+): DiagramLibraryCacheEntry | null {
   const configured = explicitPath ?? env.BFF_DIAGRAM_LIBRARY_PATH;
   const textCandidates = [
     configured ? resolve(configured) : null,
@@ -29,34 +90,12 @@ function resolveDiagramLibraryBase64(
   ].filter((p): p is string => Boolean(p));
 
   for (const candidate of textCandidates) {
-    try {
-      if (!existsSync(candidate) || !lstatSync(candidate).isFile()) continue;
-      const content = readFileSync(candidate, 'utf8').trim();
-      if (content.length > 0 && VALID_BASE64_RE.test(content)) {
-        return content;
-      }
-    } catch {
-      // try next candidate
-    }
-  }
-
-  if (cachedDiagramLibraryBase64) {
-    return cachedDiagramLibraryBase64;
+    const hit = readCachedDiagramLibrary(candidate, 'base64-text');
+    if (hit) return hit;
   }
 
   const mermaidFallback = resolve(WEB_ROOT, 'node_modules/mermaid/dist/mermaid.min.js');
-  try {
-    if (existsSync(mermaidFallback) && lstatSync(mermaidFallback).isFile()) {
-      const encoded = readFileSync(mermaidFallback).toString('base64');
-      if (encoded.length > 0 && VALID_BASE64_RE.test(encoded)) {
-        cachedDiagramLibraryBase64 = encoded;
-        return encoded;
-      }
-    }
-  } catch {
-    // unavailable
-  }
-  return null;
+  return readCachedDiagramLibrary(mermaidFallback, 'raw-binary');
 }
 
 type NoParamHandler = (request: Request) => Promise<Response> | Response;
@@ -109,7 +148,7 @@ export interface StandaloneBffRouterOptions {
    * Inherits `env` from `StandaloneBffRouterOptions` unless overridden here.
    */
   connectorChannel?: ConnectorChannelOptions;
-  /** Optional injected handlers (defaults to lazy-loading all 14 real `server/api/**` handlers). */
+  /** Optional injected handlers (defaults to lazy-loading all 12 real `server/api/**` handlers). */
   handlers?: Partial<StandaloneBffRouteHandlers>;
   /**
    * Optional fallback handler for non-API routes (e.g. static SPA serving).
@@ -128,8 +167,9 @@ const NO_STORE_HEADERS = {
 let defaultHandlersPromise: Promise<StandaloneBffRouteHandlers> | null = null;
 
 /**
- * Dynamically load all 14 `server/api/**` route handlers using native Node 26 TypeScript
- * execution and `tsAliasLoader`.
+ * Dynamically load all 12 `server/api/**` route handlers using native Node 26 TypeScript
+ * execution and `tsAliasLoader`. (`/api/config` and `/api/config/ui-capabilities` are served
+ * directly via `runtimeConfig.ts` unless overridden in `options.handlers`.)
  */
 export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteHandlers> {
   if (!defaultHandlersPromise) {
@@ -148,8 +188,6 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         handoffToken,
         handoffPrepare,
         handoffMedia,
-        config,
-        uiCapabilities,
       ] = await Promise.all([
         import('../api/auth/login/route.ts'),
         import('../api/auth/logout/route.ts'),
@@ -163,8 +201,6 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         import('../api/handoff/[token]/route.ts'),
         import('../api/handoff/[token]/prepare/route.ts'),
         import('../api/handoff/media/[cap]/[filename]/route.ts'),
-        import('../api/config/route.ts'),
-        import('../api/config/ui-capabilities/route.ts'),
       ]);
       return {
         authLogin: authLogin as RouteHandlerModule,
@@ -179,8 +215,6 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         handoffToken: handoffToken as RouteHandlerModule<{ token: string }>,
         handoffPrepare: handoffPrepare as RouteHandlerModule<{ token: string }>,
         handoffMedia: handoffMedia as RouteHandlerModule<{ cap: string; filename: string }>,
-        config: config as RouteHandlerModule,
-        uiCapabilities: uiCapabilities as RouteHandlerModule,
       };
     })();
     defaultHandlersPromise.catch(() => {
@@ -389,8 +423,8 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
       if (method !== 'GET' && method !== 'HEAD') {
         return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
       }
-      const data = resolveDiagramLibraryBase64(options?.diagramLibraryPath, env);
-      if (!data) {
+      const asset = resolveDiagramLibraryBase64(options?.diagramLibraryPath, env);
+      if (!asset) {
         return finalize(
           Response.json(
             { error: 'diagram-library-unavailable' },
@@ -400,11 +434,11 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
       }
       const headers = new Headers({
         'Content-Type': 'text/plain; charset=utf-8',
-        'Content-Length': String(Buffer.byteLength(data, 'utf8')),
+        'Content-Length': String(asset.byteLength),
         'Cache-Control': 'public, max-age=31536000, immutable',
         'X-Content-Type-Options': 'nosniff',
       });
-      return finalize(new Response(method === 'HEAD' ? null : data, { status: 200, headers }));
+      return finalize(new Response(method === 'HEAD' ? null : asset.data, { status: 200, headers }));
     }
 
     // 2. Runtime non-secret config: GET / HEAD /api/config

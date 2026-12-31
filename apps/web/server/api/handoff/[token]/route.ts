@@ -7,8 +7,6 @@ import {
 } from '@/server/handoff/rateLimiter';
 import { veronicaPublicHandoffRequest } from '@/server/veronica/client';
 
-export const dynamic = 'force-dynamic';
-
 type RouteContext = { params: Promise<{ token: string }> };
 
 export async function GET(request: Request, context: RouteContext): Promise<Response> {

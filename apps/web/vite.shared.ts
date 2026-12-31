@@ -1,9 +1,65 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type UserConfig } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 
 export const WEB_ROOT = resolve(import.meta.dirname);
+
+const BRAND_ICON_FILES = ['icon.png', 'logo.png'] as const;
+
+/**
+ * Emit ONLY tiny brand icon assets (`icon.png`, `logo.png`) for split SPAs that disable
+ * `copyPublicDir` (so the ~3 MB `public/diagram-library` stays strictly inside `dist/studio`),
+ * rewrite base-relative `./icon.png` links in `index.html` to `${base}icon.png`, and serve
+ * them during Vite dev mode.
+ */
+function createBrandIconAssetsPlugin(base: string): Plugin {
+  const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+  const iconFiles = new Map<string, string>(
+    BRAND_ICON_FILES.map((name) => [name, resolve(WEB_ROOT, 'public', name)]),
+  );
+
+  return {
+    name: 'veronica-brand-icon-assets',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replace(/href=(["'])\.\/icon\.png\1/g, `href=$1${normalizedBase}icon.png$1`);
+      },
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const rawPath = (req.url ?? '').split('?', 1)[0];
+        for (const [name, absPath] of iconFiles) {
+          if (rawPath === `${normalizedBase}${name}` || rawPath === `/${name}`) {
+            if (!existsSync(absPath)) break;
+            const buf = readFileSync(absPath);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', 'image/png');
+            res.setHeader('Content-Length', String(buf.byteLength));
+            res.setHeader('Cache-Control', 'public, max-age=300');
+            res.end(req.method?.toUpperCase() === 'HEAD' ? undefined : buf);
+            return;
+          }
+        }
+        next();
+      });
+    },
+    generateBundle() {
+      for (const [name, absPath] of iconFiles) {
+        if (!existsSync(absPath)) {
+          throw new Error(`veronica-brand-icon-missing:${name}`);
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName: name,
+          source: readFileSync(absPath),
+        });
+      }
+    },
+  };
+}
 
 export interface VeronicaSpaConfigOptions {
   /** Directory name under `apps/web/spa/` and `apps/web/dist/`. */
@@ -41,7 +97,11 @@ export function createVeronicaSpaConfig(options: VeronicaSpaConfigOptions): User
     envDir: WEB_ROOT,
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     publicDir: options.copyPublicDir ? resolve(WEB_ROOT, 'public') : false,
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      ...(!options.copyPublicDir ? [createBrandIconAssetsPlugin(options.base)] : []),
+    ],
     resolve: {
       alias: {
         '@': WEB_ROOT,

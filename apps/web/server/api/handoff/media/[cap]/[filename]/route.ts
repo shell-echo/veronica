@@ -8,8 +8,6 @@ import {
 } from '@/server/handoff/rateLimiter';
 import { veronicaPublicHandoffMediaStream } from '@/server/veronica/client';
 
-export const dynamic = 'force-dynamic';
-
 type RouteContext = { params: Promise<{ cap: string; filename: string }> };
 
 const MEDIA_BASE_HEADERS: Record<string, string> = {

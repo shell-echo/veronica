@@ -10,8 +10,6 @@ import { veronicaPlatformRequest, veronicaPublicFetch, veronicaTenantRequest } f
 import { bindTenantIdentityFromSession } from '@/server/veronica/identityBinding';
 import { resolveHitlApprovalTools } from '@/studio.policy';
 
-export const dynamic = 'force-dynamic';
-
 export async function GET(request: Request) {
   const provider = resolveAuthProvider();
   const session = readSessionFromRequest(request);

@@ -7,8 +7,6 @@ import { resolveAuthProvider } from '@/server/auth/resolveAuthProvider';
 import { buildSessionCookieHeader, createSignedSessionToken } from '@/server/auth/session';
 import { veronicaPlatformRequest, veronicaTenantRequest } from '@/server/veronica/client';
 
-export const dynamic = 'force-dynamic';
-
 export async function GET(request: Request) {
   const provider = resolveAuthProvider();
   if (provider.id !== 'oidc' || !provider.handleOidcCallback) {

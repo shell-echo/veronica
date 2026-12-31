@@ -1,0 +1,88 @@
+name: Bug Report
+description: Report a reproducible defect in Veronica runtime, gateways, Web Studio, Go Witness, or deployment manifests
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. If you found a **security vulnerability**, please do **not** file a public issue — follow `SECURITY.md` for private reporting.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      description: Which subsystem is affected?
+      options:
+        - Core Runtime & CLI (src/veronica/)
+        - OpenAI / MCP Gateway
+        - Web Studio & Standalone BFF (apps/web/)
+        - Governed Modules & Skills (modules/, extensions/)
+        - Go Offline Witness (tools/witness_go/)
+        - Docker / Compose / Kubernetes (deploy/)
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: Concise description of the bug.
+      placeholder: What went wrong?
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Minimal Reproduction Steps
+      description: Exact commands, API requests, or configuration needed to reproduce the issue.
+      placeholder: |
+        1. Run `...`
+        2. Send request / click `...`
+        3. Observe error
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected_actual
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: Describe what you expected to happen and what happened instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Runtime versions and operating system.
+      placeholder: |
+        - OS / Architecture: (e.g. macOS arm64 / Ubuntu 24.04 x86_64)
+        - Python: (e.g. 3.14.x; or 3.12+ from source)
+        - Node.js / pnpm (if Web Studio): (e.g. Node 24 LTS / 26.x, pnpm 12.x)
+        - Go (if Witness): (e.g. 1.24+ / 1.26.x)
+        - Docker / Compose (if containerized):
+        - Storage backend: SQLite / PostgreSQL 16–18
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Error Output
+      description: Paste sanitized logs or stack traces. Redact all API keys, secrets, private keys, and PII.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission Checks
+      options:
+        - label: I have confirmed this is not an unpatched security vulnerability (or I will report privately per SECURITY.md).
+          required: true
+        - label: I have redacted secrets, tokens, private keys, and personal data from all pasted output.
+          required: true

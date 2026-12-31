@@ -2,13 +2,15 @@
 
 # 统一双模式浏览器与本地浏览器连接器架构规范
 
-本文档定义 Veronica 的**统一双模式浏览器架构（Unified Two-Mode Browser Architecture）**，并严格按照 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交平台能力缺口提案，说明如何将基于 `shell-echo/browser-client-monorepo`（Chrome/Edge Manifest V3 扩展与 `@browser-client/{browser-agent,extension-sdk}`）的本地用户浏览器连接器接入 Veronica 受治理运行时，同时 100% 保持现有沙箱、BFF、CSRF、出站安全策略、HITL 与会话级彻底擦除及隐私隔离不变量不受削弱。
+本文档定义 Veronica 的**双模式浏览器架构**——严格区分服务端云端沙箱浏览器与用户本机 Chrome/Edge 扩展连接器——并按 [平台底座需求准入与协同协议](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提交能力缺口提案。
 
-> **诚实性与实现状态边界**
->
-> - **当前已实现（模式 1 + 可选 BFF 通道底座）**：Veronica 已在 `CAP-10`（`partial`）下实现受治理的服务端沙箱浏览与实时人工接管能力：`veronica.sandbox.browser@1.0.0/browser-semantic-v1`、`veronica.sandbox.observation@1.0.0/observation-v1`、`veronica.sandbox.takeover@1.0.0/takeover-v1`、`veronica.sandbox.recording@1.0.0/recording-v1`（[sandbox_contract.py](../src/veronica/sandbox_contract.py)）、[sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py)、[sandbox_interaction.py](../src/veronica/sandbox_interaction.py)、[computer_service.py](../src/veronica/computer_service.py) 及 [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx)，并已提供默认关闭的 BFF `/api/connector/*` 安全通道底座（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)，强制 32 位扩展 ID 钉扎、常量时间 HMAC Bearer 验签、吊销注册表，以及 `/events` 与 `/actions` 的 fail-closed `501 connector-upstream-not-configured` 占位响应）。
-> - **规划提案（模式 2 后端端口与 MV3 客户端）**：下文所述的后端厂商中立能力契约端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`、将 `/api/connector/{events,actions}` 接入 Veronica 上游执行路由以及 MV3 扩展客户端集成仍属于**架构设计规范与平台能力缺口提案**，目前**尚未**在本仓库中实现。
-> - **治理与信任边界分级**：后续落地的模式 2 端口在通过正式能力契约评审与生产发布冻结审批前，必须诚实标注为 `experimental`（`application_internal_prototype`、`prototype_only=true`、`production_approved=false`）；绝不可将不受信任的客户端本地浏览器与服务端隔离容器/微虚拟机沙箱混为一谈。
+| 模块 | 当前状态 | 简要说明 |
+| :--- | :--- | :--- |
+| **模式 1：云端沙箱浏览器** | **已实现（`CAP-10`，`partial`）** | 服务端隔离容器/微虚拟机浏览、实时画面观察、录制与人工接管（`sandbox_contract.py`、`sandbox_browser_cdp.py`、`computer_service.py`、`ComputerLiveViewer.tsx`）。 |
+| **BFF `/api/connector/*` 通道底座** | **已实现（默认关闭）** | 精确扩展 ID 钉扎、HMAC Bearer 验签、吊销表，以及 `/events` 与 `/actions` 的 fail-closed `501` 占位（[connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)）。 |
+| **模式 2：本地 MV3 浏览器连接器** | **规划提案** | 后端端口 `veronica.client.browser_connector@1.0.0/mv3-agent-v1`（`experimental`）与基于 `shell-echo/browser-client-monorepo` 的 MV3 客户端——当前仅为架构设计与准入提案，尚未实施。 |
+
+> **信任边界红线**：用户本机浏览器属于**非受信任客户端宿主**，绝不能等同于服务端隔离容器或微虚拟机沙箱（`prototype_only=true`、`production_approved=false`）。
 
 ---
 

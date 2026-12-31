@@ -2,13 +2,15 @@
 
 # Unified Two-Mode Browser & Local Browser Connector Architecture
 
-This document defines Veronica's **Unified Two-Mode Browser Architecture** and submits a [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md)-aligned Platform Capability Gap Proposal for connecting a hardened client-side browser extension (`shell-echo/browser-client-monorepo`, Chrome/Edge Manifest V3) to Veronica's governed runtime without weakening any existing sandbox, BFF, CSRF, egress, HITL, or verified session erasure and privacy isolation invariant.
+This document defines Veronica's **Two-Mode Browser Architecture** — cleanly separating server-side cloud sandbox browsers from an opt-in local Chrome/Edge extension connector — and submits a [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md) capability gap proposal.
 
-> **Honesty & Implementation Status Boundary**
->
-> - **Implemented today (Mode 1 + Opt-In BFF Channel Foundation)**: Veronica already ships governed server-side sandbox browsing and live human takeover under `CAP-10` (`partial`): `veronica.sandbox.browser@1.0.0/browser-semantic-v1`, `veronica.sandbox.observation@1.0.0/observation-v1`, `veronica.sandbox.takeover@1.0.0/takeover-v1`, `veronica.sandbox.recording@1.0.0/recording-v1` ([sandbox_contract.py](../src/veronica/sandbox_contract.py)), [sandbox_browser_cdp.py](../src/veronica/adapters/sandbox_browser_cdp.py), [sandbox_interaction.py](../src/veronica/sandbox_interaction.py), [computer_service.py](../src/veronica/computer_service.py), and [ComputerLiveViewer.tsx](../apps/web/components/workspace/ComputerLiveViewer.tsx), alongside the default-off opt-in BFF `/api/connector/*` security channel foundation ([connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts), enforcing strict 32-char extension-ID pinning, timing-safe HMAC Bearer verification, revocation registry, and fail-closed `501 connector-upstream-not-configured` placeholders for `/events` and `/actions`).
-> - **Proposed specification (Mode 2 Backend Port & MV3 Client)**: The backend vendor-neutral capability contract port `veronica.client.browser_connector@1.0.0/mv3-agent-v1`, wiring `/api/connector/{events,actions}` to upstream Veronica execution routes, and the MV3 extension client described below remain a **design specification and platform intake proposal** — they are **not yet implemented** in this repository.
-> - **Governance & trust-boundary classification**: Any future Mode 2 port carries explicit `experimental` classification (`application_internal_prototype`, `prototype_only=true`, `production_approved=false`) until formal capability-contract qualification and production release freeze approval. An untrusted user browser is **never** conflated with an isolated server-side container or microVM sandbox.
+| Track | Current Status | Summary |
+| :--- | :--- | :--- |
+| **Mode 1: Cloud Sandbox Browser** | **Implemented (`CAP-10`, `partial`)** | Server-side container/microVM browsing, live observation, recording, and human takeover (`sandbox_contract.py`, `sandbox_browser_cdp.py`, `computer_service.py`, `ComputerLiveViewer.tsx`). |
+| **BFF `/api/connector/*` Foundation** | **Implemented (Default-Off)** | Extension-ID pinning, HMAC Bearer verification, revocation registry, and fail-closed `501` placeholders for `/events` & `/actions` ([connectorChannel.ts](../apps/web/server/standalone/connectorChannel.ts)). |
+| **Mode 2: Local MV3 Browser Connector** | **Proposed Specification** | Backend port `veronica.client.browser_connector@1.0.0/mv3-agent-v1` (`experimental`) and `shell-echo/browser-client-monorepo` MV3 client — design & intake proposal only, not yet implemented. |
+
+> **Trust Boundary Rule**: A user's local browser is an **untrusted client host** and is never equated with an isolated server container or microVM (`prototype_only=true`, `production_approved=false`).
 
 ---
 

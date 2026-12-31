@@ -2,13 +2,13 @@
 
 # Veronica Architecture
 
-Veronica separates domain authority, executable contracts, runtime enforcement, and optional infrastructure adapters under a strict one-way hierarchy:
+Veronica enforces a strict one-way authority chain separating domain rules, executable contracts, runtime enforcement, and optional infrastructure adapters:
 
 ```text
 Blueprint (spec/blueprint/) -> Contract (spec/contract/) -> Application (src/veronica/) -> Module (modules/)
 ```
 
-Upstream blueprints and contracts define isolation boundaries and fail-closed invariants; application runtimes and built-in modules consume locked upstream contracts without altering formal approval markers (`prototype_only=true`, `production_approved=false`).
+Upstream blueprints and contracts define isolation boundaries and fail-closed safety rules; application runtimes and built-in modules consume locked upstream contracts without altering formal approval markers (`prototype_only=true`, `production_approved=false`).
 
 ---
 
@@ -26,20 +26,22 @@ Upstream blueprints and contracts define isolation boundaries and fail-closed in
 
 ## Layer Responsibilities
 
-| Layer | Paths | Responsibilities |
+| Layer | Key Paths | Core Responsibilities |
 | :--- | :--- | :--- |
-| **Clients & Protocols** | `apps/web/`, `src/veronica/workbench_ui.py`, `src/veronica/cli.py`, `src/veronica/adapters/openai_gateway_boundary.py`, `src/veronica/adapters/mcp_server_boundary.py` | Decoupled Node.js 26 + Vite 8 Four-SPA Web Suite aligned 1:1 with the **User -> Tenant -> Platform** identity hierarchy (`spa/studio` `/`, `spa/tenant-console` `/tenant/`, `spa/control-plane` `/admin/`, `spa/public-surfaces` `/_public/`) & Standalone Node 26 BFF (`apps/web/`, Sig v2 signing, OIDC PKCE + pure-Node JWKS, HITL gate, `ui-capabilities.manifest.json`, scope-clamped `GET /api/dev/openapi`, built-in zero-CDN interactive Developer Docs at `/tenant/api-docs` & `/admin/api-docs` (4-chapter Customization Guide + OpenAPI Reference + BFF/SSE protocol), 4-tier catalog i18n, copyable `templates/minimal-app/`), zero-dependency CLI OpenAPI 3.1.0 export (`veronica.cli export-openapi`), zero-CDN `/ui` SSE & branch console with strict CSP, OpenAI Chat Completions (sync & SSE) + Responses API (`sync`/SSE/WS) proxy, and MCP HTTP/`stdio` host (`2025-11-25`..`2024-11-05`) |
-| **Gateway & Access Control** | `src/veronica/adapters/http_boundary.py`, `src/veronica/adapters/ed25519_boundary.py`, `src/veronica/adapters/signature_boundary.py`, `src/veronica/adapters/rbac_boundary.py` | HTTP/ASGI/WebSocket adaptation, `X-Veronica-Sig-Version: 2` + v1 HMAC-SHA256 & 3-phase Ed25519 verification, anti-replay Nonce enforcement, three-tier RBAC & scope isolation across **User (principal) -- Tenant (business layer) -- Platform Core Layer**, bounded backpressure (`429`), `/health`, `/ready`, `/openapi.json`, zero-PII `/metrics` |
-| **Governed Runtime & Control Plane** | `src/veronica/tenant_runtime.py`, `src/veronica/first_loop_runtime.py`, `src/veronica/governed_agent_runner.py`, `src/veronica/adapters/llm_provider_boundary.py`, `src/veronica/module_host.py` | Per-tenant/principal isolation, Platform Control Plane (`/v1/platform/*`: tenant lifecycle, dynamic RBAC CAS + anti-lockout, tenant-aware `RoutingLlmProviderAdapter` & health probes, budget freeze & recovery, hash-chained audit), 8-step WorkOrder execution, bounded Agent LRU cache + `RUNNING -> DRAINING -> CLOSED` lease drain, atomic budget reservations + lease/epoch fencing, tool-call claim deduplication, cooperative run cancel, and module SHA-256 lifecycle |
-| **Persistence Adapters** | `src/veronica/adapters/control_plane_boundary.py`, `src/veronica/adapters/store_boundary.py`, `src/veronica/adapters/platform_state_boundary.py`, `src/veronica/adapters/postgres_store_boundary.py` | Dual-backend `ControlPlaneStorePort` (SQLite & PostgreSQL 18 parity for `tenants`, `rbac_policies`, `model_providers`, `provider_circuit_states`, `model_roles`, `model_offerings`, `offering_telemetry_snapshots`, `routing_rules`, `routing_decision_logs`, `control_plane_audit`), local SQLite WAL (17 WorkOrder DBs + 4 Agent DBs, `agent_session_entries` tree, `secure_delete` & `erasure_proof_version`), and distributed PostgreSQL 18 (Agent tables + tree entries/intents/claims, shared CAS snapshots, `pg_advisory_lock`, WAL-logged nonces) |
-| **Contracts & Dual Witness** | `spec/`, `src/veronica/*verifier*.py`, `tools/witness_go/` | Executable contract suites, Python offline verifiers, and zero-dependency Go Witness (13 commands, strict UTF-16 surrogate & 4300-digit canonical JSON parity) |
-| **Non-Authoritative Observability (`partial`)** | `src/veronica/telemetry/`, `src/veronica/adapters/otlp_codec.py`, `langfuse_projection.py`, `otlp_http_sink.py` | Pure-stdlib internal span core, per-stream isolated ContextVars, closed-domain `prod_zero_pii` & redacted `dev_whitebox` profiles, fail-open business execution, and fail-closed export-authorized OTLP/HTTP JSON export to local or external Langfuse v4/v3 and standard OTLP backends (see [OBSERVABILITY_OTLP_LANGFUSE.md](OBSERVABILITY_OTLP_LANGFUSE.md)) |
+| **Clients & Protocols** | `apps/web/`, `src/veronica/workbench_ui.py`, `cli.py`, `adapters/openai_gateway_boundary.py`, `adapters/mcp_server_boundary.py` | Four-SPA Web Suite (`studio`, `tenant-console`, `control-plane`, `public-surfaces`) + zero-dep Node 26 BFF with built-in Developer Docs; CLI `export-openapi`; zero-CDN `/ui` workbench; OpenAI Chat/Responses proxy; MCP HTTP/`stdio` host |
+| **Gateway & Access Control** | `adapters/http_boundary.py`, `ed25519_boundary.py`, `signature_boundary.py`, `rbac_boundary.py` | HTTP/ASGI/WebSocket adaptation, Sig v2 + HMAC/Ed25519 request signing, anti-replay nonces, three-tier **User → Tenant → Platform** RBAC, backpressure (`429`), probes (`/health`, `/ready`), `/openapi.json`, and zero-PII `/metrics` |
+| **Governed Runtime & Control Plane** | `tenant_runtime.py`, `first_loop_runtime.py`, `governed_agent_runner.py`, `adapters/llm_provider_boundary.py`, `module_host.py` | Per-tenant/principal isolation, `/v1/platform/*` Control Plane (tenant lifecycle, dynamic RBAC, provider routing, budget recovery, audit ledger), WorkOrder loop, atomic budget reservations, run cancel, and SHA-256 module lifecycle |
+| **Persistence Adapters** | `adapters/control_plane_boundary.py`, `store_boundary.py`, `platform_state_boundary.py`, `postgres_store_boundary.py` | Dual-backend Control Plane stores (SQLite & PostgreSQL 18 parity), domain-isolated local SQLite WAL databases with verifiable erasure, and distributed PostgreSQL 18 with shared snapshots, advisory locks, and WAL-logged nonces |
+| **Contracts & Dual Witness** | `spec/`, `src/veronica/*verifier*.py`, `tools/witness_go/` | Machine-checkable contracts, Python offline verifiers, and zero-dep Go Witness (13 subcommands sharing byte-exact canonical JSON rules) |
+| **Observability (`partial`)** | `src/veronica/telemetry/`, `adapters/otlp_codec.py`, `langfuse_projection.py`, `otlp_http_sink.py` | Pure-stdlib span core, per-stream context isolation, zero-PII production / redacted dev profiles, fail-open business execution, and fail-closed OTLP/Langfuse export ([guide](OBSERVABILITY_OTLP_LANGFUSE.md)) |
 
 ---
 
-## RBAC Role & Permission Matrix
+## RBAC Role & Permission Matrices
 
-When `--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE` is configured, Veronica enforces explicit per-role permissions alongside mandatory tenant scoping:
+### Tenant RBAC (`--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE`)
+
+Every tenant request enforces mandatory tenant scoping plus explicit per-role permissions:
 
 | Capability | `tenant_admin` | `agent_operator` | `workorder_operator` | `module_operator` | `auditor` |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -55,37 +57,53 @@ When `--rbac-policy-file` / `VERONICA_RBAC_POLICY_FILE` is configured, Veronica 
 | Execute Agent Turns & Erase Sessions | ✓ | ✓ | — | — | — |
 | Audit Agent Ledger & Erasure | ✓ | ✓ | — | — | ✓ |
 
-Note that `agent_operator` holds `module:invoke` (used by Agent tool calls and MCP `tools/call`) without holding `module:read` (used by module listing and MCP `tools/list`).
+> **Why `agent_operator` has Invoke but not Read on modules**: Agents and MCP `tools/call` can execute already-admitted modules without exposing the full module catalog (`module:read` / MCP `tools/list`).
 
 ### Platform Control Plane RBAC (`/v1/platform/*`)
 
-When `--platform-admin-policy-file` is configured (and authenticated via `X-Veronica-Sig-Version: 2`), `/v1/platform/*` enforces an independent platform tier (failing closed with `403` when unconfigured):
+Enabled via `--platform-admin-policy-file` and strictly requiring `X-Veronica-Sig-Version: 2` (fails closed with `403` when unconfigured):
 
 | Capability | `platform_admin` | `platform_auditor` |
 | :--- | :---: | :---: |
 | Read Platform Overview, Tenants, RBAC Policies & Audit Log | ✓ | ✓ |
 | Create / Update / Suspend (`423`) / Resume / Archive (`410`) Tenants | ✓ | — |
-| Mutate Platform & Tenant Dynamic RBAC Policies (CAS + Anti-Lockout) | ✓ | — |
+| Update Platform & Tenant Dynamic RBAC Policies (CAS + Anti-Lockout) | ✓ | — |
 | Read & Probe Providers / Roles / Offerings & Simulate Routing (`platform:provider:read`) | ✓ | ✓ |
-| Manage Providers, Extensible Model Roles & Model Offerings (`platform:provider:write`) | ✓ | — |
+| Manage Providers, Model Roles, Offerings & Auto-Routing Rules (`platform:provider:write`) | ✓ | — |
 | Inspect & Recover / Freeze Token Budgets (`platform:budget:recover`) | ✓ | — |
 
 ---
 
 ## Persistence & Consistency Model
 
-- **WorkOrder Independent Stores**: Each WorkOrder spans 17 independent domain SQLite databases under strict owner metadata integrity (`workorder_owner.json`). Shared snapshots validate non-empty SQLite magic headers, hold `SHARED` read transactions across fast-path captures, and fall back to SQLite's `Online Backup` API + `PRAGMA quick_check` whenever concurrent writes or WAL shifts occur.
-- **Agent Split-Commit Crash Reconciliation (Budget Ledger ↔ Session Turn Log)**: Atomic pre-call budget reservations (`agent_budget_reservations`), monotonic SQL/PG `turn_id` sequences (`agent_turn_seq`), lease/epoch fencing, and atomic tool-call deduplication (`agent_tool_call_claims`) pair with pending turn logs so mid-flight crashes or stale workers reconcile idempotently without double spending or bypassing hard circuit breakers. Pre-existing pending rows from legacy databases migrate conservatively as `'legacy_unknown'` and are reclaimed cleanly.
-- **Branching Tree Sessions & Proof-Versioned Full-Tree Cryptographic Erasure (v2)**: Sessions maintain append-only DAG entries (`agent_session_entries`, `parent_entry_id`, `active_leaf_id`) protected by null-safe `version` CAS, incomplete-tool-call branch guards, and tri-split `reasoning_content` isolation (never leaked to logs, metrics, audit exports, or unexposed client responses). SQLite session deletion persists `deletion_state='deleting'` -> `'deleted'` (`erasure_checkpoint_verified=0`, `erasure_proof_version=2`), enables `PRAGMA secure_delete = ON`, fails closed if an active reader blocks `PRAGMA wal_checkpoint(TRUNCATE)`, demotes legacy/intermediate unproven rows safely, purges the entire session tree and entries while writing a v2 tombstone (`veronica-bp03r2-session-tree-tombstone-v2`), and writes `erasure_checkpoint_verified=1` upon checkpoint confirmation. PostgreSQL executes transactional full-tree deletion with tamper-evident v2 tombstones (`postgresql-logical-delete-tombstone`).
-- **Realtime Streaming, WebSocket & Controlled WebRTC Broker Boundary**: Pure-stdlib SSE streaming (bounded ASGI `queue.Queue` backpressure + slow-consumer timeouts + cooperative disconnect/cancel propagation) works across Chat Completions, Responses API, and Session turns. `MultiTenantAsgiAdapter` adds pure-stdlib ASGI WebSocket (`scope['type'] == 'websocket'`) with pre-accept `Origin`, forbidden query-secret, concurrent-connection, and `X-Veronica-Sig-Version: 2` enforcement (noting locked optional ASGI/PostgreSQL `uvicorn` wheels omit `websockets`/`wsproto`). Real-time media/DataChannel WebRTC stays decoupled behind an external **Realtime Session Broker** architectural boundary.
-- **Planned Interactive Execution Boundary**: Future low-latency voice and desktop-control integrations keep WebRTC/WebSocket media transport in external **Realtime Session Brokers** and OS capture/input/overlay drivers in external **Desktop Control Sandboxes** (with immediate local human-takeover stop independent of network/control-plane ACK). Veronica remains the zero-dependency **Governance Control Plane**—enforcing bounded session leases, shared continuous budget windows/checkpoints (rejecting strict hard-budget claims where unbounded client-direct streams lack enforceable consumption caps), monotonic `ControlEpoch` takeover fencing with one-time `ActionPermit`s, separate observe/guide/input RBAC scopes, and privacy-isolated zero-core-persistence for raw media—subject to upstream `Blueprint -> Contract` governance and independent verification before activation.
-- **Multi-Replica PostgreSQL Production-Like Stack**: Uses `pg_advisory_lock` per tenant/workorder and grant-scoped `pg_advisory_xact_lock` for cross-replica fencing, optimistic CAS versioning for shared WorkOrder/Module snapshots, and `pg_advisory_xact_lock` for bounded Nonce capacity. Startup checks validate `veronica_replay_nonces` durability (failing closed on un-migrated `UNLOGGED` tables).
+### Domain-Isolated WorkOrder Stores
+- Each WorkOrder stores its authoritative state in dedicated per-domain SQLite databases bound to an owner integrity record (`workorder_owner.json`).
+- Shared snapshots validate non-empty SQLite files under `SHARED` read transactions and automatically fall back to SQLite's Online Backup API + `PRAGMA quick_check` if concurrent writes occur.
+
+### Agent Budget Safety & Crash Reconciliation
+- Before calling an LLM, Veronica writes an atomic budget reservation (`agent_budget_reservations`), allocates a monotonic `turn_id` (`agent_turn_seq`), and guards tool calls against duplicate execution (`agent_tool_call_claims`).
+- A concurrency lease/epoch guard prevents a slow or crashed worker from overwriting newer turns or bypassing hard budget circuit breakers.
+- On restart after a mid-flight crash, the pending turn log reconciles automatically against the usage ledger without double-charging.
+
+### Branching Sessions, Reasoning Isolation & Verifiable Erasure
+- **Tree Sessions**: Conversation entries live in an append-only tree (`agent_session_entries`, `parent_entry_id`, `active_leaf_id`) protected by optimistic version checks (CAS) so branching (`POST .../branch`) never corrupts concurrent turns.
+- **Reasoning-Trace Isolation**: Model reasoning traces (`reasoning_content`) are strictly isolated and never written to logs, metrics, audit exports, or unrequested API responses.
+- **Verifiable Session Erasure**:
+  - **SQLite**: Transitions the session through `deleting -> deleted`, enables `PRAGMA secure_delete = ON` to overwrite freed pages, purges the full session tree, writes a tamper-evident tombstone, and verifies `PRAGMA wal_checkpoint(TRUNCATE)`. If an active reader blocks WAL truncation, deletion fails closed and reports `checkpoint-pending` until retried.
+  - **PostgreSQL**: Clears prompts, reasoning traces, and tree entries inside a transaction while retaining a tamper-evident logical tombstone (`postgresql-logical-delete-tombstone`).
+
+### Realtime Streaming & External Media Boundaries
+- **SSE & ASGI WebSocket**: Pure-stdlib SSE streaming (bounded queue backpressure + disconnect cancellation) works across Chat Completions, Responses API, and Session turns. `MultiTenantAsgiAdapter` also supports pure-stdlib ASGI WebSocket (`Origin`, no query secrets, Sig v2 enforced; production network WS requires a WebSocket-capable ASGI server).
+- **Planned External Interactive Boundaries**: Future real-time voice/WebRTC media stays in external **Realtime Session Brokers**, and OS desktop capture/input stays in external **Desktop Control Sandboxes** (with local immediate human stop). Veronica stays the zero-dependency governance plane enforcing leases, budget checkpoints, takeover fencing, and zero raw-media persistence.
+
+### Multi-Replica PostgreSQL 18 HA
+- Uses per-tenant/workorder and per-grant PostgreSQL advisory locks (`pg_advisory_lock` / `pg_advisory_xact_lock`) for cross-replica mutual exclusion, CAS versioning for shared snapshots, and WAL-logged anti-replay nonce tables checked at signed startup and `/ready`.
 
 ---
 
-## Key Security Invariants
+## Core Security Invariants
 
-1. **Zero Mandatory Core Dependencies**: Core Python runtime (`pyproject.toml`) and `tools/witness_go/` (`go.mod`) require zero third-party packages; `uvicorn`, `cryptography`, `httpx`, and `asyncpg` stay cleanly behind adapter imports.
-2. **Fail-Closed Startup & Shutdown**: Invalid HMAC secrets are validated before creating PostgreSQL Nonce workers; invalid Ed25519 placeholder keys, symlinks, un-migrated `UNLOGGED` Nonce tables in signed mode, missing external LLM URLs (when `VERONICA_REQUIRE_EXTERNAL_LLM=1`), or probe unlink failures refuse readiness or startup without leaking threads or connections.
-3. **Graceful `RUNNING -> DRAINING -> CLOSED` Shutdown**: `MultiTenantPlatformRuntime.close(drain_timeout_seconds=...)` transitions immediately to `DRAINING`, rejects new callers fail-closed, waits for active leases and streaming runs up to the bounded timeout, stays safely in `DRAINING` if a deadline expires without tearing down active storage, and closes resources cleanly once drained.
-4. **Honest Governance Boundaries**: Automated self-checks emit verifiable candidate reports without flipping `FORMAL_CONTRACT_GATE_PASSED`, `APPLICATION_DEPENDENCY_LOCK_PASSED`, `PLATFORM_INTEGRATION_GATE_PASSED`, or `PRODUCTION_APPROVED`.
+1. **Zero Mandatory Core Dependencies**: Core Python runtime (`pyproject.toml`) and Go Witness (`tools/witness_go/go.mod`) require zero third-party packages; `uvicorn`, `cryptography`, `httpx`, and `asyncpg` stay strictly behind adapter imports.
+2. **Fail-Closed Startup & Readiness**: Invalid HMAC secrets, placeholder or symlinked Ed25519 keyrings, un-migrated `UNLOGGED` nonce tables in signed mode, or missing external LLM URLs (when `VERONICA_REQUIRE_EXTERNAL_LLM=1`) refuse startup or readiness cleanly without leaking threads or connections.
+3. **Graceful Shutdown Draining (`RUNNING -> DRAINING -> CLOSED`)**: `MultiTenantPlatformRuntime.close()` immediately rejects new traffic, waits up to the drain timeout for in-flight requests and SSE streams to finish, and closes storage only once active leases drain safely.
+4. **Honest Governance Boundaries**: Automated self-checks emit verifiable candidate reports without altering formal governance flags (`FORMAL_CONTRACT_GATE_PASSED`, `PRODUCTION_APPROVED`, `prototype_only`).

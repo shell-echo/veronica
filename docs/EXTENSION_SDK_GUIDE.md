@@ -2,11 +2,22 @@
 
 # Veronica Extension SDK Guide
 
-This reference manual documents how to build thin, maintainable vertical domain plugins, skills, and governed modules on top of Veronica's platform extension foundation ([PLATFORM_EXTENSION_FOUNDATION.md](PLATFORM_EXTENSION_FOUNDATION.md), capabilities `CAP-01`–`CAP-14`).
+This hands-on reference shows how to build thin, maintainable vertical plugins, declarative skills, and governed modules on top of Veronica's platform extension foundation ([PLATFORM_EXTENSION_FOUNDATION.md](PLATFORM_EXTENSION_FOUNDATION.md), `CAP-01`–`CAP-14`).
 
-For downstream zero-conflict repository structure and upstream upgrade procedures, also see [BUSINESS_DEVELOPMENT_GUIDE.md](BUSINESS_DEVELOPMENT_GUIDE.md). If you identify a domain-neutral capability gap not yet covered here, follow [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md) before writing custom infrastructure.
+**Quick Navigation (Jump by Task)**:
 
-> **Honesty & Maturity Boundary**: Platform extension capabilities (`CAP-01`–`CAP-14`) operate at the internal application layer (`application_internal_prototype`). They do not alter formal `prototype_only=true` / `production_approved=false` kernel markers or substitute for formal governance gates. Check the exact `status` (`ready` vs `partial`) of each `CAP-*` item in [PLATFORM_EXTENSION_FOUNDATION.md](PLATFORM_EXTENSION_FOUNDATION.md) before relying on multi-replica or external deployment guarantees.
+| What Are You Building? | Section |
+| :--- | :--- |
+| Registering plugins, overriding starter skills, or checking RBAC/entitlements | [1. Registration & Authorization (`CAP-01`)](#1-plugin-registration-surfaces--fail-closed-authorization-cap-01) |
+| Building a right-rail panel or fullscreen `/ext/<slug>` studio | [2. Scoped Host SDK & `/ext/<slug>` (`CAP-02`)](#2-scoped-workspace-host-sdk--fullscreen-extslug-cap-02) |
+| Saving versioned drafts (CAS) or enforcing server-side HITL approval | [3. Session Documents & Actions (`CAP-03`)](#3-session-structured-documents--server-side-action--hitl-protocol-cap-03) |
+| Streaming incremental structured JSONL canvases | [4. CoW Streaming & Focus Arbitration (`CAP-04`)](#4-structured-streaming-cow-reducer--right-pane-focus-arbitration-cap-04) |
+| Rendering scriptless HTML/SVG previews, slide stages, or local QR codes | [5. Scriptless Preview & Canvas/QR Kit (`CAP-05`)](#5-compiler-scoped-scriptless-preview--shared-canvas-kit-cap-05) |
+| Adding governed backend Python modules or external declarative skills | [6. Extension Modules & External Skills (`CAP-07`, `CAP-08`)](#6-self-describing-governed-extension-modules--external-governed-skill-catalog-cap-07-cap-08) |
+| Exporting multi-artifact ZIPs or mobile PNG/JPEG handoffs | [7. Deliveries, ZIP Export & Media Handoff (`CAP-06`, `CAP-11`, `CAP-14`)](#7-provisional-deliveries-stream-mode-governed-zip-export--isolated-media-handoff-cap-06-cap-11-cap-14) |
+| Packaging an official optional plugin pack | [8. Required Pack README (`CAP-01`)](#8-required-companion-readmemd-for-official-plugin-packs) |
+
+> **Governance & Reuse Reminder**: Check [BUSINESS_DEVELOPMENT_GUIDE.md](BUSINESS_DEVELOPMENT_GUIDE.md) for zero-conflict upgrade layout, [PLATFORM_REQUIREMENT_INTAKE.md](PLATFORM_REQUIREMENT_INTAKE.md) before proposing new platform primitives, and [TERMINOLOGY.md](TERMINOLOGY.md) for plain-language explanations of CAS, SoD, HITL, and CoW. `CAP-01`–`CAP-14` run at the internal application layer (`prototype_only=true`, `production_approved=false`).
 
 ---
 
@@ -88,8 +99,10 @@ export interface StudioPluginActions {
 
 ### Security & Consistency Invariants
 
-- **DTO-Scoped Secret & Authority Separation**: The `StudioPluginHost` DTO passed to workspace panels and artifact renderers NEVER exposes `csrfToken`, `tenantId`, `approval_token`, raw SSE frames, unredacted `toolCards`, or approval/consumption methods (`approve` / `consume` stay strictly in trusted Studio host chrome and server routes). Note that plugins and `/ext/<slug>` pages still execute inside the same browser bundle as trusted application code (and `/ext/<slug>` still receives legacy `sessionInfo` for backward compatibility, which may contain `csrfToken`); treat `StudioPluginHost` and `sessionSummary` as clean interface boundaries rather than a hostile-code sandbox.
-- **ABA & `keepAlive` Switch Fencing**: `createScopedStudioMutationClients(...)` compares both active `sessionId` and a monotonic `scopeEpoch` (advancing on every session, app, or auth transition) before issuing and before returning every async `workspace` or `actions` call. Stale closures return `{ ok: false, status: 409, error: 'session-switched-mid-flight' }` (or empty lists / `null` for reads) so `keepAlive` panels can never cross-write across sessions.
+- **DTO-Scoped Secret & Authority Separation**:
+  - `StudioPluginHost` NEVER exposes `csrfToken`, `tenantId`, `approval_token`, raw SSE frames, unredacted `toolCards`, or `approve`/`consume` methods (those stay strictly in trusted Studio chrome and server routes).
+  - Because plugins and `/ext/<slug>` pages still run in the same trusted browser bundle (and `/ext/<slug>` keeps legacy `sessionInfo` for backward compatibility), treat `StudioPluginHost` and `sessionSummary` as clean least-privilege interface boundaries rather than a hostile-code sandbox.
+- **Stale-Session Write Protection (`scopeEpoch` Fencing)**: When a user switches sessions quickly (e.g., Session A → B → A) while a `keepAlive` panel has an async request in flight, `createScopedStudioMutationClients(...)` compares both `sessionId` and a monotonic `scopeEpoch` before sending and returning. Stale writes fail closed with `{ ok: false, status: 409, error: 'session-switched-mid-flight' }` (reads return empty/`null`), preventing cross-session data corruption.
 - **Identical Panel Contexts**: Both `keepAlive` and non-`keepAlive` right-rail panels receive identical inputs assembled by `buildPluginPanelRenderInput(...)`, scoped by `(tenantId, principalId, appId, sessionId, bindingRev, authGen, panelId)`.
 
 ### Example: Saving a Versioned Draft & Requesting a Governed Action

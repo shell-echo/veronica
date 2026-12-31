@@ -2,33 +2,49 @@
 
 # Veronica Roadmap
 
-This roadmap tracks completed engineering milestones and upcoming evolution priorities. See [Project Status](../STATUS.md) for current verified subsystem coverage.
+This roadmap tracks completed engineering milestones and upcoming priorities. See [Project Status](../STATUS.md) for verified subsystem details.
+
+---
 
 ## Completed Milestones
 
-1. **Architecture Blueprint & Contract Baseline**: Defined domain boundaries, multi-tenant isolation, capability module lifecycle, data erasure governance, and reliability invariants across machine-checkable contracts.
-2. **Zero-Dependency Core Runtime**: Delivered pure-stdlib Python multi-tenant runtime, WorkOrder orchestration, RBAC roles, SQLite WAL persistence, and single/multi-process verification topologies.
-3. **ASGI, Ed25519 & PostgreSQL Adapters**: Integrated Uvicorn ASGI hosting, multi-key zero-downtime Ed25519 authentication, and PostgreSQL persistence cleanly behind adapter boundaries.
-4. **Governed Agent Product Loop**: Delivered model allowlists, atomic pre-call budget reservations + lease/epoch fencing + post-call hard circuit breaking, split-commit crash reconciliation, atomic tool-call deduplication (`AgentToolCallClaimPort`), cooperative run cancellation, branching tree sessions with proof-versioned v2 full-tree erasure tombstones, tri-split `reasoning_content` isolation, zero-CDN `/ui` streaming/branch workbench, Chat Completions SSE & Responses API (sync + SSE + ASGI WebSocket), and multi-revision MCP hosting (`2025-11-25` through `2024-11-05`).
-5. **Cross-Language Audit & Cloud-Native HA**: Delivered the zero-dependency 13-command Go Witness, hardened non-root read-only Kubernetes manifests, unified PostgreSQL 18 shared CAS state + WAL-logged replay nonces with `pg_advisory_lock` fencing, `X-Veronica-Sig-Version: 2` canonical request signing, bounded stream backpressure (`429`) + `DRAINING` shutdown, and live multi-replica failover verification.
-6. **Enterprise Multi-Tenant Control Plane & Customizable Web Studio Template**: Delivered fail-closed `/v1/platform/*` Control Plane APIs (SQLite + PostgreSQL 18 parity for tenant lifecycle `active`/`suspended`/`archived`, dynamic RBAC with CAS + anti-lockout, tenant-aware Model Provider Registry & Routing with env-var-only keys and live `/models` health probes, budget freeze & recovery, and hash-chained audit ledger) alongside the decoupled **Node.js 26 Active LTS + Vite 8 Multi-SPA + Standalone Node 26 BFF + TypeScript 7** Web Studio suite (`apps/web/`, `deploy/compose/studio.yaml`) featuring four isolated SPAs (`spa/studio`, `spa/tenant-console`, `spa/control-plane`, `spa/public-surfaces`), server-side signed BFF, OIDC PKCE + pure-Node JWKS verification, live RBAC `policy_version` session eviction, built-in zero-CDN Developer Docs (`/tenant/api-docs`, `/admin/api-docs`) & CLI OpenAPI export, 4-tier catalog i18n, pure-JSON `ui-capabilities.manifest.json` decoupling, Markdown/CSP-sandboxed Artifacts/Branch Tree Graph, server-enforced HITL tool approval gating, copyable `templates/minimal-app/`, and upgrade-safe downstream plugin & branding customization.
-7. **Autonomous Agent Core, Deterministic Verification & Multi-Protocol Harness**: Delivered task planning (`update_plan`), structured clarification (`ask_clarification`), honest completion gating backed by a 52-scenario offline CI evaluation gate (0% fake-done in offline eval), line-numbered file reading, targeted editing, `sandbox_glob`, and `sandbox_grep` with shared SQLite/PostgreSQL `ToolResultStore`, deterministic multi-format artifact verification (`sandbox_verify_artifact`) with verify–critique–refine loops, deferred heavy-tool schema loading and KV-cache-aware token metering, zero-dependency wire adapters for OpenAI Chat/Responses, Anthropic Messages, and Gemini GenerateContent, durable `RunExecutionLogStore` recovery receipts, bounded read-only parallel tool execution, 3-tier artifact trust classification, bounded parallel subagent delegation, governed external MCP clients, tenant/principal/project-scoped memory with secret rejection and erasure tombstones, and corresponding Web Studio workspace and admin panels.
+1. **Architecture Blueprint & Contract Baseline**
+   - Defined multi-tenant isolation, capability module lifecycle, data erasure, and reliability invariants in machine-checkable contracts.
+2. **Zero-Dependency Core Runtime**
+   - Delivered the pure-stdlib Python multi-tenant runtime, WorkOrder orchestration, RBAC roles, SQLite WAL persistence, and graceful shutdown draining.
+3. **ASGI, Ed25519 & PostgreSQL Adapters**
+   - Isolated Uvicorn ASGI hosting, 3-phase zero-downtime Ed25519 signing, and PostgreSQL persistence cleanly behind adapter boundaries.
+4. **Governed Agent & Open-Protocol Loop**
+   - Delivered model allowlists, pre-call budget reservations, hard circuit breakers, crash reconciliation, atomic tool-call deduplication, and cooperative run cancel.
+   - Added branching tree sessions with verifiable full-tree erasure, reasoning-trace isolation, zero-CDN `/ui` workbench, OpenAI Chat/Responses gateways, and MCP (`2025-11-25`..`2024-11-05`).
+5. **Cross-Language Audit & Cloud-Native HA**
+   - Shipped the zero-dependency 13-command Go Witness, non-root read-only Kubernetes manifests, unified PostgreSQL 18 shared state with advisory locks and WAL-logged nonces, `X-Veronica-Sig-Version: 2`, bounded backpressure (`429`), and failover verification.
+6. **Enterprise Control Plane & Four-SPA Web Suite**
+   - Delivered fail-closed `/v1/platform/*` Control Plane APIs (tenant lifecycle, dynamic RBAC with CAS + anti-lockout, multi-provider registry & routing, budget freeze/recovery, and hash-chained audit ledger).
+   - Shipped the decoupled **Node 26 + Vite 8 Four-SPA + Standalone BFF** suite (`spa/studio`, `spa/tenant-console`, `spa/control-plane`, `spa/public-surfaces`) with OIDC PKCE/JWKS login, built-in zero-CDN **Developer Docs** (`/tenant/api-docs`, `/admin/api-docs`), 4-tier catalog i18n, HITL tool gating, and copyable `templates/minimal-app/`.
+7. **Autonomous Agent Core, Deterministic Verification & Multi-Protocol Harness**
+   - Delivered task planning (`update_plan`), structured clarification (`ask_clarification`), honest completion gating (backed by a 52-scenario offline CI eval with 0% fake-done), and deterministic artifact verification (`sandbox_verify_artifact`) with verify–critique–refine loops.
+   - Added zero-dep wire adapters for OpenAI, Anthropic Messages, and Gemini GenerateContent, bounded parallel read-only tools & subagents, governed external MCP clients, scoped memory with secret rejection, and matching Workspace/Admin UI panels.
+
+---
 
 ## Next Engineering Priorities
 
 | Priority | Initiative | Goal |
 | :--- | :--- | :--- |
-| High | Multi-Provider Tiered Routing & Live Multimodal Visual Critique | Pair offering-level capability profiles with stage-aware tiered routing (routing complex planning, heavy modeling, and visual critique to stronger/multimodal models while keeping routine retrieval and checks on lower-cost models), and validate live cross-provider failover plus rendered-draft visual critique–refine loops |
-| Medium | Multi-Replica Persistent / Stateless File Version Handles | Replace the process-local bounded `file_version` / `base_version` handle map (issued by `sandbox_read_file` and validated on edits) with shared persistence or stateless digest-backed handles so optimistic concurrency edits survive worker restarts and multi-replica failover without `sandbox-file-unknown-version` errors |
-| Medium | Web Studio Observability & Trust-Tier Visualization | Build on existing Web Studio controlled previews and completion-gate warnings by surfacing prompt-cache hit rates and `token_usage_summary` visualizations, full 3-tier artifact trust indicators, and detailed verifier defect/refinement traces across the workspace and admin console |
-| Medium | Governed Interactive Session Control Plane | Define isolated prototype/candidate governance contracts and zero-dependency control-plane primitives for bounded session leases, shared continuous budget windows/checkpoints, `ControlEpoch` human takeover fencing, one-time `ActionPermit`s, separate observe/guide/input RBAC scopes, privacy-isolated raw-media exclusion, and versioned Go Witness verification |
-| Medium | External Realtime Broker & Desktop Sandbox Reference | Implement decoupled external **Realtime Session Broker** (starting with bounded Server-to-Server WebSocket transport before optional WebRTC negotiation) and **Desktop Control Sandbox** adapters (progressing from read-only observation and non-interactive overlays to bounded interruptible input with local immediate stop and enforceable budget caps) |
-| Medium | Optional Redis anti-replay & stream-lease adapter | Provide an optional Redis `NonceStorePort` and active-stream lease backend alongside in-memory, SQLite WAL, and WAL-logged PostgreSQL nonces for ultra-high-QPS deployments |
-| Medium | Standalone release wheel packaging | Bundle `spec/contract/source_inputs` directly in standalone distribution wheels (in-repo runs support auto path discovery, `VERONICA_CONTRACT_ROOT`, and `VERONICA_DISABLE_CONTRACT_PATH_BOOTSTRAP=1`) |
-| Medium | Expanded governed modules & untrusted container sandboxes | Add domain modules (knowledge retrieval, read-only code analysis) and full container/microVM isolation for untrusted external modules, plus optional WebSocket protocol server packages (`websockets`/`wsproto`) if bundled in future PostgreSQL + Ed25519 runtime lockfiles |
+| **High** | Multi-Provider Tiered Routing & Live Multimodal Visual Critique | Route complex planning and visual review to stronger/multimodal models while keeping routine checks on lower-cost models; validate live cross-provider failover and visual critique–refine loops. |
+| **Medium** | Multi-Replica Persistent / Stateless File Version Handles | Replace process-local `file_version` handles (used for optimistic concurrency on sandbox edits) with shared or stateless digest handles so edits survive worker restarts and multi-replica failover. |
+| **Medium** | Web Studio Observability & Trust-Tier Visualization | Surface prompt-cache hit rates, `token_usage_summary` charts, 3-tier artifact trust badges, and verifier refinement traces directly in the Workspace and Console UI. |
+| **Medium** | Governed Interactive Session Control Plane | Define zero-dependency control-plane primitives for bounded interactive leases, continuous budget checkpoints, human takeover fencing (`ControlEpoch`), one-time `ActionPermit`s, and privacy-isolated raw-media rules. |
+| **Medium** | External Realtime Broker & Desktop Sandbox Reference | Connect decoupled external **Realtime Session Broker** (WebSocket first, optional WebRTC later) and **Desktop Control Sandbox** adapters with immediate local human stop and enforceable budget caps. |
+| **Medium** | Optional Redis Anti-Replay & Stream-Lease Adapter | Provide an optional Redis `NonceStorePort` and active-stream lease backend alongside memory, SQLite WAL, and PostgreSQL for ultra-high-QPS deployments. |
+| **Medium** | Standalone Release Wheel Packaging | Bundle `spec/contract/source_inputs` directly inside standalone release wheels. |
+| **Medium** | Expanded Governed Modules & Untrusted Sandboxes | Add domain modules, container/microVM isolation for untrusted third-party modules, and optional WebSocket protocol server packages (`websockets`/`wsproto`) in future lockfiles. |
+
+---
 
 ## Evolution Principles
 
-- **Core Invariants First**: No new adapter or external protocol may weaken tenant isolation, hard budget circuit breaking, instant revocation, or offline auditability.
-- **Keep Core Minimal**: The Python runtime core and Go Witness remain strictly zero-mandatory-dependency, isolating external runtimes behind explicit adapters.
-- **Fix In Place**: Remediations evolve existing modules and docs directly rather than accumulating version-suffixed duplicate files.
+- **Core Invariants First**: No new adapter or protocol may weaken tenant isolation, hard budget circuit breaking, instant revocation, or offline auditability.
+- **Keep Core Minimal**: Python core runtime and Go Witness remain strictly zero-mandatory-dependency, isolating external runtimes behind adapters.
+- **Fix In Place**: Evolve existing modules and docs directly rather than accumulating version-suffixed duplicate files.

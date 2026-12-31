@@ -2,20 +2,24 @@
 
 # Verification & Offline Audit Guide
 
-Veronica provides tamper-evident canonical digests and offline cross-language verification across execution and governance artifacts. Independent auditors can verify all exports in air-gapped environments without live database connections or network access.
+Veronica produces tamper-evident digests for execution and governance records so independent auditors can verify exported snapshots in air-gapped environments — with zero live database or network access.
+
+---
 
 ## Dual-Language Witness Architecture
 
-To eliminate single-implementation blind spots, Veronica maintains two independent offline verifiers:
+To avoid trusting a single implementation, Veronica ships two independent offline verifiers:
 
-1. **Python Verifier (`veronica.cli`)**: Canonical digest, structural schema, and freeze-chain checks run on pure Python 3.14+ standard libraries; Ed25519 signature verification (`verify-signed-gate-bundle` and `verify-production-readiness --verify-archived-crypto`) uses optional `cryptography` (installed into isolated `tools/runtime/.venv` via `install_a2_container_wheels.py`).
-2. **Go Witness (`tools/witness_go/`)**: Pure Go 1.26+ standard library implementation with zero external module dependencies, including native `crypto/ed25519` verification and optional `--enforce-separation-of-duties` keyring checks.
+1. **Python Verifier (`veronica.cli`)**: Runs digest, schema, and freeze-chain checks on pure Python 3.14+ standard libraries. Ed25519 signature checks (`verify-signed-gate-bundle` and `--verify-archived-crypto`) use optional `cryptography` in `tools/runtime/.venv`.
+2. **Go Witness (`tools/witness_go/`)**: Pure Go 1.26+ standard library binary with zero external dependencies, including native `crypto/ed25519` verification and optional `--enforce-separation-of-duties` checks.
 
-Both implementations enforce matching canonical JSON rules, strict field allowlists, rejection of non-finite numbers (`NaN` / `Infinity`), duplicate-key rejection, unpaired UTF-16 surrogate rejection, symmetric 4300-digit integer bounds, and symlink guards validated by cross-language conformance vectors.
+Both verifiers enforce identical canonical JSON rules — rejecting unknown fields, duplicate keys, malformed Unicode surrogates, non-finite numbers (`NaN`/`Infinity`), oversized integers (>4300 digits), and symlinks.
 
-## Offline Verification of Exported Audit Snapshots
+---
 
-After exporting a tenant's WorkOrder, Module, or Agent audit snapshot JSON file, verify it independently with both Python and Go:
+## Verifying Exported Audit Snapshots Offline
+
+After exporting a WorkOrder, Module, or Agent audit snapshot JSON file, verify it with both Python and Go:
 
 ```bash
 # Python offline verification
@@ -29,7 +33,9 @@ PYTHONPATH=src:spec/contract/source_inputs python3 -B -m veronica.cli verify-age
 (cd tools/witness_go && go run . verify-agent-audit /path/to/agent_audit.json)
 ```
 
-Passing checks return JSON containing `"verified": true` (`verify-agent-audit-snapshot` cryptographically checks the canonical snapshot digest over the session/turn-log, agent-grant, and budget-usage SQLite file digests and aggregate grant/turn/token counts). Any field mutation, ordering tamper, forged digest, or falsified maturity flag fails closed with a non-zero exit code.
+Passing checks print JSON containing `"verified": true`. Any tampered field, digest mismatch, or falsified maturity flag fails closed with a non-zero exit code.
+
+---
 
 ## Engineering Gates & Pre-Release Self-Checks
 
@@ -45,18 +51,24 @@ Passing checks return JSON containing `"verified": true` (`verify-agent-audit-sn
 | Deployment qualification (8 checks) | `veronica verify-deployment-qualification` | `verify-deployment-qualification` |
 | Production readiness (8 checks) | `veronica verify-production-readiness [--verify-archived-crypto]` | `verify-production-readiness` |
 
-> **Clean-Checkout Baseline Reproducibility**: The signed 8-Gate contract baseline binds to 9 SHA-256 locked contract artifacts listed in `tools/contract/requirements.lock` (stored under gitignored `tools/contract/artifacts/`). Before running `verify-production-readiness` in a fresh `git clone` or `git archive`, hydrate and verify those 9 files first via `python3 -B tools/contract/setup.py --download-artifacts-only`. Combining `--verify-file` with `--verify-archived-crypto` is rejected fail-closed so offline checks never silently skip signature verification.
+> **Clean-Checkout Requirement**: Before running `verify-production-readiness` in a fresh `git clone`, restore the 9 SHA-256 locked contract artifacts listed in `tools/contract/requirements.lock`:
+> ```bash
+> python3 -B tools/contract/setup.py --download-artifacts-only
+> ```
+> Combining `--verify-file` with `--verify-archived-crypto` is rejected fail-closed so offline checks never silently skip signature verification.
 
 See [Go Witness Manual](../tools/witness_go/README.md) for all 13 Go subcommands and build steps.
 
+---
+
 ## Observability & Langfuse Verification Tiers
 
-Telemetry verification is intentionally split into two tiers to avoid confusing offline mock passes with live backend qualification:
+1. **Offline CI Gate (Python 3.14 & 3.15)**: `tests/unit/test_telemetry_otlp.py` and `tests/integration/test_telemetry_trace_e2e.py` verify OTLP encoding, Langfuse v3/v4 projection headers, zero-PII and redacted profiles, egress IP classification, and fail-open shutdown draining.
+2. **Optional Live Langfuse v4 Qualification Gate**: `tests/integration/test_langfuse_live_smoke.py` verifies real OTLP v4 ingestion (`x-langfuse-ingestion-version: 4`) and `/api/public/v2/observations` readback against a running Langfuse `4.107.0` instance ([OTLP & Langfuse Guide](OBSERVABILITY_OTLP_LANGFUSE.md)).
 
-1. **Offline CI Gate (Python 3.14 & 3.15)**: `tests/unit/test_telemetry_otlp.py` and `tests/integration/test_telemetry_trace_e2e.py` run in CI on `main` pushes and pull requests, verifying OTLP wire schema, `langfuse_v3` / `langfuse_v4` projection headers, closed-domain `prod_zero_pii`, `dev_whitebox` URL/secret redaction, post-TLS pre-write auth checks, egress IP classification, and fail-open lifecycle drain.
-2. **Optional Live Langfuse v4 Qualification Gate**: `tests/integration/test_langfuse_live_smoke.py` verifies real OTLP v4 ingestion (`x-langfuse-ingestion-version: 4`) and `/api/public/v2/observations` readback against a live local or private-VPC Langfuse `4.107.0` instance (see [OTLP Trace & Langfuse Integration Guide](OBSERVABILITY_OTLP_LANGFUSE.md)).
+---
 
 ## Honesty Boundaries
 
-- **Self-Checks Do Not Replace Approval**: Built-in verifier outputs prove technical structural, security, and consistency invariants over the tested workspace or snapshot; built-in honesty markers (`prototype_only`, `production_approved`) never flip automatically on passing tests.
-- **External Governance Sign-Off Archive**: Formal kernel freeze, deployment qualification, and production approvals are issued and archived independently through formal governance review (see [Governance Archive Index](../plans/README.md)).
+- **Self-Checks Do Not Replace Formal Approval**: Passing verifiers prove technical integrity and security invariants over the tested snapshot; built-in governance markers (`prototype_only`, `production_approved`) never flip automatically.
+- **External Governance Archive**: Formal freeze, qualification, and production approvals live separately under [Governance Archive Index](../plans/README.md).

@@ -112,7 +112,11 @@ export const studioExtension = defineStudioExtension({
 #### Automatic Validation & Fail-Closed Rules
 
 - **Compile-Time & Startup Contract Validation**: `defineStudioExtension` and `applyStudioExtension` leverage TypeScript typechecking (`pnpm typecheck`) plus fail-closed startup validation so any incompatible field or schema change fails fast during build or startup.
-- **Fail-Closed RBAC-Gated Custom Pages (`/ext/<slug>`)**: Every entry in `pages` is automatically mounted at `/ext/<slug>` inside the Studio SPA (`apps/web/spa/studio/App.tsx`). Before lazy-loading or mounting the extension component (`apps/web/components/extensions/ExtensionSlugClient.tsx` with an isolated `ExtensionPageErrorBoundary`), the route guard verifies live `/api/auth/session` permissions (backed by BFF Sig v2 `/rbac/whoami` + `/v1/platform/whoami`) and fails closed on missing or unverified permissions. Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, must be unique, and **must declare a non-empty `permission`**. Extension pages should consume `sessionSummary` (`StudioPageSessionSummary`, which strips `csrfToken` and `tenantId`) and `searchParams` (`sessionId`, `branchLeafId`, `artifactId`, `raw`); legacy `sessionInfo` remains passed solely for backward compatibility. Note: never embed secrets or static confidential data in client component bundles; all sensitive data must still be fetched through authorized backend APIs.
+- **Fail-Closed RBAC-Gated Custom Pages (`/ext/<slug>`)**:
+  - Every `pages` entry mounts automatically at `/ext/<slug>` inside `apps/web/spa/studio/App.tsx` (wrapped in `ExtensionPageErrorBoundary` via `ExtensionSlugClient.tsx`).
+  - Before lazy-loading the component, the route guard verifies live `/api/auth/session` permissions and fails closed on missing or unverified permissions.
+  - Slugs must match `^[a-z0-9][a-z0-9_-]{0,47}$`, be globally unique, and **declare a non-empty `permission`**.
+  - Prefer `sessionSummary` (strips `csrfToken` and `tenantId`) + typed `searchParams` (`sessionId`, `branchLeafId`, `artifactId`, `raw`); never embed secrets in frontend bundles — always fetch sensitive data via authorized backend APIs.
 - **Plugin Uniqueness**: Plugin IDs, skill IDs, slash commands, artifact renderer IDs, tool renderer IDs, and inspector panel IDs are validated fail-closed for safe formats and global uniqueness.
 
 ### 3.2 Server-Enforced HITL Tool Policy (`apps/web/extensions/policy.ts`)
@@ -126,7 +130,10 @@ export const EXTENSION_HITL_APPROVAL_TOOLS: readonly string[] = [
 ];
 ```
 
-Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. The server-side stream proxy (`apps/web/server/api/stream/[...path]/route.ts`), the non-streaming tenant BFF proxy (`apps/web/server/api/tenant/[...path]/route.ts` covering `/turns`, `/openai/v1/*`, `/modules/{module_dir}/invoke`, `/mcp`, `/sandbox/exec`, `/sandbox/files`, `/uploads`, `/sandbox/capabilities/{cap}/ensure` and `/sandbox/grants` with `access_mode: 'control'`, and `/computer/connections`, `/computer/connections/{cid}/mode`, and `/computer/control`), the session endpoint (`GET /api/auth/session`), and the client UI (`apps/web/studio.config.ts`) all resolve the active gate via `resolveHitlApprovalTools()`.
+Keep `apps/web/extensions/policy.ts` strictly free of React, JSX, or browser DOM imports. `resolveHitlApprovalTools()` is shared across four boundaries:
+- Stream proxy (`apps/web/server/api/stream/[...path]/route.ts`)
+- Tenant proxy (`apps/web/server/api/tenant/[...path]/route.ts` — covering `/turns`, `/openai/v1/*`, `/modules/*/invoke`, `/mcp`, `/sandbox/*`, `/uploads`, and `/computer/*` control routes)
+- Session endpoint (`GET /api/auth/session`) and client UI (`apps/web/studio.config.ts`)
 
 Upstream `apps/web/studio.policy.ts` separates tiered defaults from the optional strict sandbox profile:
 

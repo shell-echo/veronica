@@ -2,11 +2,22 @@
 
 # Veronica 扩展开发 SDK 指南
 
-本参考手册详细说明如何基于 Veronica 平台扩展底座（[PLATFORM_EXTENSION_FOUNDATION.zh-CN.md](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)，覆盖能力 `CAP-01`–`CAP-14`）构建薄而健壮、零基础设施重复的垂直业务插件、声明式技能与受治理模块。
+本实战手册说明如何基于 Veronica 平台扩展底座（[PLATFORM_EXTENSION_FOUNDATION.zh-CN.md](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md)，`CAP-01`–`CAP-14`）开发薄而健壮的垂直业务插件、声明式技能与受治理模块。
 
-下游仓库零冲突定制结构与上游升级流程请参阅 [BUSINESS_DEVELOPMENT_GUIDE.md](BUSINESS_DEVELOPMENT_GUIDE.md)。如果发现现有底座尚未覆盖的领域无关能力缺口，请先按 [PLATFORM_REQUIREMENT_INTAKE.zh-CN.md](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md) 提报准入，严禁在业务插件内重复造轮子。
+**快速导航（按开发目标直达）**：
 
-> **诚实与成熟度边界**：当前平台扩展能力（`CAP-01`–`CAP-14`）属于应用层内部原型（`application_internal_prototype`），不改变正式内核的 `prototype_only=true` / `production_approved=false` 标记，也不替代正式治理门禁。在依赖多副本一致性或对外部署能力前，请先查阅 [PLATFORM_EXTENSION_FOUNDATION.zh-CN.md](PLATFORM_EXTENSION_FOUNDATION.zh-CN.md) 中各项 `CAP-*` 的精确状态（`ready` 或 `partial`）。
+| 你要做什么？ | 对应章节 |
+| :--- | :--- |
+| 注册插件、替换内置技能或配置授权裁剪 | [1. 插件注册与授权裁剪（`CAP-01`）](#1-插件注册分层与-fail-closed-授权裁剪cap-01) |
+| 开发右侧栏面板或全屏 `/ext/<slug>` 工作室 | [2. Host SDK 与全屏页面（`CAP-02`）](#2-作用域围栏-host-sdk-与全屏-extslugcap-02) |
+| 持久化草稿（CAS 乐观锁）或接入服务端 HITL 审批 | [3. 会话文档与服务端审批协议（`CAP-03`）](#3-会话结构化文档与服务端动作--hitl-审批协议cap-03) |
+| 实时流式渲染结构化 JSONL 画布 | [4. CoW 流式归约与焦点仲裁（`CAP-04`）](#4-结构化流式协议cow-归约器与右侧栏焦点仲裁cap-04) |
+| 渲染无脚本 HTML/SVG 预览、放映舞台或本地二维码 | [5. 无脚本预览与放映/二维码套件（`CAP-05`）](#5-编译器级无脚本安全预览与通用画布组件库cap-05) |
+| 新增后端 Python 受治理模块或外部声明式技能 | [6. 扩展模块与外部技能目录（`CAP-07`、`CAP-08`）](#6-自描述受治理扩展模块与外部受治理技能目录cap-07cap-08) |
+| 导出多产物 ZIP 或手机端 PNG/JPEG 扫码交接 | [7. 交付对账、ZIP 导出与媒体交接（`CAP-06`、`CAP-11`、`CAP-14`）](#7-临时交付流模式受治理-zip-打包与隔离公开媒体交接cap-06cap-11cap-14) |
+| 打包官方可选插件包 | [8. 官方插件包配套 README 规范](#8-官方插件包强制配套-readmemd-规范) |
+
+> **治理与复用提示**：仓库零冲突升级布局见 [BUSINESS_DEVELOPMENT_GUIDE.md](BUSINESS_DEVELOPMENT_GUIDE.md)，提报底座缺口见 [PLATFORM_REQUIREMENT_INTAKE.zh-CN.md](PLATFORM_REQUIREMENT_INTAKE.zh-CN.md)，CAS / SoD / HITL / CoW 白话解释见 [TERMINOLOGY.zh-CN.md](TERMINOLOGY.zh-CN.md)。`CAP-01`–`CAP-14` 属于应用层内部原型能力（`prototype_only=true`、`production_approved=false`）。
 
 ---
 
@@ -89,7 +100,7 @@ export interface StudioPluginActions {
 ### 安全与一致性不变量
 
 - **DTO 边界级密钥与权责隔离**：传递给工作区面板与制品渲染器的 `StudioPluginHost` DTO **绝不**包含 `csrfToken`、`tenantId`、`approval_token`、原始 SSE 帧、未脱敏的 `toolCards`，也不暴露审批或消费方法（`approve` / `consume` 仅保留在受信任的 Studio 宿主与服务端路由中）。需注意，前端插件与 `/ext/<slug>` 扩展页仍运行在同一受信任应用代码包内（且 `/ext/<slug>` 为向后兼容仍会收到可能携带 `csrfToken` 的旧版 `sessionInfo`），因此 `StudioPluginHost` 与 `sessionSummary` 属于接口层最小暴露边界，而非面向不可信第三方代码的浏览器隔离沙箱。
-- **ABA 与 `keepAlive` 切会话防串写围栏**：`createScopedStudioMutationClients(...)` 在每次异步 `workspace` / `actions` 请求发出前与返回后都会双重核验当前活跃 `sessionId` 以及单调递增的 `scopeEpoch`（每次会话、应用或鉴权切换都会递增）。一旦检测到切会话或 A→B→A 竞态，写入直接 fail-closed 返回 `{ ok: false, status: 409, error: 'session-switched-mid-flight' }`（读取返回空数组或 `null`），彻底杜绝保活面板跨会话误写。
+- **快速切会话防串写保护（`scopeEpoch` 围栏）**：当用户在保活（`keepAlive`）面板发出的异步请求尚未返回时快速切换会话（例如 A → B → A），`createScopedStudioMutationClients(...)` 在请求发出前与返回后双重校验 `sessionId` 和单调递增的 `scopeEpoch`；过期写请求直接 fail-closed 返回 `{ ok: false, status: 409, error: 'session-switched-mid-flight' }`（读取返回空数组/`null`），彻底杜绝跨会话误写。
 - **保活与非保活面板输入一致**：无论面板是否启用 `keepAlive`，输入均由 `buildPluginPanelRenderInput(...)` 统一组装，并绑定 `(tenantId, principalId, appId, sessionId, bindingRev, authGen, panelId)` 作用域。
 
 ### 示例：CAS 持久化草稿并发起受治理动作请求

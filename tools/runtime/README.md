@@ -1,6 +1,9 @@
 # Optional Locked Runtime Stack (`tools/runtime/`)
 
-Veronica's core Python kernel (`pyproject.toml`) has **zero mandatory external dependencies**. This directory provides SHA-256 locked optional runtime manifests and pure-stdlib wheel installers for deployments that enable the optional ASGI, Ed25519, HTTP client, and PostgreSQL 18 adapters.
+Veronica's core Python kernel (`pyproject.toml`) has **zero mandatory external dependencies**. This directory provides SHA-256 locked optional wheel manifests and pure-stdlib installers for two optional deployment profiles:
+
+- **Option A2 (`a2`)**: ASGI (`uvicorn`) + Ed25519 (`cryptography`) + HTTP client (`httpx`) with local SQLite storage.
+- **Option A3 (`a3`)**: Everything in Option A2 plus PostgreSQL 18 (`asyncpg`) for multi-replica high availability.
 
 ## Files in This Directory
 

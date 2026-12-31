@@ -2042,7 +2042,7 @@ export function ApiReferencePanel({
                   <BookOpen className="size-3.5" aria-hidden="true" />
                 </span>
                 <h2 className="truncate text-base font-semibold tracking-tight text-foreground">
-                  {isZh ? '定制开发与 API' : 'Customization & API'}
+                  {isZh ? '开发文档' : 'Developer Docs'}
                 </h2>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
@@ -2171,7 +2171,7 @@ export function ApiReferencePanel({
       {/* 3 Clean Sub-View Segmented Tabs */}
       <div
         role="tablist"
-        aria-label={isZh ? '定制开发与 API 视图切换' : 'Customization & API Views'}
+        aria-label={isZh ? '开发文档视图切换' : 'Developer Docs Views'}
         className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-lg border border-border/70 bg-muted/40 p-1"
       >
         {(

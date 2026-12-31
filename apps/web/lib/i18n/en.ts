@@ -427,11 +427,11 @@ export const enMessages = {
   'admin.tab.rbac': 'Dynamic RBAC Policies',
   'admin.tab.budget': 'Budget Recovery & Freeze',
   'admin.tab.audit': 'Platform Audit & Health',
-  'admin.tab.apiDocs': 'Customization & API',
+  'admin.tab.apiDocs': 'Developer Docs',
   'admin.tab.grants': 'Agent Grants',
   'admin.tab.modules': 'Governed Modules',
   'admin.tab.snapshots': 'Audit Snapshots & Export',
-  'admin.apiDocs.title': 'Customization & API',
+  'admin.apiDocs.title': 'Developer Docs',
   'admin.apiDocs.desc':
     'Enterprise customization guide, 4-SPA split-origin deployment, Sig v2 request signing, and full platform OpenAPI 3.1.0 reference.',
   'admin.handoff.title': 'Tenant Governance Has Its Own Console',
@@ -444,8 +444,8 @@ export const enMessages = {
   'admin.handoff.backToWorkspace': 'Back to Workspace',
   'admin.redirectingToTenant': 'Redirecting to Tenant Console...',
   'tenant.section.developer': 'Developer & Extensions',
-  'tenant.tab.apiDocs': 'Customization & API',
-  'tenant.apiDocs.title': 'Customization & API',
+  'tenant.tab.apiDocs': 'Developer Docs',
+  'tenant.apiDocs.title': 'Developer Docs',
   'tenant.apiDocs.desc':
     'Workspace UI customization, governed module/external skill extensions, multi-language development guide, and tenant-scoped API reference.',
 

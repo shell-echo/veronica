@@ -639,7 +639,7 @@ export function CapabilityHubClient({
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
               >
                 <BookOpen className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span>{locale === 'zh-CN' ? '定制开发与 API' : 'Customization & API'}</span>
+                <span>{locale === 'zh-CN' ? '开发文档' : 'Developer Docs'}</span>
               </a>
             )}
             {!embedded && (

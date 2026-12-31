@@ -140,17 +140,17 @@ test('ApiReferencePanel.tsx enforces strict architecture, monochrome styling, ze
   const adminSrc = fs.readFileSync(path.join(webRoot, 'components/admin/AdminConsoleClient.tsx'), 'utf8');
 
   assert.equal(zhSrc.includes('开发者与 API 文档'), false, 'zh-CN.ts must replace vague 开发者与 API 文档 label');
-  assert.ok(zhSrc.includes("'tenant.tab.apiDocs': '定制开发与 API'"));
-  assert.ok(zhSrc.includes("'admin.tab.apiDocs': '定制开发与 API'"));
-  assert.ok(zhSrc.includes("'tenant.apiDocs.title': '定制开发与 API'"));
-  assert.ok(zhSrc.includes("'admin.apiDocs.title': '定制开发与 API'"));
+  assert.ok(zhSrc.includes("'tenant.tab.apiDocs': '开发文档'"));
+  assert.ok(zhSrc.includes("'admin.tab.apiDocs': '开发文档'"));
+  assert.ok(zhSrc.includes("'tenant.apiDocs.title': '开发文档'"));
+  assert.ok(zhSrc.includes("'admin.apiDocs.title': '开发文档'"));
   assert.ok(zhSrc.includes('工作区前端定制、受治理模块/外部技能扩展、多语言开发指南与租户级 API 参考。'));
   assert.ok(zhSrc.includes('企业级定制开发指南、4-SPA 分源部署、Sig v2 签名接入与平台全量 OpenAPI 3.1.0 参考。'));
 
-  assert.ok(enSrc.includes("'tenant.tab.apiDocs': 'Customization & API'"));
-  assert.ok(enSrc.includes("'admin.tab.apiDocs': 'Customization & API'"));
-  assert.ok(enSrc.includes("'tenant.apiDocs.title': 'Customization & API'"));
-  assert.ok(enSrc.includes("'admin.apiDocs.title': 'Customization & API'"));
+  assert.ok(enSrc.includes("'tenant.tab.apiDocs': 'Developer Docs'"));
+  assert.ok(enSrc.includes("'admin.tab.apiDocs': 'Developer Docs'"));
+  assert.ok(enSrc.includes("'tenant.apiDocs.title': 'Developer Docs'"));
+  assert.ok(enSrc.includes("'admin.apiDocs.title': 'Developer Docs'"));
 
   assert.ok(tenantSrc.includes("'tenant-api-docs': '/api-docs'"), 'TenantConsoleClient must preserve /api-docs route');
   assert.ok(adminSrc.includes("'platform-api-docs': '/api-docs'"), 'AdminConsoleClient must preserve /api-docs route');
@@ -695,7 +695,7 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
       initialData: samplePayload,
       initialSubView: 'backend',
     });
-    assert.ok(tenantZhHtml.includes('定制开发与 API'));
+    assert.ok(tenantZhHtml.includes('开发文档'));
     assert.ok(tenantZhHtml.includes('OpenAPI 3.1.0'));
     assert.ok(tenantZhHtml.includes('租户视角'));
     assert.ok(tenantZhHtml.includes('定制开发指南'));
@@ -711,7 +711,7 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
       scope: 'platform',
       initialData: { ...samplePayload, effective_scope: 'platform', platform_api_enabled: true },
     });
-    assert.ok(platformEnHtml.includes('Customization &amp; API'));
+    assert.ok(platformEnHtml.includes('Developer Docs'));
     assert.ok(platformEnHtml.includes('Platform Full Scope'));
     assert.ok(platformEnHtml.includes('Customization Guide'));
     assert.ok(platformEnHtml.includes('Download OpenAPI JSON'));

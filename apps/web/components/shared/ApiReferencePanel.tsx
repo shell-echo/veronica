@@ -36,7 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 export type ApiReferenceScope = 'tenant' | 'platform';
-export type ApiReferenceSubView = 'backend' | 'bff' | 'guide';
+export type ApiReferenceSubView = 'guide' | 'backend' | 'bff';
 export type GuideChapterId = 'workspace' | 'sdk' | 'backend-ext' | 'protocol-deploy';
 export type GuideChapterView = GuideChapterId | 'all';
 export type HttpMethodUpper = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
@@ -51,7 +51,7 @@ export const GUIDE_CHAPTER_ORDER: readonly GuideChapterId[] = [
 
 export function normalizeApiReferenceSubView(
   raw: string | null | undefined,
-  fallback: ApiReferenceSubView = 'backend',
+  fallback: ApiReferenceSubView = 'guide',
 ): ApiReferenceSubView {
   const normalized = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
   if (normalized === 'backend') return 'backend';
@@ -64,7 +64,7 @@ export function normalizeApiReferenceSubView(
 
 export function resolveApiReferenceSubViewFromSearch(
   search: string | null | undefined,
-  fallback: ApiReferenceSubView = 'backend',
+  fallback: ApiReferenceSubView = 'guide',
 ): ApiReferenceSubView {
   if (!search || typeof search !== 'string') return fallback;
   const rawView = new URLSearchParams(search).get('view');
@@ -310,7 +310,7 @@ export interface ApiReferencePanelProps {
   tenantId?: string;
   principalId?: string;
   initialData?: DevOpenApiResponse | null;
-  /** Initial sub-view (`'backend' | 'bff' | 'guide'`; legacy `'sdk'` maps to `'guide'`). */
+  /** Initial sub-view (`'guide' | 'backend' | 'bff'`; defaults to `'guide'`, legacy `'sdk'` maps to `'guide'`). */
   initialSubView?: ApiReferenceSubView | 'sdk';
   /** Optional initial Customization Guide chapter (defaults to `'workspace'`). */
   initialGuideChapter?: GuideChapterView;
@@ -1782,7 +1782,7 @@ export function ApiReferencePanel({
   tenantId,
   principalId,
   initialData = null,
-  initialSubView = 'backend',
+  initialSubView = 'guide',
   initialGuideChapter = 'workspace',
   urlSearch,
   className,
@@ -1792,7 +1792,7 @@ export function ApiReferencePanel({
   const isZhRef = useRef(isZh);
   isZhRef.current = isZh;
 
-  const fallbackSubView = normalizeApiReferenceSubView(initialSubView, 'backend');
+  const fallbackSubView = normalizeApiReferenceSubView(initialSubView, 'guide');
   const getRuntimeSearch = () =>
     urlSearch !== undefined ? urlSearch : typeof window !== 'undefined' ? window.location.search : '';
 
@@ -2177,6 +2177,12 @@ export function ApiReferencePanel({
         {(
           [
             {
+              id: 'guide' as const,
+              icon: Code2,
+              label: isZh ? '定制开发指南' : 'Customization Guide',
+              count: GUIDE_CHAPTER_ORDER.length,
+            },
+            {
               id: 'backend' as const,
               icon: Server,
               label: isZh ? '后端 OpenAPI 参考' : 'Backend OpenAPI Reference',
@@ -2187,12 +2193,6 @@ export function ApiReferencePanel({
               icon: Radio,
               label: isZh ? 'BFF 路由与 SSE 协议' : 'BFF Routes & SSE Protocol',
               count: bffRoutes.length,
-            },
-            {
-              id: 'guide' as const,
-              icon: Code2,
-              label: isZh ? '定制开发指南' : 'Customization Guide',
-              count: GUIDE_CHAPTER_ORDER.length,
             },
           ] as const
         ).map((tabItem) => {

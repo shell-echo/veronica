@@ -636,16 +636,21 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
         }),
       );
 
-    // 4a. Loading skeleton (no initialData, default backend sub-view)
-    const skeletonHtml = renderPanel('zh-CN', { scope: 'tenant' });
+    // 4a. Default cold render opens Customization Guide first without blocking on skeleton
+    const defaultColdHtml = renderPanel('zh-CN', { scope: 'tenant' });
+    assert.ok(defaultColdHtml.includes('data-testid="api-ref-panel-guide"'));
+    assert.equal(defaultColdHtml.includes('data-testid="api-ref-skeleton"'), false);
+    const guideTabPos = defaultColdHtml.indexOf('data-testid="api-ref-tab-guide"');
+    const backendTabPos = defaultColdHtml.indexOf('data-testid="api-ref-tab-backend"');
+    const bffTabPos = defaultColdHtml.indexOf('data-testid="api-ref-tab-bff"');
+    assert.ok(guideTabPos >= 0 && backendTabPos > guideTabPos && bffTabPos > backendTabPos,
+      'Customization Guide tab must appear first, followed by Backend OpenAPI and BFF Routes');
+    assertCleanRenderedHtml(defaultColdHtml, 'ApiReferencePanel(default cold guide)');
+
+    // 4a-2. Backend sub-view without initialData renders loading skeleton
+    const skeletonHtml = renderPanel('zh-CN', { scope: 'tenant', urlSearch: '?view=backend' });
     assert.ok(skeletonHtml.includes('data-testid="api-ref-skeleton"'));
     assertCleanRenderedHtml(skeletonHtml, 'ApiReferencePanel(skeleton)');
-
-    // 4a-2. Deep-link ?view=guide renders Customization Guide immediately without blocking on skeleton
-    const deepLinkColdHtml = renderPanel('zh-CN', { scope: 'tenant', urlSearch: '?view=guide' });
-    assert.ok(deepLinkColdHtml.includes('data-testid="api-ref-panel-guide"'));
-    assert.equal(deepLinkColdHtml.includes('data-testid="api-ref-skeleton"'), false);
-    assertCleanRenderedHtml(deepLinkColdHtml, 'ApiReferencePanel(cold ?view=guide)');
 
     const samplePayload: import('../components/shared/ApiReferencePanel.tsx').DevOpenApiResponse = {
       effective_scope: 'tenant',
@@ -685,7 +690,11 @@ test('ApiReferencePanel helpers (extractOpenApiOperations, resolveSchemaNode, sn
     };
 
     // 4b. Tenant scope backend view (zh-CN)
-    const tenantZhHtml = renderPanel('zh-CN', { scope: 'tenant', initialData: samplePayload });
+    const tenantZhHtml = renderPanel('zh-CN', {
+      scope: 'tenant',
+      initialData: samplePayload,
+      initialSubView: 'backend',
+    });
     assert.ok(tenantZhHtml.includes('API 与定制开发'));
     assert.ok(tenantZhHtml.includes('OpenAPI 3.1.0'));
     assert.ok(tenantZhHtml.includes('租户视角'));

@@ -41,6 +41,11 @@ async function main() {
     : resolveExistingDir(
         process.env.BFF_CONTROL_PLANE_DIST_DIR ?? resolve(webRoot, 'dist/control-plane'),
       );
+  const tenantConsoleDir = apiOnly
+    ? undefined
+    : resolveExistingDir(
+        process.env.BFF_TENANT_CONSOLE_DIST_DIR ?? resolve(webRoot, 'dist/tenant-console'),
+      );
   const publicSurfacesDir = apiOnly
     ? undefined
     : resolveExistingDir(
@@ -58,6 +63,7 @@ async function main() {
     port,
     studioDir,
     controlPlaneDir,
+    tenantConsoleDir,
     publicSurfacesDir,
     ...(fallbackManifestPath ? { uiCapabilitiesManifestPath: fallbackManifestPath } : {}),
   });
@@ -65,6 +71,7 @@ async function main() {
   const mounts = [
     studioDir ? `studio=${studioDir}` : null,
     controlPlaneDir ? `control-plane=${controlPlaneDir}` : null,
+    tenantConsoleDir ? `tenant-console=${tenantConsoleDir}` : null,
     publicSurfacesDir ? `public-surfaces=${publicSurfacesDir}` : null,
   ]
     .filter(Boolean)

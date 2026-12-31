@@ -16,6 +16,8 @@ export interface StandaloneSpaDirectories {
   studioDir?: string;
   /** Independent Control Plane SPA build directory (`/admin`, `/admin/*`). */
   controlPlaneDir?: string;
+  /** Independent Tenant Console SPA build directory (`/tenant`, `/tenant/*`). */
+  tenantConsoleDir?: string;
   /** Lightweight Public Surfaces SPA build directory (`/share/*`, `/p/*`). */
   publicSurfacesDir?: string;
 }
@@ -254,7 +256,12 @@ interface SpaMountMatch {
 
 function selectSpaMount(
   pathname: string,
-  roots: { studio: string | null; controlPlane: string | null; publicSurfaces: string | null },
+  roots: {
+    studio: string | null;
+    controlPlane: string | null;
+    tenantConsole: string | null;
+    publicSurfaces: string | null;
+  },
 ): SpaMountMatch | null {
   // 1. Control Plane: /admin and /admin/*
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
@@ -267,7 +274,18 @@ function selectSpaMount(
     }
   }
 
-  // 2. Public Surfaces: /share/*, /p/*, and dedicated static asset base /_public/*
+  // 2. Tenant Console: /tenant and /tenant/* (remains accessible even when BFF_ENABLE_PLATFORM_API=0)
+  if (pathname === '/tenant' || pathname.startsWith('/tenant/')) {
+    if (roots.tenantConsole) {
+      return {
+        realRoot: roots.tenantConsole,
+        strippedSubpath: pathname === '/tenant' ? '' : pathname.slice('/tenant/'.length),
+        literalSubpath: pathname.slice(1),
+      };
+    }
+  }
+
+  // 3. Public Surfaces: /share/*, /p/*, and dedicated static asset base /_public/*
   if (pathname === '/_public' || pathname.startsWith('/_public/')) {
     if (roots.publicSurfaces) {
       return {
@@ -296,10 +314,27 @@ function selectSpaMount(
     }
   }
 
-  // 3. Primary Studio App SPA (also serves single-SPA fallback when optional split dirs are unset)
+  // 4. Primary Studio App SPA (also serves single-SPA fallback when optional split dirs are unset)
   if (roots.studio) {
     return {
       realRoot: roots.studio,
+      strippedSubpath: pathname.replace(/^\/+/, ''),
+      literalSubpath: pathname.replace(/^\/+/, ''),
+    };
+  }
+
+  // 5. Split-origin standalone fallback when only tenantConsoleDir (or only controlPlaneDir) is mounted
+  if (roots.tenantConsole && !roots.controlPlane) {
+    return {
+      realRoot: roots.tenantConsole,
+      strippedSubpath: pathname.replace(/^\/+/, ''),
+      literalSubpath: pathname.replace(/^\/+/, ''),
+    };
+  }
+
+  if (roots.controlPlane && !roots.tenantConsole) {
+    return {
+      realRoot: roots.controlPlane,
       strippedSubpath: pathname.replace(/^\/+/, ''),
       literalSubpath: pathname.replace(/^\/+/, ''),
     };
@@ -315,6 +350,7 @@ export function createMultiSpaStaticHandler(dirs: StandaloneSpaDirectories) {
   const roots = {
     studio: resolveRealRoot(dirs.studioDir),
     controlPlane: resolveRealRoot(dirs.controlPlaneDir),
+    tenantConsole: resolveRealRoot(dirs.tenantConsoleDir),
     publicSurfaces: resolveRealRoot(dirs.publicSurfacesDir),
   };
 
@@ -595,17 +631,23 @@ async function writeWebResponseToServerResponse(
 
 /**
  * Create a standalone Node 26 `node:http` BFF server backed by the pure Web Fetch router
- * and optional co-hosted multi-SPA static directories (`studioDir`, `controlPlaneDir`, `publicSurfacesDir`).
+ * and optional co-hosted multi-SPA static directories (`studioDir`, `controlPlaneDir`, `tenantConsoleDir`, `publicSurfacesDir`).
  */
 export function createStandaloneBffServer(options?: StandaloneBffServerOptions): StandaloneBffServerHandle {
   const env = options?.env ?? process.env;
-  const hasSpaDirs = Boolean(options?.studioDir || options?.controlPlaneDir || options?.publicSurfacesDir);
+  const hasSpaDirs = Boolean(
+    options?.studioDir ||
+      options?.controlPlaneDir ||
+      options?.tenantConsoleDir ||
+      options?.publicSurfacesDir,
+  );
   const fallbackHandler =
     options?.fallbackHandler ??
     (hasSpaDirs
       ? createMultiSpaStaticHandler({
           studioDir: options?.studioDir,
           controlPlaneDir: options?.controlPlaneDir,
+          tenantConsoleDir: options?.tenantConsoleDir,
           publicSurfacesDir: options?.publicSurfacesDir,
         })
       : undefined);
@@ -799,6 +841,7 @@ export async function startStandaloneBffServer(
     ...options,
     studioDir: options?.studioDir ?? env.BFF_STUDIO_DIST_DIR,
     controlPlaneDir: options?.controlPlaneDir ?? env.BFF_CONTROL_PLANE_DIST_DIR,
+    tenantConsoleDir: options?.tenantConsoleDir ?? env.BFF_TENANT_CONSOLE_DIST_DIR,
     publicSurfacesDir: options?.publicSurfacesDir ?? env.BFF_PUBLIC_SURFACES_DIST_DIR,
   });
 

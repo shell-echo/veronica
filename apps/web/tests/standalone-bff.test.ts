@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import fs, {
   mkdirSync,
   mkdtempSync,
@@ -33,6 +34,14 @@ import {
   loadUiCapabilityManifest,
   startStandaloneBffServer,
 } from '../server/standalone/index.ts';
+import {
+  BFF_API_ROUTES,
+  DEVELOPER_SDK_SURFACES,
+  SSE_STREAM_EVENTS,
+  filterOpenApiSchemaByScope,
+  resolveBffApiRoutes,
+  type DevOpenApiResponse,
+} from '../server/standalone/bffApiCatalog.ts';
 import { resolveDiagramLibraryBase64 } from '../server/standalone/router.ts';
 import { resolveAutoUiCapabilitiesManifestPath } from '../server/standalone/server.ts';
 
@@ -1123,6 +1132,639 @@ test('Standalone BFF: resolveAutoUiCapabilitiesManifestPath deduplicates discove
     );
   } finally {
     rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('Standalone BFF: 4th isolated SPA tenant-console (/tenant, /tenant/*) works co-hosted with BFF_ENABLE_PLATFORM_API=0 and split-origin standalone', async () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'veronica-bff-tenant-console-'));
+  const studioDir = join(workDir, 'studio');
+  const controlPlaneDir = join(workDir, 'control-plane');
+  const tenantConsoleDir = join(workDir, 'tenant-console');
+  const publicSurfacesDir = join(workDir, 'public-surfaces');
+  const outsideFile = join(workDir, 'outside-secret.txt');
+
+  const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  mkdirSync(join(studioDir, 'assets'), { recursive: true });
+  mkdirSync(join(controlPlaneDir, 'assets'), { recursive: true });
+  mkdirSync(join(tenantConsoleDir, 'assets'), { recursive: true });
+  mkdirSync(join(publicSurfacesDir, 'assets'), { recursive: true });
+
+  writeFileSync(join(studioDir, 'index.html'), '<!doctype html><title>studio-spa</title>');
+  writeFileSync(join(controlPlaneDir, 'index.html'), '<!doctype html><title>control-plane-spa</title>');
+  writeFileSync(join(tenantConsoleDir, 'index.html'), '<!doctype html><title>tenant-console-spa</title>');
+  writeFileSync(join(tenantConsoleDir, 'assets', 'tc-entry.js'), 'console.log("tenant-console");');
+  writeFileSync(join(tenantConsoleDir, 'icon.png'), PNG_BYTES);
+  writeFileSync(join(tenantConsoleDir, 'logo.png'), PNG_BYTES);
+  writeFileSync(join(publicSurfacesDir, 'index.html'), '<!doctype html><title>public-surfaces-spa</title>');
+  writeFileSync(outsideFile, 'TENANT-CONSOLE-OUTSIDE-SECRET');
+  symlinkSync(outsideFile, join(tenantConsoleDir, 'escape-symlink.txt'));
+
+  // 1. Co-hosted 4-SPA BFF with BFF_ENABLE_PLATFORM_API=0 (Customer Edge deployment)
+  const coHostedBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      NODE_ENV: 'production',
+      BFF_ENABLE_PLATFORM_API: '0',
+    },
+    studioDir,
+    controlPlaneDir,
+    tenantConsoleDir,
+    publicSurfacesDir,
+  });
+
+  try {
+    // /tenant and /tenant/preview remain accessible even when BFF_ENABLE_PLATFORM_API=0
+    const tenantRoot = await fetch(`${coHostedBff.baseUrl}/tenant`);
+    assert.equal(tenantRoot.status, 200);
+    assert.equal(tenantRoot.headers.get('x-frame-options'), 'DENY');
+    assert.equal(tenantRoot.headers.get('cache-control'), 'no-cache');
+    assert.ok(tenantRoot.headers.get('content-security-policy-report-only')?.includes("frame-ancestors 'none'"));
+    assert.ok((await tenantRoot.text()).includes('tenant-console-spa'));
+
+    const tenantPreview = await fetch(`${coHostedBff.baseUrl}/tenant/preview`);
+    assert.equal(tenantPreview.status, 200);
+    assert.equal(tenantPreview.headers.get('x-frame-options'), 'DENY');
+    assert.ok((await tenantPreview.text()).includes('tenant-console-spa'));
+
+    // Base-relative static assets & brand icons under /tenant/*
+    const tenantAsset = await fetch(`${coHostedBff.baseUrl}/tenant/assets/tc-entry.js`);
+    assert.equal(tenantAsset.status, 200);
+    assert.ok(tenantAsset.headers.get('content-type')?.includes('text/javascript'));
+    assert.match(tenantAsset.headers.get('cache-control') ?? '', /immutable/i);
+    assert.equal(await tenantAsset.text(), 'console.log("tenant-console");');
+
+    for (const iconPath of ['/tenant/icon.png', '/tenant/logo.png'] as const) {
+      const iconRes = await fetch(`${coHostedBff.baseUrl}${iconPath}`);
+      assert.equal(iconRes.status, 200);
+      assert.equal(iconRes.headers.get('content-type'), 'image/png');
+      assert.ok(Buffer.from(await iconRes.arrayBuffer()).equals(PNG_BYTES));
+    }
+
+    const missingTenantAsset = await fetch(`${coHostedBff.baseUrl}/tenant/assets/missing.js`);
+    assert.equal(missingTenantAsset.status, 404);
+    assert.deepEqual(await missingTenantAsset.json(), { error: 'asset-not-found' });
+
+    // Traversal and symlink escape guards on /tenant/*
+    const tenantTraversal = await sendRawHttpGet(coHostedBff.port, '/tenant/../../etc/passwd');
+    assert.ok([400, 403, 404].includes(tenantTraversal.status));
+    assert.ok(!tenantTraversal.body.includes('tenant-console-spa'));
+
+    const tenantEncodedTraversal = await sendRawHttpGet(coHostedBff.port, '/tenant/..%2f..%2fetc%2fpasswd');
+    assert.ok([400, 403, 404].includes(tenantEncodedTraversal.status));
+
+    const tenantSymlinkEscape = await fetch(`${coHostedBff.baseUrl}/tenant/escape-symlink.txt`);
+    assert.equal(tenantSymlinkEscape.status, 403);
+    assert.ok(!(await tenantSymlinkEscape.text()).includes('TENANT-CONSOLE-OUTSIDE-SECRET'));
+
+    // /api/platform/* remains hard-blocked 403 while /tenant/* stays live
+    const blockedPlat = await fetch(`${coHostedBff.baseUrl}/api/platform/tenants`);
+    assert.equal(blockedPlat.status, 403);
+    assert.deepEqual(await blockedPlat.json(), { error: 'platform-api-disabled' });
+  } finally {
+    await coHostedBff.close();
+  }
+
+  // 2. Split-origin Topology 2: ONLY tenantConsoleDir mounted via BFF_TENANT_CONSOLE_DIST_DIR
+  const splitTenantBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      NODE_ENV: 'production',
+      BFF_ENABLE_PLATFORM_API: '0',
+      BFF_TENANT_CONSOLE_DIST_DIR: tenantConsoleDir,
+    },
+  });
+
+  try {
+    // `/` and SPA routes serve tenantConsoleDir cleanly without studioDir or controlPlaneDir
+    for (const spaPath of ['/', '/preview', '/grants', '/tenant', '/tenant/preview'] as const) {
+      const res = await fetch(`${splitTenantBff.baseUrl}${spaPath}`);
+      assert.equal(res.status, 200, `split-origin tenant-console should serve ${spaPath}`);
+      assert.equal(res.headers.get('x-frame-options'), 'DENY');
+      assert.ok((await res.text()).includes('tenant-console-spa'));
+    }
+
+    for (const jsPath of ['/tenant/assets/tc-entry.js', '/assets/tc-entry.js'] as const) {
+      const res = await fetch(`${splitTenantBff.baseUrl}${jsPath}`);
+      assert.equal(res.status, 200);
+      assert.equal(await res.text(), 'console.log("tenant-console");');
+    }
+
+    for (const iconPath of ['/tenant/icon.png', '/icon.png'] as const) {
+      const res = await fetch(`${splitTenantBff.baseUrl}${iconPath}`);
+      assert.equal(res.status, 200);
+      assert.equal(res.headers.get('content-type'), 'image/png');
+    }
+
+    // API routes still never fall through to tenantConsoleDir
+    const platBlocked = await fetch(`${splitTenantBff.baseUrl}/api/platform/tenants`);
+    assert.equal(platBlocked.status, 403);
+    assert.deepEqual(await platBlocked.json(), { error: 'platform-api-disabled' });
+
+    const unknownApi = await fetch(`${splitTenantBff.baseUrl}/api/unknown-route`);
+    assert.equal(unknownApi.status, 404);
+    assert.deepEqual(await unknownApi.json(), { error: 'api-route-not-found' });
+
+    // 3. cli.ts startup banner logs `tenant-console=<dir>` when mounted
+    const cliPath = resolve(import.meta.dirname, '..', 'server', 'standalone', 'cli.ts');
+    const banner = await new Promise<string>((resolveBanner, rejectBanner) => {
+      const child = spawn(process.execPath, [cliPath], {
+        env: {
+          ...process.env,
+          BFF_HOST: '127.0.0.1',
+          BFF_PORT: '0',
+          BFF_STUDIO_DIST_DIR: '',
+          BFF_CONTROL_PLANE_DIST_DIR: '',
+          BFF_PUBLIC_SURFACES_DIST_DIR: '',
+          BFF_TENANT_CONSOLE_DIST_DIR: tenantConsoleDir,
+          BFF_ENABLE_PLATFORM_API: '0',
+        },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let out = '';
+      let err = '';
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          child.kill('SIGKILL');
+          rejectBanner(new Error(`cli-banner-timeout: stdout=${out} stderr=${err}`));
+        }
+      }, 5000);
+      child.stdout.on('data', (chunk: Buffer) => {
+        out += chunk.toString('utf8');
+        if (!settled && out.includes('Listening on http://')) {
+          settled = true;
+          clearTimeout(timer);
+          child.once('exit', () => resolveBanner(out));
+          child.kill('SIGTERM');
+        }
+      });
+      child.stderr.on('data', (chunk: Buffer) => {
+        err += chunk.toString('utf8');
+      });
+      child.on('error', (e) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          rejectBanner(e);
+        }
+      });
+      child.on('exit', (code) => {
+        if (!settled) {
+          settled = true;
+          clearTimeout(timer);
+          rejectBanner(new Error(`cli-exited-early:${code}: stdout=${out} stderr=${err}`));
+        }
+      });
+    });
+    assert.ok(
+      banner.includes(`tenant-console=${tenantConsoleDir}`),
+      `expected cli.ts banner to include tenant-console=${tenantConsoleDir}, got: ${banner}`,
+    );
+  } finally {
+    await splitTenantBff.close();
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('BFF API catalog & filterOpenApiSchemaByScope strip /v1/platform/* paths, tags, and platform-only schemas without mutating input', () => {
+  const sampleSchema = {
+    openapi: '3.1.0',
+    info: { title: 'Veronica API', version: '0.1.0' },
+    tags: [
+      { name: 'agent', description: 'Agent runtime' },
+      { name: 'platform', description: 'Platform control plane' },
+      { name: 'platform-internal-only', description: 'Internal platform tag' },
+    ],
+    components: {
+      securitySchemes: {
+        VeronicaEd25519: { type: 'apiKey', in: 'header', name: 'X-Veronica-Ed25519-Signature' },
+        PlatformVeronicaEd25519: { type: 'apiKey', in: 'header', name: 'X-Veronica-Ed25519-Signature' },
+      },
+      parameters: {
+        TenantHeader: { name: 'X-Veronica-Tenant-Id', in: 'header', required: true },
+        PlatformPrincipalHeader: { name: 'X-Veronica-Principal-Id', in: 'header', required: true },
+      },
+      schemas: {
+        EmptyObjectRequest: { type: 'object' },
+        AgentTurnRequest: {
+          type: 'object',
+          properties: {
+            messages: { type: 'array', items: { $ref: '#/components/schemas/LlmMessage' } },
+          },
+        },
+        LlmMessage: {
+          type: 'object',
+          properties: {
+            parent: { $ref: '#/components/schemas/LlmMessage' }, // cyclic $ref must terminate
+          },
+        },
+        CreateTenantRequest: {
+          type: 'object',
+          properties: {
+            quota: { $ref: '#/components/schemas/TenantQuota' },
+          },
+        },
+        TenantQuota: { type: 'object', properties: { max_rpm: { type: 'integer' } } },
+        OrphanPlatformSchema: { type: 'object' },
+      },
+    },
+    paths: {
+      '/health': {
+        get: { summary: 'Health', tags: ['system'], responses: { '200': { description: 'OK' } } },
+      },
+      '/v1/tenants/{tenant_id}/agent/turns': {
+        post: {
+          summary: 'Run turn',
+          tags: ['agent'],
+          security: [{ VeronicaEd25519: [] }],
+          parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AgentTurnRequest' },
+              },
+            },
+          },
+          responses: { '200': { description: 'OK' } },
+        },
+      },
+      '/v1/tenants/{tenant_id}/agent/grants/{grant_id}/revoke': {
+        post: {
+          summary: 'Revoke grant',
+          tags: ['agent'],
+          security: [{ VeronicaEd25519: [] }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EmptyObjectRequest' },
+              },
+            },
+          },
+          responses: { '200': { description: 'OK' } },
+        },
+      },
+      '/v1/platform/tenants': {
+        post: {
+          summary: 'Create tenant',
+          tags: ['platform', 'platform-internal-only'],
+          security: [{ PlatformVeronicaEd25519: [] }],
+          parameters: [{ $ref: '#/components/parameters/PlatformPrincipalHeader' }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CreateTenantRequest' },
+              },
+            },
+          },
+          responses: { '201': { description: 'Created' } },
+        },
+      },
+    },
+  };
+
+  const originalSnapshot = JSON.stringify(sampleSchema);
+
+  // Tenant scope strips platform paths, platform tags, and platform-only schemas/params/securitySchemes
+  const tenantDoc = filterOpenApiSchemaByScope(sampleSchema, 'tenant');
+  const tenantPaths = tenantDoc.paths as Record<string, unknown>;
+  assert.equal(Object.keys(tenantPaths).some((p) => p.startsWith('/v1/platform')), false);
+  assert.ok('/health' in tenantPaths);
+  assert.ok('/v1/tenants/{tenant_id}/agent/turns' in tenantPaths);
+
+  const tenantTags = (tenantDoc.tags as Array<{ name: string }>).map((t) => t.name);
+  assert.deepEqual(tenantTags, ['agent']);
+
+  const tenantComponents = tenantDoc.components as {
+    schemas: Record<string, unknown>;
+    parameters: Record<string, unknown>;
+    securitySchemes: Record<string, unknown>;
+  };
+  assert.deepEqual(Object.keys(tenantComponents.schemas).sort(), [
+    'AgentTurnRequest',
+    'EmptyObjectRequest',
+    'LlmMessage',
+  ]);
+  assert.deepEqual(Object.keys(tenantComponents.parameters), ['TenantHeader']);
+  assert.deepEqual(Object.keys(tenantComponents.securitySchemes), ['VeronicaEd25519']);
+
+  // Platform scope preserves full OpenAPI 3.1.0 schema
+  const platformDoc = filterOpenApiSchemaByScope(sampleSchema, 'platform');
+  assert.deepEqual(platformDoc, sampleSchema);
+  assert.notEqual(platformDoc, sampleSchema);
+  assert.equal(JSON.stringify(sampleSchema), originalSnapshot, 'input schema must not be mutated');
+
+  // BFF route catalog dynamic enabled flags
+  assert.ok(BFF_API_ROUTES.length >= 15);
+  const disabledFlags = resolveBffApiRoutes({ platformApiEnabled: false, connectorChannelEnabled: false });
+  assert.equal(disabledFlags.find((r) => r.path === '/api/platform/[...path]')?.enabled, false);
+  assert.equal(disabledFlags.find((r) => r.path === '/api/connector/*')?.enabled, false);
+  assert.equal(disabledFlags.find((r) => r.path === '/api/dev/openapi')?.enabled, true);
+
+  const enabledFlags = resolveBffApiRoutes({ platformApiEnabled: true, connectorChannelEnabled: true });
+  assert.equal(enabledFlags.find((r) => r.path === '/api/platform/[...path]')?.enabled, true);
+  assert.equal(enabledFlags.find((r) => r.path === '/api/connector/*')?.enabled, true);
+
+  // SSE event catalog & 4 developer SDK surfaces
+  assert.ok(SSE_STREAM_EVENTS.some((e) => e.event === 'text_delta'));
+  assert.ok(SSE_STREAM_EVENTS.some((e) => e.event === 'agent_end'));
+  assert.ok(SSE_STREAM_EVENTS.some((e) => e.event === 'artifact_published'));
+  assert.equal(DEVELOPER_SDK_SURFACES.length, 4);
+});
+
+test('Standalone BFF: GET /api/dev/openapi enforces auth, live platform RBAC, BFF_ENABLE_PLATFORM_API gate, zero upstream secrets, and 502 error handling', async () => {
+  const secret = 'veronica-dev-openapi-test-secret-0123456789';
+  const prevEnv = {
+    VERONICA_API_BASE_URL: process.env.VERONICA_API_BASE_URL,
+    VERONICA_INTERSERVICE_SECRET: process.env.VERONICA_INTERSERVICE_SECRET,
+    STUDIO_SESSION_SECRET: process.env.STUDIO_SESSION_SECRET,
+  };
+
+  let failOpenApiUpstream = false;
+  let platformWhoamiCalls = 0;
+  let capturedOpenApiHeaders: Record<string, string | string[] | undefined> = {};
+
+  const mockOpenApiSpec = {
+    openapi: '3.1.0',
+    info: { title: 'Veronica Mock API', version: '0.1.0' },
+    components: {
+      securitySchemes: {
+        VeronicaHmacSha256: { type: 'apiKey', in: 'header', name: 'X-Veronica-Signature' },
+        PlatformVeronicaHmacSha256: { type: 'apiKey', in: 'header', name: 'X-Veronica-Signature' },
+      },
+      parameters: {
+        TenantHeader: { name: 'X-Veronica-Tenant-Id', in: 'header', required: true },
+        PlatformPrincipalHeader: { name: 'X-Veronica-Principal-Id', in: 'header', required: true },
+      },
+      schemas: {
+        CreateAgentSessionRequest: { type: 'object', properties: { grant_id: { type: 'string' } } },
+        CreateTenantRequest: {
+          type: 'object',
+          properties: { quota: { $ref: '#/components/schemas/TenantQuota' } },
+        },
+        TenantQuota: { type: 'object', properties: { max_rpm: { type: 'integer' } } },
+      },
+    },
+    paths: {
+      '/health': {
+        get: { summary: 'Health', tags: ['system'], responses: { '200': { description: 'OK' } } },
+      },
+      '/v1/tenants/{tenant_id}/agent/sessions': {
+        post: {
+          summary: 'Create session',
+          tags: ['agent'],
+          security: [{ VeronicaHmacSha256: [] }],
+          parameters: [{ $ref: '#/components/parameters/TenantHeader' }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CreateAgentSessionRequest' },
+              },
+            },
+          },
+          responses: { '200': { description: 'OK' } },
+        },
+      },
+      '/v1/platform/tenants': {
+        post: {
+          summary: 'Create tenant',
+          tags: ['platform'],
+          security: [{ PlatformVeronicaHmacSha256: [] }],
+          parameters: [{ $ref: '#/components/parameters/PlatformPrincipalHeader' }],
+          requestBody: {
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/CreateTenantRequest' },
+              },
+            },
+          },
+          responses: { '201': { description: 'Created' } },
+        },
+      },
+    },
+  };
+
+  const mockVeronica = createServer((req, res) => {
+    const reqUrl = req.url || '/';
+    if (reqUrl === '/openapi.json') {
+      capturedOpenApiHeaders = { ...req.headers };
+      if (failOpenApiUpstream) {
+        res.writeHead(503, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'unavailable' }));
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(mockOpenApiSpec));
+      return;
+    }
+    if (reqUrl === '/v1/platform/whoami') {
+      platformWhoamiCalls += 1;
+      const principal = String(req.headers['x-veronica-principal-id'] ?? '');
+      const isAdmin = principal === 'plat-admin';
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(
+        JSON.stringify({
+          principal_id: principal,
+          platform_rbac_configured: true,
+          roles: isAdmin ? ['platform_admin'] : [],
+          permissions: isAdmin ? ['platform:tenant:read', 'platform:health:read'] : [],
+        }),
+      );
+      return;
+    }
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not-found' }));
+  });
+
+  await new Promise<void>((r) => mockVeronica.listen(0, '127.0.0.1', r));
+  const mockAddr = mockVeronica.address() as { port: number };
+  const upstreamUrl = `http://127.0.0.1:${mockAddr.port}`;
+  process.env.VERONICA_API_BASE_URL = upstreamUrl;
+  process.env.VERONICA_INTERSERVICE_SECRET = secret;
+  process.env.STUDIO_SESSION_SECRET = secret;
+
+  const { token: tenantAdminToken } = createSignedSessionToken({
+    tenantId: 'acme',
+    principalId: 'alice',
+    displayName: 'Alice',
+    email: 'alice@acme.local',
+    provider: 'local-dev',
+    policyVersion: 1,
+  });
+  const { token: platformAdminToken } = createSignedSessionToken({
+    tenantId: 'acme',
+    principalId: 'plat-admin',
+    displayName: 'Platform Admin',
+    email: 'plat-admin@acme.local',
+    provider: 'local-dev',
+    policyVersion: 1,
+  });
+
+  const allowedExtId = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const enabledBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      VERONICA_API_BASE_URL: upstreamUrl,
+      VERONICA_INTERSERVICE_SECRET: secret,
+      STUDIO_SESSION_SECRET: secret,
+      BFF_ENABLE_PLATFORM_API: '1',
+      BFF_ENABLE_BROWSER_CONNECTOR: '1',
+      BFF_ALLOWED_EXTENSION_IDS: allowedExtId,
+    },
+  });
+
+  const disabledPlatBff = await startStandaloneBffServer({
+    host: '127.0.0.1',
+    port: 0,
+    env: {
+      VERONICA_API_BASE_URL: upstreamUrl,
+      VERONICA_INTERSERVICE_SECRET: secret,
+      STUDIO_SESSION_SECRET: secret,
+      BFF_ENABLE_PLATFORM_API: '0',
+    },
+  });
+
+  try {
+    // 1. Unauthenticated callers rejected with 401 (GET and HEAD); POST rejected with 405
+    const unauthGet = await fetch(`${enabledBff.baseUrl}/api/dev/openapi`);
+    assert.equal(unauthGet.status, 401);
+    assert.deepEqual(await unauthGet.json(), { error: 'studio-unauthenticated' });
+
+    const unauthHead = await fetch(`${enabledBff.baseUrl}/api/dev/openapi`, { method: 'HEAD' });
+    assert.equal(unauthHead.status, 401);
+
+    const badMethod = await fetch(`${enabledBff.baseUrl}/api/dev/openapi`, {
+      method: 'POST',
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(platformAdminToken)}` },
+    });
+    assert.equal(badMethod.status, 405);
+
+    // 2. Non-platform-admin requesting ?scope=platform is forced fail-closed to 'tenant' (0 /v1/platform/* paths)
+    const aliceRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi?scope=platform`, {
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(tenantAdminToken)}` },
+    });
+    assert.equal(aliceRes.status, 200);
+    assert.ok(aliceRes.headers.get('cache-control')?.includes('no-store'));
+    assert.equal(aliceRes.headers.get('x-frame-options'), 'DENY');
+    const aliceBody = (await aliceRes.json()) as DevOpenApiResponse;
+    assert.equal(aliceBody.effective_scope, 'tenant');
+    assert.equal(aliceBody.platform_api_enabled, true);
+    assert.equal(aliceBody.connector_channel_enabled, true);
+    const alicePaths = Object.keys((aliceBody.backend_openapi.paths ?? {}) as Record<string, unknown>);
+    assert.equal(alicePaths.some((p) => p.startsWith('/v1/platform/')), false);
+    assert.ok(alicePaths.includes('/v1/tenants/{tenant_id}/agent/sessions'));
+    const aliceSchemas = Object.keys(
+      ((aliceBody.backend_openapi.components as { schemas?: Record<string, unknown> })?.schemas ?? {}),
+    );
+    assert.deepEqual(aliceSchemas, ['CreateAgentSessionRequest']);
+
+    // Zero cookies / auth / interservice signature headers forwarded to public upstream /openapi.json
+    assert.equal(capturedOpenApiHeaders.cookie, undefined);
+    assert.equal(capturedOpenApiHeaders.authorization, undefined);
+    assert.equal(capturedOpenApiHeaders['x-veronica-signature'], undefined);
+    assert.equal(capturedOpenApiHeaders['x-veronica-ed25519-signature'], undefined);
+
+    // 3. Platform admin with BFF_ENABLE_PLATFORM_API=1 gets full 'platform' scope by default and for ?scope=platform|all
+    for (const query of ['', '?scope=platform', '?scope=all'] as const) {
+      const adminRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi${query}`, {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(platformAdminToken)}` },
+      });
+      assert.equal(adminRes.status, 200);
+      assert.ok(adminRes.headers.get('cache-control')?.includes('no-store'));
+      const adminBody = (await adminRes.json()) as DevOpenApiResponse;
+      assert.equal(adminBody.effective_scope, 'platform');
+      assert.equal(adminBody.platform_api_enabled, true);
+      assert.equal(adminBody.connector_channel_enabled, true);
+      const adminPaths = Object.keys((adminBody.backend_openapi.paths ?? {}) as Record<string, unknown>);
+      assert.ok(adminPaths.includes('/v1/platform/tenants'));
+      assert.ok(adminPaths.includes('/v1/tenants/{tenant_id}/agent/sessions'));
+      const adminSchemas = Object.keys(
+        ((adminBody.backend_openapi.components as { schemas?: Record<string, unknown> })?.schemas ?? {}),
+      ).sort();
+      assert.deepEqual(adminSchemas, ['CreateAgentSessionRequest', 'CreateTenantRequest', 'TenantQuota']);
+      assert.equal(adminBody.bff_routes.find((r) => r.path === '/api/platform/[...path]')?.enabled, true);
+      assert.equal(adminBody.bff_routes.find((r) => r.path === '/api/connector/*')?.enabled, true);
+      assert.ok(adminBody.sse_events.length >= 15);
+      assert.equal(adminBody.developer_surfaces.length, 4);
+    }
+
+    // 4. Platform admin explicitly requesting ?scope=tenant gets filtered tenant view without calling /v1/platform/whoami
+    const whoamiBeforeTenantScope = platformWhoamiCalls;
+    const adminTenantScopeRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi?scope=tenant`, {
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(platformAdminToken)}` },
+    });
+    assert.equal(adminTenantScopeRes.status, 200);
+    const adminTenantScopeBody = (await adminTenantScopeRes.json()) as DevOpenApiResponse;
+    assert.equal(adminTenantScopeBody.effective_scope, 'tenant');
+    assert.equal(platformWhoamiCalls, whoamiBeforeTenantScope, 'scope=tenant should skip /v1/platform/whoami');
+    assert.equal(
+      Object.keys((adminTenantScopeBody.backend_openapi.paths ?? {}) as Record<string, unknown>).some((p) =>
+        p.startsWith('/v1/platform/'),
+      ),
+      false,
+    );
+
+    // 4b. Duplicate ?scope= parameter pollution fails closed to 'tenant' even for platform admin
+    const dupScopeRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi?scope=platform&scope=tenant`, {
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(platformAdminToken)}` },
+    });
+    assert.equal(dupScopeRes.status, 200);
+    const dupScopeBody = (await dupScopeRes.json()) as DevOpenApiResponse;
+    assert.equal(dupScopeBody.effective_scope, 'tenant');
+
+    // Authenticated HEAD /api/dev/openapi succeeds with empty body and no-store
+    const authHeadRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi`, {
+      method: 'HEAD',
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(tenantAdminToken)}` },
+    });
+    assert.equal(authHeadRes.status, 200);
+    assert.ok(authHeadRes.headers.get('cache-control')?.includes('no-store'));
+    assert.equal(await authHeadRes.text(), '');
+
+    // 5. BFF_ENABLE_PLATFORM_API=0 forces 'tenant' scope even for platform admin requesting ?scope=platform
+    const whoamiBeforeDisabledGate = platformWhoamiCalls;
+    const disabledGateRes = await fetch(`${disabledPlatBff.baseUrl}/api/dev/openapi?scope=platform`, {
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(platformAdminToken)}` },
+    });
+    assert.equal(disabledGateRes.status, 200);
+    const disabledGateBody = (await disabledGateRes.json()) as DevOpenApiResponse;
+    assert.equal(disabledGateBody.effective_scope, 'tenant');
+    assert.equal(disabledGateBody.platform_api_enabled, false);
+    assert.equal(disabledGateBody.connector_channel_enabled, false);
+    assert.equal(
+      platformWhoamiCalls,
+      whoamiBeforeDisabledGate,
+      'BFF_ENABLE_PLATFORM_API=0 must never call upstream /v1/platform/whoami',
+    );
+    assert.equal(
+      Object.keys((disabledGateBody.backend_openapi.paths ?? {}) as Record<string, unknown>).some((p) =>
+        p.startsWith('/v1/platform/'),
+      ),
+      false,
+    );
+    assert.equal(disabledGateBody.bff_routes.find((r) => r.path === '/api/platform/[...path]')?.enabled, false);
+    assert.equal(disabledGateBody.bff_routes.find((r) => r.path === '/api/connector/*')?.enabled, false);
+
+    // 6. Upstream /openapi.json unreachable returns clean 502 JSON error
+    failOpenApiUpstream = true;
+    const upstreamErrRes = await fetch(`${enabledBff.baseUrl}/api/dev/openapi`, {
+      headers: { Cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(tenantAdminToken)}` },
+    });
+    assert.equal(upstreamErrRes.status, 502);
+    assert.ok(upstreamErrRes.headers.get('cache-control')?.includes('no-store'));
+    assert.deepEqual(await upstreamErrRes.json(), { error: 'veronica-openapi-upstream-unavailable' });
+  } finally {
+    await enabledBff.close();
+    await disabledPlatBff.close();
+    await new Promise<void>((r) => mockVeronica.close(() => r()));
+    for (const [k, v] of Object.entries(prevEnv)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
   }
 });
 

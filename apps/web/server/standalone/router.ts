@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import { resolve } from 'node:path';
+import { handleDevOpenApiRequest } from '../api/dev/openapi/route.ts';
 import {
   createConnectorChannelHandler,
   isConnectorChannelPath,
+  resolveConnectorChannelConfig,
   type ConnectorChannelOptions,
 } from './connectorChannel.ts';
 import {
@@ -125,6 +127,7 @@ export interface StandaloneBffRouteHandlers {
   handoffMedia: RouteHandlerModule<{ cap: string; filename: string }>;
   config?: RouteHandlerModule;
   uiCapabilities?: RouteHandlerModule;
+  devOpenapi?: RouteHandlerModule;
 }
 
 export interface StandaloneBffRouterOptions {
@@ -148,7 +151,7 @@ export interface StandaloneBffRouterOptions {
    * Inherits `env` from `StandaloneBffRouterOptions` unless overridden here.
    */
   connectorChannel?: ConnectorChannelOptions;
-  /** Optional injected handlers (defaults to lazy-loading all 12 real `server/api/**` handlers). */
+  /** Optional injected handlers (defaults to lazy-loading all 13 real `server/api/**` handlers). */
   handlers?: Partial<StandaloneBffRouteHandlers>;
   /**
    * Optional fallback handler for non-API routes (e.g. static SPA serving).
@@ -167,9 +170,9 @@ const NO_STORE_HEADERS = {
 let defaultHandlersPromise: Promise<StandaloneBffRouteHandlers> | null = null;
 
 /**
- * Dynamically load all 12 `server/api/**` route handlers using native Node 26 TypeScript
- * execution and `tsAliasLoader`. (`/api/config` and `/api/config/ui-capabilities` are served
- * directly via `runtimeConfig.ts` unless overridden in `options.handlers`.)
+ * Dynamically load all 13 `server/api/**` route handlers using native Node 26 TypeScript
+ * execution and `tsAliasLoader`. (`/api/config`, `/api/config/ui-capabilities`, and
+ * `/api/dev/openapi` receive live router options unless overridden in `options.handlers`.)
  */
 export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteHandlers> {
   if (!defaultHandlersPromise) {
@@ -188,6 +191,7 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         handoffToken,
         handoffPrepare,
         handoffMedia,
+        devOpenapi,
       ] = await Promise.all([
         import('../api/auth/login/route.ts'),
         import('../api/auth/logout/route.ts'),
@@ -201,6 +205,7 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         import('../api/handoff/[token]/route.ts'),
         import('../api/handoff/[token]/prepare/route.ts'),
         import('../api/handoff/media/[cap]/[filename]/route.ts'),
+        import('../api/dev/openapi/route.ts'),
       ]);
       return {
         authLogin: authLogin as RouteHandlerModule,
@@ -215,6 +220,7 @@ export async function loadDefaultBffRouteHandlers(): Promise<StandaloneBffRouteH
         handoffToken: handoffToken as RouteHandlerModule<{ token: string }>,
         handoffPrepare: handoffPrepare as RouteHandlerModule<{ token: string }>,
         handoffMedia: handoffMedia as RouteHandlerModule<{ cap: string; filename: string }>,
+        devOpenapi: devOpenapi as RouteHandlerModule,
       };
     })();
     defaultHandlersPromise.catch(() => {
@@ -345,10 +351,10 @@ async function dispatchParamRoute<P>(
 
 /**
  * Create a pure Web Fetch `(request: Request) => Promise<Response>` router for the standalone
- * Veronica BFF. Mounts all 12 existing Next-free route handlers plus `/api/config`,
- * `/api/config/ui-capabilities`, `/healthz`, and the strictly default-OFF opt-in
- * `/api/connector/*` browser connector channel, enforces the `BFF_ENABLE_PLATFORM_API` gate,
- * preserves raw streaming bodies and SSE cancellation signals, and applies security headers.
+ * Veronica BFF. Mounts all 13 Next-free route handlers plus `/api/config`,
+ * `/api/config/ui-capabilities`, `/api/dev/openapi`, `/healthz`, and the strictly default-OFF
+ * opt-in `/api/connector/*` browser connector channel, enforces the `BFF_ENABLE_PLATFORM_API`
+ * gate, preserves raw streaming bodies and SSE cancellation signals, and applies security headers.
  */
 export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions): WebFetchHandler {
   const connectorHandler = createConnectorChannelHandler({
@@ -494,6 +500,37 @@ export function createStandaloneBffRouter(options?: StandaloneBffRouterOptions):
           // ignore
         }
         return finalize(new Response(null, { status: res.status, headers: res.headers }));
+      }
+      return finalize(res);
+    }
+
+    // 3b. Authenticated Developer OpenAPI & BFF Catalog: GET / HEAD /api/dev/openapi
+    if (pathname === '/api/dev/openapi') {
+      if (method !== 'GET' && method !== 'HEAD') {
+        return finalize(methodNotAllowedResponse(['GET', 'HEAD']));
+      }
+      let res: Response;
+      if (options?.handlers?.devOpenapi) {
+        res = await dispatchNoParamRoute(request, options.handlers.devOpenapi, ['GET', 'HEAD']);
+      } else {
+        const connectorCfg = resolveConnectorChannelConfig({
+          env: options?.connectorChannel?.env ?? env,
+          enabled: options?.connectorChannel?.enabled,
+          allowedExtensionIds: options?.connectorChannel?.allowedExtensionIds,
+        });
+        res = await handleDevOpenApiRequest(request, {
+          env,
+          platformApiEnabled: platformEnabled,
+          connectorChannelEnabled: connectorCfg.enabled,
+        });
+        if (method === 'HEAD') {
+          try {
+            await res.body?.cancel();
+          } catch {
+            // ignore
+          }
+          res = new Response(null, { status: res.status, headers: res.headers });
+        }
       }
       return finalize(res);
     }

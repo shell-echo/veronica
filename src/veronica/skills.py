@@ -39,9 +39,17 @@ def discover(tools, allowed=None, *, include_external=False, external_allowed=No
         listing = catalog()
     except OSError:
         listing = {}
-    items = [dict(name=name, **{k: spec[k] for k in ('version', 'description', 'requires')})
-             for name, spec in listing.items() if set(spec['requires']) <= tools
-             and (allowed is None or name in allowed)]
+    items = []
+    for name, spec in listing.items():
+        if set(spec['requires']) <= tools and (allowed is None or name in allowed):
+            item = dict(name=name, **{k: spec[k] for k in ('version', 'description', 'requires')})
+            if isinstance(spec.get('display_name'), str) and spec['display_name'].strip():
+                item['display_name'] = spec['display_name'].strip()
+            if isinstance(spec.get('display_name_i18n'), dict):
+                item['display_name_i18n'] = dict(spec['display_name_i18n'])
+            if isinstance(spec.get('description_i18n'), dict):
+                item['description_i18n'] = dict(spec['description_i18n'])
+            items.append(item)
     if include_external:
         # External skills are NEVER implicitly allowed: caller must provide explicit allowlist.
         if external_allowed is not None:

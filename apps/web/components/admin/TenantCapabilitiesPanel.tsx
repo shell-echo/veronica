@@ -2,6 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import {
+  resolveCatalogEntryDisplay,
+  resolveCatalogLocalizedText,
+} from '@/lib/i18n/catalogLabels';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -19,15 +23,6 @@ import {
   type TenantSkillSpec,
 } from '@/lib/capabilities/runtimeCatalog';
 
-function pickLocalized(
-  text: string | { en: string; 'zh-CN': string } | undefined,
-  locale: 'en' | 'zh-CN',
-): string {
-  if (!text) return '';
-  if (typeof text === 'string') return text;
-  return text[locale] ?? text.en ?? '';
-}
-
 /**
  * Control Plane Tenant Governance panel hosting creation, revision editing, publication,
  * disablement, and rollback of tenant-defined declarative Skills & Extensions via
@@ -42,7 +37,7 @@ export function TenantCapabilitiesPanel({
   csrf: string;
   canManage: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, overrides } = useI18n();
   const [loading, setLoading] = useState(true);
   const [defs, setDefs] = useState<TenantCapabilityDefinitionsResponse | null>(null);
   const [editorState, setEditorState] = useState<{
@@ -147,6 +142,15 @@ export function TenantCapabilitiesPanel({
                   | TenantSkillSpec
                   | undefined;
                 const def = entry.definition;
+                const disp = resolveCatalogEntryDisplay({
+                  kind: 'skill_package',
+                  id: def.resource_id,
+                  displayName: spec?.display_name,
+                  description: spec?.description,
+                  locale,
+                  overrides,
+                });
+                const subId = spec?.slash_command || disp.secondaryId;
                 return (
                   <button
                     key={def.resource_id}
@@ -164,11 +168,9 @@ export function TenantCapabilitiesPanel({
                           className="mt-0.5 size-4 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold">
-                            {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
-                          </div>
+                          <div className="truncate text-sm font-semibold">{disp.label}</div>
                           <div className="truncate font-mono text-[11px] text-muted-foreground">
-                            {spec?.slash_command || def.resource_id} · {def.active_revision_id ?? def.latest_revision_id}
+                            {[subId, def.active_revision_id ?? def.latest_revision_id].filter(Boolean).join(' · ')}
                           </div>
                         </div>
                       </div>
@@ -185,9 +187,9 @@ export function TenantCapabilitiesPanel({
                         {t(`capabilities.editor.state.${def.state}` as Parameters<typeof t>[0])}
                       </Badge>
                     </div>
-                    {spec && (
+                    {(disp.description || spec?.description) && (
                       <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {pickLocalized(spec.description, locale)}
+                        {disp.description ?? resolveCatalogLocalizedText(spec?.description, locale)}
                       </p>
                     )}
                   </button>
@@ -233,6 +235,14 @@ export function TenantCapabilitiesPanel({
                   | DeclarativeExtensionSpec
                   | undefined;
                 const def = entry.definition;
+                const disp = resolveCatalogEntryDisplay({
+                  kind: 'extension',
+                  id: def.resource_id,
+                  displayName: spec?.display_name,
+                  description: spec?.description,
+                  locale,
+                  overrides,
+                });
                 return (
                   <button
                     key={def.resource_id}
@@ -250,12 +260,11 @@ export function TenantCapabilitiesPanel({
                           className="mt-0.5 size-4 shrink-0"
                         />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-semibold">
-                            {spec ? pickLocalized(spec.display_name, locale) : def.resource_id}
-                          </div>
+                          <div className="truncate text-sm font-semibold">{disp.label}</div>
                           <div className="truncate font-mono text-[11px] text-muted-foreground">
-                            {def.resource_id} · {spec?.surface ?? 'declarative'} ·{' '}
-                            {def.active_revision_id ?? def.latest_revision_id}
+                            {[disp.secondaryId, spec?.surface ?? 'declarative', def.active_revision_id ?? def.latest_revision_id]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </div>
                         </div>
                       </div>
@@ -272,9 +281,9 @@ export function TenantCapabilitiesPanel({
                         {t(`capabilities.editor.state.${def.state}` as Parameters<typeof t>[0])}
                       </Badge>
                     </div>
-                    {spec && (
+                    {(disp.description || spec?.description) && (
                       <p className="line-clamp-2 text-xs text-muted-foreground">
-                        {pickLocalized(spec.description, locale)}
+                        {disp.description ?? resolveCatalogLocalizedText(spec?.description, locale)}
                       </p>
                     )}
                   </button>

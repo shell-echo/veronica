@@ -13,7 +13,7 @@
  * - CAP-11: Adapter-originated `stream_mode` types (`ProviderStreamMode`)
  * - CAP-14: Offline QR handoff & local-host validation helpers
  * - Streaming continuation (`streamingArtifacts`, `autoContinue`, `skillIntentRouting`)
- * - Pure-JSON UI capability manifest (`uiCapabilityManifest`) & BFF clients (`studioApi`, `runtimeConfigClient`)
+ * - Pure-JSON UI capability manifest (`uiCapabilityManifest`), 4-tier catalog i18n (`catalogLabels`) & BFF clients (`studioApi`, `runtimeConfigClient`)
  */
 
 // CAP-01: Official Plugin Pack Selection & Centralized Authorization
@@ -43,7 +43,8 @@ export * from '../lib/workspace/streamingArtifacts.ts';
 export * from '../lib/workspace/autoContinue.ts';
 export * from '../lib/workspace/skillIntentRouting.ts';
 
-// App UI Capability Manifest & Pure BFF HTTP/SSE Clients
+// App UI Capability Manifest, 4-Tier Catalog i18n & Pure BFF HTTP/SSE Clients
 export * from '../lib/capabilities/uiCapabilityManifest.ts';
+export * from '../lib/i18n/catalogLabels.ts';
 export * from '../lib/studioApi.ts';
 export * from '../lib/runtimeConfigClient.ts';

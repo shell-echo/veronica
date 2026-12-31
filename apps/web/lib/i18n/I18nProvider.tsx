@@ -67,12 +67,16 @@ export function resolveInitialClientLocale(defaultLocale: Locale = 'en'): Locale
   return defaultLocale;
 }
 
+const EMPTY_OVERRIDES: Readonly<Partial<Record<string, string>>> = Object.freeze({});
+
 interface I18nContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
   toggleLocale: () => void;
   t: (key: MessageKey, params?: Record<string, string | number>) => string;
   locales: readonly LocaleInfo[];
+  /** Active locale's downstream UI/catalog copy overrides (read-only). */
+  overrides: Readonly<Partial<Record<string, string>>>;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -117,9 +121,14 @@ export function I18nProvider({
     [locale, overrides],
   );
 
+  const activeOverrides = useMemo<Readonly<Partial<Record<string, string>>>>(() => {
+    const map = overrides?.[locale];
+    return map ? Object.freeze({ ...map }) : EMPTY_OVERRIDES;
+  }, [locale, overrides]);
+
   const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, toggleLocale, t, locales: SUPPORTED_LOCALES }),
-    [locale, setLocale, toggleLocale, t],
+    () => ({ locale, setLocale, toggleLocale, t, locales: SUPPORTED_LOCALES, overrides: activeOverrides }),
+    [locale, setLocale, toggleLocale, t, activeOverrides],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -134,6 +143,7 @@ export function useI18n(): I18nContextValue {
       toggleLocale: () => {},
       t: (key, params) => translate('en', key, params),
       locales: SUPPORTED_LOCALES,
+      overrides: EMPTY_OVERRIDES,
     };
   }
   return ctx;

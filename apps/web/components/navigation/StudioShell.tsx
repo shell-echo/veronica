@@ -10,6 +10,7 @@ import {
 } from '@/lib/shellConfig';
 import { apiJson, type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { resolveCatalogLocalizedText } from '@/lib/i18n/catalogLabels';
 import { useTheme } from '@/lib/theme/ThemeProvider';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -185,7 +186,7 @@ export function StudioShell({
     if (item.id === 'tenant') return t('shell.nav.tenant');
     if (item.id === 'admin') return t('shell.nav.platform');
     const raw = item.localizedLabel ?? item.label;
-    return typeof raw === 'string' ? raw : (raw[locale] ?? raw.en);
+    return resolveCatalogLocalizedText(raw, locale) || item.label;
   };
 
   const lockViewport = viewportLock && sessionInfo.authenticated;

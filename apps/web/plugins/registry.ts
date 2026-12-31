@@ -1,4 +1,8 @@
 import type { ReactNode } from 'react';
+import {
+  resolveCatalogLocalizedText,
+  type CatalogLocalizedText,
+} from '../lib/i18n/catalogLabels.ts';
 import type { LiveArtifactSnapshot } from '../lib/workspace/liveArtifacts.ts';
 import type { StructuredStreamArtifact } from '../lib/workspace/structuredStream.ts';
 import type {
@@ -9,12 +13,13 @@ import type {
 
 export type StudioLocale = 'en' | 'zh-CN';
 
-export type LocalizedText = string | { en: string; 'zh-CN': string };
+export type LocalizedText = CatalogLocalizedText;
 
-export function resolveLocalizedText(text: LocalizedText | undefined, locale: StudioLocale): string {
-  if (!text) return '';
-  if (typeof text === 'string') return text;
-  return text[locale] ?? text.en ?? '';
+export function resolveLocalizedText(
+  text: LocalizedText | undefined,
+  locale: StudioLocale | string = 'en',
+): string {
+  return resolveCatalogLocalizedText(text, locale);
 }
 
 export interface StudioBranding {
@@ -219,8 +224,8 @@ export interface WorkspaceInspectorPanel {
 
 export interface StudioPlugin {
   id: string;
-  name: string;
-  description?: string;
+  name: LocalizedText;
+  description?: LocalizedText;
   nav?: StudioNavItem[];
   toolResultRenderers?: Record<string, ToolResultRenderer>;
   skills?: WorkspaceSkill[];
@@ -365,12 +370,9 @@ export function defineStudioConfig(input: {
       mergedNav.push({
         id: `ext-${slug}`,
         href: `/ext/${slug}`,
-        label: typeof page.title === 'string' ? page.title : page.title.en,
+        label: resolveLocalizedText(page.title, 'en') || slug,
         localizedLabel: page.title,
-        description:
-          typeof page.description === 'string'
-            ? page.description
-            : page.description?.en,
+        description: page.description ? resolveLocalizedText(page.description, 'en') || undefined : undefined,
         permission: page.permission,
         scope: 'plugin',
       });

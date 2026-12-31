@@ -7,6 +7,12 @@ import {
   resolveManifestLocalizedText,
   type UiCapabilityManifestV1,
 } from '@/lib/capabilities/uiCapabilityManifest';
+import {
+  resolveExtensionDisplay,
+  resolveGovernedModuleDisplay,
+  resolveSandboxProfileDisplay,
+  resolveSkillPackageDisplay,
+} from '@/lib/i18n/catalogLabels';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -112,7 +118,7 @@ export function PlatformEntitlementsPanel({
   tenantOptions: Array<{ tenant_id: string; display_name: string; state: string }>;
   defaultTenantId: string;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, overrides } = useI18n();
   const [selectedTenant, setSelectedTenant] = useState(defaultTenantId || tenantOptions[0]?.tenant_id || 'acme');
   const [loadedTenantId, setLoadedTenantId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -452,9 +458,11 @@ export function PlatformEntitlementsPanel({
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {catalog.sandbox_profiles.map((prof) => {
                     const checked = allowedProfiles.includes(prof.canonical_ref);
+                    const disp = resolveSandboxProfileDisplay(prof, locale, overrides);
                     return (
                       <label
                         key={prof.canonical_ref}
+                        title={prof.canonical_ref}
                         className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
                       >
                         <input
@@ -467,12 +475,19 @@ export function PlatformEntitlementsPanel({
                           profileId={prof.alias || prof.canonical_ref}
                           className="size-3.5 shrink-0"
                         />
-                        <span className="truncate font-mono text-[11px]">{prof.alias}</span>
-                        {!prof.default_enabled && (
-                          <Badge variant="outline" className="ml-auto text-[9px]">
-                            exp
-                          </Badge>
-                        )}
+                        <span className="truncate font-medium">{disp.label}</span>
+                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                          {disp.secondaryId && (
+                            <span className="font-mono text-[10px] text-muted-foreground">
+                              {disp.secondaryId}
+                            </span>
+                          )}
+                          {!prof.default_enabled && (
+                            <Badge variant="outline" className="text-[9px]">
+                              exp
+                            </Badge>
+                          )}
+                        </span>
                       </label>
                     );
                   })}
@@ -576,20 +591,29 @@ export function PlatformEntitlementsPanel({
                   <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
                 ) : (
                   <div className="grid gap-1.5 sm:grid-cols-2">
-                    {catalog.module_ids.map((mid) => (
-                      <label
-                        key={mid}
-                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
-                      >
-                        <input
-                          type="checkbox"
-                          disabled={!canWrite}
-                          checked={allowedModules.includes(mid)}
-                          onChange={() => setAllowedModules((prev) => toggleInList(prev, mid))}
-                        />
-                        <span className="truncate font-mono text-[11px]">{mid}</span>
-                      </label>
-                    ))}
+                    {catalog.module_ids.map((mid) => {
+                      const disp = resolveGovernedModuleDisplay(mid, locale, overrides);
+                      return (
+                        <label
+                          key={mid}
+                          title={mid}
+                          className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!canWrite}
+                            checked={allowedModules.includes(mid)}
+                            onChange={() => setAllowedModules((prev) => toggleInList(prev, mid))}
+                          />
+                          <span className="truncate font-medium">{disp.label}</span>
+                          {disp.secondaryId && (
+                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {disp.secondaryId}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -614,20 +638,29 @@ export function PlatformEntitlementsPanel({
                   <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>
                 ) : (
                   <div className="grid gap-1.5 sm:grid-cols-2">
-                    {catalog.skill_packages.map((pkg) => (
-                      <label
-                        key={pkg}
-                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
-                      >
-                        <input
-                          type="checkbox"
-                          disabled={!canWrite}
-                          checked={allowedSkillPackages.includes(pkg)}
-                          onChange={() => setAllowedSkillPackages((prev) => toggleInList(prev, pkg))}
-                        />
-                        <span className="truncate font-mono text-[11px]">{pkg}</span>
-                      </label>
-                    ))}
+                    {catalog.skill_packages.map((pkg) => {
+                      const disp = resolveSkillPackageDisplay(pkg, locale, overrides);
+                      return (
+                        <label
+                          key={pkg}
+                          title={pkg}
+                          className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                        >
+                          <input
+                            type="checkbox"
+                            disabled={!canWrite}
+                            checked={allowedSkillPackages.includes(pkg)}
+                            onChange={() => setAllowedSkillPackages((prev) => toggleInList(prev, pkg))}
+                          />
+                          <span className="truncate font-medium">{disp.label}</span>
+                          {disp.secondaryId && (
+                            <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                              {disp.secondaryId}
+                            </span>
+                          )}
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -729,21 +762,29 @@ export function PlatformEntitlementsPanel({
             <CardContent className="space-y-2.5">
               {uiExtensionEntries.length > 0 ? (
                 <div className="grid gap-1.5">
-                  {uiExtensionEntries.map((pl) => (
-                    <label
-                      key={pl.id}
-                      className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
-                    >
-                      <input
-                        type="checkbox"
-                        disabled={!canWrite}
-                        checked={allowedUiExtensions.includes(pl.id)}
-                        onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
-                      />
-                      <span className="truncate font-medium">{pl.name}</span>
-                      <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{pl.id}</span>
-                    </label>
-                  ))}
+                  {uiExtensionEntries.map((pl) => {
+                    const disp = resolveExtensionDisplay(pl, locale, overrides);
+                    return (
+                      <label
+                        key={pl.id}
+                        title={pl.id}
+                        className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-xs hover:bg-muted/40"
+                      >
+                        <input
+                          type="checkbox"
+                          disabled={!canWrite}
+                          checked={allowedUiExtensions.includes(pl.id)}
+                          onChange={() => setAllowedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                        />
+                        <span className="truncate font-medium">{disp.label}</span>
+                        {disp.secondaryId && (
+                          <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                            {disp.secondaryId}
+                          </span>
+                        )}
+                      </label>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="text-xs text-muted-foreground">{t('capabilities.empty')}</p>

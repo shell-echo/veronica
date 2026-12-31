@@ -7,6 +7,14 @@ import {
   resolveManifestLocalizedText,
   type UiCapabilityManifestV1,
 } from '@/lib/capabilities/uiCapabilityManifest';
+import {
+  normalizeSandboxProfileKey,
+  resolveExtensionDisplay,
+  resolveGovernedModuleDisplay,
+  resolveSandboxProfileDisplay,
+  resolveSkillPackageDisplay,
+  type CatalogLocalizedText,
+} from '@/lib/i18n/catalogLabels';
 import { apiJson, safeAbort } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
 import { toast } from '@/lib/toast';
@@ -110,15 +118,32 @@ export function TenantApplicationsPanel({
   csrf: string;
   canManage: boolean;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, overrides } = useI18n();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const setError = useCallback((msg: string | null) => {
     if (msg) toast.error(msg);
   }, []);
   const [data, setData] = useState<TenantApplicationsResponse | null>(null);
-  const [catalogModules, setCatalogModules] = useState<string[]>([]);
-  const [catalogSkills, setCatalogSkills] = useState<string[]>([]);
+  const [catalogModules, setCatalogModules] = useState<
+    Array<{
+      id: string;
+      name?: string;
+      display_name?: CatalogLocalizedText;
+      display_name_i18n?: CatalogLocalizedText;
+      description?: string;
+      description_i18n?: CatalogLocalizedText;
+    }>
+  >([]);
+  const [catalogSkills, setCatalogSkills] = useState<
+    Array<{
+      name: string;
+      display_name?: CatalogLocalizedText;
+      display_name_i18n?: CatalogLocalizedText;
+      description?: string;
+      description_i18n?: CatalogLocalizedText;
+    }>
+  >([]);
   const [tenantSkillDefs, setTenantSkillDefs] = useState<
     Array<{ resource_id: string; state: string; slash_command: string | null }>
   >([]);
@@ -152,8 +177,25 @@ export function TenantApplicationsPanel({
       apiJson<TenantApplicationsResponse>('/api/tenant/applications'),
       apiJson<{
         sections?: {
-          tools_and_integrations?: { entries?: Array<{ id: string }> };
-          skills?: { governed_packages?: Array<{ name: string }> };
+          tools_and_integrations?: {
+            entries?: Array<{
+              id: string;
+              name?: string;
+              display_name?: CatalogLocalizedText;
+              display_name_i18n?: CatalogLocalizedText;
+              description?: string;
+              description_i18n?: CatalogLocalizedText;
+            }>;
+          };
+          skills?: {
+            governed_packages?: Array<{
+              name: string;
+              display_name?: CatalogLocalizedText;
+              display_name_i18n?: CatalogLocalizedText;
+              description?: string;
+              description_i18n?: CatalogLocalizedText;
+            }>;
+          };
         };
       }>('/api/tenant/capabilities/catalog'),
       apiJson<{
@@ -169,8 +211,8 @@ export function TenantApplicationsPanel({
     }
     setData(appRes.data);
     if (catRes.ok) {
-      setCatalogModules((catRes.data.sections?.tools_and_integrations?.entries ?? []).map((m) => m.id));
-      setCatalogSkills((catRes.data.sections?.skills?.governed_packages ?? []).map((s) => s.name));
+      setCatalogModules(catRes.data.sections?.tools_and_integrations?.entries ?? []);
+      setCatalogSkills(catRes.data.sections?.skills?.governed_packages ?? []);
     }
     if (defsRes.ok) {
       const defs = (defsRes.data.definitions ?? []).map((d) => d.definition);
@@ -567,20 +609,30 @@ export function TenantApplicationsPanel({
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">{t('admin.capabilities.sandboxProfiles')}</span>
                     <div className="grid gap-1">
-                      {entitledProfiles.map((p) => (
-                        <label
-                          key={p}
-                          className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedProfiles.includes(p)}
-                            onChange={() => setSelectedProfiles((prev) => toggleInList(prev, p))}
-                          />
-                          <CapabilityProfileIcon profileId={p} className="size-3.5 shrink-0" />
-                          <span className="truncate font-mono text-[11px]">{p}</span>
-                        </label>
-                      ))}
+                      {entitledProfiles.map((p) => {
+                        const disp = resolveSandboxProfileDisplay(p, locale, overrides);
+                        const shortId = normalizeSandboxProfileKey(p);
+                        return (
+                          <label
+                            key={p}
+                            title={p}
+                            className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedProfiles.includes(p)}
+                              onChange={() => setSelectedProfiles((prev) => toggleInList(prev, p))}
+                            />
+                            <CapabilityProfileIcon profileId={p} className="size-3.5 shrink-0" />
+                            <span className="truncate font-medium">{disp.label}</span>
+                            {disp.secondaryId && (
+                              <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {shortId}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -647,19 +699,28 @@ export function TenantApplicationsPanel({
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">{t('admin.capabilities.allowedModules')}</span>
                     <div className="grid gap-1">
-                      {catalogModules.map((m) => (
-                        <label
-                          key={m}
-                          className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedModules.includes(m)}
-                            onChange={() => setSelectedModules((prev) => toggleInList(prev, m))}
-                          />
-                          <span className="truncate font-mono text-[11px]">{m}</span>
-                        </label>
-                      ))}
+                      {catalogModules.map((m) => {
+                        const disp = resolveGovernedModuleDisplay(m, locale, overrides);
+                        return (
+                          <label
+                            key={m.id}
+                            title={m.id}
+                            className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedModules.includes(m.id)}
+                              onChange={() => setSelectedModules((prev) => toggleInList(prev, m.id))}
+                            />
+                            <span className="truncate font-medium">{disp.label}</span>
+                            {disp.secondaryId && (
+                              <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {disp.secondaryId}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -669,19 +730,28 @@ export function TenantApplicationsPanel({
                     <span className="text-xs font-medium">{t('admin.capabilities.uiExtensionsSection')}</span>
                     {entitledUiExts.length > 0 && (
                       <div className="grid gap-1">
-                        {entitledUiExts.map((pl) => (
-                          <label
-                            key={pl.id}
-                            className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedUiExtensions.includes(pl.id)}
-                              onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
-                            />
-                            <span className="truncate">{pl.name}</span>
-                          </label>
-                        ))}
+                        {entitledUiExts.map((pl) => {
+                          const disp = resolveExtensionDisplay(pl, locale, overrides);
+                          return (
+                            <label
+                              key={pl.id}
+                              title={pl.id}
+                              className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={selectedUiExtensions.includes(pl.id)}
+                                onChange={() => setSelectedUiExtensions((prev) => toggleInList(prev, pl.id))}
+                              />
+                              <span className="truncate font-medium">{disp.label}</span>
+                              {disp.secondaryId && (
+                                <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                  {disp.secondaryId}
+                                </span>
+                              )}
+                            </label>
+                          );
+                        })}
                       </div>
                     )}
                     {!ent?.enforced && (
@@ -710,19 +780,28 @@ export function TenantApplicationsPanel({
                   <div className="space-y-1.5">
                     <span className="text-xs font-medium">{t('admin.capabilities.backendSkills')}</span>
                     <div className="grid gap-1">
-                      {catalogSkills.map((sk) => (
-                        <label
-                          key={sk}
-                          className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedSkills.includes(sk)}
-                            onChange={() => setSelectedSkills((prev) => toggleInList(prev, sk))}
-                          />
-                          <span className="truncate font-mono text-[11px]">{sk}</span>
-                        </label>
-                      ))}
+                      {catalogSkills.map((sk) => {
+                        const disp = resolveSkillPackageDisplay(sk, locale, overrides);
+                        return (
+                          <label
+                            key={sk.name}
+                            title={sk.name}
+                            className="flex min-w-0 cursor-pointer items-center gap-2 rounded border px-2 py-1 text-xs hover:bg-muted/40"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selectedSkills.includes(sk.name)}
+                              onChange={() => setSelectedSkills((prev) => toggleInList(prev, sk.name))}
+                            />
+                            <span className="truncate font-medium">{disp.label}</span>
+                            {disp.secondaryId && (
+                              <span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">
+                                {disp.secondaryId}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

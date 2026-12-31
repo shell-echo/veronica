@@ -5,6 +5,7 @@ import {
   getCachedRuntimeConfig,
   type ClientRuntimeConfig,
 } from '@/lib/runtimeConfigClient';
+import type { CatalogLocalizedText } from '@/lib/i18n/catalogLabels';
 import type { SessionInfoResponse } from '@/lib/studioApi';
 
 export type SpaAppId = 'studio' | 'tenant-console' | 'control-plane';
@@ -20,7 +21,7 @@ export interface ShellNavEntry {
   id: string;
   href: string;
   label: string;
-  localizedLabel?: string | { en: string; 'zh-CN': string };
+  localizedLabel?: CatalogLocalizedText;
   permission?: string;
   /** Render a full document anchor (`<a>`) instead of an intra-SPA `<Link>` when crossing SPA boundaries. */
   external?: boolean;

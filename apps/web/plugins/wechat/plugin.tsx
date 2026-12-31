@@ -114,9 +114,11 @@ const wechatArtifactRenderer: ArtifactRenderer = {
 
 export const wechatArticlePlugin: StudioPlugin = {
   id: 'plugin.wechat-article',
-  name: 'WeChat Interactive Article Studio',
-  description:
-    'WeChat Official Account compliant interactive article composer with live block-by-block sidebar preview, Dark Mode check, and lossless static export.',
+  name: { en: 'WeChat Interactive Article Studio', 'zh-CN': '公众号互动推文工作台' },
+  description: {
+    en: 'WeChat Official Account compliant interactive article composer with live block-by-block sidebar preview, Dark Mode check, and lossless static export.',
+    'zh-CN': '面向微信公众号规范的互动推文创作工作台，支持逐块实时侧栏预览、深色模式检查与无损静态导出。',
+  },
   structuredStreamLanguages: [WECHAT_ARTICLE_LANGUAGE],
   summarizeStructuredArtifact(artifact, locale) {
     if (artifact.language !== WECHAT_ARTICLE_LANGUAGE) return null;

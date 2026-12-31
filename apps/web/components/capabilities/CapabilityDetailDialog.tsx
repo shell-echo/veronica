@@ -14,6 +14,13 @@ import { resolveLocalizedText, type StudioPlugin, type WorkspaceSkill } from '@/
 import { apiJson } from '@/lib/studioApi';
 import { loadSkillCustomNote, saveSkillCustomNote } from '@/lib/workspace/skillNotes';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import {
+  resolveExtensionDisplay,
+  resolveGovernedModuleDisplay,
+  resolveSandboxProfileDisplay,
+  resolveSkillPackageDisplay,
+  type CatalogLocalizedText,
+} from '@/lib/i18n/catalogLabels';
 import type { MessageKey } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
@@ -60,6 +67,9 @@ export type CapabilityDetailItem =
         name: string;
         version: string;
         description: string;
+        display_name?: CatalogLocalizedText;
+        display_name_i18n?: CatalogLocalizedText;
+        description_i18n?: CatalogLocalizedText;
         source_kind: string;
         exposure_channels: string[];
         state: string;
@@ -102,6 +112,9 @@ export type CapabilityDetailItem =
         name: string;
         version: string;
         description: string;
+        display_name?: CatalogLocalizedText;
+        display_name_i18n?: CatalogLocalizedText;
+        description_i18n?: CatalogLocalizedText;
         requires: string[];
         missing_dependencies?: string[];
         source_kind: string;
@@ -145,7 +158,7 @@ export function CapabilityDetailDialog({
   onMutated: () => Promise<void>;
   onUseSkillInWorkspace?: (skillId: string) => void;
 }) {
-  const { t, locale } = useI18n();
+  const { t, locale, overrides } = useI18n();
   const { controlPlaneUrl } = useShellConfig();
   const [busy, setBusy] = useState<string | null>(null);
   const [skillNote, setSkillNote] = useState('');
@@ -245,18 +258,27 @@ export function CapabilityDetailDialog({
     }
   };
 
+  const toolDisp =
+    selected.kind === 'tool' ? resolveGovernedModuleDisplay(selected.item, locale, overrides) : null;
+  const profileDisp =
+    selected.kind === 'sandbox_profile' ? resolveSandboxProfileDisplay(selected.item, locale, overrides) : null;
+  const backendSkillDisp =
+    selected.kind === 'backend_skill' ? resolveSkillPackageDisplay(selected.item, locale, overrides) : null;
+  const extDisp =
+    selected.kind === 'extension' ? resolveExtensionDisplay(selected.item.plugin, locale, overrides) : null;
+
   const title =
     selected.kind === 'tool'
-      ? selected.item.name
+      ? (toolDisp?.label ?? selected.item.name)
       : selected.kind === 'sandbox_connection'
         ? selected.item.connection_id
         : selected.kind === 'sandbox_profile'
-          ? selected.item.alias
+          ? (profileDisp?.label ?? selected.item.alias)
           : selected.kind === 'backend_skill'
-            ? selected.item.name
+            ? (backendSkillDisp?.label ?? selected.item.name)
             : selected.kind === 'ui_skill'
               ? resolveLocalizedText(selected.item.name, locale)
-              : selected.item.plugin.name;
+              : (extDisp?.label ?? selected.item.plugin.id);
 
   const subtitle =
     selected.kind === 'tool'
@@ -264,12 +286,16 @@ export function CapabilityDetailDialog({
       : selected.kind === 'sandbox_connection'
         ? `${selected.item.adapter_kind} · ${selected.item.guarantee_tier} · v${selected.item.version}`
         : selected.kind === 'sandbox_profile'
-          ? selected.item.canonical_ref
+          ? (profileDisp?.secondaryId && profileDisp.secondaryId !== selected.item.canonical_ref
+              ? `${profileDisp.secondaryId} · ${selected.item.canonical_ref}`
+              : selected.item.canonical_ref)
           : selected.kind === 'backend_skill'
-            ? `v${selected.item.version} · ${formatCapabilityTag(selected.item.source_kind, t)}`
+            ? [backendSkillDisp?.secondaryId, selected.item.version ? `v${selected.item.version}` : '', formatCapabilityTag(selected.item.source_kind, t)]
+                .filter(Boolean)
+                .join(' · ')
             : selected.kind === 'ui_skill'
               ? `${selected.item.slashCommand} · ${selected.item.id}`
-              : selected.item.plugin.id;
+              : (extDisp?.secondaryId ?? '');
 
   const dialogCatalogState =
     selected.kind === 'tool' ||
@@ -340,7 +366,7 @@ export function CapabilityDetailDialog({
                   {dialogStatusLabel}
                 </Badge>
               </DialogTitle>
-              <DialogDescription className="truncate font-mono text-xs">{subtitle}</DialogDescription>
+              {subtitle && <DialogDescription className="truncate font-mono text-xs">{subtitle}</DialogDescription>}
             </div>
           </div>
         </DialogHeader>
@@ -348,7 +374,7 @@ export function CapabilityDetailDialog({
         {/* 1. Governed Module / MCP Tool */}
         {selected.kind === 'tool' && (
           <div className="space-y-4 text-xs">
-            {selected.item.description && <p className="text-muted-foreground">{selected.item.description}</p>}
+            {toolDisp?.description && <p className="text-muted-foreground">{toolDisp.description}</p>}
             <div className="grid grid-cols-2 gap-2 rounded-lg border bg-muted/30 p-3">
               <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.stateLabel')}: </span>
@@ -432,12 +458,19 @@ export function CapabilityDetailDialog({
               <div className="space-y-1.5">
                 <div className="font-medium">{t('admin.capabilities.sandboxProfiles')}</div>
                 <div className="flex flex-wrap gap-1">
-                  {selected.item.approved_profiles.map((p) => (
-                    <span key={p} className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px]">
-                      <CapabilityProfileIcon profileId={p} className="size-3 shrink-0" />
-                      <span>{p}</span>
-                    </span>
-                  ))}
+                  {selected.item.approved_profiles.map((p) => {
+                    const pDisp = resolveSandboxProfileDisplay(p, locale, overrides);
+                    return (
+                      <span
+                        key={p}
+                        title={p}
+                        className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-[10px]"
+                      >
+                        <CapabilityProfileIcon profileId={p} className="size-3 shrink-0" />
+                        <span>{pDisp.label}</span>
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -499,6 +532,7 @@ export function CapabilityDetailDialog({
         {/* 3. Sandbox Profile */}
         {selected.kind === 'sandbox_profile' && (
           <div className="space-y-4 text-xs">
+            {profileDisp?.description && <p className="text-muted-foreground">{profileDisp.description}</p>}
             <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
               <div>
                 <span className="text-muted-foreground">{t('capabilities.detail.classificationLabel')}: </span>
@@ -550,7 +584,7 @@ export function CapabilityDetailDialog({
         {/* 4. Backend Governed Skill Package */}
         {selected.kind === 'backend_skill' && (
           <div className="space-y-4 text-xs">
-            <p className="text-muted-foreground">{selected.item.description}</p>
+            {backendSkillDisp?.description && <p className="text-muted-foreground">{backendSkillDisp.description}</p>}
             {(selected.item.missing_dependencies?.length ?? 0) > 0 ? (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 space-y-1.5">
                 <div className="font-medium text-amber-800 dark:text-amber-200">
@@ -656,8 +690,8 @@ export function CapabilityDetailDialog({
         {/* 6. Studio Extension Plugin */}
         {selected.kind === 'extension' && (
           <div className="space-y-4 text-xs">
-            {selected.item.plugin.description && (
-              <p className="text-muted-foreground">{selected.item.plugin.description}</p>
+            {extDisp?.description && (
+              <p className="text-muted-foreground">{extDisp.description}</p>
             )}
             <div className="space-y-2.5">
               {(selected.item.plugin.skills?.length ?? 0) > 0 && (

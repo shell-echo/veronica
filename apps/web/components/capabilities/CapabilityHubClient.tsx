@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import {
   ArrowLeft,
   Blocks,
+  BookOpen,
   Box,
   ExternalLink,
   FolderArchive,
@@ -16,10 +17,18 @@ import {
 } from 'lucide-react';
 import studioConfig from '@/studio.config';
 import { resolveLocalizedText, type SkillCategory } from '@/plugins/registry';
-import { useShellConfig } from '@/lib/shellConfig';
+import { canAccessTenantConsole, useShellConfig } from '@/lib/shellConfig';
 import { apiJson, safeAbort, type SessionInfoResponse } from '@/lib/studioApi';
 import { type CapabilityUiPolicy } from '@/lib/workspace/inspectorPanels';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import {
+  resolveCatalogNoteText,
+  resolveExtensionDisplay,
+  resolveGovernedModuleDisplay,
+  resolveSandboxProfileDisplay,
+  resolveSkillPackageDisplay,
+  type CatalogLocalizedText,
+} from '@/lib/i18n/catalogLabels';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -79,6 +88,9 @@ interface CatalogResponse {
         name: string;
         version: string;
         description: string;
+        display_name?: CatalogLocalizedText;
+        display_name_i18n?: CatalogLocalizedText;
+        description_i18n?: CatalogLocalizedText;
         requires: string[];
         missing_dependencies?: string[];
         source_kind: string;
@@ -99,6 +111,9 @@ interface CatalogResponse {
         name: string;
         version: string;
         description: string;
+        display_name?: CatalogLocalizedText;
+        display_name_i18n?: CatalogLocalizedText;
+        description_i18n?: CatalogLocalizedText;
         source_kind: string;
         exposure_channels: string[];
         state: string;
@@ -129,6 +144,7 @@ interface CatalogResponse {
         configured: boolean;
         catalog_state: CatalogState;
         health_status: string;
+        note_code?: string;
         note: string;
       } | null;
       profiles: Array<{
@@ -228,9 +244,11 @@ export function CapabilityHubClient({
   onCatalogMutated,
   onUseSkillInWorkspace,
 }: CapabilityHubClientProps) {
-  const { t, locale } = useI18n();
-  const { controlPlaneUrl } = useShellConfig();
+  const { t, locale, overrides } = useI18n();
+  const { controlPlaneUrl, tenantConsoleUrl } = useShellConfig();
   const controlPlaneAuthoringUrl = `${controlPlaneUrl}${controlPlaneUrl.includes('?') ? '&' : '?'}tab=tenant-capabilities`;
+  const showAdminGuideLink = canAccessTenantConsole(sessionInfo);
+  const customizationGuideHref = `${tenantConsoleUrl.replace(/\/+$/, '')}/api-docs?view=guide`;
   const [activeTab, setActiveTab] = useState<HubTab>('tools');
   const [statusFilter, setStatusFilter] = useState<'all' | CatalogState>('all');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'platform' | 'tenant'>('all');
@@ -379,18 +397,33 @@ export function CapabilityHubClient({
   const filteredProfiles = useMemo(() => {
     if (!sandboxPolicyEnabled) return [];
     const items = catalog?.sections.sandboxes.profiles ?? [];
-    return items.filter(
-      (p) => matchesState(p.catalog_state) && matchesText(p.alias, p.canonical_ref, p.classification),
-    );
-  }, [catalog, sandboxPolicyEnabled, matchesState, matchesText]);
+    return items
+      .map((p) => ({ ...p, _display: resolveSandboxProfileDisplay(p, locale, overrides) }))
+      .filter(
+        (p) =>
+          matchesState(p.catalog_state) &&
+          matchesText(p.alias, p.canonical_ref, p.classification, p._display.label, p._display.description),
+      );
+  }, [catalog, sandboxPolicyEnabled, locale, overrides, matchesState, matchesText]);
 
   const filteredTools = useMemo(() => {
     if (!catalogReady) return [];
     const items = catalog.sections.tools_and_integrations.entries ?? [];
-    return items.filter(
-      (item) => matchesState(item.catalog_state) && matchesText(item.id, item.name, item.description, item.risk_tier),
-    );
-  }, [catalog, catalogReady, matchesState, matchesText]);
+    return items
+      .map((item) => ({ ...item, _display: resolveGovernedModuleDisplay(item, locale, overrides) }))
+      .filter(
+        (item) =>
+          matchesState(item.catalog_state) &&
+          matchesText(
+            item.id,
+            item.name,
+            item.description,
+            item.risk_tier,
+            item._display.label,
+            item._display.description,
+          ),
+      );
+  }, [catalog, catalogReady, locale, overrides, matchesState, matchesText]);
 
   const tenantSkillItems = useMemo(() => {
     if (!catalogReady) return [];
@@ -511,10 +544,21 @@ export function CapabilityHubClient({
   const filteredBackendSkills = useMemo(() => {
     if (!catalogReady) return [];
     const items = catalog.sections.skills.governed_packages ?? [];
-    return items.filter(
-      (item) => matchesState(item.catalog_state) && matchesText(item.name, item.version, item.description, ...item.requires),
-    );
-  }, [catalog, catalogReady, matchesState, matchesText]);
+    return items
+      .map((item) => ({ ...item, _display: resolveSkillPackageDisplay(item, locale, overrides) }))
+      .filter(
+        (item) =>
+          matchesState(item.catalog_state) &&
+          matchesText(
+            item.name,
+            item.version,
+            item.description,
+            item._display.label,
+            item._display.description,
+            ...item.requires,
+          ),
+      );
+  }, [catalog, catalogReady, locale, overrides, matchesState, matchesText]);
 
   const filteredUiTemplates = useMemo(() => {
     if (!catalogReady || !uiPolicy) return [];
@@ -554,8 +598,19 @@ export function CapabilityHubClient({
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
-      .filter(({ plugin }) => matchesText(plugin.id, plugin.name, plugin.description));
-  }, [catalogReady, uiPolicy, authorizedPerms, matchesText]);
+      .filter(({ plugin }) => {
+        const disp = resolveExtensionDisplay(plugin, locale, overrides);
+        return matchesText(
+          plugin.id,
+          disp.label,
+          disp.description,
+          resolveLocalizedText(plugin.name, 'en'),
+          resolveLocalizedText(plugin.name, 'zh-CN'),
+          resolveLocalizedText(plugin.description, 'en'),
+          resolveLocalizedText(plugin.description, 'zh-CN'),
+        );
+      });
+  }, [catalogReady, uiPolicy, authorizedPerms, locale, overrides, matchesText]);
 
   const tabs: Array<{ id: HubTab; label: string; icon: React.ReactNode }> = [
     { id: 'tools', label: t('capabilities.tab.tools'), icon: <Wrench className="size-4" /> },
@@ -576,36 +631,49 @@ export function CapabilityHubClient({
           </div>
           <p className="max-w-2xl text-[13px] leading-relaxed text-muted-foreground">{t('capabilities.subtitle')}</p>
         </div>
-        {!embedded && (
+        {(showAdminGuideLink || !embedded) && (
           <div className="flex flex-wrap items-center gap-2">
-            {(availableApps.length > 0 || selectedAppId) && (
-              <NativeSelect
-                value={selectedAppId}
-                onChange={(e) => setSelectedAppId(e.target.value)}
-                className="h-8 w-48 text-xs"
+            {showAdminGuideLink && (
+              <a
+                href={customizationGuideHref}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted"
               >
-                <option value="">{t('capabilities.appScopeAll')}</option>
-                {availableApps.map((app) => (
-                  <option key={app.app_id} value={app.app_id}>
-                    {app.display_name} ({app.app_id})
-                  </option>
-                ))}
-                {selectedAppId && !availableApps.some((a) => a.app_id === selectedAppId) && (
-                  <option value={selectedAppId}>{selectedAppId}</option>
-                )}
-              </NativeSelect>
+                <BookOpen className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span>{locale === 'zh-CN' ? 'API 与定制指南' : 'API & Customization Guide'}</span>
+              </a>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => void loadCatalog()}
-              disabled={loading}
-              className="gap-1.5"
-            >
-              <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
-              <span>{t('common.refresh')}</span>
-            </Button>
+            {!embedded && (
+              <>
+                {(availableApps.length > 0 || selectedAppId) && (
+                  <NativeSelect
+                    value={selectedAppId}
+                    onChange={(e) => setSelectedAppId(e.target.value)}
+                    className="h-8 w-48 text-xs"
+                  >
+                    <option value="">{t('capabilities.appScopeAll')}</option>
+                    {availableApps.map((app) => (
+                      <option key={app.app_id} value={app.app_id}>
+                        {app.display_name} ({app.app_id})
+                      </option>
+                    ))}
+                    {selectedAppId && !availableApps.some((a) => a.app_id === selectedAppId) && (
+                      <option value={selectedAppId}>{selectedAppId}</option>
+                    )}
+                  </NativeSelect>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void loadCatalog()}
+                  disabled={loading}
+                  className="gap-1.5"
+                >
+                  <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+                  <span>{t('common.refresh')}</span>
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -754,17 +822,23 @@ export function CapabilityHubClient({
                               />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-semibold">{tool.name}</div>
-                              <div className="truncate font-mono text-[11px] text-muted-foreground">
-                                {tool.id} {tool.version ? `· v${tool.version}` : ''}
-                              </div>
+                              <div className="truncate text-sm font-semibold">{tool._display.label}</div>
+                              {(tool._display.secondaryId || tool.version) && (
+                                <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                  {[tool._display.secondaryId, tool.version ? `v${tool.version}` : '']
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </div>
+                              )}
                             </div>
                           </div>
                           <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass(tool.catalog_state))}>
                             {stateLabel(tool.catalog_state)}
                           </Badge>
                         </div>
-                        {tool.description && <p className="text-xs text-muted-foreground">{tool.description}</p>}
+                        {tool._display.description && (
+                          <p className="text-xs text-muted-foreground">{tool._display.description}</p>
+                        )}
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                           {tool.exposure_channels.map((ch) => (
                             <Badge key={ch} variant="secondary" className="text-[10px]">
@@ -834,7 +908,12 @@ export function CapabilityHubClient({
                           </Badge>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">
-                          {catalog.sections.sandboxes.default_provider.note}
+                          {resolveCatalogNoteText(
+                            catalog.sections.sandboxes.default_provider.note_code,
+                            catalog.sections.sandboxes.default_provider.note,
+                            locale,
+                            overrides,
+                          )}
                         </p>
                       </div>
                     )}
@@ -896,14 +975,18 @@ export function CapabilityHubClient({
                             </div>
                             {conn.approved_profiles.length > 0 && (
                               <div className="flex flex-wrap gap-1 pt-1">
-                                {conn.approved_profiles.map((prof) => (
-                                  <span
-                                    key={prof}
-                                    className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-                                  >
-                                    {prof}
-                                  </span>
-                                ))}
+                                {conn.approved_profiles.map((prof) => {
+                                  const pDisp = resolveSandboxProfileDisplay(prof, locale, overrides);
+                                  return (
+                                    <span
+                                      key={prof}
+                                      title={prof}
+                                      className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                    >
+                                      {pDisp.label}
+                                    </span>
+                                  );
+                                })}
                               </div>
                             )}
                           </div>
@@ -935,15 +1018,20 @@ export function CapabilityHubClient({
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex min-w-0 flex-1 items-center gap-2">
                                   <CapabilityProfileIcon profileId={prof.alias || prof.canonical_ref} className="size-4 shrink-0" />
-                                  <span className="min-w-0 truncate text-sm font-semibold">{prof.alias}</span>
+                                  <span className="min-w-0 truncate text-sm font-semibold">{prof._display.label}</span>
                                 </div>
                                 <Badge variant="outline" className={cn('shrink-0 text-[10px]', stateBadgeClass(prof.catalog_state))}>
                                   {stateLabel(prof.catalog_state)}
                                 </Badge>
                               </div>
-                              <div className="truncate font-mono text-[11px] text-muted-foreground">
-                                {prof.canonical_ref}
+                              <div className="truncate font-mono text-[11px] text-muted-foreground" title={prof.canonical_ref}>
+                                {prof._display.secondaryId && prof._display.secondaryId !== prof.canonical_ref
+                                  ? `${prof._display.secondaryId} · ${prof.canonical_ref}`
+                                  : prof.canonical_ref}
                               </div>
+                              {prof._display.description && (
+                                <p className="line-clamp-2 text-xs text-muted-foreground">{prof._display.description}</p>
+                              )}
                               <div className="flex flex-wrap items-center gap-1 pt-1">
                                 {!prof.default_enabled && (
                                   <Badge variant="outline" className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300">
@@ -1113,9 +1201,15 @@ export function CapabilityHubClient({
                               <SkillVisualIcon skillId={pkg.name} className="size-4" />
                             </span>
                             <div className="min-w-0 flex-1">
-                              <div className="truncate text-sm font-semibold">{pkg.name}</div>
+                              <div className="truncate text-sm font-semibold">{pkg._display.label}</div>
                               <div className="truncate font-mono text-[11px] text-muted-foreground">
-                                v{pkg.version} · {formatCapabilityTag(pkg.source_kind, t)}
+                                {[
+                                  pkg._display.secondaryId,
+                                  pkg.version ? `v${pkg.version}` : '',
+                                  formatCapabilityTag(pkg.source_kind, t),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </div>
                             </div>
                           </div>
@@ -1123,7 +1217,9 @@ export function CapabilityHubClient({
                             {stateLabel(pkg.catalog_state)}
                           </Badge>
                         </div>
-                        <p className="text-xs text-muted-foreground">{pkg.description}</p>
+                        {pkg._display.description && (
+                          <p className="text-xs text-muted-foreground">{pkg._display.description}</p>
+                        )}
                         {(pkg.missing_dependencies?.length ?? 0) > 0 && (
                           <div className="flex flex-wrap items-center gap-1 text-[10px] text-amber-700 dark:text-amber-300">
                             <span>{t('capabilities.detail.missingInline')}:</span>
@@ -1340,6 +1436,7 @@ export function CapabilityHubClient({
                   <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[repeat(2,minmax(0,1fr))]">
                     {filteredPlugins.map((entry) => {
                       const { plugin: pl, allowedPanelsCount } = entry;
+                      const disp = resolveExtensionDisplay(pl, locale, overrides);
                       return (
                         <div
                           key={pl.id}
@@ -1360,15 +1457,19 @@ export function CapabilityHubClient({
                                 <ExtensionVisualIcon extensionId={pl.id} className="size-4" />
                               </span>
                               <div className="min-w-0 flex-1">
-                                <div className="truncate text-sm font-semibold">{pl.name}</div>
-                                <div className="truncate font-mono text-[11px] text-muted-foreground">{pl.id}</div>
+                                <div className="truncate text-sm font-semibold">{disp.label}</div>
+                                {disp.secondaryId && (
+                                  <div className="truncate font-mono text-[11px] text-muted-foreground">
+                                    {disp.secondaryId}
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <Badge variant="outline" className={cn('shrink-0 text-[11px]', stateBadgeClass('discoverable'))}>
                               {stateLabel('discoverable')}
                             </Badge>
                           </div>
-                          {pl.description && <p className="text-xs text-muted-foreground">{pl.description}</p>}
+                          {disp.description && <p className="text-xs text-muted-foreground">{disp.description}</p>}
                           <div className="flex flex-wrap items-center gap-1.5 pt-1 text-[10px]">
                             <Badge variant="secondary">skills: {pl.skills?.length ?? 0}</Badge>
                             <Badge variant="secondary">

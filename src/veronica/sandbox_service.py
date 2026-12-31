@@ -317,6 +317,71 @@ POSTGRES_DSN_ENV_VAR = 'VERONICA_POSTGRES_DSN'
 OWNER_METADATA_FILENAME = 'workorder_owner.json'
 _SAFE_ID_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+_CATALOG_I18N_LOCALE_RE = re.compile(r'^(?:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*|default)\Z')
+_CATALOG_CONTROL_CHAR_RE = re.compile(r'[\x00-\x1f\x7f]')
+_MAX_CATALOG_DISPLAY_NAME_CHARS = 160
+_MAX_CATALOG_DESCRIPTION_CHARS = 512
+_MAX_CATALOG_I18N_LOCALES = 16
+
+
+def _sanitize_catalog_i18n_text(val: Any, *, max_chars: int) -> Optional[str]:
+    if type(val) is not str:
+        return None
+    if _CATALOG_CONTROL_CHAR_RE.search(val) is not None:
+        return None
+    cleaned = val.strip()
+    if not cleaned or len(cleaned) > max_chars:
+        return None
+    return cleaned
+
+
+def _sanitize_catalog_i18n_map(raw: Any, *, max_chars: int) -> Optional[Dict[str, str]]:
+    if type(raw) is not dict or not (1 <= len(raw) <= _MAX_CATALOG_I18N_LOCALES):
+        return None
+    cleaned_map: Dict[str, str] = {}
+    seen_lower: set[str] = set()
+    for locale_key, text_val in raw.items():
+        if type(locale_key) is not str or not _CATALOG_I18N_LOCALE_RE.match(locale_key):
+            return None
+        lower_key = locale_key.lower()
+        if lower_key in seen_lower:
+            return None
+        seen_lower.add(lower_key)
+        cleaned_val = _sanitize_catalog_i18n_text(text_val, max_chars=max_chars)
+        if cleaned_val is None:
+            return None
+        cleaned_map[locale_key] = cleaned_val
+    return cleaned_map
+
+
+def _extract_optional_catalog_i18n_fields(raw: Mapping[str, Any]) -> Dict[str, Any]:
+    """Fail-closed projection of optional catalog i18n metadata (`display_name`, `display_name_i18n`, `description_i18n`)."""
+    out: Dict[str, Any] = {}
+    if 'display_name' in raw:
+        raw_dn = raw['display_name']
+        if type(raw_dn) is str:
+            cleaned_dn = _sanitize_catalog_i18n_text(raw_dn, max_chars=_MAX_CATALOG_DISPLAY_NAME_CHARS)
+            if cleaned_dn is not None:
+                out['display_name'] = cleaned_dn
+        elif type(raw_dn) is dict:
+            cleaned_dn_map = _sanitize_catalog_i18n_map(raw_dn, max_chars=_MAX_CATALOG_DISPLAY_NAME_CHARS)
+            if cleaned_dn_map is not None:
+                out['display_name'] = cleaned_dn_map
+    if 'display_name_i18n' in raw:
+        cleaned_name_i18n = _sanitize_catalog_i18n_map(
+            raw['display_name_i18n'],
+            max_chars=_MAX_CATALOG_DISPLAY_NAME_CHARS,
+        )
+        if cleaned_name_i18n is not None:
+            out['display_name_i18n'] = cleaned_name_i18n
+    if 'description_i18n' in raw:
+        cleaned_desc_i18n = _sanitize_catalog_i18n_map(
+            raw['description_i18n'],
+            max_chars=_MAX_CATALOG_DESCRIPTION_CHARS,
+        )
+        if cleaned_desc_i18n is not None:
+            out['description_i18n'] = cleaned_desc_i18n
+    return out
 _NEGATIVE_MATURITY_FLAGS = (
     'formal_contract_gate_passed',
     'application_dependency_lock_passed',
@@ -3020,6 +3085,7 @@ class SandboxServiceMixin:
                 'configured': default_configured,
                 'catalog_state': 'discoverable' if default_configured else 'requires_config_or_approval',
                 'health_status': 'unknown',
+                'note_code': 'local_projection_async_probe',
                 'note': 'Read-only local projection; live upstream probes run asynchronously outside GET catalog.',
             }
 
@@ -3078,7 +3144,7 @@ class SandboxServiceMixin:
                     self._sync_modules_from_shared(t_tenant)
                     host, _ = self._get_or_create_module_host(c_tenant, c_principal, t_tenant)
                     now = self._module_now(t_tenant, advance=False)
-                    raw_mods = host.list_modules(now=now)
+                    raw_mods = host.list_modules(now=now, include_tool_metadata=True)
             tool_entries: List[Dict[str, Any]] = []
             for mod in raw_mods:
                 state_str = str(mod.get('state') or 'unknown')
@@ -3089,7 +3155,7 @@ class SandboxServiceMixin:
                 mod_id = str(mod.get('module_dir') or mod.get('module_id') or '')
                 if eff.enforced and not self._module_allowed_by_policy(eff, mod_id):
                     continue
-                tool_entries.append({
+                entry: Dict[str, Any] = {
                     'id': mod_id,
                     'name': str(mod.get('name') or mod_id),
                     'version': str(mod.get('version') or ''),
@@ -3099,7 +3165,9 @@ class SandboxServiceMixin:
                     'state': state_str,
                     'catalog_state': 'dependencies_satisfied' if is_enabled else 'requires_config_or_approval',
                     'risk_tier': str(mod.get('risk_tier') or 'governed'),
-                })
+                }
+                entry.update(_extract_optional_catalog_i18n_fields(mod))
+                tool_entries.append(entry)
             tools_section = {
                 'authorized': True,
                 'deduplicated_mcp_projection': True,
@@ -3154,7 +3222,7 @@ class SandboxServiceMixin:
                     s_state = 'requires_config_or_approval'
                 else:
                     s_state = 'dependencies_satisfied'
-                pkg_entries.append({
+                pkg_entry: Dict[str, Any] = {
                     'name': name,
                     'version': str(spec.get('version') or ''),
                     'description': str(spec.get('description') or ''),
@@ -3162,7 +3230,9 @@ class SandboxServiceMixin:
                     'source_kind': 'backend_skill_package_revision',
                     'catalog_state': s_state,
                     'missing_dependencies': missing_deps,
-                })
+                }
+                pkg_entry.update(_extract_optional_catalog_i18n_fields(spec))
+                pkg_entries.append(pkg_entry)
             # Active tenant-owned declarative skills (strictly intersected with TenantCustomCeiling and AppProfile)
             tenant_skill_entries: List[Dict[str, Any]] = []
             if eff.allow_tenant_custom_skills:

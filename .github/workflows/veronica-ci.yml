@@ -126,6 +126,7 @@ jobs:
           tests.unit.test_wave1_remediation
           tests.unit.test_wave4_part2_remediation
           tests.unit.test_openapi_export_cli
+          tests.unit.test_catalog_i18n
 
       - name: Run Agent Harness 52-scenario offline evaluation gate (0% fake-done)
         env:

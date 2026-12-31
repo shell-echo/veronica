@@ -447,9 +447,11 @@ const workflowSkill: WorkspaceSkill = {
 
 export const starterTemplatesPlugin: StudioPlugin = {
   id: 'plugin.starter-templates',
-  name: 'Starter Workspace Templates',
-  description:
-    'Domain-neutral reference plugin demonstrating StudioPlugin skills, slash commands, intake clarification, sandbox capability hints, and custom artifact renderers.',
+  name: { en: 'Starter Workspace Templates', 'zh-CN': '内置工作区技能模板' },
+  description: {
+    en: 'Domain-neutral reference plugin demonstrating StudioPlugin skills, slash commands, intake clarification, sandbox capability hints, and custom artifact renderers.',
+    'zh-CN': '领域中立的参考插件，内置结构化文档、深度调研、演示大纲与工程自动化工作区技能及产物预览器。',
+  },
   skills: [briefSkill, researchSkill, deckSkill, workflowSkill],
   artifactRenderers: [structuredDocRenderer, researchReportRenderer, slideDeckRenderer, workflowSpecRenderer],
 };

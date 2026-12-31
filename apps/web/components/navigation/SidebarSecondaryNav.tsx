@@ -14,6 +14,7 @@ import {
 } from '@/lib/shellConfig';
 import { type SessionInfoResponse } from '@/lib/studioApi';
 import { useI18n } from '@/lib/i18n/I18nProvider';
+import { resolveCatalogLocalizedText } from '@/lib/i18n/catalogLabels';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -80,7 +81,7 @@ export function SidebarSecondaryNav({
       <SidebarMenu>
         {customNavItems.map((item) => {
           const rawLabel = item.localizedLabel ?? item.label;
-          const labelText = typeof rawLabel === 'string' ? rawLabel : (rawLabel[locale] ?? rawLabel.en);
+          const labelText = resolveCatalogLocalizedText(rawLabel, locale) || item.label;
           const useAnchor = item.external || isCrossSpaHref(item.href, currentApp);
           return (
             <SidebarMenuItem key={item.id}>

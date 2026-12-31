@@ -130,9 +130,11 @@ const xiaohongshuArtifactRenderer: ArtifactRenderer = {
 
 export const xiaohongshuNotePlugin: StudioPlugin = {
   id: 'plugin.xiaohongshu-note',
-  name: 'Xiaohongshu Interactive Note Studio',
-  description:
-    'Xiaohongshu-compliant 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, zero-script SVG export, and local QR handoff.',
+  name: { en: 'Xiaohongshu Interactive Note Studio', 'zh-CN': '小红书互动图文工作台' },
+  description: {
+    en: 'Xiaohongshu-compliant 3:4 carousel slide composer with authentic Mobile App & PC Web live previews, compliance checking, zero-script SVG export, and local QR handoff.',
+    'zh-CN': '面向小红书规范的 3:4 竖版轮播图文创作工作台，支持手机端与 PC 端真实预览、合规核查、无脚本 SVG 导出与局域网扫码交接。',
+  },
   structuredStreamLanguages: [XIAOHONGSHU_NOTE_LANGUAGE],
   summarizeStructuredArtifact(artifact, locale) {
     if (artifact.language !== XIAOHONGSHU_NOTE_LANGUAGE) return null;

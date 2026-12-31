@@ -56,7 +56,9 @@ DEFAULT_SUBPROCESS_TIMEOUT_SECONDS = 10.0
 MAX_SUBPROCESS_OUTPUT_BYTES = 1024 * 1024
 MAX_SUBPROCESS_STDERR_BYTES = 64 * 1024
 MAX_MODULE_MANIFEST_BYTES = 64 * 1024
+MAX_MODULE_DISPLAY_NAME_CHARS = 160
 MAX_MODULE_DESCRIPTION_CHARS = 512
+MAX_MODULE_I18N_LOCALES = 16
 MAX_MODULE_ANNOTATION_TITLE_CHARS = 128
 MAX_MODULE_SCHEMA_BYTES = 16 * 1024
 MAX_MODULE_SCHEMA_DEPTH = 8
@@ -95,6 +97,8 @@ ALLOWED_MODULE_SCHEMA_KEYWORDS = frozenset((
 ))
 _SAFE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z')
 _HEX64_RE = re.compile(r'^[0-9a-f]{64}\Z')
+_BCP47_OR_DEFAULT_LOCALE_RE = re.compile(r'^(?:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*|default)\Z')
+_CONTROL_CHAR_RE = re.compile(r'[\x00-\x1f\x7f]')
 
 _SUBPROCESS_BOOTSTRAP = (
     'import hashlib, json, os, sys, types\n'
@@ -278,8 +282,51 @@ def _validate_module_schema_node(node: Any, *, depth: int, budget: List[int]) ->
                 raise ValueError('module-manifest-input-schema-unique-items-invalid')
 
 
+def _validate_optional_i18n_map(raw: Any, *, max_chars: int, error_code: str) -> None:
+    if type(raw) is not dict or not (1 <= len(raw) <= MAX_MODULE_I18N_LOCALES):
+        raise ValueError(error_code)
+    seen_lower: set[str] = set()
+    for locale_key, text_val in raw.items():
+        if type(locale_key) is not str or not _BCP47_OR_DEFAULT_LOCALE_RE.match(locale_key):
+            raise ValueError(error_code)
+        lower_key = locale_key.lower()
+        if lower_key in seen_lower:
+            raise ValueError(error_code)
+        seen_lower.add(lower_key)
+        if (
+            type(text_val) is not str
+            or not text_val.strip()
+            or _CONTROL_CHAR_RE.search(text_val) is not None
+            or len(text_val.strip()) > max_chars
+        ):
+            raise ValueError(error_code)
+
+
 def validate_optional_manifest_tool_metadata(manifest: dict) -> None:
     """Validate optional self-describing tool metadata fields on a B08 module manifest fail-closed."""
+    if 'display_name' in manifest:
+        dname = manifest['display_name']
+        if type(dname) is dict:
+            _validate_optional_i18n_map(
+                dname,
+                max_chars=MAX_MODULE_DISPLAY_NAME_CHARS,
+                error_code='module-manifest-display-name-invalid',
+            )
+        elif (
+            type(dname) is not str
+            or not dname.strip()
+            or _CONTROL_CHAR_RE.search(dname) is not None
+            or len(dname.strip()) > MAX_MODULE_DISPLAY_NAME_CHARS
+        ):
+            raise ValueError('module-manifest-display-name-invalid')
+
+    if 'display_name_i18n' in manifest:
+        _validate_optional_i18n_map(
+            manifest['display_name_i18n'],
+            max_chars=MAX_MODULE_DISPLAY_NAME_CHARS,
+            error_code='module-manifest-display-name-i18n-invalid',
+        )
+
     if 'description' in manifest:
         desc = manifest['description']
         if (
@@ -289,6 +336,13 @@ def validate_optional_manifest_tool_metadata(manifest: dict) -> None:
             or len(desc) > MAX_MODULE_DESCRIPTION_CHARS
         ):
             raise ValueError('module-manifest-description-invalid')
+
+    if 'description_i18n' in manifest:
+        _validate_optional_i18n_map(
+            manifest['description_i18n'],
+            max_chars=MAX_MODULE_DESCRIPTION_CHARS,
+            error_code='module-manifest-description-i18n-invalid',
+        )
 
     if 'side_effect_level' in manifest:
         sel = manifest['side_effect_level']
@@ -1106,8 +1160,22 @@ class GovernedModuleHost:
                     'record_digest': record_digest,
                 }
                 if include_tool_metadata:
+                    if 'display_name' in manifest:
+                        raw_dn = manifest['display_name']
+                        if type(raw_dn) is dict:
+                            item['display_name'] = {k: v.strip() for k, v in raw_dn.items()}
+                        else:
+                            item['display_name'] = raw_dn.strip()
+                    if 'display_name_i18n' in manifest:
+                        item['display_name_i18n'] = {
+                            k: v.strip() for k, v in manifest['display_name_i18n'].items()
+                        }
                     if 'description' in manifest:
                         item['description'] = manifest['description']
+                    if 'description_i18n' in manifest:
+                        item['description_i18n'] = {
+                            k: v.strip() for k, v in manifest['description_i18n'].items()
+                        }
                     if 'input_schema' in manifest:
                         item['input_schema'] = copy.deepcopy(manifest['input_schema'])
                     if 'annotations' in manifest:

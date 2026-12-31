@@ -38,6 +38,11 @@ SHA256_HEX_RE = re.compile(r'^[0-9a-f]{64}$')
 VERSION_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$')
 SAFE_FILE_NAME_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$')
 SAFE_OUTPUT_CHOICE_RE = re.compile(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?:\|[A-Za-z0-9][A-Za-z0-9._-]{0,63}){0,3}$')
+I18N_LOCALE_KEY_RE = re.compile(r'^(?:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*|default)\Z')
+CONTROL_CHAR_RE = re.compile(r'[\x00-\x1f\x7f]')
+MAX_DISPLAY_NAME_CHARS = 160
+MAX_DESCRIPTION_CHARS = 512
+MAX_I18N_LOCALES = 16
 
 REQUIRED_PACKAGE_FILES: FrozenSet[str] = frozenset(('manifest.json', 'SKILL.md', 'template.md'))
 MAX_REGISTRY_BYTES = 256 * 1024
@@ -221,6 +226,40 @@ def _validate_registry_document(doc: Any, *, builtin_names: Iterable[str]) -> Tu
             raise PermissionError('external-skill-spec-invalid')
         if not isinstance(files, dict) or not REQUIRED_PACKAGE_FILES.issubset(set(files.keys())):
             raise PermissionError('external-skill-spec-invalid')
+        def _validate_locale_map(imap: Any, max_chars: int) -> None:
+            if type(imap) is not dict or not (1 <= len(imap) <= MAX_I18N_LOCALES):
+                raise PermissionError('external-skill-spec-invalid')
+            seen_loc: Set[str] = set()
+            for lk, lv in imap.items():
+                if type(lk) is not str or not I18N_LOCALE_KEY_RE.match(lk):
+                    raise PermissionError('external-skill-spec-invalid')
+                lkl = lk.lower()
+                if lkl in seen_loc:
+                    raise PermissionError('external-skill-spec-invalid')
+                seen_loc.add(lkl)
+                if (
+                    type(lv) is not str
+                    or not (1 <= len(lv.strip()) <= max_chars)
+                    or CONTROL_CHAR_RE.search(lv) is not None
+                ):
+                    raise PermissionError('external-skill-spec-invalid')
+
+        if 'display_name' in spec:
+            dname = spec['display_name']
+            if type(dname) is dict:
+                _validate_locale_map(dname, MAX_DISPLAY_NAME_CHARS)
+            elif (
+                type(dname) is not str
+                or not (1 <= len(dname.strip()) <= MAX_DISPLAY_NAME_CHARS)
+                or CONTROL_CHAR_RE.search(dname) is not None
+            ):
+                raise PermissionError('external-skill-spec-invalid')
+        for field_name, max_chars in (
+            ('display_name_i18n', MAX_DISPLAY_NAME_CHARS),
+            ('description_i18n', MAX_DESCRIPTION_CHARS),
+        ):
+            if field_name in spec:
+                _validate_locale_map(spec[field_name], max_chars)
         for fname, entry in files.items():
             if not isinstance(fname, str) or not SAFE_FILE_NAME_RE.match(fname) or '..' in fname:
                 raise PermissionError('external-skill-spec-invalid')
@@ -307,15 +346,23 @@ def discover_external_skills(
         rev = compute_skill_revision(spec)
         if rev in cat.revoked_revisions:
             continue
-        out.append(
-            {
-                'name': name,
-                'version': spec['version'],
-                'description': spec['description'],
-                'requires': list(spec['requires']),
-                'catalog_source': 'external',
-            }
-        )
+        entry: Dict[str, Any] = {
+            'name': name,
+            'version': spec['version'],
+            'description': spec['description'],
+            'requires': list(spec['requires']),
+            'catalog_source': 'external',
+        }
+        if 'display_name' in spec:
+            raw_dn = spec['display_name']
+            entry['display_name'] = (
+                {k: v.strip() for k, v in raw_dn.items()} if type(raw_dn) is dict else raw_dn.strip()
+            )
+        if 'display_name_i18n' in spec:
+            entry['display_name_i18n'] = {k: v.strip() for k, v in spec['display_name_i18n'].items()}
+        if 'description_i18n' in spec:
+            entry['description_i18n'] = {k: v.strip() for k, v in spec['description_i18n'].items()}
+        out.append(entry)
     return out
 
 

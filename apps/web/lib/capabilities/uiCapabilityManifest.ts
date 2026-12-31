@@ -8,7 +8,9 @@
 
 export type UiManifestLocale = 'en' | 'zh-CN';
 
-export type UiManifestLocalizedText = string | { en: string; 'zh-CN': string };
+export type UiManifestLocalizedText =
+  | string
+  | ({ default?: string; en?: string; 'zh-CN'?: string } & Partial<Record<string, string>>);
 
 export interface UiCapabilitySkillEntry {
   id: string;
@@ -21,9 +23,9 @@ export interface UiCapabilitySkillEntry {
 
 export interface UiCapabilityExtensionEntry {
   id: string;
-  name: string;
+  name: UiManifestLocalizedText;
   slug?: string;
-  description?: string;
+  description?: UiManifestLocalizedText;
 }
 
 export interface UiCapabilityManifestV1 {
@@ -53,6 +55,8 @@ export const UI_CAPABILITY_APP_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 export const UI_CAPABILITY_CATEGORY_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 export const UI_CAPABILITY_SLASH_CMD_RE = /^\/[a-z0-9][a-z0-9_-]{0,31}$/;
 export const UI_CAPABILITY_SLUG_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/;
+export const UI_MANIFEST_LOCALE_KEY_RE = /^(?:[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*|default)$/;
+export const UI_MANIFEST_MAX_LOCALES_PER_FIELD = 16;
 
 const CONTROL_CHAR_RE = /[\u0000-\u001f\u007f]/;
 const MAX_NAME_LEN = 160;
@@ -83,7 +87,7 @@ const ALLOWED_EXTENSION_KEYS = new Set([
   'description',
 ]);
 
-const ALLOWED_LOCALIZED_KEYS = new Set(['en', 'zh-CN']);
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -126,35 +130,112 @@ function validateLocalizedText(
   if (!isPlainObject(value)) {
     return { ok: false, error: `invalid-${field}-type` };
   }
-  for (const key of Object.keys(value)) {
-    if (!ALLOWED_LOCALIZED_KEYS.has(key)) {
+  const keys = Object.keys(value);
+  if (keys.length === 0) {
+    return { ok: false, error: `empty-${field}` };
+  }
+  if (keys.length > UI_MANIFEST_MAX_LOCALES_PER_FIELD) {
+    return { ok: false, error: `${field}-too-many-locales` };
+  }
+  const staged: Record<string, string> = Object.create(null);
+  const seenLower = new Set<string>();
+  for (const key of keys) {
+    if (!Object.hasOwn(value, key)) continue;
+    if (FORBIDDEN_PROTO_KEYS.has(key) || !UI_MANIFEST_LOCALE_KEY_RE.test(key)) {
       return { ok: false, error: `unexpected-${field}-locale:${key}` };
     }
+    const lowerKey = key.toLowerCase();
+    if (seenLower.has(lowerKey)) {
+      return { ok: false, error: `duplicate-${field}-locale:${key}` };
+    }
+    seenLower.add(lowerKey);
+    const valRes = validateSafeText(value[key], `${field}.${key}`, maxLen);
+    if (!valRes.ok) return valRes;
+    staged[key] = valRes.text;
   }
-  const enRes = validateSafeText(value.en, `${field}.en`, maxLen);
-  if (!enRes.ok) return enRes;
-  const zhRes = validateSafeText(value['zh-CN'], `${field}.zh-CN`, maxLen);
-  if (!zhRes.ok) return zhRes;
-  return {
-    ok: true,
-    text: {
-      en: enRes.text,
-      'zh-CN': zhRes.text,
-    },
-  };
+  const clean: Record<string, string> = {};
+  for (const [k, v] of Object.entries(staged)) {
+    Object.defineProperty(clean, k, {
+      value: v,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return { ok: true, text: clean };
 }
 
 export function isValidCapabilityId(id: string): boolean {
   return typeof id === 'string' && UI_CAPABILITY_ID_RE.test(id.trim());
 }
 
+function readOwnLocalizedValue(
+  obj: Readonly<Partial<Record<string, string>>>,
+  key: string,
+): string | undefined {
+  if (!Object.hasOwn(obj, key)) return undefined;
+  const val = obj[key];
+  if (typeof val !== 'string') return undefined;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
 export function resolveManifestLocalizedText(
   text: UiManifestLocalizedText | undefined,
-  locale: UiManifestLocale = 'en',
+  locale: UiManifestLocale | string = 'en',
 ): string {
   if (!text) return '';
   if (typeof text === 'string') return text;
-  return text[locale] ?? text.en ?? '';
+  if (typeof text !== 'object' || Array.isArray(text)) return '';
+
+  const target = (typeof locale === 'string' ? locale.trim().replaceAll('_', '-') : '') || 'en';
+  const targetLower = target.toLowerCase();
+  const primary = targetLower.split('-')[0] || '';
+
+  const exact = readOwnLocalizedValue(text, target);
+  if (exact !== undefined) return exact;
+
+  const ownKeys = Object.keys(text);
+  for (const key of ownKeys) {
+    if (key.toLowerCase() === targetLower) {
+      const hit = readOwnLocalizedValue(text, key);
+      if (hit !== undefined) return hit;
+    }
+  }
+  if (primary) {
+    for (const key of ownKeys) {
+      if (key.toLowerCase() === primary) {
+        const hit = readOwnLocalizedValue(text, key);
+        if (hit !== undefined) return hit;
+      }
+    }
+    const siblingKeys = ownKeys
+      .filter((k) => k.toLowerCase().startsWith(`${primary}-`))
+      .sort((a, b) => a.localeCompare(b));
+    for (const key of siblingKeys) {
+      const hit = readOwnLocalizedValue(text, key);
+      if (hit !== undefined) return hit;
+    }
+  }
+
+  const defVal = readOwnLocalizedValue(text, 'default');
+  if (defVal !== undefined) return defVal;
+
+  const enVal = readOwnLocalizedValue(text, 'en');
+  if (enVal !== undefined) return enVal;
+  for (const key of ownKeys) {
+    const kl = key.toLowerCase();
+    if (kl === 'en' || kl.startsWith('en-')) {
+      const hit = readOwnLocalizedValue(text, key);
+      if (hit !== undefined) return hit;
+    }
+  }
+
+  for (const key of ownKeys) {
+    const hit = readOwnLocalizedValue(text, key);
+    if (hit !== undefined) return hit;
+  }
+  return '';
 }
 
 export function createEmptyUiCapabilityManifest(appId = 'default'): UiCapabilityManifestV1 {
@@ -286,7 +367,7 @@ export function validateUiCapabilityManifest(raw: unknown): UiCapabilityManifest
     }
     seenExtIds.add(id);
 
-    const nameRes = validateSafeText(item.name, 'extension.name', MAX_NAME_LEN);
+    const nameRes = validateLocalizedText(item.name, 'extension.name', MAX_NAME_LEN);
     if (!nameRes.ok) return nameRes;
 
     const entry: UiCapabilityExtensionEntry = {
@@ -301,7 +382,7 @@ export function validateUiCapabilityManifest(raw: unknown): UiCapabilityManifest
       entry.slug = item.slug.trim().toLowerCase();
     }
     if (item.description !== undefined) {
-      const descRes = validateSafeText(item.description, 'extension.description', MAX_DESC_LEN);
+      const descRes = validateLocalizedText(item.description, 'extension.description', MAX_DESC_LEN);
       if (!descRes.ok) return descRes;
       entry.description = descRes.text;
     }
@@ -363,8 +444,8 @@ export interface ManifestCatalogSkillInput {
 
 export interface ManifestCatalogPluginInput {
   id: string;
-  name: string;
-  description?: string;
+  name: UiManifestLocalizedText;
+  description?: UiManifestLocalizedText;
 }
 
 export interface ManifestCatalogPageInput {
@@ -401,16 +482,17 @@ export function buildUiCapabilityManifestFromCatalog(input: {
 
   const seenIds = new Set(uiExtensions.map((e) => e.id));
   for (const page of input.extensionPages ?? []) {
-    const pageId = `ext.${page.slug.trim().toLowerCase()}`;
+    const slug = page.slug.trim().toLowerCase();
+    const pageId = `ext.${slug}`;
     if (seenIds.has(pageId)) continue;
     seenIds.add(pageId);
-    const title = resolveManifestLocalizedText(page.title, 'en') || page.slug;
-    const desc = page.description ? resolveManifestLocalizedText(page.description, 'en') : undefined;
+    const hasTitle = resolveManifestLocalizedText(page.title, 'en').length > 0;
+    const hasDesc = page.description ? resolveManifestLocalizedText(page.description, 'en').length > 0 : false;
     uiExtensions.push({
       id: pageId,
-      name: title,
-      slug: page.slug.trim().toLowerCase(),
-      ...(desc ? { description: desc } : {}),
+      name: hasTitle ? page.title : slug,
+      slug,
+      ...(hasDesc && page.description ? { description: page.description } : {}),
     });
   }
 

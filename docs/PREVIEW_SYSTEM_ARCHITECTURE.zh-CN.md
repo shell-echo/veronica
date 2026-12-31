@@ -108,7 +108,7 @@ flowchart LR
 2. **可控降级与安全闭环**：
    - 支持 `fallback_to_raster`（降级至 Boundary-3 LibreOffice + Poppler 高清逐页图）、`fallback_to_minimal`（纯 Python 安全解析，PPTX 优先提取 OOXML `ctrTitle`/`title` 标题占位符与演讲者备注）与 `fail_closed`（引擎不可用即显式拒绝预览，前端同步禁止切换降级分页视图）。
    - **会话最小权限与下载防绕过**：`view` / `present` 只读会话强制持久化 `can_edit = 0` 且禁止 WOPI 锁/写；跨协议令牌严格拒绝；当策略禁止下载原件（`allow_download = false`）时，仅在配置可信引擎通道密钥（`VERONICA_OFFICE_ENGINE_TRUSTED_SECRET`）并完成服务端通道校验时允许引擎拉取原件，杜绝浏览器凭令牌直接提取原始文件。
-   - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；仅具备完整写入前内容安全扫描的 OOXML（`docx`/`pptx`/`xlsx`）允许开启在线编辑，ODF（`odt`/`odp`/`ods`）在完整扫描能力落地前保持只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + 写入前全字节内容安全扫描 + 原子幂等预约。
+   - **不可变交付与格式扫描边界**：`delivery_revision` 严禁原地修改（`PutFile` 返回 `405`），授权另存统一走 `PutRelativeFile` 签发新交付修订或受控副本；OOXML（`docx`/`pptx`/`xlsx`）与 ODF（`odt`/`odp`/`ods`）均具备纯标准库写入前全包内容安全扫描（阻断宏、脚本、事件监听器、加密归档、DDE/外链媒体、嵌入式对象、XXE 与未识别二进制成员）并支持开启在线编辑，而 `image`/`pdf`/`video`/`audio`/`binary` 始终保持严格只读；可变存储写回强制校验序列化 WOPI 锁代际 + 擦除代际栅栏 + 存储原生 CAS + 写入前全字节内容安全扫描 + 原子幂等预约。
    - **前端与出站强隔离**：ONLYOFFICE Docs SDK 严格隔离于不透明源沙箱 `iframe` 与源限定 CSP 内，绝不向 Studio 主文档注入远程脚本；所有引擎探测、发现与回调下载均执行 DNS 解析后全 IP 校验、IP 固定防重绑定与禁重定向。
    - **会话擦除级联吊销**：会话擦除、策略收紧或租户暂停/归档立即吊销全部 Office 会话 Token 与跨副本 WOPI 锁（SQLite WAL 与 PostgreSQL `preview_office_sessions` / `preview_wopi_locks` 双栈持久化）。
 3. **统一 Office 编辑入口与 Veronica 原生极简视觉定制（`deploy/office/`）**：

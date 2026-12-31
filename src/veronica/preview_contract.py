@@ -92,12 +92,15 @@ OFFICE_FORMATS: Tuple[str, ...] = (
     'ods',
 )
 
-# OOXML formats with full BP03R3 active-content/macro/XXE/external-link inspection;
-# ODF (`odt`, `odp`, `ods`) remain strictly read-only until full ODF BP03R3 verification lands.
+# OOXML & ODF formats backed by full pure-stdlib pre-write content safety inspection
+# (blocking macros, scripts, event listeners, encryption, OLE/DDE/external links, XXE, and unknown members).
 WRITABLE_OFFICE_FORMATS: Tuple[str, ...] = (
     'docx',
     'pptx',
     'xlsx',
+    'odt',
+    'odp',
+    'ods',
 )
 
 OFFICE_ENGINE_PROVIDERS: Tuple[str, ...] = (

@@ -28,7 +28,13 @@ import xml.etree.ElementTree as ET
 from zipfile import BadZipFile, ZipFile
 import zlib
 
-from veronica.adapters.artifact_scan_boundary import DENY as SCAN_DENY_RE, PRIVATE as SCAN_PRIVATE_RE, inspect_content, valid_image
+from veronica.adapters.artifact_scan_boundary import (
+    DENY as SCAN_DENY_RE,
+    PRIVATE as SCAN_PRIVATE_RE,
+    _odf_has_forbidden_path,
+    inspect_content,
+    valid_image,
+)
 from veronica.governed_registries import (
     FormatRuleDescriptor,
     FormatRuleRegistry,
@@ -342,7 +348,7 @@ def inspect_zip_office_file(file_path: Path) -> Tuple[Optional[str], Optional[st
                         return None, None, 'archive-bomb-ratio-exceeded'
                     if info.is_dir():
                         continue
-                    if low.endswith(('.xml', '.rels')):
+                    if low.endswith(('.xml', '.rels', '.rdf')):
                         raw = zf.read_member(info, max_member_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
                         xml_uncompressed += len(raw)
                         if xml_uncompressed > DEFAULT_ARCHIVE_BUDGET.max_xml_uncompressed_bytes:
@@ -360,6 +366,19 @@ def inspect_zip_office_file(file_path: Path) -> Tuple[Optional[str], Optional[st
                             return None, None, 'office-unsafe-xml-or-external-ref'
                         if name == '[Content_Types].xml':
                             ct_bytes = decoded_utf8
+                        elif low == 'meta-inf/manifest.xml':
+                            try:
+                                mtree = parse_xml_strict(raw, name, max_bytes=DEFAULT_ARCHIVE_BUDGET.max_member_read_bytes)
+                            except SafeXmlError:
+                                return None, None, 'office-unsafe-xml-or-external-ref'
+                            for mnode in mtree.iter():
+                                if mnode.tag.split('}')[-1].lower() in (
+                                    'encryption-data',
+                                    'algorithm',
+                                    'key-derivation',
+                                    'start-key-generation',
+                                ):
+                                    return None, None, 'archive-encrypted-rejected'
                     elif name == 'mimetype':
                         odf_mime_bytes = zf.read_member(info, max_member_bytes=1024)
                     else:
@@ -376,12 +395,19 @@ def inspect_zip_office_file(file_path: Path) -> Tuple[Optional[str], Optional[st
                         return 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', None
                 if 'mimetype' in seen_names:
                     mt = (odf_mime_bytes or b'').strip().decode('ascii', errors='ignore').lower()
-                    if mt == 'application/vnd.oasis.opendocument.text':
-                        return 'odt', mt, None
-                    if mt == 'application/vnd.oasis.opendocument.presentation':
-                        return 'odp', mt, None
-                    if mt == 'application/vnd.oasis.opendocument.spreadsheet':
-                        return 'ods', mt, None
+                    if mt in (
+                        'application/vnd.oasis.opendocument.text',
+                        'application/vnd.oasis.opendocument.presentation',
+                        'application/vnd.oasis.opendocument.spreadsheet',
+                    ):
+                        if any(_odf_has_forbidden_path(i.filename, is_dir=i.is_dir()) for i in infos):
+                            return None, None, 'office-macro-or-external-link-rejected'
+                        if mt == 'application/vnd.oasis.opendocument.text':
+                            return 'odt', mt, None
+                        if mt == 'application/vnd.oasis.opendocument.presentation':
+                            return 'odp', mt, None
+                        if mt == 'application/vnd.oasis.opendocument.spreadsheet':
+                            return 'ods', mt, None
             return None, None, 'archive-unrecognized-office-package'
     except SafeArchiveError as exc:
         if exc.code == 'archive-member-uncompressed-limit-exceeded':
@@ -445,6 +471,8 @@ def inspect_zip_office(data: bytes) -> Tuple[Optional[str], Optional[str], Optio
                     'application/vnd.oasis.opendocument.spreadsheet': ('ods', mt),
                 }
                 if mt in odf_map:
+                    if any(_odf_has_forbidden_path(i.filename, is_dir=i.is_dir()) for i in infos):
+                        return None, None, 'office-macro-or-external-link-rejected'
                     return odf_map[mt][0], odf_map[mt][1], None
 
             # OOXML formats
@@ -726,6 +754,9 @@ def check_content_safety(data: bytes, fmt: str, *, subject: str) -> Tuple[str, s
         'docx': 'ooxml-docx',
         'pptx': 'ooxml-pptx',
         'xlsx': 'ooxml-xlsx',
+        'odt': 'odf-odt',
+        'odp': 'odf-odp',
+        'ods': 'odf-ods',
         'pdf': 'pdf',
     }
     rep = rep_map.get(fmt)
@@ -737,17 +768,12 @@ def check_content_safety(data: bytes, fmt: str, *, subject: str) -> Tuple[str, s
             return 'failed', 'bp03r3-unsafe-dtd-or-entity', ''
         obs = inspect_content(data, rep, subject=subject)
         return obs.outcome, obs.reason, obs.closure
-    if rep and rep.startswith('ooxml-'):
+    if rep and rep.startswith(('ooxml-', 'odf-')):
         _, _, err = inspect_zip_office(data)
         if err is not None:
             return 'failed', err, ''
         obs = inspect_content(data, rep, subject=subject)
         return obs.outcome, obs.reason, obs.closure
-    if fmt in ('odt', 'odp', 'ods'):
-        _, _, err = inspect_zip_office(data)
-        if err is not None:
-            return 'failed', err, ''
-        return 'unresolved', 'odf-structural-check-only', ''
     if fmt == 'pdf':
         if b'/Encrypt' in data:
             return 'failed', 'pdf-encrypted-rejected', ''

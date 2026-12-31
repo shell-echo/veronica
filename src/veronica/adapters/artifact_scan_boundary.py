@@ -52,6 +52,88 @@ _APPLE_PLIST_DOCTYPE = (
     '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
 )
 
+_ODF_EXPECTED_MIME = {
+    'odf-odt': 'application/vnd.oasis.opendocument.text',
+    'odf-odp': 'application/vnd.oasis.opendocument.presentation',
+    'odf-ods': 'application/vnd.oasis.opendocument.spreadsheet',
+}
+_ODF_REQUIRED_MEMBERS = frozenset(('mimetype', 'content.xml', 'META-INF/manifest.xml'))
+_ODF_FORBIDDEN_DIR_SEGMENTS = frozenset((
+    'basic',
+    'scripts',
+    'dialogs',
+    'configurations2',
+    'objectreplacements',
+))
+_ODF_FORBIDDEN_EXTENSIONS = frozenset((
+    '.bin', '.js', '.mjs', '.cjs', '.py', '.bsh', '.vbs', '.vba',
+    '.ps1', '.sh', '.bat', '.cmd', '.class', '.jar', '.exe', '.dll',
+    '.so', '.dylib', '.swf', '.ocx',
+))
+_ODF_ENCRYPTED_MANIFEST_TAGS = frozenset((
+    'encryption-data',
+    'algorithm',
+    'key-derivation',
+    'start-key-generation',
+))
+_ODF_FORBIDDEN_XML_TAGS = frozenset((
+    'script',
+    'scripts',
+    'event-listener',
+    'event-listeners',
+    'applet',
+    'plugin',
+    'floating-frame',
+    'dde-source',
+    'dde-connection',
+    'dde-connection-decl',
+    'dde-connection-decls',
+    'dde-link',
+    'dde-links',
+    'connection-resource',
+    'data-source',
+    'table-source',
+    'sheet-source',
+    'section-source',
+    'binary-data',
+    'object',
+    'object-ole',
+))
+_ODF_DANGEROUS_HREF_SCHEMES = (
+    'javascript:',
+    'vbscript:',
+    'file:',
+    'data:',
+    'macro:',
+    'vnd.sun.star.script:',
+    'vnd.sun.star.expand:',
+    'vnd.sun.star.command:',
+)
+_ODF_DANGEROUS_MANIFEST_MIMES = frozenset((
+    'application/javascript',
+    'text/javascript',
+    'application/ecmascript',
+    'text/ecmascript',
+    'application/x-shockwave-flash',
+    'application/vnd.sun.star.oleobject',
+))
+_XML_STYLESHEET_PI_RE = re.compile(rb'<\?xml-stylesheet\b', re.I)
+
+
+def _odf_has_forbidden_path(filename: str, *, is_dir: bool) -> bool:
+    parts = tuple(seg.lower() for seg in PurePosixPath(filename).parts if seg not in ('', '.'))
+    if not parts:
+        return True
+    dir_segments = parts if is_dir else parts[:-1]
+    if any(seg in _ODF_FORBIDDEN_DIR_SEGMENTS or seg.startswith('object') for seg in dir_segments):
+        return True
+    if not is_dir:
+        if '/'.join(parts) == 'meta-inf/macrosignatures.xml':
+            return True
+        if PurePosixPath(filename).suffix.lower() in _ODF_FORBIDDEN_EXTENSIONS:
+            return True
+    return False
+
 
 def _strip_jpeg_zero_padding(data: bytes, *, allow_standard_meta: bool) -> bytes:
     """Allow at most 2 trailing NUL pad bytes after JPEG EOI (used by python-docx default thumbnail)."""
@@ -575,6 +657,186 @@ def inspect_content(data, representation, *, subject, timeout=5.0, resources=Non
             return observed('unresolved', 'invalid-archive')
         except (BadZipFile, RuntimeError, ValueError, OSError, EOFError, ET.ParseError, zlib.error):
             return observed('unresolved', 'invalid-archive')
+    elif representation.startswith('odf-'):
+        expected_mime = _ODF_EXPECTED_MIME.get(representation)
+        if expected_mime is None:
+            return observed('unresolved', 'unsupported')
+        limits = ArchiveLimits(
+            max_members=2048,
+            max_total_uncompressed_bytes=48 * 1024 * 1024,
+            max_member_uncompressed_bytes=48 * 1024 * 1024,
+            max_compression_ratio=100.0,
+        )
+        try:
+            with SafeZipArchive(data, limits=limits) as package:
+                members = package.infolist()
+                file_member_names = {m.filename for m in members if not m.is_dir()}
+                first_unresolved = None
+                if not (_ODF_REQUIRED_MEMBERS <= file_member_names):
+                    first_unresolved = 'invalid-archive'
+                for member in members:
+                    if time.monotonic() - start >= timeout:
+                        return observed('unresolved', 'timeout')
+                    is_dir = member.is_dir()
+                    if _odf_has_forbidden_path(member.filename, is_dir=is_dir):
+                        return observed('failed', 'blocked-member')
+                    if is_dir:
+                        continue
+                    path = PurePosixPath(member.filename)
+                    raw = package.read_member(member)
+                    if DENY.search(raw) or PRIVATE.search(raw):
+                        return observed('failed', 'blocked-member')
+                    if member.filename == 'mimetype':
+                        try:
+                            mime_text = raw.decode('ascii').strip()
+                        except UnicodeDecodeError:
+                            return observed('failed', 'blocked-member')
+                        if mime_text != expected_mime:
+                            return observed('failed', 'blocked-member')
+                    elif path.suffix.lower() in ('.xml', '.rdf'):
+                        try:
+                            decoded_xml = decode_xml_bytes_strict(raw, member.filename)
+                            decoded_utf8 = decoded_xml.encode('utf-8')
+                            if DENY.search(decoded_utf8) or PRIVATE.search(decoded_utf8):
+                                return observed('failed', 'blocked-member')
+                            if _XML_STYLESHEET_PI_RE.search(decoded_utf8):
+                                return observed('failed', 'unsafe-xml')
+                            tree = parse_xml_strict(raw, member.filename)
+                        except SafeXmlError as xml_exc:
+                            if xml_exc.code == 'xml-doctype-or-entity-forbidden':
+                                return observed('failed', 'unsafe-xml')
+                            if xml_exc.code in ('xml-nul-byte-forbidden', 'xml-unsupported-encoding', 'xml-decode-failed'):
+                                first_unresolved = first_unresolved or 'unknown-encoding'
+                            else:
+                                first_unresolved = first_unresolved or 'invalid-archive'
+                            closure.update(sha256(member.filename.encode()).digest() + sha256(raw).digest())
+                            continue
+                        itertext_bytes = ''.join(tree.itertext()).encode('utf-8')
+                        if DENY.search(itertext_bytes):
+                            return observed('failed', 'blocked-member')
+                        if PRIVATE.search(itertext_bytes):
+                            return observed('failed', 'private-member')
+                        low_parts = tuple(seg.lower() for seg in path.parts if seg not in ('', '.'))
+                        is_manifest_xml = (
+                            member.filename.lower() == 'meta-inf/manifest.xml'
+                            or path.name.lower().endswith('manifest.xml')
+                            or 'meta-inf' in low_parts[:-1]
+                        )
+                        base_dir = posixpath.dirname(member.filename)
+                        for idx, node in enumerate(tree.iter()):
+                            if (idx & 0xFFF) == 0 and time.monotonic() - start >= timeout:
+                                return observed('unresolved', 'timeout')
+                            tag_local = node.tag.split('}')[-1].lower()
+                            if (
+                                (is_manifest_xml and tag_local in _ODF_ENCRYPTED_MANIFEST_TAGS)
+                                or tag_local in ('encryption-data', 'key-derivation', 'start-key-generation')
+                            ):
+                                return observed('failed', 'unsafe-archive')
+                            if tag_local in _ODF_FORBIDDEN_XML_TAGS:
+                                return observed('failed', 'blocked-member')
+                            manifest_full_path = None
+                            manifest_media_type = None
+                            for attr_key, attr_val in node.attrib.items():
+                                attr_local = attr_key.split('}')[-1].lower()
+                                val_str = attr_val or ''
+                                val_utf8 = val_str.encode('utf-8')
+                                if DENY.search(val_utf8):
+                                    return observed('failed', 'blocked-member')
+                                if PRIVATE.search(val_utf8):
+                                    return observed('failed', 'private-member')
+                                if attr_local == 'macro-name':
+                                    return observed('failed', 'blocked-member')
+                                if is_manifest_xml and tag_local == 'file-entry':
+                                    if attr_local == 'full-path':
+                                        manifest_full_path = val_str
+                                    elif attr_local == 'media-type':
+                                        manifest_media_type = val_str
+                                if attr_local != 'href':
+                                    continue
+                                if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in val_str) or '\\' in val_str:
+                                    return observed('failed', 'blocked-member')
+                                raw_href = val_str.strip()
+                                low_href = raw_href.lower()
+                                if low_href.startswith(_ODF_DANGEROUS_HREF_SCHEMES):
+                                    return observed('failed', 'blocked-member')
+                                if tag_local == 'a':
+                                    if raw_href.startswith('#') or low_href.startswith(('http://', 'https://', 'mailto:')):
+                                        continue
+                                    if raw_href.startswith('//') or ':' in raw_href or raw_href.startswith('/'):
+                                        return observed('failed', 'blocked-member')
+                                    rel_target = raw_href.split('#', 1)[0]
+                                    if not rel_target:
+                                        first_unresolved = first_unresolved or 'missing-relationship'
+                                        continue
+                                    joined = posixpath.join(base_dir, rel_target) if base_dir else rel_target
+                                    norm_target = posixpath.normpath(joined)
+                                    if norm_target in ('', '.', '..') or norm_target.startswith('../') or norm_target.startswith('/'):
+                                        return observed('failed', 'blocked-member')
+                                    if norm_target not in file_member_names:
+                                        first_unresolved = first_unresolved or 'missing-relationship'
+                                else:
+                                    if ':' in raw_href or raw_href.startswith('//'):
+                                        return observed('failed', 'blocked-member')
+                                    if tag_local == 'file-entry' and raw_href in ('', '/'):
+                                        continue
+                                    if raw_href.startswith('/'):
+                                        return observed('failed', 'blocked-member')
+                                    rel_target = raw_href.split('#', 1)[0]
+                                    if not rel_target:
+                                        first_unresolved = first_unresolved or 'missing-relationship'
+                                        continue
+                                    joined = posixpath.join(base_dir, rel_target) if base_dir else rel_target
+                                    norm_target = posixpath.normpath(joined)
+                                    if norm_target in ('', '.', '..') or norm_target.startswith('../') or norm_target.startswith('/'):
+                                        return observed('failed', 'blocked-member')
+                                    if norm_target not in file_member_names:
+                                        first_unresolved = first_unresolved or 'missing-relationship'
+                            if is_manifest_xml and tag_local == 'file-entry':
+                                if manifest_media_type and manifest_media_type.strip().lower() in _ODF_DANGEROUS_MANIFEST_MIMES:
+                                    return observed('failed', 'blocked-member')
+                                if manifest_full_path is not None:
+                                    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in manifest_full_path) or '\\' in manifest_full_path:
+                                        return observed('failed', 'blocked-member')
+                                    fp_clean = manifest_full_path.strip()
+                                    if ':' in fp_clean or fp_clean.startswith('//'):
+                                        return observed('failed', 'blocked-member')
+                                    if fp_clean == '/':
+                                        if manifest_media_type and manifest_media_type.strip().lower() != expected_mime:
+                                            return observed('failed', 'blocked-member')
+                                    elif fp_clean:
+                                        if fp_clean.startswith('/') or '..' in PurePosixPath(fp_clean).parts:
+                                            return observed('failed', 'blocked-member')
+                                        if _odf_has_forbidden_path(fp_clean, is_dir=fp_clean.endswith('/')):
+                                            return observed('failed', 'blocked-member')
+                    elif not valid_image(
+                        raw,
+                        {'.png': 'png', '.jpeg': 'jpeg', '.jpg': 'jpeg'}.get(path.suffix.lower()),
+                        allow_standard_meta=True,
+                    ):
+                        first_unresolved = first_unresolved or 'unknown-member'
+                    closure.update(sha256(member.filename.encode()).digest() + sha256(raw).digest())
+                if first_unresolved is not None:
+                    return observed('unresolved', first_unresolved)
+        except SafeArchiveError as exc:
+            if exc.code in (
+                'archive-unsafe-path',
+                'archive-encrypted-rejected',
+                'archive-symlink-rejected',
+                'archive-duplicate-member',
+            ):
+                return observed('failed', 'unsafe-archive')
+            if exc.code in (
+                'archive-member-limit-exceeded',
+                'archive-uncompressed-limit-exceeded',
+                'archive-member-uncompressed-limit-exceeded',
+                'archive-compression-ratio-bomb',
+                'archive-cd-size-limit-exceeded',
+                'archive-overlapping-entries-forbidden',
+            ):
+                return observed('unresolved', 'archive-limit')
+            return observed('unresolved', 'invalid-archive')
+        except (BadZipFile, RuntimeError, ValueError, OSError, EOFError, ET.ParseError, zlib.error):
+            return observed('unresolved', 'invalid-archive')
     elif representation == 'pdf':
         if re.search(rb'/(?:JavaScript|JS|Launch|OpenAction|AA|EmbeddedFile|Encrypt|RichMedia|URI|ObjStm)\b', data):
             return observed('failed', 'active-pdf')
@@ -607,7 +869,7 @@ def evaluate_predicates(data, representation, observation, *, scope, subject, au
     checks = {
         'content': not DENY.search(data) and observation.complete,
         'interpretation': observation.complete and observation.outcome == 'passed' and representation.startswith(
-            ('utf8-', 'ooxml-', 'png', 'jpeg', 'pdf')),
+            ('utf8-', 'ooxml-', 'odf-', 'png', 'jpeg', 'pdf')),
         'export': authorized and private is None and now < expires,
     }
     return {name: dict(subject=subject, scope=scope, rule=RULES, issued=now, expires=expires,

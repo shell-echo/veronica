@@ -378,7 +378,10 @@ class Wave4Part2GovernedRegistriesTests(unittest.TestCase):
         self.assertEqual(set(reg.list_keys()), set(PREVIEW_FORMATS))
         self.assertEqual(len(reg), 20)
         self.assertTrue(reg.require('docx').writable_office)
-        self.assertFalse(reg.require('odt').writable_office)
+        for fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'):
+            self.assertTrue(reg.require(fmt).writable_office)
+        for readonly_fmt in ('image', 'pdf', 'video', 'audio', 'binary'):
+            self.assertFalse(reg.require(readonly_fmt).writable_office)
         self.assertEqual(reg.resolve_by_extension('.xlsx').format, 'xlsx')  # type: ignore[union-attr]
         self.assertEqual(reg.representation_profile('video')[0], 'range_stream')
         # Canonical structured patch operation names must match office_ooxml_patch.SUPPORTED_PATCH_OPERATIONS

@@ -134,6 +134,99 @@ def _make_minimal_docx(text: str, *, include_vba_macro: bool = False) -> bytes:
     return buf.getvalue()
 
 
+def _make_minimal_png() -> bytes:
+    """Create a valid 1x1 RGB PNG using Python stdlib only."""
+    import struct
+    import zlib
+
+    def _chunk(tag: bytes, payload: bytes) -> bytes:
+        return struct.pack('>I', len(payload)) + tag + payload + struct.pack('>I', zlib.crc32(tag + payload) & 0xFFFFFFFF)
+
+    ihdr = struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0)
+    idat = zlib.compress(b'\x00\x11\x22\x33')
+    return b'\x89PNG\r\n\x1a\n' + _chunk(b'IHDR', ihdr) + _chunk(b'IDAT', idat) + _chunk(b'IEND', b'')
+
+
+def _make_minimal_odf(
+    kind: str,
+    *,
+    text: str = 'Hello ODF',
+    extra_content_xml: str = '',
+    extra_members: dict[str, bytes | str] | None = None,
+    manifest_xml: str | bytes | None = None,
+    mimetype_override: bytes | None = None,
+    include_manifest: bool = True,
+    content_override: bytes | None = None,
+    manifest_last: bool = False,
+) -> bytes:
+    """Create a valid or adversarial OpenDocument (.odt/.odp/.ods) ZIP package."""
+    mimes = {
+        'odt': b'application/vnd.oasis.opendocument.text',
+        'odp': b'application/vnd.oasis.opendocument.presentation',
+        'ods': b'application/vnd.oasis.opendocument.spreadsheet',
+    }
+    mime_bytes = mimetype_override if mimetype_override is not None else mimes[kind]
+    if content_override is not None:
+        content_bytes = content_override
+    elif kind == 'ods':
+        content_bytes = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content '
+            'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink">'
+            f'<office:body><office:spreadsheet><table:table table:name="Sheet1">'
+            f'<table:table-row><table:table-cell><text:p>{text}</text:p></table:table-cell></table:table-row>'
+            f'</table:table>{extra_content_xml}</office:spreadsheet></office:body></office:document-content>'
+        ).encode('utf-8')
+    elif kind == 'odp':
+        content_bytes = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content '
+            'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink">'
+            f'<office:body><office:presentation><draw:page draw:name="Slide1">'
+            f'<text:p>{text}</text:p>{extra_content_xml}</draw:page>'
+            '</office:presentation></office:body></office:document-content>'
+        ).encode('utf-8')
+    else:
+        content_bytes = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<office:document-content '
+            'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+            'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" '
+            'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+            'xmlns:xlink="http://www.w3.org/1999/xlink">'
+            f'<office:body><office:text><text:p>{text}</text:p>{extra_content_xml}</office:text></office:body>'
+            '</office:document-content>'
+        ).encode('utf-8')
+
+    default_manifest = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">'
+        f'<manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="{mimes[kind].decode("ascii")}"/>'
+        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+        '</manifest:manifest>'
+    )
+    eff_manifest = manifest_xml if manifest_xml is not None else default_manifest
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr('mimetype', mime_bytes)
+        if include_manifest and not manifest_last:
+            zf.writestr('META-INF/manifest.xml', eff_manifest)
+        zf.writestr('content.xml', content_bytes)
+        for name, val in (extra_members or {}).items():
+            zf.writestr(name, val)
+        if include_manifest and manifest_last:
+            zf.writestr('META-INF/manifest.xml', eff_manifest)
+    return buf.getvalue()
+
+
 class PreviewOfficeContractAndFormatTests(unittest.TestCase):
     def test_office_engine_config_fail_closed_validation(self) -> None:
         # Default is safe minimal_local
@@ -737,10 +830,21 @@ class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
     def test_security_hardening_readonly_mode_download_guard_odf_and_probe_ssrf(self) -> None:
         import os
 
-        # P1-04: ODF formats reject allow_edit=True fail-closed until full BP03R3 ODF scanner lands
+        # Truly non-editable formats MUST STILL reject allow_edit=True fail-closed;
+        # OOXML + ODF formats backed by full pre-write safety scanners accept allow_edit=True.
         from veronica.preview_contract import FormatPolicyRule
-        with self.assertRaises(PreviewContractError):
-            FormatPolicyRule.from_payload({'allow_preview': True, 'allow_edit': True, 'allow_download': True}, fmt='odt')
+        for readonly_fmt in ('image', 'pdf', 'video', 'audio', 'binary'):
+            with self.assertRaises(PreviewContractError, msg=f'{readonly_fmt} must remain read-only'):
+                FormatPolicyRule.from_payload(
+                    {'allow_preview': True, 'allow_edit': True, 'allow_download': True},
+                    fmt=readonly_fmt,
+                )
+        for writable_fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'):
+            rule = FormatPolicyRule.from_payload(
+                {'allow_preview': True, 'allow_edit': True, 'allow_download': True},
+                fmt=writable_fmt,
+            )
+            self.assertTrue(rule.allow_edit, f'{writable_fmt} should accept allow_edit=True')
 
         self._enable_office_policy('collabora_wopi', 'http://127.0.0.1:19980', allow_edit=True)
         desc = self.svc.resolve_preview(
@@ -932,6 +1036,538 @@ class WopiAndOnlyOfficeEndToEndTests(unittest.TestCase):
                 os.environ['VERONICA_OFFICE_ENGINE_TRUSTED_SECRET'] = prev_sec
             else:
                 os.environ.pop('VERONICA_OFFICE_ENGINE_TRUSTED_SECRET', None)
+
+
+    def test_odf_pure_stdlib_scanner_and_wopi_onlyoffice_edit_lifecycle(self) -> None:
+        import os
+        from veronica.adapters.artifact_scan_boundary import evaluate_predicates, inspect_content
+        from veronica.preview_contract import WRITABLE_OFFICE_FORMATS
+        from veronica.preview_formats import inspect_zip_office_file
+
+        self.assertEqual(WRITABLE_OFFICE_FORMATS, ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'))
+
+        # 1. Clean valid ODT / ODP / ODS with passive hyperlinks, embedded PNG, thumbnail & RDF pass full scan!
+        png = _make_minimal_png()
+        rich_extras = {
+            'Pictures/logo.png': png,
+            'Thumbnails/thumbnail.png': png,
+            'styles.xml': (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<office:document-styles '
+                'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
+                'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
+                'xmlns:xlink="http://www.w3.org/1999/xlink">'
+                '<office:styles><style:background-image xlink:href="Pictures/logo.png"/></office:styles>'
+                '</office:document-styles>'
+            ),
+            'manifest.rdf': (
+                '<?xml version="1.0" encoding="UTF-8"?>'
+                '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+                '<rdf:Description rdf:about="content.xml"/>'
+                '</rdf:RDF>'
+            ),
+        }
+        rich_content_xml = (
+            '<text:p>'
+            '<text:a xlink:href="https://docs.oasis-open.org/office/">Spec</text:a>'
+            '<text:a xlink:href="http://example.org/info">HTTP</text:a>'
+            '<text:a xlink:href="mailto:docs@example.org">Mail</text:a>'
+            '<text:a xlink:href="#Section1">Anchor</text:a>'
+            '<text:a xlink:href="Pictures/logo.png">Local</text:a>'
+            '</text:p>'
+            '<draw:frame><draw:image xlink:href="./Pictures/logo.png"/></draw:frame>'
+        )
+        for kind in ('odt', 'odp', 'ods'):
+            clean_pkg = _make_minimal_odf(
+                kind,
+                text=f'Clean {kind.upper()} V1',
+                extra_content_xml=rich_content_xml if kind != 'ods' else '',
+                extra_members=rich_extras,
+            )
+            rep = f'odf-{kind}'
+            obs = inspect_content(clean_pkg, rep, subject=f'clean-{kind}')
+            self.assertEqual(obs.outcome, 'passed', f'{kind}: {obs}')
+            self.assertEqual(obs.reason, 'inspected')
+            self.assertTrue(obs.complete)
+            preds = evaluate_predicates(
+                clean_pkg,
+                rep,
+                obs,
+                scope='s1',
+                subject=f'clean-{kind}',
+                authorized=True,
+                now=100,
+                expires=200,
+            )
+            self.assertTrue(preds['content']['allowed'])
+            self.assertTrue(preds['interpretation']['allowed'])
+            self.assertTrue(preds['export']['allowed'])
+
+            outcome, reason, closure = check_content_safety(clean_pkg, kind, subject=f'clean-{kind}')
+            self.assertEqual(outcome, 'passed', f'{kind}: {reason}')
+            self.assertEqual(reason, 'inspected')
+            self.assertTrue(bool(closure))
+
+        # 2. Adversarial ODF payloads MUST fail closed!
+        adversarial_failed: list[tuple[str, bytes, str]] = [
+            (
+                'basic-macro-dir',
+                _make_minimal_odf('odt', extra_members={'Basic/Standard/Module1.xml': '<script:module/>'}),
+                'blocked-member',
+            ),
+            (
+                'scripts-dir',
+                _make_minimal_odf('odt', extra_members={'Scripts/python/run.py': b'print(1)'}),
+                'blocked-member',
+            ),
+            (
+                'dialogs-dir',
+                _make_minimal_odf('odt', extra_members={'Dialogs/dialog-lc.xml': '<dlg/>'}),
+                'blocked-member',
+            ),
+            (
+                'configurations2-dir',
+                _make_minimal_odf('odt', extra_members={'Configurations2/menubar/menubar.xml': '<menu/>'}),
+                'blocked-member',
+            ),
+            (
+                'embedded-object-dir',
+                _make_minimal_odf('odt', extra_members={'Object 1/content.xml': '<doc/>'}),
+                'blocked-member',
+            ),
+            (
+                'object-replacements-dir',
+                _make_minimal_odf('odt', extra_members={'ObjectReplacements/Object 1': png}),
+                'blocked-member',
+            ),
+            (
+                'dangerous-extension-js',
+                _make_minimal_odf('odt', extra_members={'Pictures/evil.js': b'alert(1)'}),
+                'blocked-member',
+            ),
+            (
+                'office-scripts-tag',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<office:scripts><office:script/></office:scripts>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'script-event-listener-tag',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml=(
+                        '<office:event-listeners '
+                        'xmlns:script="urn:oasis:names:tc:opendocument:xmlns:script:1.0">'
+                        '<script:event-listener script:event-name="dom:load" xlink:href="vnd.sun.star.script:Standard.M.Main"/>'
+                        '</office:event-listeners>'
+                    ),
+                ),
+                'blocked-member',
+            ),
+            (
+                'vnd-sun-star-script-href',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:a xlink:href="vnd.sun.star.script:Standard.Module1.Main?language=Basic">Run</text:a>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'vnd-sun-star-command-href',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:a xlink:href="vnd.sun.star.command:.uno:RunMacro">Cmd</text:a>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'javascript-href',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:a xlink:href="javascript:alert(1)">Click</text:a>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'tab-smuggled-javascript-href',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:a xlink:href="java&#x09;script:alert(1)">Click</text:a>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'file-scheme-href',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:a xlink:href="file:///etc/passwd">Leak</text:a>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'xxe-entity-utf8',
+                _make_minimal_odf(
+                    'odt',
+                    content_override=(
+                        b'<?xml version="1.0" encoding="UTF-8"?>'
+                        b'<!DOCTYPE doc [<!ENTITY xxe SYSTEM "file:///etc/passwd">]>'
+                        b'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>'
+                    ),
+                ),
+                'blocked-member',
+            ),
+            (
+                'doctype-utf8',
+                _make_minimal_odf(
+                    'odt',
+                    content_override=(
+                        b'<?xml version="1.0" encoding="UTF-8"?>'
+                        b'<!DOCTYPE doc>'
+                        b'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>'
+                    ),
+                ),
+                'unsafe-xml',
+            ),
+            (
+                'xxe-entity-utf16le',
+                _make_minimal_odf(
+                    'odt',
+                    content_override=(
+                        '<?xml version="1.0" encoding="UTF-16"?>'
+                        '<!DOCTYPE doc [<!ENTITY xxe "evil">]>'
+                        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>'
+                    ).encode('utf-16'),
+                ),
+                'unsafe-xml',
+            ),
+            (
+                'xml-stylesheet-pi',
+                _make_minimal_odf(
+                    'odt',
+                    content_override=(
+                        b'<?xml version="1.0" encoding="UTF-8"?>'
+                        b'<?xml-stylesheet type="text/xsl" href="https://evil.example/x.xsl"?>'
+                        b'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>'
+                    ),
+                ),
+                'unsafe-xml',
+            ),
+            (
+                'encrypted-manifest-after-ciphertext-content',
+                _make_minimal_odf(
+                    'odt',
+                    content_override=b'\xff\xfe\x00\x99\xab\xcd\xefencrypted-ciphertext',
+                    manifest_xml=(
+                        '<?xml version="1.0" encoding="UTF-8"?>'
+                        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+                        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.text"/>'
+                        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml">'
+                        '<manifest:encryption-data manifest:checksum-type="SHA256/1K" manifest:checksum="abc">'
+                        '<manifest:algorithm manifest:algorithm-name="http://www.w3.org/2009/xmlenc11#aes256-gcm"/>'
+                        '<manifest:key-derivation manifest:key-derivation-name="PBKDF2"/>'
+                        '</manifest:encryption-data>'
+                        '</manifest:file-entry></manifest:manifest>'
+                    ),
+                    manifest_last=True,
+                ),
+                'unsafe-archive',
+            ),
+            (
+                'external-draw-image',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<draw:frame><draw:image xlink:href="https://evil.example/x.png"/></draw:frame>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'scheme-relative-draw-image',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<draw:frame><draw:image xlink:href="//evil.example/x.png"/></draw:frame>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'dde-source',
+                _make_minimal_odf(
+                    'ods',
+                    extra_content_xml='<office:dde-source office:dde-application="cmd" office:dde-topic="/c calc"/>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'draw-object-ole',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<draw:frame><draw:object-ole/></draw:frame>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'office-binary-data',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<office:binary-data>AAAA</office:binary-data>',
+                ),
+                'blocked-member',
+            ),
+            (
+                'secret-aws-key-in-content',
+                _make_minimal_odf('odt', text='leaked key AKIAIOSFODNN7EXAMPLE here'),
+                'blocked-member',
+            ),
+            (
+                'tag-split-secret-in-content',
+                _make_minimal_odf(
+                    'odt',
+                    extra_content_xml='<text:p><text:span>AKIA</text:span><text:span>IOSFODNN7EXAMPLE</text:span></text:p>',
+                ),
+                'private-member',
+            ),
+            (
+                'mimetype-mismatch',
+                _make_minimal_odf('odt', mimetype_override=b'application/vnd.oasis.opendocument.spreadsheet'),
+                'blocked-member',
+            ),
+        ]
+        for label, payload, expected_reason in adversarial_failed:
+            rep = 'odf-ods' if label == 'dde-source' else 'odf-odt'
+            fmt = 'ods' if label == 'dde-source' else 'odt'
+            obs = inspect_content(payload, rep, subject=f'adv-{label}')
+            self.assertEqual(obs.outcome, 'failed', f'{label}: expected failed, got {obs}')
+            self.assertEqual(obs.reason, expected_reason, f'{label}: expected {expected_reason}, got {obs.reason}')
+            if label != 'mimetype-mismatch':
+                safety_out, safety_reason, _ = check_content_safety(payload, fmt, subject=f'adv-{label}')
+                self.assertEqual(safety_out, 'failed', f'{label}: check_content_safety got {safety_out}:{safety_reason}')
+
+        # Unknown binary member & missing manifest & missing internal image target MUST return `unresolved` (never `passed`)
+        unknown_member_odt = _make_minimal_odf('odt', extra_members={'extra/opaque.dat': b'\x01\x02\x03opaque'})
+        obs_unk = inspect_content(unknown_member_odt, 'odf-odt', subject='adv-unknown-member')
+        self.assertEqual(obs_unk.outcome, 'unresolved')
+        self.assertEqual(obs_unk.reason, 'unknown-member')
+        self.assertEqual(check_content_safety(unknown_member_odt, 'odt', subject='adv-unknown-member')[0], 'unresolved')
+
+        # Confirmed `failed` finding in later member MUST override an earlier `unresolved` unknown member!
+        hidden_script_after_unk = _make_minimal_odf(
+            'odt',
+            extra_members={
+                'extra/opaque.dat': b'\x01\x02\x03opaque',
+                'styles.xml': (
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0">'
+                    '<office:scripts/></office:document-styles>'
+                ),
+            },
+        )
+        obs_hidden = inspect_content(hidden_script_after_unk, 'odf-odt', subject='adv-hidden-failed')
+        self.assertEqual(obs_hidden.outcome, 'failed')
+        self.assertEqual(obs_hidden.reason, 'blocked-member')
+
+        # ODF ZIP bomb (ratio > 100x) MUST fail closed!
+        bomb_odt = _make_minimal_odf(
+            'odt',
+            content_override=(
+                b'<?xml version="1.0" encoding="UTF-8"?>'
+                b'<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0">'
+                + (b'A' * (2 * 1024 * 1024))
+                + b'</office:document-content>'
+            ),
+        )
+        obs_bomb = inspect_content(bomb_odt, 'odf-odt', subject='adv-odf-bomb')
+        self.assertEqual(obs_bomb.outcome, 'unresolved')
+        self.assertEqual(obs_bomb.reason, 'archive-limit')
+        self.assertEqual(check_content_safety(bomb_odt, 'odt', subject='adv-odf-bomb')[0], 'failed')
+
+        # Unknown ODF representation fails closed as unsupported
+        self.assertEqual(inspect_content(unknown_member_odt, 'odf-odg', subject='adv-odg').outcome, 'unresolved')
+
+        missing_manifest_odt = _make_minimal_odf('odt', include_manifest=False)
+        obs_noman = inspect_content(missing_manifest_odt, 'odf-odt', subject='adv-no-manifest')
+        self.assertEqual(obs_noman.outcome, 'unresolved')
+        self.assertEqual(obs_noman.reason, 'invalid-archive')
+
+        missing_img_odt = _make_minimal_odf(
+            'odt',
+            extra_content_xml='<draw:frame><draw:image xlink:href="Pictures/missing.png"/></draw:frame>',
+        )
+        obs_miss = inspect_content(missing_img_odt, 'odf-odt', subject='adv-missing-img')
+        self.assertEqual(obs_miss.outcome, 'unresolved')
+        self.assertEqual(obs_miss.reason, 'missing-relationship')
+
+        # Disk-backed streaming inspection rejects ODF macro & encrypted manifest
+        with tempfile.TemporaryDirectory() as td:
+            p_macro = Path(td) / 'macro.odt'
+            p_macro.write_bytes(_make_minimal_odf('odt', extra_members={'Basic/Standard/M.xml': '<m/>'}))
+            _, _, err_m = inspect_zip_office_file(p_macro)
+            self.assertEqual(err_m, 'office-macro-or-external-link-rejected')
+
+            p_enc = Path(td) / 'enc.odt'
+            p_enc.write_bytes(
+                _make_minimal_odf(
+                    'odt',
+                    manifest_xml=(
+                        '<?xml version="1.0" encoding="UTF-8"?>'
+                        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+                        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml">'
+                        '<manifest:encryption-data><manifest:algorithm/></manifest:encryption-data>'
+                        '</manifest:file-entry></manifest:manifest>'
+                    ),
+                )
+            )
+            _, _, err_e = inspect_zip_office_file(p_enc)
+            self.assertEqual(err_e, 'archive-encrypted-rejected')
+
+        # 3. Full Collabora WOPI edit + PutFile writeback for ODT / ODP / ODS + adversarial PutFile blocks!
+        cur = self.svc.get_preview_policy(tenant_id='t1', principal_id='admin', can_manage=True)
+        pol = dict(cur['effective'])
+        pol['office_engine'] = {
+            'provider': 'collabora_wopi',
+            'endpoint_url': 'http://127.0.0.1:19980',
+            'public_frame_origin': 'http://127.0.0.1:19980',
+            'logical_secret_id': None,
+            'wopi_host_base_url': 'http://veronica-control:8080',
+            'fallback_policy': 'fallback_to_minimal',
+            'allow_office_edit': True,
+            'allow_office_present': True,
+            'session_ttl_seconds': 600,
+        }
+        for fmt in ('docx', 'pptx', 'xlsx', 'odt', 'odp', 'ods'):
+            pol['formats'][fmt]['allow_edit'] = True
+        self.svc.put_preview_policy(
+            tenant_id='t1',
+            principal_id='admin',
+            payload={'expected_version': cur['scope_version'], 'policy': pol, 'reason': 'enable-odf-edit'},
+        )
+
+        expected_doctypes = {'odt': 'text', 'odp': 'presentation', 'ods': 'spreadsheet'}
+        for kind, expected_dt in expected_doctypes.items():
+            path = f'/workspace/doc.{kind}'
+            v1 = _make_minimal_odf(kind, text=f'{kind.upper()} V1')
+            v2 = _make_minimal_odf(kind, text=f'{kind.upper()} Clean Saved V2')
+            self.files[path] = v1
+
+            desc = self.svc.resolve_preview(
+                tenant_id='t1',
+                principal_id='alice',
+                source_payload={'kind': 'sandbox_file', 'session_id': f'sess_{kind}', 'path': path},
+            )
+            self.assertEqual(desc['representation']['format'], kind)
+            self.assertEqual(desc['representation']['isolation_tier'], 'office_engine_frame')
+            self.assertEqual(desc['edit_capability']['edit_mode'], 'office_session')
+            self.assertTrue(desc['allowed_actions']['edit_in_place'])
+
+            sess = self.svc.office_sessions.create_office_session(
+                tenant_id='t1',
+                principal_id='alice',
+                descriptor_id=desc['descriptor_id'],
+                mode='edit',
+                wopi_host_base_url='http://veronica-control:8080',
+            )
+            self.assertEqual(sess['mode'], 'edit')
+            self.assertTrue(sess['supports_edit'])
+            self.assertIn(f'v_doctype={expected_dt}', sess['launch_url'])
+
+            sid, tok = sess['session_id'], sess['access_token']
+            info = self.svc.office_sessions.wopi_check_file_info(session_id=sid, access_token=tok)
+            self.assertTrue(info['UserCanWrite'])
+            self.assertFalse(info['ReadOnly'])
+
+            st_lock, _ = self.svc.office_sessions.wopi_handle_lock_operation(
+                session_id=sid, access_token=tok, override='LOCK', lock_id=f'lock-{kind}'
+            )
+            self.assertEqual(st_lock, 200)
+
+            # On ODT, prove every adversarial payload category is blocked on PutFile before mutating storage!
+            if kind == 'odt':
+                put_block_payloads = [
+                    _make_minimal_odf('odt', extra_members={'Basic/Standard/Module1.xml': '<m/>'}),
+                    _make_minimal_odf('odt', extra_content_xml='<office:scripts><office:script/></office:scripts>'),
+                    _make_minimal_odf('odt', extra_content_xml='<text:a xlink:href="javascript:alert(1)">X</text:a>'),
+                    _make_minimal_odf('odt', extra_content_xml='<text:a xlink:href="vnd.sun.star.script:Standard.M.Run">X</text:a>'),
+                    _make_minimal_odf(
+                        'odt',
+                        content_override=b'<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"/>',
+                    ),
+                    _make_minimal_odf(
+                        'odt',
+                        manifest_xml=(
+                            '<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">'
+                            '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml">'
+                            '<manifest:encryption-data/></manifest:file-entry></manifest:manifest>'
+                        ),
+                    ),
+                    _make_minimal_odf('odt', extra_content_xml='<draw:frame><draw:image xlink:href="https://evil.example/x.png"/></draw:frame>'),
+                    _make_minimal_odf('odt', extra_content_xml='<office:dde-source office:dde-application="cmd"/>'),
+                    unknown_member_odt,
+                    _make_minimal_odf('odt', text='AKIAIOSFODNN7EXAMPLE'),
+                ]
+                for bad_pkg in put_block_payloads:
+                    with self.assertRaises(Exception):
+                        self.svc.office_sessions.wopi_put_file(
+                            session_id=sid, access_token=tok, lock_id=f'lock-{kind}', raw_bytes=bad_pkg
+                        )
+                self.assertEqual(self.files[path], v1)
+
+            # Clean ODT/ODP/ODS PutFile succeeds and persists updated bytes!
+            st_put, _, body_put = self.svc.office_sessions.wopi_put_file(
+                session_id=sid, access_token=tok, lock_id=f'lock-{kind}', raw_bytes=v2
+            )
+            self.assertEqual(st_put, 200)
+            self.assertTrue(body_put['ok'])
+            self.assertEqual(self.files[path], v2)
+
+            st_ul, _ = self.svc.office_sessions.wopi_handle_lock_operation(
+                session_id=sid, access_token=tok, override='UNLOCK', lock_id=f'lock-{kind}'
+            )
+            self.assertEqual(st_ul, 200)
+
+        # 4. Verify ONLYOFFICE edit session launch config maps ODT/ODP/ODS documentType & edit permissions cleanly
+        prev_allow = os.environ.get('VERONICA_OFFICE_ENGINE_ALLOWED_ORIGINS')
+        try:
+            os.environ['VERONICA_OFFICE_ENGINE_ALLOWED_ORIGINS'] = 'http://127.0.0.1:19981'
+            cur2 = self.svc.get_preview_policy(tenant_id='t1', principal_id='admin', can_manage=True)
+            pol2 = dict(cur2['effective'])
+            pol2['office_engine'] = {
+                'provider': 'onlyoffice',
+                'endpoint_url': 'http://127.0.0.1:19981',
+                'public_frame_origin': 'http://127.0.0.1:19981',
+                'logical_secret_id': 'sec_onlyoffice_jwt',
+                'wopi_host_base_url': 'http://veronica-control:8080',
+                'fallback_policy': 'fallback_to_minimal',
+                'allow_office_edit': True,
+                'allow_office_present': True,
+                'session_ttl_seconds': 600,
+            }
+            self.svc.put_preview_policy(
+                tenant_id='t1',
+                principal_id='admin',
+                payload={'expected_version': cur2['scope_version'], 'policy': pol2, 'reason': 'oo-odf-check'},
+            )
+            oo_types = {'odt': 'word', 'odp': 'slide', 'ods': 'cell'}
+            for kind, expected_oo_type in oo_types.items():
+                desc_oo = self.svc.resolve_preview(
+                    tenant_id='t1',
+                    principal_id='alice',
+                    source_payload={'kind': 'sandbox_file', 'session_id': f'sess_oo_{kind}', 'path': f'/workspace/doc.{kind}'},
+                )
+                sess_oo = self.svc.office_sessions.create_office_session(
+                    tenant_id='t1',
+                    principal_id='alice',
+                    descriptor_id=desc_oo['descriptor_id'],
+                    mode='edit',
+                )
+                self.assertEqual(sess_oo['config']['documentType'], expected_oo_type)
+                self.assertEqual(sess_oo['config']['document']['fileType'], kind)
+                self.assertTrue(sess_oo['config']['document']['permissions']['edit'])
+                self.assertEqual(sess_oo['config']['editorConfig']['mode'], 'edit')
+        finally:
+            if prev_allow is not None:
+                os.environ['VERONICA_OFFICE_ENGINE_ALLOWED_ORIGINS'] = prev_allow
+            else:
+                os.environ.pop('VERONICA_OFFICE_ENGINE_ALLOWED_ORIGINS', None)
 
 
 class OfficeProtocolHttpAndAsgiTransportTests(unittest.TestCase):

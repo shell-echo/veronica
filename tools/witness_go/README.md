@@ -6,7 +6,7 @@
 
 ## Requirements
 
-- Go 1.26 or later (`go.mod` contains zero external `require` dependencies)
+- Go 1.24 or later (`go.mod` contains zero external `require` dependencies)
 
 ## Build & Test
 

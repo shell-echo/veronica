@@ -60,11 +60,11 @@ body:
       description: Runtime versions and operating system.
       placeholder: |
         - OS / Architecture: (e.g. macOS arm64 / Ubuntu 24.04 x86_64)
-        - Python: (e.g. 3.14.x)
-        - Node.js / pnpm (if Web Studio): (e.g. Node 26.x / pnpm 12.x)
-        - Go (if Witness): (e.g. 1.26.x)
+        - Python: (e.g. 3.14.x; or 3.12+ from source)
+        - Node.js / pnpm (if Web Studio): (e.g. Node 24 LTS / 26.x, pnpm 12.x)
+        - Go (if Witness): (e.g. 1.24+ / 1.26.x)
         - Docker / Compose (if containerized):
-        - Storage backend: SQLite / PostgreSQL 18
+        - Storage backend: SQLite / PostgreSQL 16–18
     validations:
       required: true
 

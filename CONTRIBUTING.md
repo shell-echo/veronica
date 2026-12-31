@@ -33,7 +33,14 @@ For the full engineering ruleset, also read [AGENTS.md](AGENTS.md).
 
 ## Local Development Setup
 
-See [docs/QUICKSTART.md](docs/QUICKSTART.md) for prerequisites and full run options.
+See [docs/QUICKSTART.md](docs/QUICKSTART.md) for full run options.
+
+### Runtime Prerequisites
+
+- **Python**: `3.14+` for packaging (`pyproject.toml`) and locked optional ASGI/Ed25519/PostgreSQL wheels (`tools/runtime/`); the zero-dependency core CLI and unit suites also run from source on Python `3.12+`.
+- **Go**: `1.24+` (`tools/witness_go/go.mod`, zero external dependencies).
+- **Node.js & pnpm**: `Node.js 24 LTS+` (`24` / `26`) and `pnpm 12+` (`apps/web/`).
+- **PostgreSQL**: External PostgreSQL `16–18` (bundled Docker Compose uses `postgres:18-alpine`).
 
 ### Fast Try-Out (Zero-Config Local Demo Container)
 

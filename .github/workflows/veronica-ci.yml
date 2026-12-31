@@ -121,6 +121,10 @@ jobs:
           tests.unit.test_wave1b_tools_and_verifier
           tests.unit.test_wave2_resilience_and_protocols
           tests.unit.test_wave3_subagents_mcp_memory
+          tests.unit.test_preview_office_and_formats
+          tests.unit.test_model_icon_config
+          tests.unit.test_wave1_remediation
+          tests.unit.test_wave4_part2_remediation
 
       - name: Run Agent Harness 52-scenario offline evaluation gate (0% fake-done)
         env:

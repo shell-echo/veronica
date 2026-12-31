@@ -5,6 +5,10 @@ on:
     branches:
       - main
   pull_request:
+  schedule:
+    # Weekly full regression sweep across all jobs regardless of path filters
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,27 +18,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Python ${{ matrix.python-version }}
+  changes:
+    name: Detect Changed Areas & Diff Hygiene
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version:
-          - "3.14"
-          - "3.15"
-
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.filter.outputs.python }}
+      go: ${{ steps.filter.outputs.go }}
+      containers: ${{ steps.filter.outputs.containers }}
+      postgres: ${{ steps.filter.outputs.postgres }}
+      web: ${{ steps.filter.outputs.web }}
+      docs_sync: ${{ steps.filter.outputs.docs_sync }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
 
       - name: Git whitespace and conflict-marker check
         run: |
@@ -58,10 +57,193 @@ jobs:
             git diff --check "$(git hash-object -t tree /dev/null)" HEAD -- . ':(exclude)spec/contract'
           fi
 
+      - name: Classify changed paths
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          python3 -B - <<'PY'
+          import os, subprocess
+
+          def write_out(flags: dict[str, bool]) -> None:
+              out_path = os.environ["GITHUB_OUTPUT"]
+              with open(out_path, "a", encoding="utf-8") as fh:
+                  for k, v in flags.items():
+                      val = "true" if v else "false"
+                      fh.write(f"{k}={val}\n")
+                      print(f"change-flag: {k}={val}")
+
+          event = os.environ.get("EVENT_NAME", "")
+          if event in ("schedule", "workflow_dispatch"):
+              write_out({"python": True, "go": True, "containers": True, "postgres": True, "web": True, "docs_sync": False})
+              raise SystemExit(0)
+
+          base = ""
+          if event == "pull_request":
+              base = os.environ.get("PR_BASE_SHA", "")
+          elif event == "push":
+              before = os.environ.get("PUSH_BEFORE_SHA", "")
+              if before and before != "0" * 40:
+                  ok = subprocess.run(["git", "cat-file", "-e", f"{before}^{{commit}}"], check=False).returncode == 0
+                  if ok:
+                      base = before
+
+          if not base:
+              if subprocess.run(["git", "rev-parse", "--verify", "HEAD~1"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
+                  base = "HEAD~1"
+
+          files: list[str] = []
+          if base:
+              res = subprocess.run(["git", "diff", "--name-only", f"{base}...HEAD"], capture_output=True, text=True, check=False)
+              if res.returncode == 0:
+                  files = [ln.strip() for ln in res.stdout.splitlines() if ln.strip()]
+
+          if not files:
+              # Fail-safe to full CI when changed file list cannot be resolved
+              write_out({"python": True, "go": True, "containers": True, "postgres": True, "web": True, "docs_sync": False})
+              raise SystemExit(0)
+
+          print(f"Changed files ({len(files)}):")
+          for f in files[:40]:
+              print(f"  - {f}")
+
+          ci_self = ".github/workflows/veronica-ci.yml" in files
+          if ci_self:
+              write_out({"python": True, "go": True, "containers": True, "postgres": True, "web": True, "docs_sync": False})
+              raise SystemExit(0)
+
+          # Keep machine-verified markdown inputs (skills, archived governance maps, contract specs) in non-doc set
+          def is_pure_doc(path: str) -> bool:
+              if path.startswith(("extensions/skills/", "plans/contract_foundation/", "spec/contract/")):
+                  return False
+              return path.endswith(".md") or path.startswith("docs/") or path in ("LICENSE", ".gitignore")
+
+          non_doc_files = [f for f in files if not is_pure_doc(f)]
+          if not non_doc_files:
+              write_out({"python": False, "go": False, "containers": False, "postgres": False, "web": False, "docs_sync": True})
+              raise SystemExit(0)
+
+          def non_doc_match(prefixes: tuple[str, ...], exact: tuple[str, ...] = ()) -> bool:
+              return any(f in exact or f.startswith(prefixes) for f in non_doc_files)
+
+          python_flag = non_doc_match(
+              ("src/", "tests/", "modules/", "extensions/", "spec/", "tools/ci/", "tools/contract/", "tools/eval_harness/", "tools/runtime/", "plans/", "deploy/", "examples/"),
+              ("pyproject.toml", "Dockerfile", ".dockerignore", "compose.yaml", "tools/platform_foundation_registry.py"),
+          )
+          go_flag = non_doc_match(
+              ("tools/witness_go/", "src/veronica/", "spec/", "plans/contract_foundation/", "tools/contract/"),
+              ("tests/integration/test_go_witness_cross_language.py",),
+          )
+          containers_flag = non_doc_match(
+              ("src/veronica/", "modules/", "extensions/skills/", "tools/runtime/", "spec/contract/source_inputs/", "deploy/"),
+              ("Dockerfile", ".dockerignore", "compose.yaml", "plans/contract_foundation/R36_49_REQUIREMENTS_COVERAGE_MAP.md", "tests/integration/test_container_verifier.py"),
+          )
+          postgres_flag = non_doc_match(
+              (
+                  "src/veronica/",
+                  "tools/runtime/",
+                  "tools/witness_go/",
+                  "plans/contract_foundation/",
+                  "tests/integration/test_postgres_",
+                  "tests/integration/test_a2_",
+                  "tests/integration/test_signed_gate_bundle",
+                  "tests/integration/test_shared_state",
+                  "tests/integration/test_control_plane",
+                  "tests/integration/test_go_witness",
+                  "tests/integration/test_realtime_",
+                  "tests/integration/test_sandbox_",
+                  "tests/integration/test_autonomous_",
+                  "tests/integration/test_computer_",
+                  "tests/integration/test_wave1b_",
+              ),
+              ("pyproject.toml",),
+          )
+          web_flag = non_doc_match(
+              ("apps/web/",),
+              (
+                  "tools/platform_foundation_registry.py",
+                  "src/veronica/openapi_schema.py",
+                  "src/veronica/tenant_http_router.py",
+                  "src/veronica/platform_http_router.py",
+                  "src/veronica/session_action_http_router.py",
+                  "src/veronica/handoff_http_router.py",
+                  "src/veronica/preview_http_router.py",
+              ),
+          )
+          # Always verify docs/foundation sync quickly when full Python verify is skipped
+          docs_sync_flag = not python_flag
+          write_out({
+              "python": python_flag,
+              "go": go_flag,
+              "containers": containers_flag,
+              "postgres": postgres_flag,
+              "web": web_flag,
+              "docs_sync": docs_sync_flag,
+          })
+          PY
+
+  docs-hygiene:
+    name: Docs & Platform Foundation Sync (Fast Gate)
+    needs: changes
+    if: needs.changes.outputs.docs_sync == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Run platform foundation sync, telemetry doc-vocab drift, and contract link checks
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B -m unittest
+          tests.integration.test_platform_foundation_sync
+          tests.unit.test_telemetry_otlp -v
+
+  verify:
+    name: Python ${{ matrix.python-version }} (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.python == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version:
+          - "3.14"
+          - "3.15"
+        shard:
+          - core-and-gates
+          - runtime-topology
+          - governance-evidence
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Cache SHA256-locked contract artifacts
+        uses: actions/cache@v4
+        with:
+          path: tools/contract/artifacts
+          key: contract-artifacts-${{ hashFiles('tools/contract/requirements.lock') }}
+
       - name: Restore SHA256-locked contract artifacts for r36 baseline reproducibility
         run: python -B tools/contract/setup.py --download-artifacts-only
 
       - name: Run C4 integrity and closure unit tests (zero third-party deps)
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: spec/contract/source_inputs
         run: >-
@@ -72,125 +254,171 @@ jobs:
           contract_closure_r36.test_conformance_runner
           contract_closure_r36.test_gate_preflight
 
-      - name: Run AP00 integration, concurrency, SIGKILL, and deployment bundle tests
+      - name: Run shard 1/3 — core unit, contract, bundle, telemetry, and handoff suites
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
-          python -B -m unittest
-          tests.integration.test_first_loop_8_targets
-          tests.integration.test_evidence_harness
-          tests.integration.test_concurrency_and_fault_injection
-          tests.integration.test_reproducible_no_git
-          tests.integration.test_deployment_bundle
-          tests.integration.test_multiprocess_topology
-          tests.integration.test_target_env_runner
+          python -B tools/ci/run_parallel_unittest.py --jobs 2
+          --serial tests.integration.test_handoff_packet
           tests.integration.test_container_verifier
           tests.integration.test_gate_preflight_cli
-          tests.integration.test_handoff_packet
-          tests.integration.test_multitenant_runtime
-          tests.integration.test_module_host
+          tests.unit.test_wave1_remediation
+          tests.integration.test_reproducible_no_git
           tests.integration.test_dependency_lock_verifier
-          tests.integration.test_asgi_adapter
-          tests.integration.test_a2_live_uvicorn_ed25519
-          tests.integration.test_gate_submission_bundle
-          tests.integration.test_llm_provider_adapter
+          tests.integration.test_deployment_bundle
+          tests.unit.test_telemetry_otlp
+          tests.unit.test_preview_office_and_formats
+          tests.unit.test_wave4_part2_remediation
+          tests.unit.test_openapi_export_cli
+          tests.integration.test_platform_foundation_sync
+          tests.unit.test_wave2_resilience_and_protocols
+          tests.unit.test_wave3_subagents_mcp_memory
+          tests.unit.test_wave1b_tools_and_verifier
+          tests.integration.test_telemetry_trace_e2e
+          tests.unit.test_catalog_i18n
+          tests.unit.test_wave1a_harness_upgrade
+          tests.unit.test_model_icon_config
+          tests.unit.test_skills
+
+      - name: Run shard 2/3 — runtime, workbench, sandbox, streaming, and multiprocess topology suites
+        if: matrix.shard == 'runtime-topology'
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B tools/ci/run_parallel_unittest.py --jobs 2
+          --serial tests.integration.test_multiprocess_topology
+          --serial tests.integration.test_target_env_runner
+          tests.integration.test_workbench_ui
           tests.integration.test_governed_agent_runner
           tests.integration.test_c7_blocker_verifier
-          tests.integration.test_postgres_store_adapter
-          tests.integration.test_rbac_policy
-          tests.integration.test_kernel_freeze_chain
-          tests.integration.test_workbench_ui
-          tests.integration.test_openai_governed_gateway
+          tests.integration.test_module_host
+          tests.integration.test_asgi_adapter
+          tests.integration.test_first_loop_8_targets
+          tests.integration.test_concurrency_and_fault_injection
           tests.integration.test_mcp_governed_host
+          tests.integration.test_postgres_store_adapter
+          tests.integration.test_evidence_harness
+          tests.integration.test_a2_live_uvicorn_ed25519
+          tests.integration.test_shared_state_and_distributed_nonces
+          tests.integration.test_rbac_policy
+          tests.integration.test_openai_governed_gateway
+          tests.integration.test_realtime_streaming_and_protocols
+          tests.integration.test_computer_replay_and_guard
+          tests.integration.test_control_plane
+          tests.integration.test_autonomous_sandbox_loop
+          tests.integration.test_llm_provider_adapter
+          tests.integration.test_sandbox_boundary
+
+      - name: Run shard 3/3 — multitenant runtime, gate evidence, dossier, qualification, and freeze suites
+        if: matrix.shard == 'governance-evidence'
+        env:
+          PYTHONPATH: src:spec/contract/source_inputs
+        run: >-
+          python -B tools/ci/run_parallel_unittest.py --jobs 2
+          --serial tests.integration.test_multitenant_runtime
           tests.integration.test_gate_evidence_verifiers
           tests.integration.test_freeze_readiness_dossier
           tests.integration.test_signed_gate_bundle
           tests.integration.test_deployment_qualification_verifier
+          tests.integration.test_kernel_freeze_chain
           tests.integration.test_production_readiness_verifier
-          tests.integration.test_shared_state_and_distributed_nonces
-          tests.integration.test_control_plane
-          tests.integration.test_realtime_streaming_and_protocols
-          tests.integration.test_sandbox_boundary
-          tests.integration.test_autonomous_sandbox_loop
-          tests.integration.test_computer_replay_and_guard
-          tests.integration.test_platform_foundation_sync
-          tests.integration.test_telemetry_trace_e2e
-          tests.unit.test_telemetry_otlp
-          tests.unit.test_skills
-          tests.unit.test_wave1a_harness_upgrade
-          tests.unit.test_wave1b_tools_and_verifier
-          tests.unit.test_wave2_resilience_and_protocols
-          tests.unit.test_wave3_subagents_mcp_memory
-          tests.unit.test_preview_office_and_formats
-          tests.unit.test_model_icon_config
-          tests.unit.test_wave1_remediation
-          tests.unit.test_wave4_part2_remediation
-          tests.unit.test_openapi_export_cli
-          tests.unit.test_catalog_i18n
+          tests.integration.test_gate_submission_bundle
 
       - name: Run Agent Harness 52-scenario offline evaluation gate (0% fake-done)
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: python -B tools/eval_harness/run_wave1a_eval.py --mode offline
 
       - name: Verify dependency lock baseline and A2/A3 tri-platform candidate locks
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: |
           python -B -m veronica.cli verify-lock-baseline \
-            --runtime-lock tools/runtime/requirements.a2.lock.json
+            --runtime-lock tools/runtime/requirements.a2.lock.json &
+          p1=$!
           python -B -m veronica.cli verify-lock-baseline \
-            --runtime-lock tools/runtime/requirements.a3.lock.json
+            --runtime-lock tools/runtime/requirements.a3.lock.json &
+          p2=$!
+          wait "$p1" && wait "$p2"
 
       - name: Verify Kubernetes Option A3, multi-replica, and r36 Kernel Freeze chain contracts
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: |
-          python -B -m veronica.cli verify-k8s-contracts
-          python -B -m veronica.cli verify-a3-multi-replica --contracts-only
-          python -B -m veronica.cli verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z
+          python -B -m veronica.cli verify-k8s-contracts &
+          p1=$!
+          python -B -m veronica.cli verify-a3-multi-replica --contracts-only &
+          p2=$!
+          python -B -m veronica.cli verify-kernel-freeze-chain --as-of-utc 2026-12-15T12:00:00Z &
+          p3=$!
+          wait "$p1" && wait "$p2" && wait "$p3"
 
-      - name: Generate and offline-verify r36 Security/Reliability/Compatibility Gate evidence, freeze-readiness dossier, deployment qualification, and production readiness
+      - name: Generate and offline-verify gate evidence, dossier, qualification, readiness, and reproducibility
+        if: matrix.shard == 'core-and-gates'
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: |
-          python -B -m veronica.cli verify-security-gate \
-            --output "${RUNNER_TEMP}/veronica-security-gate-evidence.json" >/dev/null
-          python -B -m veronica.cli verify-security-gate \
-            --verify-file "${RUNNER_TEMP}/veronica-security-gate-evidence.json"
-          python -B -m veronica.cli verify-reliability-gate \
-            --output "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" >/dev/null
-          python -B -m veronica.cli verify-reliability-gate \
-            --verify-file "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json"
-          python -B -m veronica.cli verify-compatibility-gate \
-            --output "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" >/dev/null
-          python -B -m veronica.cli verify-compatibility-gate \
-            --verify-file "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json"
-          python -B -m veronica.cli build-freeze-readiness-dossier \
-            --security-evidence "${RUNNER_TEMP}/veronica-security-gate-evidence.json" \
-            --reliability-evidence "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" \
-            --compatibility-evidence "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" \
-            --output "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json" >/dev/null
-          python -B -m veronica.cli build-freeze-readiness-dossier \
-            --verify-file "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json"
-          python -B -m veronica.cli verify-deployment-qualification \
-            --output "${RUNNER_TEMP}/veronica-deployment-qualification.json" >/dev/null
-          python -B -m veronica.cli verify-deployment-qualification \
-            --verify-file "${RUNNER_TEMP}/veronica-deployment-qualification.json"
+          (
+            python -B -m veronica.cli verify-security-gate \
+              --output "${RUNNER_TEMP}/veronica-security-gate-evidence.json" >/dev/null &&
+            python -B -m veronica.cli verify-security-gate \
+              --verify-file "${RUNNER_TEMP}/veronica-security-gate-evidence.json"
+          ) &
+          p_sec=$!
+          (
+            python -B -m veronica.cli verify-reliability-gate \
+              --output "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" >/dev/null &&
+            python -B -m veronica.cli verify-reliability-gate \
+              --verify-file "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json"
+          ) &
+          p_rel=$!
+          wait "$p_sec" && wait "$p_rel"
+
+          (
+            python -B -m veronica.cli verify-compatibility-gate \
+              --output "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" >/dev/null &&
+            python -B -m veronica.cli verify-compatibility-gate \
+              --verify-file "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json"
+          ) &
+          p_cmp=$!
+          python -B -m veronica.cli verify-reproducible &
+          p_rep=$!
+          wait "$p_cmp" && wait "$p_rep"
+
+          (
+            python -B -m veronica.cli build-freeze-readiness-dossier \
+              --security-evidence "${RUNNER_TEMP}/veronica-security-gate-evidence.json" \
+              --reliability-evidence "${RUNNER_TEMP}/veronica-reliability-gate-evidence.json" \
+              --compatibility-evidence "${RUNNER_TEMP}/veronica-compatibility-gate-evidence.json" \
+              --output "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json" >/dev/null &&
+            python -B -m veronica.cli build-freeze-readiness-dossier \
+              --verify-file "${RUNNER_TEMP}/veronica-freeze-readiness-dossier.json"
+          ) &
+          p_dos=$!
+          (
+            python -B -m veronica.cli verify-deployment-qualification \
+              --output "${RUNNER_TEMP}/veronica-deployment-qualification.json" >/dev/null &&
+            python -B -m veronica.cli verify-deployment-qualification \
+              --verify-file "${RUNNER_TEMP}/veronica-deployment-qualification.json"
+          ) &
+          p_dq=$!
+          wait "$p_dos" && wait "$p_dq"
+
           python -B -m veronica.cli verify-production-readiness \
             --output "${RUNNER_TEMP}/veronica-production-readiness.json" >/dev/null
           python -B -m veronica.cli verify-production-readiness \
             --verify-file "${RUNNER_TEMP}/veronica-production-readiness.json"
 
-      - name: Verify no-.git reproducible runtime and evidence digest
-        env:
-          PYTHONPATH: src:spec/contract/source_inputs
-        run: python -B -m veronica.cli verify-reproducible
-
   container-stack:
     name: Live 5-Container Read-Only Stack
+    needs: changes
+    if: needs.changes.outputs.containers == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -203,12 +431,18 @@ jobs:
       - name: Run target-env, live 5-container stack, and cryptographically bound handoff packet verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
+          DOCKER_BUILDKIT: "1"
+          COMPOSE_DOCKER_CLI_BUILD: "1"
         run: |
           python -B -m veronica.cli verify-target-env \
             --work-dir "${RUNNER_TEMP}/veronica-target-env-work" \
-            --output "${RUNNER_TEMP}/veronica-target-env-report.json" >/dev/null
+            --output "${RUNNER_TEMP}/veronica-target-env-report.json" >/dev/null &
+          p_env=$!
           python -B -m veronica.cli verify-container-stack \
-            --output "${RUNNER_TEMP}/veronica-container-report.json" >/dev/null
+            --output "${RUNNER_TEMP}/veronica-container-report.json" >/dev/null &
+          p_cs=$!
+          wait "$p_env" && wait "$p_cs"
+
           python -B -m veronica.cli verify-multitenant-container \
             --output "${RUNNER_TEMP}/veronica-multitenant-container-report.json" >/dev/null
           python -B -m veronica.cli build-handoff-packet \
@@ -221,8 +455,10 @@ jobs:
 
   go-witness:
     name: Go Second-Language Kernel Witness (Zero External Deps)
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -233,10 +469,24 @@ jobs:
           go-version: "1.26"
           cache: false
 
+      - name: Cache Go build cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: ${{ runner.os }}-go-build-${{ hashFiles('tools/witness_go/**') }}
+          restore-keys: |
+            ${{ runner.os }}-go-build-
+
       - name: Set up Python 3.14
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
+
+      - name: Cache SHA256-locked contract artifacts
+        uses: actions/cache@v4
+        with:
+          path: tools/contract/artifacts
+          key: contract-artifacts-${{ hashFiles('tools/contract/requirements.lock') }}
 
       - name: Run pure-stdlib Go Witness vet and unit tests (13/13 incl. crypto/ed25519, deployment qualification, and production readiness)
         working-directory: tools/witness_go
@@ -254,8 +504,10 @@ jobs:
 
   a3-container-stack:
     name: Live Option A3 Read-Only Postgres 18 + Go Witness
+    needs: changes
+    if: needs.changes.outputs.containers == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -271,11 +523,36 @@ jobs:
           go-version: "1.26"
           cache: false
 
+      - name: Cache Go build cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: ${{ runner.os }}-go-build-${{ hashFiles('tools/witness_go/**') }}
+          restore-keys: |
+            ${{ runner.os }}-go-build-
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build shared Option A3 image once with BuildKit GHA cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile
+          target: a3
+          load: true
+          push: false
+          tags: veronica-a3-ci:latest
+          cache-from: type=gha,scope=veronica-a3
+          cache-to: type=gha,mode=max,scope=veronica-a3
+
       - name: Run live read-only Option A3 (Dockerfile target a3) + postgres:18-alpine Ed25519 + SIGKILL verification
         env:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
           python -B -m veronica.cli verify-a3-container-stack
+          --image-tag veronica-a3-ci:latest
+          --no-build
           --output "${RUNNER_TEMP}/veronica-a3-container-stack-report.json"
 
       - name: Cross-language verify A3 container stack report via zero-dep Go Witness
@@ -289,12 +566,16 @@ jobs:
           PYTHONPATH: src:spec/contract/source_inputs
         run: >-
           python -B -m veronica.cli verify-a3-multi-replica
+          --image-tag veronica-a3-ci:latest
+          --no-build
           --output "${RUNNER_TEMP}/veronica-a3-multi-replica-report.json"
 
   postgres-and-optional-deps:
     name: Live PostgreSQL 18 + Optional Runtime Stack + Archived Ed25519 Verification
+    needs: changes
+    if: needs.changes.outputs.postgres == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18-alpine
@@ -314,6 +595,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up Python 3.14
+        id: setup-python
         uses: actions/setup-python@v5
         with:
           python-version: "3.14"
@@ -324,16 +606,43 @@ jobs:
           go-version: "1.26"
           cache: false
 
+      - name: Cache Go build cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: ${{ runner.os }}-go-build-${{ hashFiles('tools/witness_go/**') }}
+          restore-keys: |
+            ${{ runner.os }}-go-build-
+
+      - name: Cache SHA256-locked contract artifacts
+        uses: actions/cache@v4
+        with:
+          path: tools/contract/artifacts
+          key: contract-artifacts-${{ hashFiles('tools/contract/requirements.lock') }}
+
       - name: Restore SHA256-locked contract artifacts for r36 baseline reproducibility
         run: python -B tools/contract/setup.py --download-artifacts-only
 
-      - name: Install SHA256-locked Option A3 runtime stack into isolated venv (zero unpinned pip)
+      - name: Cache SHA256-locked Option A3 runtime venv
+        id: cache-a3-venv
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/veronica-a3-venv
+          key: ${{ runner.os }}-py${{ steps.setup-python.outputs.python-version }}-a3-venv-${{ hashFiles('tools/runtime/requirements.a3.lock.json', 'tools/runtime/install_a2_container_wheels.py') }}
+
+      - name: Ensure SHA256-locked Option A3 runtime venv is ready (zero unpinned downloads)
         env:
           PYTHONPATH: src:spec/contract/source_inputs
-        run: >-
-          python -B tools/runtime/install_a2_container_wheels.py
-          --lock-file tools/runtime/requirements.a3.lock.json
-          --venv-dir "${RUNNER_TEMP}/veronica-a3-venv"
+        run: |
+          if [ -x "${RUNNER_TEMP}/veronica-a3-venv/bin/python" ] && \
+             "${RUNNER_TEMP}/veronica-a3-venv/bin/python" -B -c "import uvicorn, cryptography, httpx, asyncpg" 2>/dev/null; then
+            echo "Reusing verified cached Option A3 runtime venv"
+          else
+            rm -rf "${RUNNER_TEMP}/veronica-a3-venv"
+            python -B tools/runtime/install_a2_container_wheels.py \
+              --lock-file tools/runtime/requirements.a3.lock.json \
+              --venv-dir "${RUNNER_TEMP}/veronica-a3-venv"
+          fi
 
       - name: Run live PostgreSQL, Ed25519, Uvicorn, and shared-state suites (enforced zero skips)
         env:
@@ -388,8 +697,10 @@ jobs:
 
   web-studio:
     name: Web Studio Multi-SPA & Standalone BFF (Node 26 + Vite 8 + pnpm 12)
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 12
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -418,11 +729,25 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm test
-          pnpm typecheck
-          pnpm exec tsc -p templates/minimal-app/tsconfig.json --noEmit
+          pnpm typecheck &
+          p_tc1=$!
+          pnpm exec tsc -p templates/minimal-app/tsconfig.json --noEmit &
+          p_tc2=$!
+          wait "$p_tc1" && wait "$p_tc2"
           VITE_VERONICA_PLUGIN_PACKS= pnpm build
-          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm test
-          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm build
+          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note node --test \
+            tests/spa-architecture.test.ts \
+            tests/extension-conformance.test.ts \
+            tests/ui-capability-manifest.test.ts \
+            tests/plugins-and-workspace.test.ts \
+            tests/catalog-i18n.test.ts \
+            tests/semantic-icons.test.ts \
+            tests/ui-copy-hygiene.test.ts \
+            tests/wechat-live-studio.test.ts \
+            tests/wechat-plugin.test.ts \
+            tests/xiaohongshu-plugin.test.ts
+          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm run build:studio
+          VITE_VERONICA_PLUGIN_PACKS=wechat-article,xiaohongshu-note pnpm run build:manifest
 
       - name: Run live Standalone Node 26 BFF <-> Veronica Sig v2 + Multi-SPA + SSE + Tenant Lifecycle E2E smoke test
         run: |
@@ -476,7 +801,7 @@ jobs:
               const diagRes = await fetch(base + '/diagram-library');
               assert.equal(diagRes.status, 200);
               assert.ok((await diagRes.text()).length > 100);
-              for (const spaPath of ['/chat', '/admin/tenants', '/share/demo']) {
+              for (const spaPath of ['/chat', '/tenant/grants', '/admin/tenants', '/share/demo']) {
                 const spaRes = await fetch(base + spaPath);
                 assert.equal(spaRes.status, 200, 'Expected 200 for ' + spaPath);
                 assert.ok((spaRes.headers.get('content-type') || '').includes('text/html'));
